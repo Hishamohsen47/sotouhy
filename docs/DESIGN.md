@@ -83,7 +83,7 @@ Crates on the roofs drop weapons and throwables. Walking over a dropped item swa
 - **The Great Afreet (boss):** waits on the last Giza roof. It dives with a shockwave, fires volleys and summons smoke. Below half HP it enrages (غضبان!) and gets faster.
 
 ## 8. Progression
-- **During a run:** 13 kiosk perks (Rooftop sneakers, Tuk-tuk burst, Tahtib master, Quick hands, Ful medames, Koshary break, Galabeya glide, Exact change, Dish tuning, Blue eye charm, Karkade, Sugarcane juice, Tip jar).
+- **During a run:** 13 kiosk perks (Rooftop sneakers, Tuk-tuk burst, Tahtib master, Quick hands, Ful medames, Koshary break, Galabeya glide, Exact change, Dish tuning, Blue eye charm, Karkade, Sugarcane juice, Tip jar, Iron heel, Rooftop cat, and since 0.5.0 Second glass, Locksmith and Hot sauce).
 - **Permanent:** 8 Workshop upgrades (Thicker soles, Tahtib training, Spare shibshib, unlocks for the tray, keys and firecracker, Deep breath, Kiosk regular).
 - **Risk:** noor is only safe once delivered. Dying loses what you carry.
 - **Replay:** loops get harder each night, "Daily city" gives the same seed for everyone, and "Replay seed" lets you retry a run.

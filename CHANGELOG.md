@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.0 (2026-11-30): new rooms, the wild kite, the umbrella and new tunes
+- **8 new hand-made rooms (33 in all),** each with its own background art:
+  - **Kite roof** (every district).
+  - **Wedding roof** with string lights and chairs (Downtown, Giza).
+  - **Dome roof** (Islamic Cairo).
+  - **Houseboat roof** with a springy clothesline over the Nile (Zamalek).
+  - **Tentmakers' hall** hung with khayamiya panels (Islamic Cairo).
+  - **Old library** with tall bookshelves (Zamalek).
+  - **Bakery** with a glowing oven (Downtown, Giza).
+  - **Old aqueduct** with stone arches (Islamic Cairo, Giza).
+- **New enemy: the wild kite (طيارة ورق ملبوسة).** It appears on roofs only. It drifts above you, shudders, then dives at where you were standing. After the dive it is open to a hit while it climbs back up.
+- **New weapon: the umbrella (شمسية).** It hits like a stick, and while you hold it, holding jump in the air floats you down. Unlock it in the workshop and it appears in crates.
+- **3 new kiosk perks:**
+  - **Second glass:** kiosks heal you fully.
+  - **Locksmith:** vaults open without the key.
+  - **Hot sauce:** afareet next to you take 20 damage when you get hit.
+- **2 new workshop upgrades:**
+  - **Unlock: Umbrella.**
+  - **Am Sayed's network:** every kiosk is found from the start of each district.
+- **New music:** a title theme (the Sotouhy motif) and a slow tea-break tune at the kiosk. A new radio station, **Hadra Nights** (ليالي الحضرة), has a turning ayyub rhythm, ney and voice. Everything follows the 0.4 mix: a gentle low end, sections that change, and rotating lead instruments.
+- **Tests:** new `content.js` covers the kite dive, the umbrella float, the new perks and upgrades, and the title and kiosk themes. `music.js` also checks the new styles. The test hook adds `showKiosk, meta, WEAPONS`.
+
+
 ## 0.4.0 (2026-11-30): new music, sketched cutscenes
 - **Music, rebuilt from scratch:**
   - **Original melodies** for every district and the boss (`THEMES`). Each tune has an A part and a B part, and B changes key.

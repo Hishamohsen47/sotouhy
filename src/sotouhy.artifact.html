@@ -344,7 +344,7 @@ function audioInit(){
   if(AC){if(AC.state==='suspended')AC.resume();return}
   try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
   useGraph(makeGraph(AC));
-  Music.next=AC.currentTime+0.1;if(songSrc)setSong(songSrc.d,songSrc.boss);
+  Music.next=AC.currentTime+0.1;if(songSrc)setSong(songSrc.d,songSrc.boss,songSrc.key);
   Music.timer=setInterval(schedule,25);
 }
 function setMute(m){muted=m;store.set('sotouhy.muted',m?'1':'0');$('muteBtn').textContent=tr('Music: ','المزيكا: ')+(m?tr('off','مقفولة'):tr('on','شغالة'));if(master)master.gain.setTargetAtTime(m?0:0.9,AC.currentTime,0.05)}
@@ -382,9 +382,9 @@ function doum(t,vol){const o=AC.createOscillator();o.type='sine';o.frequency.set
   const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.35);o.connect(g).connect(MB);o.start(t);o.stop(t+0.4);
   noise(t,0.05,'lowpass',400,0.7,vol*0.4)}
 function tak(t,vol){noise(t,0.07,'bandpass',3200,1.2,vol);noise(t,0.03,'highpass',6000,0.7,vol*0.5)}
-const STATIONS=['auto','cassette','mawwal','pop90','tarab','shaabi','mahraganat','takht'];
-const STATION_EN={auto:'Auto',cassette:'Radio Zahma',mawwal:'Mawwal FM',pop90:'Nostalgia 90',tarab:'Sahrat Tarab',shaabi:"Sha'bi",mahraganat:'Mahraganat',takht:'Takht'};
-const STATION_AR={auto:'أوتوماتيك',cassette:'إذاعة الزحمة',mawwal:'موّال إف إم',pop90:'نوستالجيا ٩٠',tarab:'سهرة طرب',shaabi:'شعبي',mahraganat:'مهرجانات',takht:'تخت'};
+const STATIONS=['auto','cassette','mawwal','pop90','tarab','shaabi','mahraganat','takht','sufi'];
+const STATION_EN={auto:'Auto',cassette:'Radio Zahma',mawwal:'Mawwal FM',pop90:'Nostalgia 90',tarab:'Sahrat Tarab',shaabi:"Sha'bi",mahraganat:'Mahraganat',takht:'Takht',sufi:'Hadra Nights'};
+const STATION_AR={auto:'أوتوماتيك',cassette:'إذاعة الزحمة',mawwal:'موّال إف إم',pop90:'نوستالجيا ٩٠',tarab:'سهرة طرب',shaabi:'شعبي',mahraganat:'مهرجانات',takht:'تخت',sufi:'ليالي الحضرة'};
 // the DJ on Teta's radio: fictional stations, original music, no real songs or artists
 const DJ={auto:['Teta\'s radio finds the right station for every district.','راديو تيتا بيلاقي المحطة المناسبة لكل منطقة.'],
  cassette:['Radio Zahma: a tape from the taxi glovebox. Traffic\'s crawling, the org isn\'t.','إذاعة الزحمة: شريط من درج التاكسي. العربيات واقفة، بس الأورج ماشي.'],
@@ -393,12 +393,13 @@ const DJ={auto:['Teta\'s radio finds the right station for every district.','ر�
  tarab:['Sahrat Tarab: it\'s late, the violins are doing the talking. Allah!','سهرة طرب: الوقت اتأخر، والكمنجات هي اللي بتتكلم. الله!'],
  shaabi:['Sha\'bi tonight: accordion, tabla and a street wedding two roofs over.','شعبي الليلة: أكورديون وطبلة وفرح في الشارع على بعد سطحين.'],
  mahraganat:['Mahraganat: the 808 is loud and the neighbours have given up.','مهرجانات: الـ٨٠٨ عالي والجيران استسلموا.'],
- takht:['Takht: oud, ney and a maqsum rhythm, like a café in the old city.','تخت: عود وناي وإيقاع مقسوم، زي قهوة في البلد القديمة.']};
+ takht:['Takht: oud, ney and a maqsum rhythm, like a café in the old city.','تخت: عود وناي وإيقاع مقسوم، زي قهوة في البلد القديمة.'],
+ sufi:['Hadra Nights: the ney breathes, the daf keeps turning, and the whole roof starts to sway.','ليالي الحضرة: الناي بيتنفّس، والدف بيلف، والسطح كله بيتمايل.']};
 const stName=k=>lang==='ar'?STATION_AR[k]:STATION_EN[k];
 let GFX=store.get('sotouhy.gfx')==='light'?'light':'full';
 let station=store.get('sotouhy.station')||'auto';if(!STATIONS.includes(station))station='auto';
-let songSrc=null;
-function nextStation(){station=STATIONS[(STATIONS.indexOf(station)+1)%STATIONS.length];store.set('sotouhy.station',station);$('radioBtn').textContent=tr('Radio: ','الراديو: ')+stName(station);if(songSrc)setSong(songSrc.d,songSrc.boss);floatScreen(tr('Teta\'s radio · ','راديو تيتا · ')+stName(station)+' — '+tr(DJ[station][0],DJ[station][1]));screenMsg.life=4;sfx('blip')}
+let songSrc={d:null,boss:false,key:'title'};
+function nextStation(){station=STATIONS[(STATIONS.indexOf(station)+1)%STATIONS.length];store.set('sotouhy.station',station);$('radioBtn').textContent=tr('Radio: ','الراديو: ')+stName(station);if(songSrc)setSong(songSrc.d,songSrc.boss,songSrc.key);floatScreen(tr('Teta\'s radio · ','راديو تيتا · ')+stName(station)+' — '+tr(DJ[station][0],DJ[station][1]));screenMsg.life=4;sfx('blip')}
 /* ---- sha'bi & mahraganat instruments (original synthesis, no samples) ---- */
 function accordion(semi,t,dur,vol){
   const f=hz(semi),g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+0.02);g.gain.setValueAtTime(vol,t+Math.max(0.03,dur-0.05));g.gain.linearRampToValueAtTime(0.0001,t+dur);
@@ -475,7 +476,14 @@ const THEMES={
   bass:[0,0,5,4,5,3,4,0],mod:{maqam:'hijaz',shift:7}},
  boss:{A:[[7,2],[6,1],[5,1],[4,2],[5,2],[4,2],[3,2],[4,4], [3,2],[2,2],[1,2],[2,2],[0,4],[1,2],[2,2], [4,2],[4,2],[5,2],[6,2],[7,2],[6,2],[5,2],[4,2], [5,2],[4,2],[3,2],[2,2],[1,4],[0,4]],
   B:[[0,1],[1,1],[2,1],[3,1],[4,4],[3,1],[4,1],[5,1],[6,1],[7,4], [6,2],[7,2],[6,2],[5,2],[4,8], [5,2],[4,2],[3,2],[4,2],[3,2],[2,2],[1,2],[2,2], [1,2],[0,2],[1,2],[0,10]],
-  bass:[0,0,3,0,0,4,3,0],mod:{maqam:'nahawand',shift:5}}};
+  bass:[0,0,3,0,0,4,3,0],mod:{maqam:'nahawand',shift:5}},
+ // 0.5: the title theme (the Sotouhy motif) and the kiosk tune (a slow, lilting tea-break melody)
+ title:{A:[[0,2],[1,2],[2,4],[3,2],[4,2],[3,4], [2,2],[3,2],[4,2],[5,2],[4,8], [7,4],[6,2],[5,2],[4,4],[3,2],[2,2], [3,2],[2,2],[1,4],[0,8]],
+  B:[[4,4],[5,2],[6,2],[7,8], [8,2],[7,2],[6,2],[5,2],[6,8], [5,2],[4,2],[5,2],[6,2],[5,4],[4,4], [3,2],[2,2],[1,2],[2,2],[0,8]],
+  bass:[0,0,3,4,4,3,0,0],mod:{maqam:'nahawand',shift:5}},
+ kiosk:{A:[[2,3],[3,1],[4,4],[3,2],[2,2],[3,4], [4,3],[5,1],[4,2],[3,2],[2,8], [1,3],[2,1],[3,4],[2,2],[1,2],[2,4], [1,2],[0,2],[1,4],[0,8]],
+  B:[[4,4],[5,4],[4,2],[3,2],[4,4], [5,3],[6,1],[5,2],[4,2],[3,8], [2,4],[3,2],[4,2],[3,4],[2,4], [1,4],[0,12]],
+  bass:[0,0,3,0,3,4,1,0],mod:{maqam:'saba',shift:0}}};
 const THEME_OF=['downtown','islamic','zamalek','giza'];
 for(const k in THEMES){const th=THEMES[k];for(const p of ['A','B']){const ev=new Array(64);let s=0;for(const [d,n] of th[p]){if(d!=null)ev[s]={deg:d,dur:n};s+=n}th[p+'ev']=ev}}
 // styles: which instruments lead (they rotate every loop), which rhythms, which drum kit
@@ -487,11 +495,14 @@ const PRESETS={
  mawwal:{gain:1.9,bpm:94,leads:['voice','oud','ney'],rh:['wahda','maqsum'],kit:'darbuka',pad:'strings'},
  pop90:{gain:1.9,bpm:118,leads:['synth','strings','org'],rh:['pop','malfuf'],kit:'machine',pad:'pad'},
  tarab:{gain:2.0,bpm:80,leads:['strings','ney','qanun'],rh:['wahda','maqsum'],kit:'darbuka',pad:'strings'},
+ title:{gain:2.8,bpm:96,leads:['oud','qanun','ney'],rh:['maqsum','malfuf'],kit:'darbuka',pad:'strings',minI:0.5},
+ kiosk:{gain:2.7,bpm:86,leads:['qanun','oud','accordion'],rh:['wahda','maqsum'],kit:'darbuka',pad:'strings',minI:0.3},
+ sufi:{gain:2.2,bpm:100,leads:['ney','voice','qanun'],rh:['ayyub','maqsum'],kit:'darbuka',pad:'strings'},
  boss:{gain:1.95,bpm:138,leads:['mizmar','tune','accordion'],rh:['saidi','mahra'],kit:'both',pad:'strings',hey:1}};
 const AUTO_STYLE=['shaabi','takht','tarab','mahraganat'];
 // 16-step rhythms. Darbuka: D doum, T tek, k ka. Kits: K kick, C clap, S snare, H hat.
 const RHY={maqsum:'D.T...T.D...T...',baladi:'D.D...T.D...T...',saidi:'D.T..D..D...T...',malfuf:'D.....T.....T...',wahda:'D.......k...T...',
- mahra:'K.H.C.HKK.H.C.H.',mahra2:'K..HC.K.K.H.C.HH',pop:'K.H.S.H.K.KHS.H.'};
+ mahra:'K.H.C.HKK.H.C.H.',mahra2:'K..HC.K.K.H.C.HH',pop:'K.H.S.H.K.KHS.H.',ayyub:'D..kD.T.D..kD.T.'};
 // lead instruments, each at a matched loudness
 const LV={oud:0.36,ney:0.075,qanun:0.34,accordion:0.035,tune:0.05,synth:0.065,org:0.045,voice:0.12,strings:0.05,mizmar:0.15};
 let MB=null; // the bus the next note goes to
@@ -543,15 +554,16 @@ function useGraph(G){AG=G;master=G.master;musicBus=G.musicBus;sfxBus=G.sfxBus;MB
 function section(b){if(b<4)return {n:'intro',p:'A',s:0,dr:1,lead:0,amp:0.65,pad:1};if(b<12)return {n:'a',p:'A',s:4,dr:b<8?1:2,lead:0,amp:1,counter:b>=8,bass:b>=8,pad:1};
   if(b<20)return {n:'b',p:'B',s:12,dr:2,lead:1,amp:1,mod:1,bass:1,pad:1,rh:1};if(b<24)return {n:'break',p:'A',s:20,dr:3,lead:2,amp:0.8,stab:1};
   return {n:'final',p:'A',s:24,dr:2,lead:0,amp:1,dbl:1,counter:1,bass:1,pad:1}}
-function setSong(d,boss){songSrc={d,boss};
-  const st=boss?'boss':(station==='auto'?AUTO_STYLE[Math.max(0,DISTRICTS.indexOf(d))]||'takht':station);Music.style=st;Music.pre=PRESETS[st]||PRESETS.takht;
-  Music.theme=THEMES[boss?'boss':THEME_OF[Math.max(0,DISTRICTS.indexOf(d))]]||THEMES.downtown;Music.bpm=Music.pre.bpm;Music.maqam=boss?'hijaz':d.maqam;Music.scale=MAQAM[Music.maqam];
+function setSong(d,boss,key){songSrc={d,boss,key}; // key: 'title' or 'kiosk' plays that theme in its own style, whatever the station
+  const st=key||(boss?'boss':(station==='auto'?AUTO_STYLE[Math.max(0,DISTRICTS.indexOf(d))]||'takht':station));Music.style=st;Music.pre=PRESETS[st]||PRESETS.takht;
+  Music.theme=THEMES[key||(boss?'boss':THEME_OF[Math.max(0,DISTRICTS.indexOf(d))])]||THEMES.downtown;Music.bpm=Music.pre.bpm;Music.maqam=key==='title'||boss?'hijaz':key?'bayati':d.maqam;Music.scale=MAQAM[Music.maqam];
   Music.step=0;Music.lastLead=null;if(AC){droneTo();if(AG)AG.trim.gain.setTargetAtTime(Music.pre.gain||1,AC.currentTime,0.3)}}
+setSong(null,false,'title');
 function droneTo(){if(!AC)return;
   if(!Music.hiss){ensureNoise();const s2=AC.createBufferSource();s2.buffer=noiseBuf;s2.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=4200;bp.Q.value=0.6;const g=AC.createGain();g.gain.value=0;s2.connect(bp).connect(g).connect(musicBus);s2.start();Music.hiss=g}
   Music.hiss.gain.setTargetAtTime(Music.pre&&Music.pre.hiss?0.02:0,AC.currentTime,0.4)}
 const hum=(a,b)=>((a*7919+b*104729)%97)/97; // deterministic "human" variation
-function scoreStep(t,stp,spb){const pre=Music.pre||PRESETS.takht,th=Music.theme||THEMES.downtown,I=Music.intensity,C=Music.combat||0,G=AG;
+function scoreStep(t,stp,spb){const pre=Music.pre||PRESETS.takht,th=Music.theme||THEMES.downtown,I=Math.max(Music.intensity,pre.minI||0),C=Music.combat||0,G=AG;
   const st=stp%16,barAll=Math.floor(stp/16),cyc=Math.floor(barAll/32),b=barAll%32,sec=section(b),pb=(b-sec.s)%4,k=pb*16+st;
   const calm=I<0.25,quiet=I<0.12;
   // the key change: B moves to another maqam on another tonic
@@ -1267,6 +1279,158 @@ const ROOMS=[
 '#.....$..###..E.x...###.t......#',
 '###...####################..####',
 '###ppp####################pp####']},
+{id:'r_kites',kind:'roof',art:'kites',rows:[
+'................................',
+'................................',
+'................................',
+'.........c.c.c..........c.c.c...',
+'........=====..........=====....',
+'................................',
+'...F........................F...',
+'...=====..c.c.c.c.c.c...=====...',
+'..........============..........',
+'................................',
+'......====..............====....',
+'................................',
+'.....F..................F.......',
+'.......====..........====.......',
+'................................',
+'..$..........T..h........x..d...',
+'################################',
+'################################']},
+{id:'r_wedding',kind:'roof',dist:[0,3],art:'lights',rows:[
+'................................',
+'................................',
+'................................',
+'................................',
+'.............c.c.c.c............',
+'...........==========...........',
+'................................',
+'.....c.c.c..............c.c.c...',
+'....=======............=======..',
+'................................',
+'.........F..........F...........',
+'.......=====......=====.........',
+'................................',
+'................................',
+'.......###..........###.........',
+'..t....###....E.....###....$....',
+'################################',
+'################################']},
+{id:'r_domes',kind:'roof',dist:[1],art:'domes',rows:[
+'................................',
+'................................',
+'................................',
+'................................',
+'..........c.c.c.c.c.c...........',
+'.......==============...........',
+'................................',
+'...c.c.......F......c.c.........',
+'..=====............=====........',
+'................................',
+'.......F..........F.............',
+'......=====....=====............',
+'.....###..................###...',
+'....#####................#####..',
+'...#######.....E........#######.',
+'..$#######..............#######.',
+'################################',
+'################################']},
+{id:'r_houseboat',kind:'roof',dist:[2],art:'houseboat',rows:[
+'................................',
+'................................',
+'................................',
+'................................',
+'................................',
+'................................',
+'...c.c.c...............c.c.c....',
+'..=======..............=======..',
+'................................',
+'..........F......F..............',
+'.......=====~~~~~~=====.........',
+'................................',
+'....F....................F......',
+'...=====..............=====.....',
+'................................',
+'.....$.......d.....b......t.....',
+'################################',
+'################################']},
+{id:'i_tentmakers',kind:'in',dist:[1],art:'khayamiya',rows:[
+'################################',
+'#..............................#',
+'#..............................#',
+'#...c.c.c..............c.c.c...#',
+'#..=======............=======..#',
+'#..............................#',
+'#..............................#',
+'#......====..........====......#',
+'#..............................#',
+'#...F......................F...#',
+'#..=====................=====..#',
+'#..............................#',
+'#.l..........................l.#',
+'#.......===............===.....#',
+'#..............................#',
+'#..$......E..x.....x..E.....t..#',
+'################################',
+'################################']},
+{id:'i_library',kind:'in',dist:[2],art:'books',rows:[
+'################################',
+'#..............................#',
+'#..............................#',
+'#....c.c.c............c.c.c....#',
+'#...=======..........=======...#',
+'#..............................#',
+'#..............................#',
+'#.##..====............====.##..#',
+'#.##.......................##..#',
+'#.##.F...................F.##..#',
+'#.##.====............====..##..#',
+'#.##...........l...........##..#',
+'#..............................#',
+'#......====..........====......#',
+'#..............................#',
+'#..$.......E........E.......t..#',
+'################################',
+'################################']},
+{id:'i_bakery',kind:'in',dist:[0,3],art:'oven',rows:[
+'################################',
+'#..............................#',
+'#..............................#',
+'#...c.c.c..............c.c.c...#',
+'#..=======............=======..#',
+'#..............................#',
+'#..............................#',
+'#.....=====..........=====.....#',
+'#..............................#',
+'#..........................F...#',
+'#..====..................====..#',
+'#..............................#',
+'#.l..........................l.#',
+'#.....###..............###.....#',
+'#.....###..............###.....#',
+'#..t..###......E.......###..$..#',
+'################################',
+'################################']},
+{id:'u_aqueduct',kind:'under',dist:[1,3],art:'arches',rows:[
+'################################',
+'#..............................#',
+'#..............................#',
+'#...c.c.c..............c.c.c...#',
+'#..=======............=======..#',
+'#..............................#',
+'#..............................#',
+'#......====..........====......#',
+'#..............................#',
+'#..F........................F..#',
+'#.======................======.#',
+'#..............................#',
+'#.l..........................l.#',
+'#......====..........====......#',
+'#..............................#',
+'#..$.....E..............E...t..#',
+'####...##################...####',
+'####ppp##################ppp####']},
 {id:'arena',kind:'arena',rows:[
 '................................',
 '................................',
@@ -1376,8 +1540,9 @@ function genMaze(di,loop){
     if(m==='E'&&!start&&rng()<0.5+diff*0.08){const [a,b]=runOf(x,y+1);const r2=rng(),wide=b-a>=240;
       if(diff>=1&&wide&&r2<0.24)lv.enemies.push({type:'ghoul',x:clamp(px,a+4,b-46),y:fy-58,w:42,h:58,hp:90*hpS,max:90*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:1,minX:a+4,maxX:b-46,flash:0,kbT:0,anim:R(0,6),dead:false});
       else lv.enemies.push({type:'smoke',x:clamp(px,a+4,Math.max(a+4,b-28)),y:fy-40,w:24,h:40,hp:30*hpS,max:30*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:R(0.4,1.2),minX:a+4,maxX:b-28,flash:0,kbT:0,anim:R(0,6),dead:false})}
-    else if(m==='F'&&!start&&rng()<0.42+diff*0.07*(di===1?1.3:1)){const sh=diff>=1&&rng()<0.38;
-      if(sh)lv.enemies.push({type:'shisha',x:px,y:py,homeY:py,w:28,h:44,hp:36*hpS,max:36*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:R(0.4,1.2)+1,minX:c.x+40,maxX:c.x+CW-80,flash:0,kbT:0,anim:R(0,6),dead:false});
+    else if(m==='F'&&!start&&rng()<0.42+diff*0.07*(di===1?1.3:1)){const sh=diff>=1&&rng()<0.38,kt=!sh&&c.kind==='roof'&&rng()<0.45;
+      if(kt)lv.enemies.push({type:'kite',x:px,y:py,homeY:py,w:26,h:30,hp:26*hpS,max:26*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:R(1,2),minX:c.x+30,maxX:c.x+CW-60,flash:0,kbT:0,anim:R(0,6),dead:false});
+      else if(sh)lv.enemies.push({type:'shisha',x:px,y:py,homeY:py,w:28,h:44,hp:36*hpS,max:36*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:R(0.4,1.2)+1,minX:c.x+40,maxX:c.x+CW-80,flash:0,kbT:0,anim:R(0,6),dead:false});
       else lv.enemies.push({type:'lantern',x:px,y:py,homeY:py,w:24,h:32,hp:24*hpS,max:24*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:R(1,2),minX:c.x+30,maxX:c.x+CW-60,flash:0,kbT:0,anim:R(0,6),dead:false})}
     else if(m==='c')lv.coins.push({x:px+15,y:py+15,t:0,taken:false});
     else if(m==='t')lv.teas.push({x:px+15,y:fy-16,taken:false});
@@ -1429,6 +1594,7 @@ const WEAPONS={
  tray:{name:'Copper tray',ar:'صينية',dmg:[30,34],combo:2,reach:58,h:50,wind:0.17,act:0.11,rec:0.3,kb:460,col:'#e09a52'},
  broom:{name:'Broom',ar:'مقشة',dmg:[9,9,15],combo:3,reach:80,h:30,wind:0.07,act:0.1,rec:0.2,kb:260,col:'#d8b060'},
  pan:{name:'Frying pan',ar:'طاسة',dmg:[22,27],combo:2,reach:46,h:46,wind:0.06,act:0.13,rec:0.24,kb:340,col:'#4a4a56',reflect:true},
+ umbrella:{name:'Umbrella',ar:'شمسية',dmg:[12,12,20],combo:3,reach:60,h:40,wind:0.06,act:0.1,rec:0.18,kb:240,col:'#2a6fd6',float:true},
  keys:{name:'Ring of keys',ar:'مفاتيح',dmg:[6,6,6,15],combo:4,reach:42,h:28,wind:0.03,act:0.06,rec:0.09,kb:90,col:'#e8d070',critLast:true},
 };
 const SECONDS={
@@ -1446,6 +1612,8 @@ const META_DEF=[
  {id:'thermos',an:'ترمس شاي',dA:'+15 صحة في أول كل منطقة.',g:'☕',name:'Shai thermos',d:'Heal 15 life at the start of every district.',max:2,cost:[50,100]},
  {id:'cracker',an:'افتح: الصواريخ',dA:'صواريخ بتفرقع بتظهر في الصناديق.',g:'✸',name:'Unlock: Firecrackers',d:'Explosive throwables appear in crates.',max:1,cost:[50]},
  {id:'well',an:'نفَس طويل',dA:'+20 مانا قصوى لكل مستوى.',g:'◈',name:'Deep breath',d:'+20 max mana per level.',max:2,cost:[35,75]},
+ {id:'umbrella',an:'افتح: الشمسية',dA:'شمسية بتضرب، ولو دست نط وانت نازل بتنزّلك بالراحة. بتظهر في الصناديق.',g:'☂',name:'Unlock: Umbrella',d:'Hits like a stick, and while you hold it, holding jump in the air floats you down. Appears in crates.',max:1,cost:[55]},
+ {id:'network',an:'شبكة عم سيد',dA:'كل الأكشاك بتبان على الخريطة من أول المنطقة، وتقدر تتنقّل لها على طول.',g:'⌂',name:'Am Sayed\'s network',d:'Every kiosk is on the map from the start of each district, ready for travel.',max:1,cost:[70]},
  {id:'regular',an:'زبون الكشك',dA:'الكشك بيعرض عليك 4 حاجات بدل 3.',g:'☕',name:'Kiosk regular',d:'Kiosks offer 4 upgrades instead of 3.',max:1,cost:[80]},
 ];
 const SKILLS={
@@ -1653,20 +1821,20 @@ function renderShop(){
     b.append(g,t,n,d,c);b.addEventListener('click',()=>{if(meta.noor<cost||maxed)return;meta.noor-=cost;meta.lv[m.id]=lv+1;saveMeta();sfx('pick');renderShop();const nb=[...box.querySelectorAll('button')].find(x=>!x.disabled);(nb||$('startBtn')).focus()});
     box.append(b)}
 }
-function pool(kind){return kind==='w'?['stick'].concat(ml('tray')?['tray']:[],ml('keys')?['keys']:[],ml('broom')?['broom']:[],ml('pan')?['pan']:[]):['slipper'].concat(ml('cracker')?['cracker']:[])}
+function pool(kind){return kind==='w'?['stick'].concat(ml('tray')?['tray']:[],ml('keys')?['keys']:[],ml('broom')?['broom']:[],ml('pan')?['pan']:[],ml('umbrella')?['umbrella']:[]):['slipper'].concat(ml('cracker')?['cracker']:[])}
 
 /* ============ state ============ */
 let state='title',di=0,loop=0,paused=false,hitstop=0;
 const P={x:0,y:0,w:20,h:34,vx:0,vy:0,ground:false,face:1,coyote:0,buffer:0,air:0,dashT:0,dashCd:0,canDash:true,inv:0,hp:100,max:100,trail:100,hpFlash:0,hpHold:0,mana:60,manaMax:100,manaFlash:0,skill:'nova',skillCd:0,ward:0,anim:0,sx:1,sy:1,safe:null,safeT:0,glide:false,chg:-1,wallT:0,wallDir:0,wallJ:0,wallAll:0,wallS:null,wallLock:0,sliding:false};
 let perks,run,storm=null,cam={x:0,y:0,shake:0,z:1},iris={v:1,t:1},parts=[],ghosts=[],floaters=[],cine={bars:0,text:null,t:0},slowmo=1,fade=0,Tg=0,dTime=0;
 function newRun(seed,daily){
-  perks={pogo:false,cat:false,regen:0,double:false,dash:false,glide:false,magnet:false,spring:0,charm:false,mult:1,dmg:0,cdMul:1,feast:false};
+  perks={second:false,lock:false,shatta:false,pogo:false,cat:false,regen:0,double:false,dash:false,glide:false,magnet:false,spring:0,charm:false,mult:1,dmg:0,cdMul:1,feast:false};
   run={newPages:[],coins:0,boops:0,delivered:0,time:0,score:0,districtTimes:[],hits:0,teas:0,seed:seed||((Math.random()*1e9)|0),daily:!!daily,noor:0,banked:0,kills:0,offroof:0,route:[0,null,3],stage:0};
   P.max=100+25*ml('soles');P.hp=P.trail=P.max;P.manaMax=100+20*ml('well');P.mana=Math.round(P.manaMax*0.6);P.skill='nova';P.skillCd=0;P.ward=0;di=0;loop=0;P.weapon='stick';P.sec=ml('slipper')?'slipper':null;P.secCd=0;P.atk=null;P.rollCd=0;
 }
 function startDistrict(){
   const D=DISTRICTS[di];
-  L=genMaze(di,loop);genLayers(D);MAP.open=false;MAP.wp=-1;bossCard=0;setSong(D);if(ml('thermos'))P.hp=P.trail=Math.min(P.max,P.hp+15*ml('thermos'));if(D.storm)unlockPage('khamaseen');
+  L=genMaze(di,loop);genLayers(D);MAP.open=false;MAP.wp=-1;bossCard=0;setSong(D);if(ml('network'))L.kiosks.forEach(k=>k.on=true);if(ml('thermos'))P.hp=P.trail=Math.min(P.max,P.hp+15*ml('thermos'));if(D.storm)unlockPage('khamaseen');
   Object.assign(P,{x:L.spawn.x,y:L.spawn.y,vx:0,vy:0,ground:true,face:1,dashT:0,inv:0,air:0,safe:{x:L.spawn.x,y:L.spawn.y}});
   cam.x=P.x-W*0.35;cam.y=P.y-H*0.6;cam.z=1.22;iris.v=0;iris.t=1;parts=[];ghosts=[];floaters=[];dTime=0;P.on=null;
   storm=D.storm&&!L.maze?{x:P.x-760,on:false}:null;P.atk=null;cam.x=camX(cam.x);cam.y=camY(cam.y);P.secCd=0;hitstop=0;
@@ -1819,6 +1987,7 @@ function hurt(fromX,why,dmg){
   if(P.inv>0||P.dashT>0)return;
   if(P.ward>0){P.ward=Math.max(0,P.ward-1.3);P.inv=0.45;sfx('hit');hitstop=0.03;puff(P.x+10,P.y+15,14,'#7fd8ff',160,0,3,0.5);floatText(P.x+10,P.y-22,tr('Blocked','اتصدّت'),'#7fd8ff');return}
   dmg=Math.round((dmg||15)*(1+0.15*loop));P.hp-=dmg;P.hpFlash=1;P.hpHold=0.55;run.hits++;floatText(P.x+10,P.y-14,'-'+dmg,'#ff7a7a');P.inv=1.4;P.chg=-1;P.vx=(P.x<fromX?-1:1)*300;P.vy=-430;cam.shake=12;sfx('hurt');rumble(0.9,0.6,280);puff(P.x+10,P.y+15,12,'#ff8f8f',120,300,3,0.6);
+  if(perks.shatta)for(const e of L.enemies)if(!e.dead&&Math.abs(e.x+e.w/2-P.x-10)<90&&Math.abs(e.y+e.h/2-P.y-17)<80){damageEnemy(e,20,200,false);puff(e.x+e.w/2,e.y+e.h/2,10,'#ff5a2a',120,0,3,0.4)}
   if(P.hp<=0){if(perks.charm){perks.charm=false;P.hp=1;floatText(P.x,P.y-30,tr('Blue eye charm saved you','الخرزة الزرقا نجّدتك'),'#7fd8ff');P.inv=2}else{P.hp=0;die(why)}}
 }
 function windSet(v){if(!AC)return;if(!Music.wind){ensureNoise();const s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=480;f.Q.value=0.5;const g=AC.createGain();g.gain.value=0;s.connect(f).connect(g).connect(sfxBus);s.start();Music.wind=g}
@@ -1839,7 +2008,7 @@ function killEnemy(e,drops){
   puff(e.x+e.w/2,e.y+e.h/2,22,e.type==='lantern'?'#ffb347':'rgba(70,40,90,.9)',140,-40,5,0.8);
   if(e.elite){run.elites=(run.elites||0)+1;floaters.push({x:e.x+e.w/2,y:e.y-34,txt:tr('Elite down!','المعلّم وقع!'),col:'#ffd36b',t:1.4,big:true});cam.shake=Math.max(cam.shake,9);
     if(drops){L.teas.push({x:e.x+e.w/2,y:e.y+e.h-16,taken:false});for(let i=0;i<4;i++)L.coins.push({x:e.x+e.w/2+R(-20,20),y:e.y+e.h/2-10-i*8,t:0,taken:false})}}
-  if(drops){const n=(e.type==='ghoul'?7:(e.type==='lantern'||e.type==='shisha')?3:2)*(e.elite?3:1);for(let i=0;i<n;i++)L.orbs.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:R(-140,140),vy:R(-320,-160),t:0});
+  if(drops){const n=(e.type==='ghoul'?7:(e.type==='lantern'||e.type==='shisha'||e.type==='kite')?3:2)*(e.elite?3:1);for(let i=0;i<n;i++)L.orbs.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:R(-140,140),vy:R(-320,-160),t:0});
     if(rng()<0.5)L.coins.push({x:e.x+e.w/2,y:e.y+e.h/2-10,t:0,taken:false})}
   if(e.type==='boss'){run.boss=(run.boss||0)+1;unlockPage('mansi');slowmo=0.3;cam.shake=16;rumble(1,1,800);for(let i=0;i<25;i++)L.orbs.push({x:e.x+32,y:e.y+40,vx:R(-260,260),vy:R(-420,-160),t:0});
     for(const m of L.enemies)if(!m.dead&&m!==e){m.dead=true;puff(m.x+12,m.y+20,10,'rgba(70,40,90,.9)',100,-40,4,0.6)}
@@ -1939,6 +2108,16 @@ function updEnemies(dt){
       else{const want=pcx-dir*230;e.vx=lerp(e.vx,clamp((want-ecx)*1.2,-95,95),dt*2);e.face=dir;if(same&&e.cd<=0){e.state='wind';e.t=0;sfx('tell')}}
       if(e.kbT>0)e.vx*=0.92;
       e.x+=e.vx*dt;e.y=lerp(e.y,e.homeY+Math.sin(e.anim*2)*12,dt*3);
+      continue;
+    }
+    if(e.type==='kite'){ // a possessed paper kite: drifts high, shudders, dives at you, then needs a moment to climb back
+      const near=adx<420&&P.y>e.y-40&&P.y-e.y<340;
+      if(e.state==='hurt'){e.vx*=0.9;e.vy*=0.9;if(e.t>0.3){e.state='rise';e.t=0}}
+      else if(e.state==='wind'){e.vx*=0.85;e.vy=-35;if(e.t>0.55){e.state='dive';e.t=0;const ang=Math.atan2(P.y+18-(e.y+15),dx);e.vx=Math.cos(ang)*430;e.vy=Math.sin(ang)*430;e.face=Math.sign(e.vx)||1;sfx('dash')}}
+      else if(e.state==='dive'){if(overlap(e,P))hurt(ecx,'Dived on by a wild kite',14);const wt=tileAt(ecx+e.vx*0.04,e.y+e.h/2+e.vy*0.04);if(e.t>0.65||wt==='#'||wt==='w'){e.state='rise';e.t=0;e.vx*=0.2;e.vy=0}}
+      else if(e.state==='rise'){e.vx*=0.95;e.vy=lerp(e.vy,-90,dt*3);if(e.y<=e.homeY||e.t>2.2){e.state='idle';e.t=0;e.cd=R(1.6,2.4)}}
+      else{const want=pcx-dir*150;e.vx=lerp(e.vx,clamp((want-ecx)*1.3,-110,110),dt*2);e.face=dir;e.vy=(e.homeY+Math.sin(e.anim*2.4)*14-e.y)*3;if(near&&e.cd<=0){e.state='wind';e.t=0;sfx('tell')}}
+      if(e.kbT>0)e.vx*=0.92;e.x+=e.vx*dt;e.y+=e.vy*dt;
       continue;
     }
     if(e.type==='shisha'){ // floats, keeps its distance, blows slow smoke rings that hang in the air
@@ -2043,7 +2222,7 @@ function step(dt){
   }
   if(P.dashT<=0){
     P.vy+=1900*dt;if(P.atk&&!P.ground&&P.vy>0)P.vy*=0.92;
-    P.glide=perks.glide&&jumpHeld()&&P.vy>0;
+    P.glide=(perks.glide||WEAPONS[P.weapon].float)&&jumpHeld()&&P.vy>0;
     P.sliding=P.wallT>0&&P.vy>0&&want!==-P.wallDir&&P.wallJ<WALL.same+(perks.cat?1:0)&&P.wallAll<WALL.total;
     const ff=downHeld()&&P.vy>0&&!P.sliding&&!P.glide&&!P.slam;if(ff)P.vy+=1100*dt; // fast-fall: hold down in the air
     const maxFall=P.sliding?WALL.slide*(perks.cat?0.7:1):P.glide?150:ff?1250:950;if(P.vy>maxFall)P.vy=maxFall;
@@ -2173,6 +2352,8 @@ const MAP={open:false,travel:false,sel:0,t:0,cur:0,wp:-1,g:null};
 const ROOM_NAMES={r_dishes:['Dish roof','سطح الدش'],r_tanks:['Water-tank roof','سطح الخزانات'],r_laundry:['Laundry roof','سطح الغسيل'],r_pigeons:['Pigeon roof','سطح الحمام'],r_hut:['Rooftop room','أوضة السطوح'],r_river:['Nile roof','سطح على النيل'],
  i_flat:['Old flat','شقة قديمة'],i_stairs:['Stairwell','بير السلم'],i_workshop:['Workshop','الورشة'],i_secret:['Storeroom','الكرار'],i_kiosk:['Corner shop','الدكان'],u_cistern:['Old cistern','الصهريج القديم'],u_pipes:['Pipe room','أوضة المواسير'],u_vault:['Basement vault','خزنة البدروم'],u_market:['Basement market','سوق البدروم'],
  r_billboard:['Billboard roof','سطح الإعلان'],r_minaret:['Minaret roof','سطح المادنة'],r_bridge:['Nile bridge','كوبري النيل'],r_scaffold:['Scaffold roof','سطح السقالة'],i_cinema:['Old cinema','السينما القديمة'],i_courtyard:['Mashrabiya court','حوش المشربية'],i_villa:['Zamalek villa','فيلا الزمالك'],u_metro:['Old metro tunnel','نفق المترو القديم'],u_hammam:['Old hammam','الحمّام القديم'],arena:['The last roof','آخر سطح']};
+Object.assign(ROOM_NAMES,{r_kites:['Kite roof','سطح الطيارات الورق'],r_wedding:['Wedding roof','سطح الفرح'],r_domes:['Dome roof','سطح القباب'],r_houseboat:['Houseboat roof','سطح العوّامة'],
+ i_tentmakers:['Tentmakers\' hall','وكالة الخيامية'],i_library:['Old library','المكتبة القديمة'],i_bakery:['Bakery','الفرن'],u_aqueduct:['Old aqueduct','سور مجرى العيون']});
 const roomName=c=>{const n=ROOM_NAMES[c.tpl];return n?tr(n[0],n[1]):''};
 // a room is "known" once you've been in it or next to it through an open doorway
 const mKnown=i=>{const m=L.maze;return !!(m.seen[i]||m.adj[i].some(j=>m.seen[j]))};
@@ -2191,7 +2372,7 @@ function updMaze(dt){const m=L.maze;if(!m)return;
   if(L.key&&!L.key.got&&Math.hypot(P.x+10-L.key.x,P.y+17-L.key.y)<28){L.key.got=true;L.hasKey=true;sfx('pick');rumble(0.3,0.5,160);puff(L.key.x,L.key.y,14,'#ffd36b',120,-40,3,0.6);
     floatScreen(tr("Teta's roof key! It opens a locked shutter somewhere in this district.",'مفتاح سطوح تيتا! بيفتح باب صاج مقفول في حتة هنا.'));screenMsg.life=4}
   for(const lk of L.locks){if(lk.open)continue;const near=P.x+P.w>lk.x-26&&P.x<lk.x+lk.w+26&&P.y+P.h>lk.y-40&&P.y<lk.y+lk.h+40;if(!near)continue;
-    if(L.hasKey){lk.open=true;const k=L.solids.indexOf(lk);if(k>=0)L.solids.splice(k,1);sfx('deliver');rumble(0.4,0.6,200);cam.shake=5;floatText(lk.x+15,lk.y-14,tr('Unlocked','اتفتح'),'#ffd36b');puff(lk.x+15,lk.y+60,18,'#c9c4b8',140,80,3,0.6);run.vaults=(run.vaults||0)+1}
+    if(L.hasKey||perks.lock){lk.open=true;const k=L.solids.indexOf(lk);if(k>=0)L.solids.splice(k,1);sfx('deliver');rumble(0.4,0.6,200);cam.shake=5;floatText(lk.x+15,lk.y-14,tr('Unlocked','اتفتح'),'#ffd36b');puff(lk.x+15,lk.y+60,18,'#c9c4b8',140,80,3,0.6);run.vaults=(run.vaults||0)+1}
     else if(!lk.msg){lk.msg=1;floatScreen(tr('Locked. The key is somewhere in this district.','مقفول. المفتاح في حتة هنا في المنطقة.'))}}
   for(const c of L.chests)if(!c.open&&overlap(P,c))openChest(c);
   for(const k of L.kiosks){const on=overlap(P,k);if(on&&!k.on){k.on=true;sfx('blip');floatScreen(tr('Kiosk found. Stand at any kiosk and press ↓ to travel.','لقيت كشك. اقف عند أي كشك ودوس ↓ عشان تتنقّل.'));screenMsg.life=4}k.here=on}
@@ -2233,10 +2414,13 @@ const PERKS=[
  {id:'mana',an:'عصير قصب',dA:'+30 مانا قصوى وبتتملي على الآخر.',tA:'مانا',g:'◈',name:'Sugarcane juice',d:'+30 max mana and a full refill.',tag:'Mana',ok:()=>P.manaMax<180,apply:()=>{P.manaMax+=30;P.mana=P.manaMax}},
  {id:'pogo',an:'رجل حديد',dA:'الدبّة من فوق (تحت + ضرب في الهوا) ضررها الضعف وموجتها أوسع.',tA:'قتال',g:'⤓',name:'Iron heel',d:'Your down-slam (down + attack in the air) hits twice as hard with a wider shockwave.',tag:'Combat',ok:()=>!perks.pogo,apply:()=>perks.pogo=true},
  {id:'cat',an:'قطة السطوح',dA:'نطّة زيادة على كل حيطة، والتزحلق أبطأ.',tA:'حركة',g:'⇅',name:'Rooftop cat',d:'One extra jump on every wall, and a slower wall slide.',tag:'Movement',ok:()=>!perks.cat,apply:()=>perks.cat=true},
+ {id:'second',an:'كوباية تانية',dA:'كل كشك بيعالجك على الآخر بدل +25.',tA:'نجاة',g:'☕',name:'Second glass',d:'Every kiosk heals you fully instead of +25.',tag:'Survival',ok:()=>!perks.second,apply:()=>perks.second=true},
+ {id:'lock',an:'صنايعي كوالين',dA:'الخزن والكبائن المقفولة بتتفتح من غير مفتاح.',tA:'فلوس',g:'⚿',name:'Locksmith',d:'Vault shutters and hatches open without the key.',tag:'Coins',ok:()=>!perks.lock,apply:()=>perks.lock=true},
+ {id:'shatta',an:'شطة',dA:'لما حد يضربك، العفاريت اللي جنبك بتاخد 20 ضرر.',tA:'قتال',g:'♨',name:'Hot sauce',d:'When you get hit, afareet right next to you take 20 damage.',tag:'Combat',ok:()=>!perks.shatta,apply:()=>perks.shatta=true},
  {id:'tip',an:'علبة البقشيش',dA:'كل جنيه بيتحسب باتنين من دلوقتي.',tA:'فلوس',g:'×2',name:'Tip jar',d:'Every coin counts double from now on.',tag:'Coins',ok:()=>perks.mult<2,apply:()=>perks.mult=2},
 ];
 function showKiosk(){
-  state='kiosk';P.hp=P.trail=Math.min(P.max,P.hp+25);P.mana=P.manaMax;
+  state='kiosk';setSong(null,false,'kiosk');P.hp=P.trail=perks.second?P.max:Math.min(P.max,P.hp+25);P.mana=P.manaMax;
   const opts=PERKS.filter(p=>p.ok()).sort(()=>Math.random()-0.5).slice(0,3+ml('regular'));$('perkList').hidden=false;$('routeBox').hidden=true;
   const list=$('perkList');list.textContent='';
   opts.forEach(p=>{const b=document.createElement('button');b.className='perk';b.type='button';
@@ -2304,7 +2488,7 @@ $('againBtn').addEventListener('click',()=>{audioInit();$('over').hidden=true;ne
 $('replayBtn').addEventListener('click',()=>{audioInit();const sd=run.seed,dl=run.daily;$('over').hidden=true;newRun(sd,dl);startDistrict()});
 $('loopBtn').addEventListener('click',()=>{$('over').hidden=true;loop++;run.newPages=[];unlockPage('repeat');di=0;run.stage=0;run.route=[0,null,3];P.hp=P.trail=Math.min(P.max,P.hp+25);startDistrict()});
 $('csvBtn').addEventListener('click',()=>exportCSV());
-$('shopBtn').addEventListener('click',()=>{$('over').hidden=true;renderShop();$('title').hidden=false;setTimeout(()=>$('startBtn').focus(),30)});
+$('shopBtn').addEventListener('click',()=>{$('over').hidden=true;setSong(null,false,'title');renderShop();$('title').hidden=false;setTimeout(()=>$('startBtn').focus(),30)});
 renderShop();
 function bestLine(){const b=+(store.get('sotouhy.best')||0);$('bestLine').textContent=(b?tr(`Your best score: ${b}. `,`أحسن سكور ليك: ${b}. `):'')+tr("Original sha'bi, mahraganat and takht music, generated live. Press N or use the Radio button to switch.",'مزيكا أصلية بتتعمل لايف: محطات شعبي ومهرجانات وتخت. دوس N أو زرار الراديو عشان تغيّر.')}
 const CAUSE_AR={'Choked by shisha smoke':'دخان الشيشة خنقك','Crushed by the Great Afreet':'العفريت الكبير فعصك','Knocked down by the shockwave':'الموجة وقّعتك','Lunged at by a smoke afreet':'عفريت دخان هجم عليك','Flattened by a tank ghoul':'غول الخزان فرطحك','Burned by a possessed lantern':'فانوس ملبوس حرقك','Stepped on rebar':'دُست على حديد مصدّي','Chased by a roof dog':'كلب السطح جري وراك','Hit by a pigeon flock':'سرب حمام خبطك','Swallowed by the khamaseen':'الخماسين بلعتك','Fell into the street':'وقعت في الشارع','Fell into an old cistern':'وقعت في صهريج قديم'};
@@ -2569,6 +2753,7 @@ function drawWeaponIcon(id,kind,x,y,s){
   if(SPR.icons&&ICON[id]!==undefined){const k=ctx===lowx?PX:Math.max(1,Math.round(s*PX*1.1)),w=14*k;ctx.drawImage(SPR.icons,ICON[id]*14,0,14,14,ctx===lowx?SN(x-w/2):Math.round(x-w/2),ctx===lowx?SN(y-w/2):Math.round(y-w/2),w,w);return}ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.lineCap='round';
   if(kind==='w'){const Wp=WEAPONS[id];if(id==='stick'){ctx.strokeStyle=Wp.col;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-9,9);ctx.lineTo(9,-9);ctx.stroke()}
     if(id==='tray'){ctx.fillStyle=Wp.col;ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#9a5a2a';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);ctx.stroke()}
+    if(id==='umbrella'){ctx.fillStyle=Wp.col;ctx.beginPath();ctx.arc(0,-2,10,Math.PI,0);ctx.fill();ctx.strokeStyle='#2a2230';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-2);ctx.lineTo(0,9);ctx.quadraticCurveTo(0,12,-3,11);ctx.stroke()}
     if(id==='keys'){ctx.strokeStyle=Wp.col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-3,5,0,Math.PI*2);ctx.stroke();for(let k=-1;k<=1;k++){ctx.beginPath();ctx.moveTo(k*3,2);ctx.lineTo(k*4,10);ctx.stroke()}}}
   else if(kind==='k'){ctx.shadowColor='#8fd0ff';ctx.shadowBlur=8;
     if(id==='nova'){ctx.strokeStyle='#bfe9ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.stroke();for(let k=0;k<8;k++){const a=k*Math.PI/4;ctx.beginPath();ctx.moveTo(Math.cos(a)*3,Math.sin(a)*3);ctx.lineTo(Math.cos(a)*11,Math.sin(a)*11);ctx.stroke()}}
@@ -2594,6 +2779,11 @@ function drawEnemyBody(e){
     else if(t==='boss')f=(e.state==='wind'?4:e.state==='dive'?5:(e.state==='stunned'||e.state==='rise')?6:Math.floor(a*3)%4)+(e.phase===2?7:0);
     const by=y+e.h+(t==='lantern'?4:2),flip=t!=='lantern'&&e.face<0;
     drawSprite(t,f,x+e.w/2,by,flip,false);if(e.flash>0){if(SET.flash){ctx.save();ctx.globalAlpha*=0.35;drawSprite(t,f,x+e.w/2,by,flip,true);ctx.restore()}else drawSprite(t,f,x+e.w/2,by,flip,true)}return}
+  if(e.type==='kite'){const fl=e.flash>0,tilt=e.state==='dive'?Math.atan2(e.vy,e.vx)-Math.PI/2:e.state==='wind'?Math.sin(Tg*40)*0.2:Math.sin(e.anim*3)*0.25;ctx.save();ctx.translate(SN(x+13),SN(y+12));ctx.rotate(tilt);
+    const c1=fl?(SET.flash?'#f6b0a0':'#fff'):e.elite?'#d8a020':'#e05a4a',c2=fl?(SET.flash?'#f8e0a0':'#fff'):'#f2c14e';ctx.fillStyle=c1;ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(12,0);ctx.lineTo(0,18);ctx.lineTo(-12,0);ctx.fill();
+    ctx.fillStyle=c2;ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(12,0);ctx.lineTo(0,0);ctx.fill();ctx.beginPath();ctx.moveTo(0,18);ctx.lineTo(-12,0);ctx.lineTo(0,0);ctx.fill();
+    ctx.fillStyle='#2a1a20';ctx.fillRect(-1,-14,2,32);ctx.fillRect(-12,-1,24,2);ctx.fillStyle=e.state==='wind'?'#ff3a2a':'#1a1020';ctx.fillRect(-7,-5,4,3);ctx.fillRect(3,-5,4,3);ctx.fillRect(-4,5,8,2);
+    for(let i=0;i<5;i++){ctx.fillStyle=i%2?'#f4efe6':c1;ctx.fillRect(SN(Math.sin(e.anim*5+i*0.9)*5)-2,20+i*6,4,3)}ctx.restore();return}
   if(e.type==='shisha'){ctx.fillStyle=e.flash>0?'#fff':'#3a9a8a';ctx.beginPath();ctx.ellipse(x+14,y+34,13,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#c8a050';ctx.fillRect(x+11,y+8,6,20);ctx.fillStyle=e.state==='wind'?'#ff3a2a':'#ff9a3a';ctx.fillRect(x+9,y+2,10,5);return}
   const tell=e.state==='wind',fl=e.flash>0;ctx.save();
   if(e.type==='smoke'){
@@ -2659,6 +2849,7 @@ function drawSwing(){
   if(P.weapon==='stick'){ctx.strokeStyle=Wp.col;ctx.lineWidth=3.5;ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(Wp.reach*0.95,0);ctx.stroke()}
   else if(P.weapon==='tray'){ctx.strokeStyle='#b97c52';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(Wp.reach*0.55,0);ctx.stroke();ctx.fillStyle=Wp.col;ctx.beginPath();ctx.ellipse(Wp.reach*0.72,0,14,6,Math.PI/2,0,Math.PI*2);ctx.fill()}
   else if(P.weapon==='broom'){ctx.strokeStyle='#9a6a3a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(Wp.reach*0.72,0);ctx.stroke();ctx.fillStyle=Wp.col;ctx.beginPath();ctx.moveTo(Wp.reach*0.7,-3);ctx.lineTo(Wp.reach*1.02,-9);ctx.lineTo(Wp.reach*1.02,9);ctx.lineTo(Wp.reach*0.7,3);ctx.fill();ctx.fillStyle='#e0566b';ctx.fillRect(Wp.reach*0.68,-3,4,6)}
+  else if(P.weapon==='umbrella'){ctx.strokeStyle='#2a2230';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(Wp.reach*0.9,0);ctx.stroke();ctx.fillStyle=Wp.col;ctx.beginPath();ctx.moveTo(Wp.reach*0.95,-16);ctx.quadraticCurveTo(Wp.reach*0.55,0,Wp.reach*0.95,16);ctx.closePath();ctx.fill();ctx.fillStyle='#f4efe6';ctx.fillRect(Wp.reach*0.82,-2,6,4)}
   else if(P.weapon==='pan'){ctx.strokeStyle='#6a4a2a';ctx.lineWidth=3.5;ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(Wp.reach*0.5,0);ctx.stroke();ctx.fillStyle='#2e2e36';ctx.beginPath();ctx.ellipse(Wp.reach*0.74,0,13,10,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8a8a98';ctx.lineWidth=1.5;ctx.stroke()}
   else{ctx.strokeStyle=Wp.col;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(4,0);ctx.lineTo(Wp.reach*0.8,0);ctx.stroke();ctx.beginPath();ctx.arc(Wp.reach*0.85,0,5,0,Math.PI*2);ctx.stroke()}
   ctx.restore();
@@ -2729,6 +2920,21 @@ function roomArt(g,c,D){const X=(x,w)=>c.flip?CW-x-w:x,R2=(col,x,y,w,h)=>{g.fill
   case 'hammam':{g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(CW/2,0,CW/2,150,0,0,Math.PI);g.fill();
     for(let k=0;k<11;k++){const a=Math.PI*(0.1+0.8*k/10);R2('rgba(255,240,200,.55)',CW/2+Math.cos(a)*300-4,Math.sin(a)*90+10,8,8)}
     g.fillStyle='rgba(230,240,255,.05)';for(let k=0;k<7;k++){g.beginPath();g.ellipse(120+k*120,380-(k%3)*40,60,24,0,0,Math.PI*2);g.fill()}break}
+  case 'kites':{const k=[[150,70,'#e05a4a'],[330,40,'#f2c14e'],[610,90,'#4aa0e0'],[800,50,'#5fbf7a']];for(const [x0,y0,col] of k){const x=c.flip?CW-x0:x0;g.strokeStyle='rgba(240,230,210,.35)';g.lineWidth=2;g.beginPath();g.moveTo(SN(x),SN(y0+40));g.lineTo(SN(x+(c.flip?-60:60)),480);g.stroke();
+    g.fillStyle=col;g.beginPath();g.moveTo(SN(x),SN(y0));g.lineTo(SN(x+22),SN(y0+26));g.lineTo(SN(x),SN(y0+44));g.lineTo(SN(x-22),SN(y0+26));g.fill();g.fillStyle='rgba(0,0,0,.2)';g.fillRect(SN(x),SN(y0),SN(22),SN(44));
+    for(let i=0;i<5;i++)R2(i%2?'#f4efe6':col,(c.flip?CW-x0:x0)-4+Math.sin(i)*10,y0+50+i*14,8,6)}break}
+  case 'lights':{for(const [y0,sag] of [[60,50],[120,40]]){for(let i=0;i<=24;i++){const x=i*CW/24,y=y0+Math.sin(Math.PI*i/24)*sag;R2('rgba(30,24,30,.6)',x,y,CW/24,2);R2(['#ffd36b','#ff6a6a','#6ad0ff','#9cff8a'][i%4],x-3,y+2,6,8)}}
+    for(let i=0;i<6;i++){const x=120+i*130;R2('rgba(20,16,24,.5)',x,430,26,4);R2('rgba(20,16,24,.5)',x,400,4,50);R2('rgba(20,16,24,.5)',x+22,434,4,46)}break}
+  case 'domes':{const col=shade(D.sky[1],-0.2);for(const [x0,r] of [[200,90],[620,120]]){const x=c.flip?CW-x0:x0;g.fillStyle=col;g.beginPath();g.ellipse(SN(x),300,r,r*1.1,0,Math.PI,0);g.fill();R2(col,x0-r,300,r*2,180);R2(col,x0-3,300-r*1.1-34,6,34);
+    g.fillStyle='rgba(255,210,120,.6)';g.beginPath();g.arc(SN(x),SN(300-r*1.1-42),7,0.6,5.7);g.fill();for(let k=-2;k<=2;k++)R2('rgba(255,200,110,.45)',x0+k*r*0.35-4,330,8,20)}break}
+  case 'houseboat':{R2('rgba(30,60,90,.35)',0,380,CW,100);R2('rgba(20,30,40,.6)',200,330,560,50);R2('rgba(240,230,210,.25)',220,290,520,40);for(let x=240;x<720;x+=40)R2('rgba(255,210,130,.6)',x,300,18,16);R2('rgba(20,30,40,.6)',210,282,540,8);
+    for(let x=0;x<CW;x+=70)R2('rgba(255,220,150,.25)',x,400+(x%3)*14,30,2);break}
+  case 'khayamiya':{const cols=['#c0392b','#2a6fd6','#f2c14e','#2e8b57'];for(const x0 of [40,560]){R2('rgba(60,30,20,.55)',x0,40,360,200);for(let i=0;i<6;i++)for(let j=0;j<3;j++){const x=x0+12+i*58,y=52+j*62;R2(cols[(i+j)%4],x,y,46,50);R2(cols[(i+j+2)%4],x+13,y+13,20,24);R2('#f4efe6',x+20,y+21,6,8)}}break}
+  case 'books':{for(const x0 of [30,800]){R2('#3a2414',x0,30,130,450);for(let sh=0;sh<6;sh++){R2('#24160c',x0,60+sh*70,130,6);for(let b=0;b<11;b++){const h=34+((b*7+sh*3)%5)*5;R2(['#7a2a2a','#2a4a7a','#6a5a2a','#2a5a3a','#8a6a4a'][(b+sh)%5],x0+6+b*11,66+sh*70-h+58,9,h)}}}break}
+  case 'oven':{R2('#5a2a1a',380,120,200,180);g.fillStyle='#1a0c08';g.beginPath();g.ellipse(SN(c.flip?CW-480:480),250,64,50,0,Math.PI,0);g.fill();R2('#1a0c08',416,250,128,50);
+    g.fillStyle='rgba(255,140,40,.75)';g.beginPath();g.ellipse(SN(c.flip?CW-480:480),262,46,30,0,Math.PI,0);g.fill();R2('rgba(255,180,80,.6)',434,262,92,20);
+    for(let y=60;y<=180;y+=60){R2('#6a4a2a',90,y,180,6);R2('#6a4a2a',690,y,180,6);for(let k=0;k<5;k++){R2('#d8a060',96+k*34,y-14,26,14);R2('#d8a060',696+k*34,y-14,26,14)}}break}
+  case 'arches':{const col='rgba(150,130,110,.18)';for(let x0=20;x0<CW;x0+=150){R2(col,x0,60,30,420);g.fillStyle=col;g.beginPath();g.ellipse(SN(x0+90),160,60,70,0,Math.PI,0);g.lineTo(SN(x0+150),90);g.lineTo(SN(x0+30),90);g.fill()}R2(col,0,60,CW,30);break}
   }}
 function buildCell(c){
   const cv2=mk(CW/PX,CH/PX),g=cv2.getContext('2d');g.setTransform(1/PX,0,0,1/PX,0,0);g.imageSmoothingEnabled=false;
@@ -3056,7 +3262,7 @@ function render(dt){
   if(paused){ctx.fillStyle='rgba(8,6,14,.6)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='400 48px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(tr('Paused','وقفة'),W/2,H/2-10);ctx.font='500 14px '+FM();ctx.fillText(Pad.active?tr(`Press ${lbl('pause')} or ${lbl('jump')} to keep running`,`دوس ${lbl('pause')} أو ${lbl('jump')} عشان تكمّل`):tr('Press P or tap to keep running','دوس P أو المس الشاشة عشان تكمّل'),W/2,H/2+34);ctx.font='500 12px '+FM();ctx.fillStyle='#bff3ea';ctx.fillText(Pad.active?tr(`${lbl('sec')}: settings`,`${lbl('sec')}: الإعدادات`):tr('O: settings','O: الإعدادات'),W/2,H/2+58)}
 }
 // expose a tiny hook for automated testing
-window.__sotouhy={get state(){return state},get P(){return P},get L(){return L},get run(){return run},perks:()=>perks,K,spawnBoss:()=>spawnBoss(),start:(d,l,sd)=>{newRun(sd);di=d;loop=l||0;run.stage=d===0?0:d===3?2:1;run.route=[0,d===2?2:1,3];startDistrict();state='play'},step:(s)=>{for(let i=0;i<s*120;i++)if(state==='play')step(1/120)},MAP,Music,sfx,playStory,STORY,renderTrack,auditionLead,PRESETS,THEMES,setWaypoint,wpPath,wpAim,mKnown,roomName,damageEnemy,wallSpot:()=>{for(const s of L.solids)if(s.wall&&s.h>=240&&s.x>P.x+60){const y=s.y+60;if(!L.solids.some(o=>o!==s&&overlap({x:s.x-40,y:y-10,w:39,h:80},o)))return {x:s.x,y}}return null},openMap,closeMap,mapGo,mapMove,tryTravel,tileAt,cellOf,ROOMS,TS,CW,CH};
+window.__sotouhy={get state(){return state},get P(){return P},get L(){return L},get run(){return run},perks:()=>perks,K,spawnBoss:()=>spawnBoss(),start:(d,l,sd)=>{newRun(sd);di=d;loop=l||0;run.stage=d===0?0:d===3?2:1;run.route=[0,d===2?2:1,3];startDistrict();state='play'},step:(s)=>{for(let i=0;i<s*120;i++)if(state==='play')step(1/120)},MAP,Music,sfx,playStory,STORY,showKiosk,get meta(){return meta},WEAPONS,renderTrack,auditionLead,PRESETS,THEMES,setWaypoint,wpPath,wpAim,mKnown,roomName,damageEnemy,wallSpot:()=>{for(const s of L.solids)if(s.wall&&s.h>=240&&s.x>P.x+60){const y=s.y+60;if(!L.solids.some(o=>o!==s&&overlap({x:s.x-40,y:y-10,w:39,h:80},o)))return {x:s.x,y}}return null},openMap,closeMap,mapGo,mapMove,tryTravel,tileAt,cellOf,ROOMS,TS,CW,CH};
 function boot(){newRun();L=genLevel(0,0);genLayers(DISTRICTS[0]);cam.x=0;cam.y=-40;requestAnimationFrame(t=>{last=t;frame(t)})}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot();
 })();

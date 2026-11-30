@@ -86,11 +86,11 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 - I'm a beginner coder (I'm a materials engineer and data analyst), so explain new concepts simply.
 - Be honest: if an idea of mine hurts the game, say so and suggest something better.
 
-## Current state: 0.4.0 (2026-11-30)
+## Current state: 0.5.0 (2026-11-30)
 - Done:
   - 4 districts, each a seeded maze of hand-made rooms (0.1.0), with route choice by exit door.
-  - 3 enemies and a 2-phase boss.
-  - 3 weapons, 2 throwables and 3 mana skills, 13 kiosk perks, 8 workshop upgrades.
+  - 5 enemies (smoke, lantern, shisha, tank ghoul, wild kite) and a 2-phase boss.
+  - 6 weapons, 2 throwables and 3 mana skills, 18 kiosk perks, 13 workshop upgrades, 9 radio stations.
   - A life bar and a mana bar.
   - Full Egyptian Arabic version.
   - The 2.5D lighting pass.
@@ -106,6 +106,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - v9: the shisha afreet (projectile kind `ring`), the broom and the frying pan (`reflect`, which turns a fireball into `rfire`), the down-slam (`P.slam`, `downHeld()`), the perks `pogo` and `cat`, the workshop upgrade `thermos`, district radio calls (`STORY.calls`), pigeon towers and zeena flags, the run log (`meta.log`) with `exportCSV()`, and the `SET.speed` assist.
   - 0.1.0: the maze (`ROOMS`, `genMaze`, `updMaze`, `buildCell`, `drawMaze`): rooftop, interior and underground room templates, branches and loops, chests and a key-locked vault (`L.key`, `L.locks`, `L.hasKey`), cracked walls (`hitCrack`), two Downtown exits (`L.exits`), kiosk teleports (`L.kiosks`, `tryTravel`, `mapGo`), the minimap and map screen (`MAP`, `drawMinimap`, `drawMapScreen`), room lighting, and Giza wind gusts in place of the khamaseen chase.
   - 0.2.0: 25 room templates, with district-only rooms (`dist`) and background art (`art`, `roomArt`); elite afareet (`e.elite`, guarding the vault and some dead ends); footprint-checked placement (`fits`, `spot`, `markOr` in `genMaze`); exploration stats on the receipt and in the CSV (`run.rooms`, `run.chests`, `run.secrets`, `run.elites`).
+  - 0.5.0: 8 new rooms (33 templates) with new `roomArt` pieces, the wild kite (`type:'kite'`), the umbrella (`WEAPONS.umbrella`, `float`), perks `second`/`lock`/`shatta`, workshop `umbrella`/`network`, the title and kiosk themes (`setSong(d,boss,key)`, preset `minI`) and the `sufi` station.
   - 0.4.0: the music engine rewrite (`THEMES`, `PRESETS`, `RHY`, `section`, `scoreStep`, `makeGraph` buses, reverb and limiter, `Music.combat`, `Music.room`), new sfx, sketched cutscene art (`SCENES`, `sketch`, `skDraw` on `#stArt`), district intro cutscenes (`STORY.dist`) and a boss intro (`STORY.boss`).
   - 0.3.0: ledge mantle (in `step`, after the horizontal collision), fast-fall (hold down), perfect dodge (`P.dodged` in `hurt`), map waypoints (`MAP.cur`, `MAP.wp`, `setWaypoint`, `wpPath`, `wpAim`, `drawWpPath`, `drawWpArrow`), known rooms (`mKnown`), room names (`ROOM_NAMES`, `roomName`), comic fonts (Bangers, Comic Neue, Lalezar, Baloo Bhaijaan 2 via `FD()`/`FM()` and the CSS variables).
 - Verified by automated tests:
@@ -118,6 +119,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - The Arabic version switches to right-to-left and translates the menus.
   - The heavy attack, the wall jump and the settings menu work (`feel.js`).
   - The prologue, kiosk lines, boss intro, ending and notebook work (`story.js`).
+  - The kite dives and hits, the umbrella floats, and the new perks, upgrades and themes work (`content.js`).
   - Every music style renders without NaN or clipping, at a balanced loudness with a controlled low end, and every story card has both languages and a sketch (`music.js`).
   - Every radio station plays without errors (`radio.js`).
   - Random input across every district and both languages throws no errors (`fuzz.js`).

@@ -3,7 +3,7 @@
 const load=require('./_load');
 (async()=>{const {browser,page,errors}=await load();let ok=true;const fail=m=>{ok=false;console.log('FAIL',m)};
  const r=await page.evaluate(async()=>{const G=window.__sotouhy,out={styles:{}};
-  const pairs=[['shaabi','downtown'],['takht','islamic'],['tarab','zamalek'],['mahraganat','giza'],['boss','boss'],['cassette','downtown'],['mawwal','islamic'],['pop90','zamalek']];
+  const pairs=[['shaabi','downtown'],['takht','islamic'],['tarab','zamalek'],['mahraganat','giza'],['boss','boss'],['cassette','downtown'],['mawwal','islamic'],['pop90','zamalek'],['title','title'],['kiosk','kiosk'],['sufi','islamic']];
   for(const [st,th] of pairs){const b=await G.renderTrack(st,th,10,{maqam:'hijaz',combat:0.7,startBar:8,intensity:0.8});const L=b.getChannelData(0);let pk=0,ss=0,nan=0;
    for(const x of L){if(x!==x)nan++;else{const a=Math.abs(x);if(a>pk)pk=a;ss+=x*x}}
    // low band share via a crude one-pole lowpass at ~150 Hz
