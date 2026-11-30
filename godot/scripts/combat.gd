@@ -72,6 +72,11 @@ func T(en: String, ar: String) -> String:
 	var l: Node = get_node_or_null("/root/Lang") if is_inside_tree() else null
 	return l.t(en, ar) if l else en
 
+## the "Reduced flashing" setting (SET.flash on the web); off in the headless tests
+func soft_flash() -> bool:
+	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
+	return sv != null and sv.settings.get("flash", false)
+
 ## the workshop level of an upgrade (Save.ml), 0 in the headless tests where there are no autoloads
 func ml(id: String) -> int:
 	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
@@ -1117,19 +1122,13 @@ func _draw() -> void:
 	if lv.is_empty():
 		return
 	var t: float = nour.time if nour else 0.0
-	# dogs
+	# dogs (drawDog on the web)
 	for g in lv.dogs:
-		var c := Color("c89a6a") if g.get("stun", 0.0) <= 0 else Color("e8d0a8")
-		draw_rect(Rect2(g.x, g.y + 6, g.w, g.h - 10), c)
-		var hx: float = g.x + (g.w - 10 if g.face > 0 else 0)
-		draw_rect(Rect2(hx, g.y, 12, 12), c.darkened(0.1))
-		var leg := sin(g.get("phase", 0.0) * 6) * 3
-		draw_rect(Rect2(g.x + 4 + leg, g.y + g.h - 6, 4, 6), c.darkened(0.3))
-		draw_rect(Rect2(g.x + g.w - 8 - leg, g.y + g.h - 6, 4, 6), c.darkened(0.3))
+		_draw_dog(g, t)
 	# teas, items, orbs
 	for te in lv.teas:
 		if not te.taken:
-			draw_texture_rect_region(tex_icons, Rect2(te.x - 12, te.y - 12 + sin(t * 3 + te.x) * 2, 24, 24), Rect2(10 * 14, 0, 14, 14))
+			draw_texture_rect_region(tex_icons, Rect2(te.x - 14, te.y - 16 + sin(t * 3 + te.x) * 2, 28, 28), Rect2(10 * 14, 0, 14, 14))
 	for it in lv.items:
 		if it.gone:
 			continue
@@ -1167,7 +1166,7 @@ func _draw() -> void:
 	for e in lv.enemies:
 		if e.dead:
 			continue
-		var col := Color(3, 3, 3) if e.flash > 0 else (Color(1.25, 1.1, 0.7) if e.get("elite", false) else Color.WHITE)
+		var col := (Color(1.6, 1.5, 1.4) if soft_flash() else Color(3, 3, 3)) if e.flash > 0 else (Color(1.25, 1.1, 0.7) if e.get("elite", false) else Color.WHITE)
 		var a: float = e.anim
 		var f := 0
 		match e.type:
@@ -1192,10 +1191,49 @@ func _draw() -> void:
 			draw_rect(Rect2(e.x, e.y - 6, e.w, 3), Color(0, 0, 0, 0.5))
 			draw_rect(Rect2(e.x, e.y - 6, e.w * maxf(0, e.hp / e.max), 3), Color("ff5f6d"))
 
+func _rline(a: Vector2, b: Vector2, c: Color, w: float) -> void:   # a round-capped line (lineCap round)
+	draw_line(a, b, c, w)
+	draw_circle(a, w / 2, c); draw_circle(b, w / 2, c)
+
+## a roof dog, a port of drawDog(): legs that swing as it runs, curled tail, ears; stunned it lies down with stars
+func _draw_dog(g: Dictionary, t: float) -> void:
+	var col := Color("b98a5a")
+	var dk := Color("8a6440")
+	var stun: bool = g.get("stun", 0.0) > 0
+	var a := 0.0 if stun else sin(g.get("phase", 0.0) * 3) * 0.6
+	draw_set_transform(Vector2(g.x + 17, g.y + 22), 0, Vector2(g.face, 1))
+	if stun:
+		draw_colored_polygon(Room2.ell_pts(Vector2(0, -6), 15, 7), col)
+		draw_colored_polygon(Room2.ell_pts(Vector2(13, -12), 7, 6), col)
+		for k in 3:
+			var an := t * 4 + k * 2.1
+			draw_rect(Rect2(13 + cos(an) * 12 - 1.5, -26 + sin(an) * 4, 3, 3), Color("ffe08a"))
+	else:
+		for L in [[-10, 1, dk], [9, -1, dk], [-7, -1, col], [12, 1, col]]:
+			_rline(Vector2(L[0], -10), Vector2(L[0] + sin(a * L[1]) * 7, 0), L[2], 3.5)
+		draw_colored_polygon(Room2.ell_pts(Vector2(0, -13), 15, 6.5), col)
+		draw_colored_polygon(PackedVector2Array([Vector2(10, -15), Vector2(16, -24), Vector2(22, -18), Vector2(16, -12)]), col)
+		var head := Room2.ell_pts(Vector2.ZERO, 6, 4.5)
+		for i in head.size():
+			head[i] = head[i].rotated(0.3) + Vector2(18, -21)
+		draw_colored_polygon(head, col)
+		draw_colored_polygon(PackedVector2Array([Vector2(22, -21), Vector2(27, -19), Vector2(22, -17)]), col)
+		draw_colored_polygon(PackedVector2Array([Vector2(15, -24), Vector2(17, -31), Vector2(19, -24)]), dk)
+		var tail := PackedVector2Array()
+		var p0 := Vector2(-14, -15)
+		var p1 := Vector2(-22, -24 + sin(t * 12) * 3)
+		var p2 := Vector2(-18, -28)
+		for i in 9:
+			var u := i / 8.0
+			tail.append(p0.lerp(p1, u).lerp(p1.lerp(p2, u), u))
+		draw_polyline(tail, col, 2.5)
+		draw_rect(Rect2(19, -23, 2, 2), Color("1a1010"))
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
 func _draw_kite(e: Dictionary, t: float) -> void:
 	var fl: bool = e.flash > 0
-	var c1 := Color.WHITE if fl else (Color("d8a020") if e.get("elite", false) else Color("e05a4a"))
-	var c2 := Color.WHITE if fl else Color("f2c14e")
+	var c1 := (Color("f6b0a0") if soft_flash() else Color.WHITE) if fl else (Color("d8a020") if e.get("elite", false) else Color("e05a4a"))
+	var c2 := (Color("f8e0a0") if soft_flash() else Color.WHITE) if fl else Color("f2c14e")
 	var tilt := (atan2(e.vy, e.vx) - PI / 2) if e.state == "dive" else (sin(t * 40) * 0.2 if e.state == "wind" else sin(e.anim * 3) * 0.25)
 	draw_set_transform(Vector2(e.x + 13, e.y + 12), tilt, Vector2.ONE)
 	draw_colored_polygon(PackedVector2Array([Vector2(0, -14), Vector2(12, 0), Vector2(0, 18), Vector2(-12, 0)]), c1)

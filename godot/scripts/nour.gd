@@ -439,7 +439,15 @@ func _process(_dt: float) -> void:
 	sprite.flip_h = fc < 0
 	sprite.scale = Vector2(2 * sx, 2 * sy)
 	# blink while invincible after a hit
-	sprite.visible = not (inv > 0 and dash_t <= 0 and int(time * 20) % 2 == 0)
+	# (with "Reduced flashing" she goes see-through instead of blinking, and the charge glow is steady)
+	var soft: bool = combat != null and combat.soft_flash()
+	var hurt_blink: bool = inv > 0 and dash_t <= 0
+	sprite.visible = soft or not (hurt_blink and int(time * 20) % 2 == 0)
 	# glowing while a heavy attack is fully charged
 	var charged: bool = combat != null and chg >= combat.CHARGE
-	sprite.modulate = Color(1.6, 1.4, 0.9) if charged and int(time * 18) % 2 == 0 else Color.WHITE
+	if charged and (soft or int(time * 18) % 2 == 0):
+		sprite.modulate = Color(1.25, 1.15, 0.95) if soft else Color(1.6, 1.4, 0.9)
+	else:
+		sprite.modulate = Color.WHITE
+	if soft and hurt_blink:
+		sprite.modulate.a = 0.6
