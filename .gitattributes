@@ -1,0 +1,14 @@
+# Keep every text file with LF line endings, on Windows too, so Git doesn't
+# warn about LF/CRLF and Godot doesn't show files as changed.
+* text=auto eol=lf
+
+# Binary files: never touch them
+*.png binary
+*.jpg binary
+*.ogg binary
+*.wav binary
+*.ttf binary
+*.otf binary
+*.zip binary
+*.exe binary
+*.pck binary
