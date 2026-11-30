@@ -334,6 +334,7 @@ func _upd_maze() -> void:
 	if not m.seen[ci]:
 		m.seen[ci] = 1
 		run.rooms += 1
+	Audio.set_room(room.cells[ci].kind)   # muffled music indoors and underground (Music.room)
 	if hud.map_full.wp == ci:
 		hud.map_full.wp = -1
 		Audio.sfx("blip")
@@ -763,6 +764,8 @@ func _process(dt: float) -> void:
 	zoom = lerpf(zoom, zt, minf(1.0, dt * (1.2 if hud.cine.intro_t > 0 else 2.5)))
 	_apply_cam()
 	var tl := cam.position - Vector2(VIEW_W, VIEW_H) * 0.5
+	if state not in ["play", "deliver", "dying"]:
+		Audio.set_room("roof")   # menus, the kiosk and the receipt are never muffled
 	backdrop.light = Save.settings.get("light", false)
 	lights.light_gfx = backdrop.light
 	backdrop.follow(tl, dt, room.maze and tl.y + VIEW_H * 0.5 > 540.0)

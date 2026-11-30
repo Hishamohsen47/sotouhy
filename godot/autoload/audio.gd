@@ -6,6 +6,10 @@ extends Node
 ## "fight", that play together in sync; set_combat(0..1) crossfades between them like Music.combat on the web.
 ## Sounds: sfx("hit") plays a sound with a small random pitch change, like rp() on the web.
 ## Volumes follow Save.settings.music and .sfx (0–100), read every frame so the settings menu works live.
+##
+## Buses (made in code): "Music" has a low-pass filter that muffles the music indoors (3200 Hz) and underground
+## (950 Hz) like G.room on the web; "SFX" has a reverb that is dry on the roofs, a little roomy indoors and
+## echoes underground (Godot only). set_room("roof"|"in"|"under") picks them; both glide over about a second.
 
 const FADE := 0.8
 var _a: AudioStreamPlayer     # explore stem (or the only stem)
@@ -18,17 +22,45 @@ var _combat_target := 0.0
 var _fade_in := 1.0
 var _cache := {}
 var _pool: Array[AudioStreamPlayer] = []
+var _lp: AudioEffectLowPassFilter
+var _verb: AudioEffectReverb
+var _room := "roof"
+var _cut := 18000.0
+var _wet := 0.0
+const ROOM_CUT := {"roof": 18000.0, "in": 3200.0, "under": 950.0}
+const ROOM_WET := {"roof": 0.0, "in": 0.12, "under": 0.3}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_make_buses()
 	_a = _player(); _b = _player(); _old = _player(); _old_b = _player()
 	for i in 12:
 		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
 		add_child(p)
 		_pool.append(p)
 
+func _make_buses() -> void:
+	if AudioServer.get_bus_index("Music") < 0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, "Music")
+		_lp = AudioEffectLowPassFilter.new()
+		_lp.cutoff_hz = 18000.0
+		AudioServer.add_bus_effect(AudioServer.bus_count - 1, _lp)
+	if AudioServer.get_bus_index("SFX") < 0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, "SFX")
+		_verb = AudioEffectReverb.new()
+		_verb.room_size = 0.55; _verb.damping = 0.6; _verb.dry = 1.0; _verb.wet = 0.0; _verb.predelay_msec = 40.0
+		AudioServer.add_bus_effect(AudioServer.bus_count - 1, _verb)
+
+## the kind of room Nour is in ("roof", "in" or "under")
+func set_room(kind: String) -> void:
+	_room = kind if ROOM_CUT.has(kind) else "roof"
+
 func _player() -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
+	p.bus = "Music"
 	add_child(p)
 	return p
 
@@ -75,6 +107,13 @@ func set_combat(v: float) -> void:
 func _process(dt: float) -> void:
 	_fade_in = minf(1.0, _fade_in + dt / FADE)
 	_combat = move_toward(_combat, _combat_target, dt * 1.2)
+	var k := 1.0 - exp(-dt / 0.35)   # setTargetAtTime(…, 0.35) on the web
+	_cut = lerpf(_cut, ROOM_CUT[_room], k)
+	_wet = lerpf(_wet, ROOM_WET[_room], k)
+	if _lp:
+		_lp.cutoff_hz = _cut
+	if _verb:
+		_verb.wet = _wet
 	var m := _vol("music")
 	var has_b: bool = _b.stream != null
 	_a.volume_db = _db(m * _fade_in * (1.0 - _combat if has_b else 1.0))
