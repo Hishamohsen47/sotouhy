@@ -1,5 +1,19 @@
 # Changelog
 
+## Godot 0.7.0 (2026-11-30): the first Godot release
+The game now runs on Godot 4.7.2 (`godot/`), with downloadable Windows and Linux builds and a web build for itch.io. It plays like the web 0.6.0: the same seeded mazes (identical per seed), combat, enemies, boss, kiosk and stall, perks, workshop, story, notebook, music and both languages.
+- **New in the Godot version:**
+  - The city behind the roofs is drawn in real parallax layers.
+  - Darkness indoors and underground, with real lights.
+  - A camera that pushes in for the district card and pans to the door on delivery.
+  - Touch buttons on touch screens, Android back button = pause, and phone vibration.
+  - An app icon, and the version on the title screen.
+- **Drawn like the web now:** roof dogs (legs, ears, curled tail, dizzy stars when booped) and tea glasses.
+- **Reduced flashing** now softens hit flashes and swaps Nour's blink for see-through.
+- **Release builds:** the testing shortcuts (N, R, B, 1–4) are off, and there's no Quit button in the browser.
+- **Not yet in the Godot version:** the radio station switcher (each district has its own theme), map waypoints and remappable controls.
+- **itch.io package:** store text in English and Masri, the cover, screenshots and beginner upload steps (`docs/itch/`).
+
 ## 0.6.0 (2026-11-30): combos, elite traits, a third boss phase
 - **Am Sayed's stall (فرشة عم سيد):** the money you pick up now buys things at every kiosk, before you take your free perk:
   - glass of shai: heal 35

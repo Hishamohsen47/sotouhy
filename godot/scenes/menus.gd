@@ -226,8 +226,10 @@ func show_title() -> void:
 	_button(col, T("Teta's notebook (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()], "كشكول تيتا (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()]), show_notebook)
 	_button(col, T("Settings", "الإعدادات"), func(): show_settings(show_title))
 	_button(col, T("عربي · Arabic", "English · الإنجليزي"), func(): Lang.toggle())
-	_button(col, T("Quit", "خروج"), func(): get_tree().quit())
-	_label(box, T("Keyboard, mouse, Xbox and PlayStation pads all work. T switches the language.", "الكيبورد والماوس ودراعات Xbox وPlayStation كلهم شغالين. T بتغيّر اللغة."), 15, C_DIM, false, true)
+	if not OS.has_feature("web"):   # a browser tab can't be quit from inside
+		_button(col, T("Quit", "خروج"), func(): get_tree().quit())
+	var ver := "v" + str(ProjectSettings.get_setting("application/config/version", ""))
+	_label(box, T("Keyboard, mouse, Xbox and PlayStation pads all work. T switches the language.  ·  ", "الكيبورد والماوس ودراعات Xbox وPlayStation كلهم شغالين. T بتغيّر اللغة.  ·  ") + ver, 15, C_DIM, false, true)
 	_focus_first()
 
 # ---------------------------------------------------------------- workshop (META_DEF, spent with banked noor)

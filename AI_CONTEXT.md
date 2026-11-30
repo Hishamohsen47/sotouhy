@@ -86,7 +86,10 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 - I'm a beginner coder (I'm a materials engineer and data analyst), so explain new concepts simply.
 - Be honest: if an idea of mine hurts the game, say so and suggest something better.
 
-## Current state: 0.6.0 (2026-11-30)
+## Current state: Godot 0.7.0 (2026-11-30)
+**The Godot version (`godot/`) is now the main game.** 0.7.0 is its first release, packaged for itch.io (Windows, Linux and a web build; see `docs/itch/UPLOAD_STEPS.md`). It has everything the web 0.6.0 has, except the radio station switcher (each district plays its own theme and its fight version), remappable controls and map waypoints. The web game in `game/` is frozen at 0.6.0. Rules for work in `godot/`, the phase checklist and the port log are in `docs/GODOT_PORT.md`. The list below describes the web game's features, which the Godot version ports one to one.
+
+## Web game state: 0.6.0 (2026-11-30)
 - Done:
   - 4 districts, each a seeded maze of hand-made rooms (0.1.0), with route choice by exit door.
   - 5 enemies (smoke, lantern, shisha, tank ghoul, wild kite) and a 2-phase boss.
@@ -141,8 +144,8 @@ Done since the old roadmap: the ledge mantle (0.3), the down-slam (v9), volume s
 4. **An in-game stats page** with charts (the run log `meta.log` already exists).
 5. **More stall items** (`SHOP`) and a workshop upgrade that discounts the stall.
 6. **A native Masri review** of all lines.
-7. **Packaging** for itch.io (zip of `game/`) or a desktop wrapper. Keep the single-file core.
-8. **Godot 4 port (planned):** see `docs/GODOT_PORT.md` for the full plan, the rules for work in `godot/`, and a phase checklist to resume from. The web game stays live and keeps its own rules; port work never edits `game/` or `src/`.
+7. ~~Packaging for itch.io~~: done with the Godot 0.7.0 release (`docs/itch/`).
+8. **Godot 4 port:** done through Phase 9 (0.7.0). Next in Godot: the radio station switcher, map waypoints and the guide arrow, remappable controls, Godot audio buses (muffled sound indoors), an Android build tested on a phone, and Steam later. Do new features in `godot/`, never in `game/`.
 
 ## Files in the package
 `README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `docs/STORY.md`, `docs/HANDOFF.md` (how to pick up this project and release a version), `docs/GODOT_PORT.md` (Godot 4 port plan and resume checklist), `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).
