@@ -56,6 +56,7 @@ func load_level(level: Dictionary) -> void:
 	lines = lv.lines
 	bounds = lv.bounds
 	district = lv.get("D", {})
+	_build_cells()
 	queue_redraw()
 	_dyn.queue_redraw()
 
@@ -124,74 +125,40 @@ func refresh_all() -> void:
 	_dyn.queue_redraw()
 
 # ---------------------------------------------------------------- drawing
-# Flat art for now, in each district's own colours (sky gradient, building colours per room).
-# The 2.5D facades, room art and lighting come in Phase 7.
+# The rooms themselves (walls, windows, platforms, set pieces) are painted by one scripts/cell_art.gd node
+# per room, so only the rooms on screen are drawn. This node draws the props on top: rebar, tanks, huts,
+# locks, crates and doors (static), and below in _draw_dynamic the things that move or change.
 
-const C_IN := Color("231c2c")
-const C_UNDER := Color("15131b")
-const C_WALL_IN := Color("2f2838")
-const C_WALL_UNDER := Color("24202b")
-const C_PLAT := Color("a0703c")
-const C_PIT := Color("09080d")
+const CellArt = preload("res://scripts/cell_art.gd")
 const C_REBAR := Color("b9a48c")
 const C_HUT := Color("6b5a52")
 const C_DISH := Color("e8f4ff")
-const C_COIN := Color("ffd36b")
-const C_LINE := Color("e0d6c4")
-const C_DOOR := Color("ffcf6e")
-const C_KIOSK := Color("2fb7a6")
-const C_CHEST := Color("a8743a")
-const C_LOCK := Color("8d8a86")
+const C_LINE := Color(235 / 255.0, 230 / 255.0, 220 / 255.0, 0.8)
+const C_PLAT := Color("a0703c")
+var tex_win: Texture2D = preload("res://sprites/windows.png")
+var _cells_node: Node2D
+var t := 0.0
 
-func _sky() -> Array:
-	var s: Array = district.get("sky", ["#2a1d45", "#9a4560", "#f39a52"])
-	return [Color(s[0]), Color(s[1]), Color(s[2])]
+func _build_cells() -> void:
+	if _cells_node:
+		_cells_node.free()
+	_cells_node = Node2D.new()
+	_cells_node.name = "Cells"
+	_cells_node.show_behind_parent = true
+	add_child(_cells_node)
+	move_child(_cells_node, 0)
+	for c in cells:
+		var n := CellArt.new()
+		_cells_node.add_child(n)
+		n.setup(c, lv.maze, district, tex_win)
+
+func _process(dt: float) -> void:
+	t += dt
+	_dyn.queue_redraw()
 
 func _draw() -> void:
 	if tiles.is_empty():
 		return
-	var sky := _sky()
-	for c in cells:
-		var x0: float = c.x
-		var y0: float = c.y
-		match c.kind:
-			"roof", "arena":
-				# sky gradient: top colour high above, horizon colour at the room's floor
-				var top := y0 - 300
-				var bot := y0 + CH
-				draw_polygon(PackedVector2Array([Vector2(x0, top), Vector2(x0 + CW, top), Vector2(x0 + CW, y0 + CH * 0.45), Vector2(x0, y0 + CH * 0.45)]),
-					PackedColorArray([sky[0], sky[0], sky[1], sky[1]]))
-				draw_polygon(PackedVector2Array([Vector2(x0, y0 + CH * 0.45), Vector2(x0 + CW, y0 + CH * 0.45), Vector2(x0 + CW, bot), Vector2(x0, bot)]),
-					PackedColorArray([sky[1], sky[1], sky[2], sky[2]]))
-			"in":
-				draw_rect(Rect2(x0, y0, CW, CH), C_IN)
-			_:
-				draw_rect(Rect2(x0, y0, CW, CH), C_UNDER)
-	for y in tiles.size():
-		for x in tiles[y].size():
-			var t: String = tiles[y][x]
-			var r := Rect2(x * TS, y * TS, TS, TS)
-			match t:
-				"#":
-					var c: Dictionary = cells[(y / TROW) * lv.maze.cols + x / TCOL]
-					var col: Color
-					if c.kind == "roof" or c.kind == "arena":
-						col = Color(c.col).darkened(0.35)
-					elif c.kind == "in":
-						col = C_WALL_IN
-					else:
-						col = C_WALL_UNDER
-					draw_rect(r, col)
-					if y > 0 and tiles[y - 1][x] != "#":
-						draw_rect(Rect2(r.position, Vector2(TS, 4)), col.lightened(0.35))
-				"w":
-					draw_rect(r, C_WALL_IN)
-					draw_line(r.position + Vector2(6, 4), r.position + Vector2(18, 16), C_REBAR, 2)
-					draw_line(r.position + Vector2(18, 16), r.position + Vector2(12, 28), C_REBAR, 2)
-				"=":
-					draw_rect(Rect2(r.position, Vector2(TS, 8)), C_PLAT)
-				"p":
-					draw_rect(Rect2(r.position + Vector2(0, 8), Vector2(TS, TS - 8)), C_PIT)
 	for z in hazards:
 		for k in z.n:
 			var bx: float = z.x + k * 10 + 5
@@ -201,54 +168,120 @@ func _draw() -> void:
 			draw_texture_rect(tex_tank, Rect2(s.x - 2, s.y - 2, 48, 60), false)
 		elif s.get("hut", false):
 			draw_rect(Rect2(s.x, s.y, s.w, s.h), C_HUT)
+			draw_rect(Rect2(s.x, s.y, s.w, 4), C_HUT.lightened(0.2))
 			draw_rect(Rect2(s.x + 28, s.y + 18, 22, s.h - 18), Color("ffcf6e") if s.get("lit", false) else C_HUT.darkened(0.4))
 		elif s.get("lock", false):
-			draw_rect(Rect2(s.x, s.y, s.w, s.h), C_LOCK)
-			var step := 8 if not s.get("hatch", false) else 10
+			# a locked steel shutter (or a floor hatch) with a brass padlock, like drawChests() on the web
+			var X: float = s.x
+			var Y: float = s.y
+			draw_rect(Rect2(X, Y, s.w, s.h), Color("5a5e66"))
 			if s.get("hatch", false):
-				for k in range(0, int(s.w), step):
-					draw_line(Vector2(s.x + k, s.y), Vector2(s.x + k, s.y + s.h), C_LOCK.darkened(0.3), 1)
+				var k := 8
+				while k < s.w:
+					draw_rect(Rect2(X + k, Y, 2, s.h), Color(0, 0, 0, 0.35)); k += 10
+				draw_rect(Rect2(X + s.w / 2 - 7, Y + 8, 14, 12), Color("c9a24a"))
 			else:
-				for k in range(0, int(s.h), step):
-					draw_line(Vector2(s.x, s.y + k), Vector2(s.x + s.w, s.y + k), C_LOCK.darkened(0.3), 1)
+				var k := 6
+				while k < s.h:
+					draw_rect(Rect2(X, Y + k, s.w, 2), Color(0, 0, 0, 0.35)); k += 8
+				draw_rect(Rect2(X, Y, 2, s.h), Color(1, 1, 1, 0.18))
+				draw_rect(Rect2(X + 8, Y + s.h - 44, 14, 12), Color("c9a24a"))
+				draw_rect(Rect2(X + 11, Y + s.h - 52, 8, 8), Color("c9a24a"), false, 2)
+				draw_rect(Rect2(X + 14, Y + s.h - 40, 2, 4), Color("3a2a10"))
 	for c in lv.get("crates", []):
 		draw_texture_rect(tex_crate, Rect2(c.x - 1, c.y - 2, 32, 28), false)
-	for d in lv.get("exits", []):
-		draw_rect(Rect2(d.x, d.y, d.w, d.h), Color("3a2a1e"))
-		draw_rect(Rect2(d.x + 4, d.y + 4, d.w - 8, d.h - 4), C_DOOR.darkened(0.15))
-		draw_circle(Vector2(d.x + d.w - 10, d.y + 38), 3, Color("3a2a1e"))
 
 func _icon(id: int, center: Vector2, size: float = 28.0) -> void:
 	_dyn.draw_texture_rect_region(tex_icons, Rect2(center - Vector2(size, size) / 2, Vector2(size, size)), Rect2(id * 14, 0, 14, 14))
 
+func _r(x: float, y: float, w: float, h: float, c) -> void:
+	_dyn.draw_rect(Rect2(x, y, w, h), c if c is Color else Color(c))
+
 func _draw_dynamic() -> void:
-	for l in lines:
-		_dyn.draw_line(Vector2(l.x0, l.y), Vector2(l.x1, l.y), C_LINE, 2)
+	for l in lines:   # clotheslines sag a little
+		var pts := PackedVector2Array()
+		for i in 9:
+			var k := i / 8.0
+			pts.append(Vector2(lerpf(l.x0, l.x1, k), l.y + 4 * l.get("sag", 8.0) * k * (1 - k)))
+		_dyn.draw_polyline(pts, C_LINE, 1.5)
 	for o in oneway:
 		if o.get("springy", false):
 			var sag: float = 4.0 + o.wob * 6.0
 			_dyn.draw_line(Vector2(o.x, o.y), Vector2(o.x + o.w * 0.5, o.y + sag), C_LINE, 2)
 			_dyn.draw_line(Vector2(o.x + o.w * 0.5, o.y + sag), Vector2(o.x + o.w, o.y), C_LINE, 2)
 		elif o.get("plank", false):
-			_dyn.draw_rect(Rect2(o.x, o.y, o.w, o.h), C_PLAT.lightened(0.15))
+			_r(o.x, o.y, o.w, o.h, C_PLAT.lightened(0.15))
+			_r(o.x, o.y, o.w, 2, C_PLAT.lightened(0.4))
 	for d in dishes:
-		_dyn.draw_rect(Rect2(d.x + 4, d.y, d.w - 8, d.h), C_DISH.lerp(Color.WHITE, d.glint))
-		_dyn.draw_rect(Rect2(d.x + d.w * 0.5 - 2, d.y + d.h, 4, 6), C_REBAR)
+		_r(d.x + 4, d.y, d.w - 8, d.h, C_DISH.lerp(Color.WHITE, d.glint))
+		_r(d.x + d.w * 0.5 - 2, d.y + d.h, 4, 6, C_REBAR)
+	# cracked walls (secrets): drawn live because they break
+	for s in solids:
+		if not s.get("crack", false):
+			continue
+		var c: Dictionary = cells[cell_of(s.x + 15, s.y + 15)]
+		var base := Color(c.col)
+		var col := base if c.kind == "roof" or c.kind == "arena" else base.darkened(0.48) if c.kind == "under" else base.darkened(0.3)
+		var X: float = s.x
+		var Y: float = s.y
+		var k := Color(0, 0, 0, 0.45)
+		_r(X, Y, TS, TS, col)
+		_r(X + 6, Y + 4, 2, 10, k); _r(X + 8, Y + 12, 8, 2, k); _r(X + 16, Y + 14, 2, 10, k); _r(X + 18, Y + 22, 6, 2, k)
+		if s.hp < 2:
+			_r(X + 20, Y + 2, 2, 8, k); _r(X + 4, Y + 20, 8, 2, k)
+		_r(X, Y, TS, 2, Color(1, 240 / 255.0, 200 / 255.0, 0.12))
+	for l in lv.get("lamps", []):
+		_r(l.x, l.y - 8, 2, 8, Color(30 / 255.0, 24 / 255.0, 30 / 255.0, 0.9)); _r(l.x - 3, l.y, 6, 6, "ffe0a0")
+	# exits: a warm beam up into the sky, a glowing door and a bobbing arrow (drawDoor on the web)
+	var pulse := 0.6 + 0.4 * sin(t * 4)
+	for d in lv.get("exits", []):
+		var X: float = d.x
+		var Y: float = d.y
+		var beam := Color(1, 210 / 255.0, 130 / 255.0, 0)
+		_dyn.draw_polygon(PackedVector2Array([Vector2(X + 4, Y + d.h), Vector2(X - 26, Y - 520), Vector2(X + d.w + 26, Y - 520), Vector2(X + d.w - 4, Y + d.h)]),
+			PackedColorArray([Color(beam, 0.16 * pulse), beam, beam, Color(beam, 0.16 * pulse)]))
+		_r(X, Y, d.w, d.h, "ffd88a"); _r(X + 4, Y + 4, d.w - 8, d.h - 4, "5a3a2a"); _r(X + d.w - 12, Y + 36, 4, 4, "ffd88a")
+		var b := sin(t * 5) * 3
+		_dyn.draw_colored_polygon(PackedVector2Array([Vector2(X + 21, Y - 14 + b), Vector2(X + 14, Y - 24 + b), Vector2(X + 28, Y - 24 + b)]), Color("ffd88a"))
+	# Am Sayed's kiosks: striped awning, lit shelves when found (drawKiosks on the web)
 	for k in lv.get("kiosks", []):
-		_dyn.draw_rect(Rect2(k.x, k.y + 14, k.w, k.h - 14), C_KIOSK if k.on else C_KIOSK.darkened(0.55))
-		_dyn.draw_rect(Rect2(k.x - 6, k.y + 6, k.w + 12, 10), Color("e8643a") if k.on else Color("5a3a30"))
-		_dyn.draw_rect(Rect2(k.x + 10, k.y + 26, k.w - 20, 18), Color("ffe6a8") if k.on else Color("3a3440"))
-	for c in lv.get("chests", []):
-		if c.open:
-			_dyn.draw_rect(Rect2(c.x, c.y + 10, c.w, c.h - 10), C_CHEST.darkened(0.4))
+		var X: float = k.x
+		var Y: float = k.y
+		_r(X, Y + 14, 60, 56, "2f6e5a")
+		for i in 6:
+			_r(X - 4 + i * 12, Y + 6, 12, 10, "e8d6a8" if i % 2 else "c0463c")
+		_r(X + 6, Y + 20, 48, 30, "ffd88a" if k.on else "1a1420")
+		if k.on:
+			_r(X + 10, Y + 24, 6, 10, "c0463c"); _r(X + 20, Y + 24, 6, 10, "2fb7a6"); _r(X + 30, Y + 26, 8, 8, "f2a541"); _r(X + 42, Y + 24, 6, 10, "7d9aff")
+			var wh := Color(1, 1, 1, 0.75)
+			_r(X + 12, Y + 38, 4, 10, wh); _r(X + 24, Y + 40, 4, 8, wh); _r(X + 36, Y + 38, 4, 10, wh)
 		else:
-			_dyn.draw_rect(Rect2(c.x, c.y, c.w, c.h), C_CHEST.lightened(0.15) if c.big else C_CHEST)
-			_dyn.draw_rect(Rect2(c.x, c.y + 8, c.w, 3), Color("ffd36b"))
+			for i in 5:
+				_r(X + 6, Y + 22 + i * 6, 48, 2, Color(120 / 255.0, 120 / 255.0, 130 / 255.0, 0.6))
+		_r(X, Y + 50, 60, 20, "22503f"); _r(X, Y + 50, 60, 2, Color(1, 1, 1, 0.2))
+		_r(X + 28, Y + 16, 4, 4, "fff2c0" if k.on else "555555")
+	# chests: wood or (big) blue with brass bands; a glint now and then
+	for c in lv.get("chests", []):
+		var X: float = c.x
+		var Y: float = c.y
+		var body := Color("2f5f9a") if c.big else Color("7a4a2a")
+		var band := Color("e8c46a") if c.big else Color("c9a24a")
+		_r(X + 2, Y + c.h, c.w, 4, Color(0, 0, 0, 0.3))
+		_r(X, Y + 8, c.w, c.h - 8, body); _r(X, Y + 8, c.w, 2, band); _r(X + 6, Y + 8, 2, c.h - 8, band); _r(X + c.w - 8, Y + 8, 2, c.h - 8, band)
+		if c.open:
+			_r(X, Y - 6, c.w, 8, body.darkened(0.3)); _r(X + 4, Y + 4, c.w - 8, 4, Color(1, 210 / 255.0, 120 / 255.0, 0.5))
+		else:
+			_r(X, Y, c.w, 10, body.lightened(0.12)); _r(X + c.w / 2 - 3, Y + 6, 6, 6, band)
+			if c.big:
+				_r(X + 10, Y + 14, 2, 2, "f6ead8"); _r(X + 20, Y + 16, 2, 2, "f6ead8"); _r(X + 15, Y + 20, 2, 2, "f6ead8")
+			if sin(t * 3 + c.x) > 0.92:
+				_r(X + c.w - 6, Y + 2, 2, 2, Color.WHITE)
 	var key = lv.get("key")
 	if key and not key.got:
-		_dyn.draw_circle(Vector2(key.x, key.y), 9, Color(1, 0.83, 0.42, 0.35))
-		_dyn.draw_rect(Rect2(key.x - 8, key.y - 3, 12, 6), C_COIN)
-		_dyn.draw_circle(Vector2(key.x + 6, key.y), 5, C_COIN)
+		var X: float = key.x
+		var Y: float = key.y + roundf(sin(t * 3) * 3)
+		_r(X - 8, Y - 6, 10, 10, "ffd36b"); _r(X - 5, Y - 3, 4, 4, "7a5a1a")
+		_r(X + 2, Y - 2, 12, 3, "ffd36b"); _r(X + 10, Y, 2, 5, "ffd36b"); _r(X + 6, Y, 2, 4, "ffd36b")
 	for c in coins:
 		if not c.taken:
 			_icon(8, Vector2(c.x, c.y), 20)

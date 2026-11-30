@@ -40,7 +40,7 @@ The web game in `../game/` is still the main version and is untouched by this fo
 - The story (Phase 5): the prologue, district intros, the Great Afreet's cards, the ending and the true ending, Mona's radio calls and Am Sayed's lines, and Teta's notebook with 12 pages to unlock (on the title screen). The cutscene pictures are simple placeholders until Phase 7.
 - Music and sound (Phase 6): the web game's maqam music and sound effects, rendered from its own synth into `audio/` by `node tools/render_audio.js`. Each district has an explore stem and a fight stem that crossfade when afareet are near; the boss, title and kiosk have their own tracks.
 - Saves in `user://save.json` (on Windows: `%APPDATA%\Godot\app_userdata\Sotouhy\`).
-- Flat placeholder art in each district's colours (real art is Phase 7, sounds Phase 6).
+- The art (Phase 7, part 1): each district's evening city in parallax behind the roofs (the Downtown tower, Islamic Cairo's domes and minarets, the Nile in Zamalek, the Giza pyramids), painted rooms with their set pieces, fog, light rays, dust, darkness indoors and underground with lamps and lanterns lighting it, and a "Light graphics" setting for slow machines.
 
 ## Folders
 | Path | What |

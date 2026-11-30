@@ -1,0 +1,415 @@
+extends CanvasLayer
+## Cairo behind and in front of the rooftops: a port of genLayers(), drawSky(), drawLayer(), drawRays(),
+## drawFog(), drawMotes() and drawVignette() in game/index.html.
+##
+## Back (this layer, under the world): dithered sky, stars, the sun or moon, the far skyline (with each
+## district's landmark: the Downtown tower, Islamic domes and minarets, the Giza pyramids, the Nile with
+## its bridge and feluccas), a haze tint, the mid layer with lit windows and dishes, light rays, and fog.
+## Front (a second layer over the world): a thin fog, the near rooftops and cables, dust motes, vignette.
+##
+## Each layer is drawn once into its own node (Godot keeps the draw commands) and only moves for parallax:
+## ox = -((cam.x * f) mod LW), oy = -cam.y * yf + dy, the same numbers as the web.
+## Works in the web's 960×540 screen units; the layer is scaled 0.5 onto the 480×270 viewport.
+
+const Rng = preload("res://autoload/rng.gd")
+const W := 960.0
+const H := 540.0
+const LW := 1600.0
+const CH := 540.0   # one maze room's height (Room.CH)
+
+var D: Dictionary = {}
+var rng: Rng
+var t := 0.0
+var light := false   # "light" graphics: no fog, rays or motes (GFX==='light' on the web)
+var dark := Color.WHITE   # the lights module tints the backdrop the same as the world
+var stars: Array = []
+var motes: Array = []
+
+var _root: Node2D
+var _sky: Sprite2D
+var _sky_fx: Node2D     # stars and the orb, redrawn every frame (they twinkle and drift)
+var _far: Node2D
+var _haze: ColorRect
+var _mid: Node2D
+var _rays: Node2D
+var _fog_b: Node2D
+var _front: CanvasLayer
+var _fog_f: Node2D
+var _fore: Node2D
+var _motes: Node2D
+var _vig: ColorRect
+var _lists := {}        # node name -> list of draw commands
+var _blob: GradientTexture2D
+var _orb_glow: GradientTexture2D
+
+func _init() -> void:
+	layer = -1
+	scale = Vector2(0.5, 0.5)
+	_blob = _radial([0.0, 1.0], [Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	_orb_glow = _radial([0.1, 1.0], [Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	_root = Node2D.new(); add_child(_root)
+	_sky = Sprite2D.new(); _sky.centered = false; _sky.scale = Vector2(2, 2); _root.add_child(_sky)
+	_sky_fx = _node(_root, "sky_fx"); _sky_fx.draw.connect(_draw_sky_fx)
+	_far = _layer_node(_root, "far")
+	_haze = ColorRect.new(); _haze.size = Vector2(W, H); _haze.mouse_filter = Control.MOUSE_FILTER_IGNORE; _root.add_child(_haze)
+	_mid = _layer_node(_root, "mid")
+	_rays = _node(_root, "rays"); _rays.draw.connect(_draw_rays)
+	var add := CanvasItemMaterial.new(); add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_rays.material = add
+	_fog_b = _layer_node(_root, "fog")
+	_front = CanvasLayer.new(); _front.name = "Front"; _front.layer = 1; _front.scale = Vector2(0.5, 0.5); add_child(_front)
+	_fog_f = _node(_front, "fog_f"); _fog_f.draw.connect(_replay.bind(_fog_f, "fog"))
+	_fore = _layer_node(_front, "fore")
+	_motes = _node(_front, "motes"); _motes.draw.connect(_draw_motes)
+	_vig = ColorRect.new(); _vig.size = Vector2(W, H); _vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := ShaderMaterial.new(); sh.shader = _vignette_shader(); _vig.material = sh
+	_front.add_child(_vig)
+	for i in 40:   # cosmetic, so randf is fine (Math.random on the web)
+		motes.append({x = randf_range(0, W), y = randf_range(0, H), s = randf_range(0.5, 1.8), v = randf_range(4, 14), p = randf_range(0, 6)})
+
+func _node(parent: Node, n: String) -> Node2D:
+	var c := Node2D.new(); c.name = n; parent.add_child(c)
+	return c
+
+func _layer_node(parent: Node, n: String) -> Node2D:
+	var c := _node(parent, n)
+	c.draw.connect(_replay.bind(c, n))
+	return c
+
+static func _radial(offs: Array, cols: Array) -> GradientTexture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array(offs)
+	g.colors = PackedColorArray(cols)
+	var tx := GradientTexture2D.new()
+	tx.gradient = g; tx.fill = GradientTexture2D.FILL_RADIAL
+	tx.fill_from = Vector2(0.5, 0.5); tx.fill_to = Vector2(1.0, 0.5)
+	tx.width = 128; tx.height = 128
+	return tx
+
+static func _vignette_shader() -> Shader:
+	var s := Shader.new()
+	# drawVignette(): a radial darkening from 0.35·H to 0.95·H, up to 50% black
+	s.code = "shader_type canvas_item;\nvoid fragment(){ float d = length((SCREEN_UV - 0.5) * vec2(960.0, 540.0));\n COLOR = vec4(0.0, 0.0, 0.0, 0.5 * clamp((d - 189.0) / 324.0, 0.0, 1.0)); }"
+	return s
+
+## "#rrggbb" or "rgba(r,g,b,a)" (the web's colour strings) to a Color
+static func css(s: String) -> Color:
+	if s.begins_with("#"):
+		return Color(s)
+	var p := s.substr(s.find("(") + 1).trim_suffix(")").split(",")
+	var a := float(p[3]) if p.size() > 3 else 1.0
+	return Color(float(p[0]) / 255.0, float(p[1]) / 255.0, float(p[2]) / 255.0, a)
+
+## "r,g,b" (D.fog, D.rim) and an alpha
+static func rgb(s: String, a: float) -> Color:
+	var p := s.split(",")
+	return Color(float(p[0]) / 255.0, float(p[1]) / 255.0, float(p[2]) / 255.0, a)
+
+func R(a: float, b: float) -> float:
+	return a + rng.next() * (b - a)
+
+func RI(a: int, b: int) -> int:
+	return int(floor(R(a, b + 1)))
+
+func pick(arr: Array):
+	return arr[mini(int(floor(rng.next() * arr.size())), arr.size() - 1)]
+
+# ---------------------------------------------------------------- building the layers (genLayers)
+
+var _cur: Array   # the list being filled
+
+func _rect(x: float, y: float, w: float, h: float, c: Color) -> void:
+	_cur.append([0, Rect2(x, y, w, h), c])
+
+func _poly(pts: Array, c: Color) -> void:
+	_cur.append([1, PackedVector2Array(pts), c])
+
+func _stroke(pts: Array, c: Color, w: float) -> void:
+	_cur.append([2, PackedVector2Array(pts), c, w])
+
+func _glow(cx: float, cy: float, r: float, c: Color) -> void:
+	_cur.append([3, Rect2(cx - r, cy - r, r * 2, r * 2), c])
+
+## points on an ellipse (canvas ellipse(): centre, radii, rotation, from a0 to a1)
+static func ell(cx: float, cy: float, rx: float, ry: float, rot: float, a0: float, a1: float, n := 16) -> Array:
+	var out := []
+	for i in n + 1:
+		var a := a0 + (a1 - a0) * i / n
+		var p := Vector2(cos(a) * rx, sin(a) * ry).rotated(rot)
+		out.append(Vector2(cx, cy) + p)
+	return out
+
+## a quadratic Bézier from a to b with control c, as a polyline
+static func quad(a: Vector2, c: Vector2, b: Vector2, n := 12) -> Array:
+	var out := []
+	for i in n + 1:
+		var k := float(i) / n
+		out.append(a.lerp(c, k).lerp(c.lerp(b, k), k))
+	return out
+
+func _minaret(x: float, base: float, h: float, w: float, col: Color) -> void:
+	_rect(x - w / 2, base - h, w, h, col); _rect(x - w / 2 - 3, base - h * 0.62, w + 6, 4, col); _rect(x - w / 2 - 2, base - h * 0.86, w + 4, 3, col)
+	_rect(x - w * 0.35, base - h - 12, w * 0.7, 12, col)
+	_poly([Vector2(x - w * 0.35, base - h - 12), Vector2(x, base - h - 30), Vector2(x + w * 0.35, base - h - 12)], col)
+
+func setup(district: Dictionary, seed_value: int) -> void:
+	D = district
+	rng = Rng.new(seed_value + int(D.len))
+	var name: String = D.name
+	var river: bool = D.get("river", false)
+	var farc := Color(D.far)
+	var midc := Color(D.mid)
+	var base := H * 0.74
+	# far skyline
+	_cur = []
+	var x := 0.0
+	while x < LW:
+		var w := R(30, 90); var h := R(30, 120)
+		_rect(x, base - h, w, H, farc); x += w + R(-6, 10)
+	if name == "Downtown":   # a tall lattice tower on the river
+		var tx := LW * 0.62
+		_poly([Vector2(tx - 9, base), Vector2(tx - 5, base - 250), Vector2(tx - 12, base - 268), Vector2(tx + 12, base - 268), Vector2(tx + 5, base - 250), Vector2(tx + 9, base)], farc)
+		_rect(tx - 1, base - 300, 2, 34, farc)
+		for i in 6:
+			var bx := R(0, LW); var by := base - R(140, 190)
+			_rect(bx, by, R(30, 46), 300, farc)
+	if name == "Islamic Cairo":
+		for i in 9:
+			var cx := R(0, LW); var r := R(18, 40)
+			_rect(cx - r, base - 70, r * 2, 90, farc)
+			_poly(ell(cx, base - 70, r, r * 1.05, 0, PI, TAU), farc)
+			_rect(cx - 1, base - 70 - r * 1.05 - 14, 2, 14, farc)
+		for i in 12:
+			var mx := R(0, LW); var mh := R(120, 210); var mw := R(6, 10)
+			_minaret(mx, base, mh, mw, farc)
+	if name == "Giza":
+		var pc := Color("2a3160")
+		for p in [[LW * 0.3, 190.0], [LW * 0.3 + 230, 160.0], [LW * 0.3 + 400, 80.0]]:
+			_poly([Vector2(p[0] - p[1], base + 10), Vector2(p[0], base + 10 - p[1] * 0.95), Vector2(p[0] + p[1], base + 10)], pc)
+		var xx := 0.0
+		while xx < LW:
+			var w := R(30, 70); var h := R(10, 50)
+			_rect(xx, base - h + 20, w, H, farc); xx += w
+	if river:   # the Nile: water, a lit bridge and feluccas
+		var wy := base - 4
+		_cur.append([1, PackedVector2Array([Vector2(0, wy), Vector2(LW, wy), Vector2(LW, H), Vector2(0, H)]), PackedColorArray([Color("1d3b5c"), Color("1d3b5c"), Color("0a1426"), Color("0a1426")])])
+		var glints := [css("rgba(255,220,150,.5)"), css("rgba(140,200,255,.4)"), css("rgba(255,120,120,.35)")]
+		for i in 260:
+			var gc: Color = pick(glints)
+			var gx := R(0, LW); var gy := R(wy + 4, H)
+			_rect(gx, gy, R(4, 18), 1, gc)
+		var bc := Color("0d1830")
+		var arc := [Vector2(0, wy - 26)]
+		var x2 := 0.0
+		while x2 <= LW:
+			arc.append_array(quad(Vector2(x2, wy - 26), Vector2(x2 + 100, wy - 40), Vector2(x2 + 200, wy - 26), 8).slice(1))
+			x2 += 200
+		_stroke(arc, bc, 6)
+		x2 = 0.0
+		while x2 <= LW:
+			_rect(x2 - 4, wy - 26, 8, 40, bc); x2 += 200
+		x2 = 20.0
+		while x2 < LW:
+			_rect(x2, wy - 38 - sin(fmod(x2, 200.0) / 200.0 * PI) * 12, 2, 2, css("rgba(255,215,140,.9)")); x2 += 40
+		for i in 7:
+			var fx := R(0, LW); var fy := R(wy + 14, H - 30); var sc := R(0.6, 1.1)
+			_poly([Vector2(fx - 22 * sc, fy), Vector2(fx + 22 * sc, fy), Vector2(fx + 16 * sc, fy + 6 * sc), Vector2(fx - 16 * sc, fy + 6 * sc)], Color("0b1222"))
+			_poly([Vector2(fx - 2 * sc, fy), Vector2(fx - 2 * sc, fy - 44 * sc), Vector2(fx + 22 * sc, fy - 4 * sc)], css("rgba(240,230,210,.85)"))
+			_rect(fx + 10 * sc, fy - 3 * sc, 3, 3, css("rgba(255,200,110,.9)"))
+	_lists.far = _cur
+	# mid layer: closer blocks with lit windows and dishes
+	_cur = []
+	var mb := H * 0.86
+	var win := Color(D.win)
+	x = -20.0
+	while x < LW:
+		var w := R(60, 150); var h := R(70, 200); var top := mb - h
+		_rect(x, top, w, H, midc)
+		var wy := top + 12
+		while wy < H:
+			var wx := x + 8
+			while wx < x + w - 8:
+				var r := rng.next()
+				if r < 0.22:
+					var c := css("rgba(130,170,255,.55)") if r < 0.04 else Color(win, R(0.35, 0.8))
+					_rect(wx, wy, 6, 8, c)
+				wx += 14
+			wy += 18
+		var nd := RI(0, 4)
+		var k := 0
+		while k < nd:   # RI() is re-rolled each time round on the web, so match that
+			var dx := x + R(6, w - 16)
+			_poly(ell(dx, top - 5, 7, 4, -0.5, 0, TAU, 10), midc); _rect(dx - 1, top - 5, 2, 5, midc)
+			k += 1
+			nd = RI(0, 4)
+		if rng.next() < 0.15:
+			_rect(x + w * 0.5 - 1, top - 26, 2, 26, midc)
+		if name != "Downtown" and not river and rng.next() < 0.12:
+			var mh := R(70, 120)
+			_minaret(x + w * 0.5, top + 4, mh, 7, midc)
+		if river and rng.next() < 0.35:   # palm trees on the bank
+			var px2 := x + R(0, w); var ph := R(50, 90)
+			_rect(px2 - 2, top - ph + 20, 4, ph, midc)
+			for j in 6:
+				_poly(ell(px2 + cos(j) * 12, top - ph + 22 + sin(j) * 3, 14, 3, cos(j) * 0.7, 0, TAU, 10), midc)
+		x += w + R(0, 14)
+	if name == "Islamic Cairo":   # strings of lanterns between roofs
+		for i in 14:
+			var x0 := R(0, LW); var y0 := R(mb - 200, mb - 90); var ln := R(80, 160)
+			_stroke(quad(Vector2(x0, y0), Vector2(x0 + ln / 2, y0 + 24), Vector2(x0 + ln, y0)), css("rgba(255,220,160,.25)"), 1)
+			for j in range(1, 8):
+				var q := j / 8.0
+				var lc: Color = Color(pick(["#ffcf6b", "#ff7f6b", "#7fe0c9", "#ffd9a0"]), 0.8)
+				_rect(x0 + ln * q - 1.5, y0 + 24 * 4 * q * (1 - q) * 0.5 * 2, 3, 4, lc)
+	_lists.mid = _cur
+	# foreground: near rooftops and cables (the web blurs these a little, like a camera's depth of field)
+	_cur = []
+	var ink := Color("06040b")
+	var fx := R(0, 200)
+	while fx < LW:
+		var w := R(140, 320); var h := R(16, 60)
+		_rect(fx, H - h, w, h + 6, ink)
+		var na := RI(1, 3)
+		var k := 0
+		while k < na:
+			var ax := fx + R(10, w - 10); var ah := R(30, 80)
+			_rect(ax, H - h - ah, 2.5, ah, ink)
+			if rng.next() < 0.5:
+				_poly(ell(ax + 8, H - h - ah * 0.7, 12, 7, -0.5, 0, TAU, 10), ink)
+			k += 1
+			na = RI(1, 3)
+		if rng.next() < 0.4:
+			_rect(fx + R(10, w - 60), H - h - 34, 46, 34, ink)
+		fx += w + R(180, 420)
+	for i in 3:
+		var x0 := R(0, LW - 500); var x1 := x0 + R(300, 560); var sag := R(26, 60)
+		_stroke(quad(Vector2(x0, -6), Vector2((x0 + x1) / 2, sag * 2), Vector2(x1, -6), 16), ink, 2)
+		if name == "Islamic Cairo" or rng.next() < 0.4:
+			for j in range(1, 6):
+				var q := j / 6.0
+				var lc: Color = css(pick(["rgba(255,200,110,.9)", "rgba(255,120,100,.85)", "rgba(120,230,200,.85)"]))
+				_rect(x0 + (x1 - x0) * q - 3, -6 + 4 * sag * q * (1 - q), 6, 9, lc)
+	_lists.fore = _cur
+	# drifting fog sheet tinted to the district (240 tall)
+	_cur = []
+	for i in 70:
+		var fx2 := R(0, LW); var fy := R(60, 220); var r := R(50, 140)
+		_glow(fx2, fy, r, rgb(D.fog, R(0.10, 0.22)))
+	_lists.fog = _cur
+	_cur = []
+	# sky: a gradient quantised with a 4×4 Bayer pattern, for that dithered pixel-art banding
+	_sky.texture = ImageTexture.create_from_image(_sky_image(D.sky))
+	stars.clear()
+	for i in int(D.stars):
+		stars.append([randf_range(0, W), randf_range(0, H * 0.55), randf_range(0.4, 1.4), randf_range(0, 6)])
+	_haze.color = css(D.haze)
+	for n in [_far, _mid, _fog_b, _fog_f, _fore]:
+		n.queue_redraw()
+
+static func _sky_image(s: Array) -> Image:
+	var w := int(W / 2); var h := int(H / 2)
+	var cs := [Color(s[0]), Color(s[1]), Color(s[2])]
+	var BY := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+	var st := 9.0
+	var img := Image.create_empty(w, h, false, Image.FORMAT_RGB8)
+	for yy in h:
+		var q := float(yy) / (h - 1)
+		var lo := q < 0.55
+		var a := q / 0.55 if lo else (q - 0.55) / 0.45
+		var A: Color = cs[0] if lo else cs[1]
+		var B: Color = cs[1] if lo else cs[2]
+		var base := [lerpf(A.r8, B.r8, a), lerpf(A.g8, B.g8, a), lerpf(A.b8, B.b8, a)]
+		for xx in w:
+			var th: float = (BY[(yy & 3) * 4 + (xx & 3)] / 16.0 - 0.5) * st
+			var v := []
+			for k in 3:
+				v.append(clampf(roundf((base[k] + th) / st) * st, 0, 255) / 255.0)
+			img.set_pixel(xx, yy, Color(v[0], v[1], v[2]))
+	return img
+
+# ---------------------------------------------------------------- per frame
+
+func _replay(node: Node2D, list_name: String) -> void:
+	var l: Array = _lists.get(list_name, [])
+	for off in [-LW, 0.0, LW]:
+		node.draw_set_transform(Vector2(off, 0))
+		for c in l:
+			match c[0]:
+				0: node.draw_rect(c[1], c[2])
+				1:
+					if c[2] is PackedColorArray:
+						node.draw_polygon(c[1], c[2])
+					else:
+						node.draw_colored_polygon(c[1], c[2])
+				2: node.draw_polyline(c[1], c[2], c[3])
+				3: node.draw_texture_rect(_blob, c[1], false, c[2])
+	node.draw_set_transform(Vector2.ZERO)
+
+static func SN(v: float) -> float:
+	return roundf(v / 2.0) * 2.0
+
+static func wrapx(v: float) -> float:
+	return -fposmod(v, LW)
+
+## cam = the camera's top-left in world units (cam.x/cam.y on the web)
+func follow(cam: Vector2, dt: float, deep: bool) -> void:
+	if D.is_empty():
+		return
+	t += dt
+	_far.position = Vector2(SN(wrapx(cam.x * 0.12)), SN(-cam.y * 0.05 - 10))
+	_mid.position = Vector2(SN(wrapx(cam.x * 0.32)), SN(-cam.y * 0.15 + 10))
+	# drawFog(f, yf, dy, al): the sheet drifts with time too
+	_fog_b.position = Vector2(SN(wrapx(cam.x * 0.42 + t * 14 * 0.42)), SN(H - 240 + 150 * 0.4 - cam.y * 0.18 * 0.4 + 40))
+	_fog_b.modulate.a = 0.9
+	_fog_f.position = Vector2(SN(wrapx(cam.x * 1.1 + t * 14 * 1.1)), SN(H - 240 + 250 * 0.4 - cam.y * 0.35 * 0.4 + 40))
+	_fog_f.modulate = Color(dark, 0.36)
+	_fore.position = Vector2(SN(wrapx(cam.x * 1.45)), SN(-cam.y * 0.22 + 26))
+	_fog_b.visible = not light
+	_fog_f.visible = not light and not deep
+	_fore.visible = not deep
+	_rays.visible = not light
+	_motes.visible = not light
+	_root.modulate = dark
+	_cam = cam
+	for m in motes:
+		m.x -= m.v * dt
+		m.y += sin(t + m.p) * 0.2
+		if m.x < 0:
+			m.x = W
+	_sky_fx.queue_redraw()
+	_rays.queue_redraw()
+	_motes.queue_redraw()
+
+var _cam := Vector2.ZERO
+
+func _orb_pos() -> Vector2:
+	var o: Dictionary = D.orb
+	return Vector2(W * o.x - _cam.x * 0.02, H * o.y - _cam.y * 0.05)
+
+func _draw_sky_fx() -> void:
+	for s in stars:
+		_sky_fx.draw_rect(Rect2(s[0], s[1], s[2], s[2]), Color(1, 1, 1, 0.4 + 0.4 * sin(t * 1.5 + s[3])))
+	var o: Dictionary = D.orb
+	var p := _orb_pos()
+	var r: float = o.r
+	_sky_fx.draw_texture_rect(_orb_glow, Rect2(p - Vector2(r, r) * 5, Vector2(r, r) * 10), false, css(o.glow))
+	_sky_fx.draw_circle(p, r, Color(o.c))
+
+func _draw_rays() -> void:
+	# drawRays(): seven soft beams fanning from the sun or moon toward the street
+	var o := _orb_pos()
+	var base := atan2(H * 1.1 - o.y, W * 0.5 - o.x)
+	var dk: float = 0.8 if float(D.dark) > 0.3 else 1.0
+	for k in 7:
+		var a := base + (k - 3) * 0.2 + sin(t * 0.15 + k * 1.7) * 0.05
+		var sp := 0.025 + 0.02 * sin(k * 2.3 + 1)
+		var al := (0.07 + 0.04 * sin(t * 0.4 + k)) * dk
+		var c0 := rgb(D.rim, al)
+		var c1 := rgb(D.rim, 0)
+		_rays.draw_polygon(PackedVector2Array([o, o + Vector2(cos(a - sp), sin(a - sp)) * 1100, o + Vector2(cos(a + sp), sin(a + sp)) * 1100]),
+			PackedColorArray([c0, c1, c1]))
+
+func _draw_motes() -> void:
+	var c := css("rgba(200,210,255,.35)") if D.name == "Giza" else css("rgba(255,220,170,.35)")
+	for m in motes:
+		_motes.draw_rect(Rect2(m.x, m.y, m.s, m.s), c)

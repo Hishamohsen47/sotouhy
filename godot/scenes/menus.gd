@@ -269,6 +269,7 @@ func show_settings(back: Callable, focus_k := "") -> void:
 		["sfx", T("Sound effects", "صوت المؤثرات"), "%d%%" % S.sfx, T("Hits, jumps and pickups.", "الضرب والنط والحاجات اللي بتلمّها."), func(): S.sfx = (S.sfx + 25) % 125],
 		["shake", T("Screen shake", "هزّة الشاشة"), "%d%%" % S.shake, T("Lower it if the camera makes you dizzy.", "قلّلها لو الكاميرا بتدوّخك."), func(): S.shake = 50 if S.shake == 100 else (0 if S.shake == 50 else 100)],
 		["flash", T("Reduced flashing", "تقليل الوميض"), on.call(S.flash), T("Softer hit flashes and no blinking.", "وميض أهدى في الضرب ومفيش رمش."), func(): S.flash = not S.flash],
+		["light", T("Light graphics", "رسومات خفيفة"), on.call(S.light), T("No fog, light rays, glow or dust. Faster on old phones and laptops.", "من غير شبورة ولا أشعة ولا توهّج ولا تراب. أسرع على الموبايلات واللابتوبات القديمة."), func(): S.light = not S.light],
 		["rumble", T("Controller rumble", "اهتزاز الدراع"), on.call(S.rumble), T("Vibration on Xbox and PlayStation pads.", "الاهتزاز في دراعات Xbox وPlayStation."), func():
 			S.rumble = not S.rumble
 			if S.rumble: Controls.rumble(0.4, 0.4, 150)],

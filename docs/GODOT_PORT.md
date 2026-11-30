@@ -1,6 +1,6 @@
 # Porting Sotouhy (سطوحي) to Godot 4: the plan
 
-**Status:** Phases 1 (movement), 2 (the seeded maze), 3 (combat) and 4 (the run loop) done, see the [port log](#12-port-log). Engine: **Godot 4.7.2**. Plan written 2026-11-30 against web 0.5.0; web 0.6.0 landed the same day.
+**Status:** Phases 1 (movement), 2 (the seeded maze), 3 (combat), 4 (the run loop), 5 (story), 6 (audio) done; Phase 7 (visual polish) in progress, see the [port log](#12-port-log). Engine: **Godot 4.7.2**. Plan written 2026-11-30 against web 0.5.0; web 0.6.0 landed the same day.
 **Audience:** Hisham (a beginner in game dev) and any AI agent (Claude, Codex, Cursor, Gemini, others) that picks up this work later.
 **This file is self-contained.** You can paste it into a fresh AI chat together with `AI_CONTEXT.md` and continue from the [resume checklist](#11-resume-checklist-for-ai-agents-and-for-hisham).
 
@@ -361,7 +361,7 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] `autoload/rng.gd` (`mulberry` port) + parity test against 5 000 web values (5 seeds)
 - [x] `scripts/maze.gd`: `genMaze` port (tree, loops, exits, leaves, vault, key, kiosks, stitching, placement, elites, pigeons, spawn). Enemies, dogs and pigeons are generated as data but not shown until Phase 3
 - [x] Maze parity test: 28 mazes (5 seeds × 4 districts, plus loop 1 for 2 seeds) identical to the web, down to tiles, enemy positions, chests, doors and spawn. Reference made by `tools/export_maze_reference.js` (Playwright) into `data/maze_reference.json`
-- [ ] Tileset + room rendering: flat shapes in district colours (sky gradient, building colour per room) done; `box3d`-style facades and `roomArt` pieces still to do (Phase 7)
+- [x] Room rendering: `scripts/cell_art.gd` ports `buildCell` + all 16 `roomArt` set pieces (one node per room, Phase 7)
 - [ ] Props: dishes, tanks (sprite), crates (sprite, not breakable yet), huts, pulleys and cracked walls (not breakable yet) done; lamps, dogs, pigeons, poles and cables still to draw
 - [x] Chests, key, vault locks, kiosk teleports (stand at a found kiosk, press ↓, pick with ← →, jump)
 - [ ] Minimap, map screen and room names done; waypoints and the guide arrow still to do
@@ -415,12 +415,14 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [ ] Size budget for web and Android (music is 11 MB now)
 
 ### Phase 7: polish
+- [x] Parallax skylines (`scripts/backdrop.gd`, a port of `genLayers`: dithered sky, stars, orb, far skyline with each district's landmark, haze, mid layer, near roofs and cables). Built once per district as cached draw lists, moved with the web's parallax numbers. Not `Parallax2D`: the hand-rolled version matches the web's maths exactly. No foreground blur yet
+- [x] Darkness + lights (`scripts/lights.gd`: `CanvasModulate` + a pool of 14 additive `PointLight2D`, same sources and radii as `drawLights`)
+- [x] Fog, rays, glow, motes, vignette (vignette is a tiny shader using `SCREEN_UV`). Grain not yet
+- [x] Room art (`scripts/cell_art.gd`), kiosks, chests, key, locks, lamps, exit doors with the light beam, clotheslines with sag (`room.gd`)
 - [ ] Rim light shader with district colours
-- [ ] Darkness + lights (windows, lamps, kiosks, fire, Nour)
-- [ ] Fog, rays, glow, grain, vignette shaders
-- [ ] `Parallax2D` skylines, foreground blur
-- [ ] Cinematic intro and deliver cards, iris, speed lines, slow motion
-- [ ] Light graphics mode
+- [ ] Cinematic intro and deliver cards, iris, speed lines, slow motion, deliver zoom
+- [ ] Sketched story art (port `SCENES`), pigeons, poles and cables, particles polish, foreground blur, grain
+- [x] Light graphics mode (setting "Light graphics": no fog, rays, glow or motes)
 - [ ] 60 fps on a mid-range Android phone
 
 ### Phase 8: export
@@ -448,3 +450,4 @@ Add one line per work session, newest at the bottom: date, who (Hisham / which A
 | 2026-11-30 | Claude | **Phase 4 done.** The run loop: title screen, workshop, settings, pause, deliver with noor banking and speed bonus, Am Sayed's kiosk (stall + free perk + route choice), death beat, receipt with score/best, run log and CSV export. All 18 perks and 13 workshop upgrades work (perk effects in `nour.gd`, `combat.gd`, `main.gd`). New: `autoload/save.gd` (autoload `Save`), `scenes/menus.gd` (every menu, built in code, keyboard/mouse/pad through focus), `tests/flow_test.tscn` (16 checks, needs autoloads so it runs as a scene; added to CI). New tables exported: meta_def, perks, shop, shop_say, routes. Testing keys still work during play (N, 1–4, B, R). Screenshot flag `--menu=title|kiosk|over|workshop`. Decision: menus are plain Godot Controls made in code (no .tscn per screen) so an AI can read and change them in one file. | Phase 5: story and notebook (STORY cards, the notebook pages, Am Sayed/Mona radio lines), then the UI polish. |
 | 2026-11-30 | Claude | **Phase 5 done** (except remapping, touch and the sketched art). Story cards and Teta's notebook: `scenes/story_art.gd` (placeholder art), story/notebook screens in `menus.gd`, `unlock_page()` and every story trigger in `main.gd` (prologue, district intros, boss cards, ending/epilogue/true ending, Mona's district calls, kiosk and death radio lines, all 12 page conditions). New tables: story, story_who, pages. Tests: 53 unit + 23 flow checks. New `main.state` value `"cut"` while cards show. Screenshot flags `--menu=story|notebook`. | Phase 6: audio (the procedural maqam music as stems or a GDScript synth, and the sfx). |
 | 2026-11-30 | Claude | **Phase 6 done** (baked mix, no radio stations yet). `tools/render_audio.js` renders the web's own synth to `godot/audio/` (11 music loops, 20 sfx). `autoload/audio.gd` plays them: district explore/fight stems in sync, boss/title/kiosk tracks, sfx with pitch spread, volumes from settings. Sounds hooked in `nour.gd` (jump, double jump, roll, bounce), `combat.gd` (swing, hit, kill, throw, boom, tell, fire, crate, orb, boop) and `main.gd`/`menus.gd` (land, hurt, coin, pick, deliver, blip). Test: every sound the code asks for has a file. 54 unit + 23 flow checks. | Phase 7: visual polish (facades and room art, the sketched story art, lamps, pigeons, parallax, particles, light). |
+| 2026-11-30 | Claude | **Phase 7, part 1.** The city behind the roofs and painted rooms. New `scripts/backdrop.gd` (parallax sky and skylines per district, fog, rays, motes, vignette; layer −1 under the world and a "Front" layer 1 over it), `scripts/cell_art.gd` (buildCell + roomArt, one node per room so only visible rooms draw), `scripts/lights.gd` (darkness by district and room kind with eased transitions, point lights, additive glow). `room.gd` now draws kiosks, chests, key, locks, lamps, doors like the web. Setting "Light graphics" added (`Save.settings.light`). Fixes: `--district` screenshots always showed Downtown (new_run reset it); smoke afreet lunge crashed on `_ov(box, P)` (Nour is a node, now handled). Screenshot flag `--room=in|under`. Gotcha: a `ColorRect` shader in a scaled CanvasLayer inside the SubViewport got wrong `UV`; use `SCREEN_UV` for screen-space effects. 56 unit + 23 flow checks. | Phase 7, part 2: cinematics (intro/deliver cards, iris, deliver zoom, speed lines), the sketched story art, rim light, pigeons and cables, grain. Then Phase 8 (exports, touch, Android). |

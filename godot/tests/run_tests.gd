@@ -31,6 +31,7 @@ func _initialize() -> void:
 	test_combat()
 	test_strings()
 	test_audio_files()
+	test_backdrop()
 	print("\n%d passed, %d failed" % [passes, fails])
 	quit(1 if fails else 0)
 
@@ -466,3 +467,24 @@ func test_audio_files() -> void:
 		if not FileAccess.file_exists("res://audio/sfx/%s.ogg" % n):
 			missing.append("sfx/" + n)
 	check(used.size() >= 15 and missing.is_empty(), "%d sounds and 11 music tracks have files%s" % [used.size(), "" if missing.is_empty() else ": missing " + ", ".join(missing)])
+
+# ---------------------------------------------------------------- art (Phase 7)
+
+## every district builds its parallax layers, the colour strings parse, and the same seed gives the same city
+func test_backdrop() -> void:
+	print("Backdrop")
+	var Backdrop = load("res://scripts/backdrop.gd")
+	var c: Color = Backdrop.css("rgba(255,140,90,.16)")
+	check(is_equal_approx(c.r, 1.0) and is_equal_approx(c.a, 0.16) and Backdrop.css("#ffcf6e") == Color("ffcf6e"), "web colour strings parse")
+	var ok := true
+	var sizes := []
+	for D in load_json("res://data/districts.json"):
+		var b = Backdrop.new()
+		b.setup(D, 7)
+		sizes.append(b._lists.far.size())
+		ok = ok and b._lists.far.size() > 20 and b._lists.mid.size() > 20 and b._lists.fore.size() > 3 and b._lists.fog.size() == 70 and b._sky.texture != null
+		var again = Backdrop.new()
+		again.setup(D, 7)
+		ok = ok and again._lists.far.size() == b._lists.far.size() and again._lists.mid[5][1] == b._lists.mid[5][1]
+		b.free(); again.free()
+	check(ok, "all 4 districts build sky, far, mid, fog and near layers, the same for the same seed (far: %s)" % str(sizes))

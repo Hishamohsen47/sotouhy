@@ -18,6 +18,8 @@ const VIEW_H := 540.0
 @onready var nour: Node2D = $WorldView/Viewport/Nour
 @onready var combat: Node2D = $WorldView/Viewport/Combat
 @onready var cam: Camera2D = $WorldView/Viewport/Camera
+@onready var backdrop: CanvasLayer = $WorldView/Viewport/Backdrop
+@onready var lights: Node2D = $WorldView/Viewport/Lights
 @onready var hud: CanvasLayer = $HUD
 @onready var menus: CanvasLayer = $Menus
 
@@ -65,6 +67,7 @@ func _ready() -> void:
 	menus.main = self
 	nour.room = room
 	combat.setup(self, room, nour)
+	lights.setup(self, room, nour, combat, backdrop)
 	combat.died.connect(_on_died)
 	nour.fell.connect(func(_d): shake = 8.0; Audio.sfx("hurt"))
 	nour.hurt.connect(func(_d, _c): shake = 12.0; Audio.sfx("hurt"))
@@ -84,7 +87,9 @@ func _ready() -> void:
 		Audio.song("title")
 		menus.show_title()
 		return
+	var want_di := di
 	new_run(seed_value, false)
+	di = want_di   # new_run() starts at Downtown; screenshots can ask for another district
 	run.stage = 0 if di == 0 else (2 if di == 3 else 1)
 	if di != 0:
 		run.route[1] = 1 if di != 2 else 2
@@ -102,6 +107,12 @@ func _ready() -> void:
 		nour.place(Vector2(b.x + 200, b.top - nour.H - 1))
 		cam_tl = _cam_target(); _apply_cam()
 		combat.spawn_boss()
+	if _room_for_shot != "":
+		for c in room.cells:
+			if c.kind == _room_for_shot and c.i != 0:
+				nour.place(Vector2(c.x + 480, c.y + 60))
+				cam_tl = _cam_target(); _apply_cam()
+				break
 	if _show_map_for_shot:
 		room.lv.maze.seen.fill(1)   # reveal every room so the screenshot shows the whole maze
 		_open_map(false)
@@ -213,6 +224,7 @@ func start_district() -> void:
 	state = "play"
 	Audio.song(["downtown", "islamic", "zamalek", "giza"][di])
 	room.load_level(MazeGen.new().generate(di, loop, seed_value, data))
+	backdrop.setup(data.districts[di], seed_value)
 	combat.reset(room.lv, loop)
 	if ml("network"):   # "Am Sayed's network": every kiosk found from the start
 		for k in room.lv.kiosks:
@@ -687,8 +699,13 @@ func _travel() -> void:
 
 # ---------------------------------------------------------------- camera
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	_apply_cam()
+	var tl := cam.position - Vector2(VIEW_W, VIEW_H) * 0.5
+	backdrop.light = Save.settings.get("light", false)
+	lights.light_gfx = backdrop.light
+	backdrop.follow(tl, dt, room.maze and tl.y + VIEW_H * 0.5 > 540.0)
+	lights.update(tl, dt)
 	hud.update_stats(nour, room_label(room.cell_of(nour.x + 10, nour.y + 17)), has_key)
 	if _shot != "":
 		_shot_frames += 1
@@ -716,7 +733,7 @@ func _apply_cam() -> void:
 	cam.position = (c / 2.0).round() * 2.0
 
 # ---------------------------------------------------------------- screenshots for AIs and CI
-## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--frames=90]` saves a
+## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--frames=90]` saves a
 ## screenshot after --frames rendered frames (about 1.5 s) and quits. --boss starts in Giza next to the Great Afreet (needs a display; on Linux servers use xvfb-run). --run holds right.
 var _shot := ""
 var _shot_frames := 0
@@ -743,10 +760,13 @@ func _parse_args() -> void:
 			di = 3
 		elif a.begins_with("--menu="):
 			_menu_for_shot = a.substr(7)
+		elif a.begins_with("--room="):
+			_room_for_shot = a.substr(7)
 		elif a.begins_with("--frames="):
 			_shot_at = int(a.substr(9))
 
 var _show_map_for_shot := false
 var _boss_for_shot := false
 var _menu_for_shot := ""
+var _room_for_shot := ""   # --room=in|under|roof: start in the first room of that kind
 var _shot_at := 90

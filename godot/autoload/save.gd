@@ -10,7 +10,7 @@ var PATH := "user://save.json"   # tests point this at user://test_save.json
 var SET_PATH := "user://settings.cfg"
 
 var meta := {noor = 0, lv = {}}
-var settings := {music = 100, sfx = 100, shake = 100, flash = false, rumble = true, speed = 100}
+var settings := {music = 100, sfx = 100, shake = 100, flash = false, rumble = true, speed = 100, light = false}
 
 func _ready() -> void:
 	load_all()

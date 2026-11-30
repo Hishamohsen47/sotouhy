@@ -97,6 +97,8 @@ func R(a: float, b: float) -> float:
 	return randf_range(a, b)
 
 func _ov(a, b) -> bool:
+	if b is Object:   # Nour herself: her box is x, y, W, H
+		b = {x = b.x, y = b.y, w = b.W, h = b.H}
 	return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
 
 func _has(arr: Array, o) -> bool:
