@@ -4,6 +4,7 @@ This file is for any AI agent working in this repo: Codex, Cursor, Copilot, Gemi
 **Sotouhy (سطوحي)** is an original 2D action roguelike platformer set on the rooftops of present-day Cairo. The game is one HTML file, plus PNG sprite sheets.
 
 ## Read first
+0. `docs/HANDOFF.md`: the short version. It covers where the project is, how a release is made, the person's preferences, and what to do next.
 1. `AI_CONTEXT.md`: the full brief, with the design pillars, the hard technical rules and the current state. **Its rules are binding.**
 2. `docs/TECHNICAL.md`: the architecture, every system, and recipes for adding a weapon, enemy, perk, district or skill.
 3. `docs/SPRITES.md`: sprite sheet layouts (frame sizes and frame order).
@@ -25,6 +26,7 @@ npm install && npx playwright install chromium   # once
 npm start        # serve game/ at http://localhost:8080
 npm test         # all tests; must end with "no errors" and every level "deliver"
 npm run sync     # copy game/index.html → src/sotouhy.artifact.html
+npm run test:maze | test:levels | test:music | test:content | test:combat6 | test:stall   # single suites
 ```
 
 ## Rules (summary; full list in AI_CONTEXT.md)

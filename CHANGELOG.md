@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.6.0 (2026-11-30): combos, elite traits, a third boss phase
+- **Am Sayed's stall (فرشة عم سيد):** the money you pick up now buys things at every kiosk, before you take your free perk:
+  - glass of shai: heal 35
+  - plate of koshary: +15 max life and a full heal
+  - from under the counter: swap to another unlocked weapon
+  - show me something else: reroll the perks, pricier every time
+  - one more favour: a random extra perk
+  - **Haggle (فاصِل):** one try per kiosk for 20% off. Am Sayed answers in Masri whether it works or not.
+  - Prices rise 25% each night. Money you spend still counts toward the score (`run.spent`).
+- **Egyptian money names:** the gineih (جنيه) is the coin and loose change is fadda (فضة). 100 gineih are shown as a big bareeza (بريزة كبيرة), for example «بريزة كبيرة و37 جنيه». They appear in the HUD, at the kiosk, on chest pickups and on the receipt (`money(n)`).
+- **Combos:** hits that land within 2.4 s of each other chain into a combo, shown under the coins. From the 4th hit, each one adds 4% damage, up to +40%. Every 10 hits gets a Masri shout and 10 mana. Getting hit breaks the combo. The best combo is saved in `run.bestCombo`.
+- **Elite traits:** every elite (معلّم) now has one of three traits:
+  - **Quick** attacks much more often.
+  - **Armoured** has a blue outline and blocks the first 3 plain hits. A heavy swing, a counter or any critical hit breaks the armour.
+  - **Fiery** has a red outline and bursts into 6 fireballs when it dies.
+- **Al-Mansi's third phase:** below a quarter of its life, Al-Mansi shouts "افتكروني!" (Remember me!) and adds a **photograph storm**. Old photographs rain down, and their shadows on the roof show where each one will land. The boss bar turns gold.
+- **Juice:**
+  - Hits throw sparks in the direction of the knockback (off in Light graphics).
+  - Pigeons sit on the pigeon huts and take off when you run past.
+- **More Masri:** 6 new Am Sayed kiosk lines (with tips about counters, combos, armour and fiery elites), 3 new results-screen lines, and new kill shouts.
+- **Bug hunt:** a bot sweep of 240 generated levels (3 nights × 4 districts × 16 seeds, plus Downtown's second exit) found no unfinishable level.
+- **Tests:** new `stall.js` covers money names, buying, too little money, reroll prices and haggling. New `combat6.js` covers combos, the three elite traits, the boss's third phase and its photographs, and the pigeons.
+
+
 ## 0.5.0 (2026-11-30): new rooms, the wild kite, the umbrella and new tunes
 - **8 new hand-made rooms (33 in all),** each with its own background art:
   - **Kite roof** (every district).

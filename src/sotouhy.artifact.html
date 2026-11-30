@@ -88,6 +88,7 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
 .perk b{font:700 20px var(--display)}
 .perk span{font-size:14px;line-height:1.5;color:var(--dim)}
 .perk[disabled]{opacity:.45;cursor:default;transform:none}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0 6px}.buy{text-align:start;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;color:var(--ink);display:flex;flex-direction:column;gap:3px;font-family:inherit}.buy:hover:not(:disabled),.buy:focus-visible{border-color:var(--brass)}.buy:disabled{opacity:.42;cursor:default}.buy .glyph{font:700 20px var(--display);color:var(--brass);line-height:1}.buy b{font:400 16px var(--display)}.buy span{font-size:12px;line-height:1.4;color:var(--dim)}.buy .cost{font:600 12px var(--mono);color:var(--brass)}.buy .cost.short{color:#ff8a7a}.buy.haggle{border-style:dashed}:root[lang=ar] .buy b{font-size:20px}:root[lang=ar] .buy span{font-size:15px}#shopMsg{min-height:1.4em;color:var(--brass)}
 .perk .cost{font:600 12px var(--mono);color:var(--brass)}
 .perk small{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--teal)}
 .radio{display:flex;flex-direction:column;gap:10px}
@@ -216,6 +217,8 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
     <h2 id="kTitle" data-ar="استراحة شاي عند الكشك">Tea break at the koshk</h2>
     <p class="lede" id="kLede" data-ar="صاحب الكشك صبّلك كوباية شاي. رجعتلك شوية صحة والمانا كلها. اختار حاجة للطريق.">The kiosk owner pours you a glass of shai. You get back some life and all your mana. Pick one thing for the road.</p>
     <div class="radio" id="kRadio"></div>
+    <div id="shopBox"><p class="eyebrow"><span data-ar="فرشة عم سيد · ادفع بالفضة">Am Sayed's stall · pay in fadda</span> · <span id="shopPurse"></span></p><div class="shop" id="shopList"></div><p class="fine" id="shopMsg"></p>
+      <p class="eyebrow" style="margin-top:6px" data-ar="وبعدين اختار ميزة ببلاش للطريق">Then take one free perk for the road</p></div>
     <div class="perks" id="perkList"></div>
     <div id="routeBox" hidden>
       <p class="eyebrow" style="margin-bottom:12px" data-ar="اختار طريقك للجيزة">Choose your route to Giza</p>
@@ -1549,7 +1552,7 @@ function genMaze(di,loop){
     else if(m==='d'&&!start&&rng()<0.65){const [a,b]=runOf(x,y+1);lv.dogs.push({x:px,y:fy-22,w:34,h:22,minX:a+10,maxX:b-44,vx:R(-50,50)||40,face:1,phase:0,stun:0,state:'patrol',bark:0})}
     else if(m==='b'){lv.dishes.push({x:px-8,y:fy-14,w:46,h:14,glint:0});}
     else if(m==='T'){lv.solids.push({x:px,y:fy-58,w:44,h:58,tank:true});lv.decor.push({type:'tank',x:px,y:fy-58,w:44})}
-    else if(m==='h'){lv.solids.push({x:px,y:fy-62,w:78,h:62,hut:true});lv.decor.push({type:'hut',x:px,y:fy-62,w:78,h:62,lit:rng()<0.5})}
+    else if(m==='h'){lv.solids.push({x:px,y:fy-62,w:78,h:62,hut:true});lv.decor.push({type:'hut',x:px,y:fy-62,w:78,h:62,lit:rng()<0.5});const pc=lv.perch||(lv.perch=[]);for(let k=RI(2,4);k>0;k--)pc.push({x:px+6+k*15+R(0,5),y:fy-62,st:0,vx:0,vy:0,t:R(0,6)})}
     else if(m==='x'&&crates<3&&rng()<0.55){crates++;lv.crates.push({x:px,y:fy-26,w:30,h:26,broken:false})}
     else if(m==='l')lv.lamps.push({x:px+15,y:py+8});
   }
@@ -1571,7 +1574,7 @@ function genMaze(di,loop){
     let e=pick(lv.enemies.filter(e=>!e.elite&&Math.floor(e.x/CW)===c.c&&Math.floor((e.y+e.h-2)/CH)===c.r)||[]);
     if(!e){const p=spot(c,[20,10,22,8,24,6],24);if(!p)continue;const [a,b]=runOf(Math.floor(p.x/TS),p.y/TS-1);
       e={type:'smoke',x:clamp(p.x-12,a+4,Math.max(a+4,b-28)),y:p.y-40,w:24,h:40,hp:30*hpS,max:30*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:1,minX:a+4,maxX:Math.max(a+4,b-28),flash:0,kbT:0,anim:R(0,6),dead:false};lv.enemies.push(e)}
-    e.elite=true;e.hp=e.max=Math.round(e.max*2.4)}
+    e.elite=true;e.hp=e.max=Math.round(e.max*2.4);e.trait=pick(['quick','armor','fiery']);if(e.trait==='armor')e.armor=3}
   lv.door=lv.exits[0];lv.doorZone=lv.door.zone;
   // pigeons over some roofs
   for(const c of cells)if(c.kind==='roof'&&c.i!==0&&rng()<0.25+diff*0.08){const n=RI(2,3+Math.min(2,diff)),by=c.y+R(150,260);for(let k=0;k<n;k++)lv.birds.push({x:c.x+CW+k*26,y:by,baseY:by+k*8,w:18,h:12,vx:-R(60,100),phase:R(0,6),active:false,scat:0})}
@@ -1679,7 +1682,13 @@ const STORY={
   ['sayed','Sugar? You look like a two-spoons kind of night.','سكر؟ شكلها ليلة معلقتين.'],
   ['sayed','Twenty years I\'ve poured tea up here. You\'re the first courier who keeps coming back.','عشرين سنة بصبّ شاي هنا. إنت أول دليفري يفضل يرجع.'],
   ['sayed','Mind the dogs. They bark, but they\'re on our side.','خلّي بالك من الكلاب. بتهوهو، بس هما في صفّنا.'],
-  ['sayed','That radio catches stations that went off the air before you were born. The roofs still remember them.','الراديو ده بيلقط إذاعات قفلت من قبل ما تتولد. السطوح لسه فاكراها.']],
+  ['sayed','That radio catches stations that went off the air before you were born. The roofs still remember them.','الراديو ده بيلقط إذاعات قفلت من قبل ما تتولد. السطوح لسه فاكراها.'],
+  ['sayed','Kites again tonight? In my day we flew them. Now they fly at us.','طيارات ورق تاني الليلة؟ زمان كنا إحنا اللي بنطيّرها. دلوقتي هي اللي بتطير علينا.'],
+  ['sayed','Hit them while they\'re winding up. A counter tastes better than sugar.','اضربهم وهما بيتجهزوا. المرتدّة أحلى من السكر.'],
+  ['sayed','Keep the hits coming and don\'t let them touch you. That\'s a combo. That\'s also life.','خلّي الضرب ورا بعضه وماتخليهمش يلمسوك. ده اسمه كومبو. وده برضه اسمه الحياة.'],
+  ['sayed','The ones with a blue shine wear armour. A heavy swing or a counter cracks it open.','اللي عليهم لمعة زرقا لابسين درع. ضربة تقيلة أو مرتدّة بتكسره.'],
+  ['sayed','Those red-gold elites burst into fire when they go down. Step back after the last hit.','المعلّمين اللي لونهم أحمر في دهبي بيفرقعوا نار لما يقعوا. ارجع لورا بعد آخر ضربة.'],
+  ['sayed','The pigeons fly off when you run by. Don\'t take it personally. They do that to me too.','الحمام بيطير لما تعدّي جنبه. ماتزعلش. بيعمل كده معايا أنا كمان.']],
  monaRoute:['mona','Two ways to Giza. The old city, tight and full of lanterns, or along the Nile through Zamalek. The app says both are "fine". The app lies.','فيه طريقين للجيزة: البلد القديمة، ضيقة ومليانة فوانيس، أو على النيل من الزمالك. الأبلكيشن بيقول الاتنين «تمام». الأبلكيشن بيكدب.'],
  monaGiza:['mona','GPS just died. Last ping says Giza, a roof facing the pyramids. The khamaseen is on the radar, gusting across the open roofs. Go through the buildings when you can.','الـGPS فصل. آخر إشارة بتقول الجيزة، سطح قصاد الهرم. الخماسين على الرادار، بتهبّ على السطوح المكشوفة. ادخل من جوّه العماير على قد ما تقدر.'],
  sayedGiza:['sayed','Khamaseen in Giza tonight. On the open roofs it\'ll shove you around. Time your jumps with the gusts.','فيه خماسين في الجيزة الليلة. على السطوح المكشوفة هتزقّك. ظبّط نطّك مع الهبّات.'],
@@ -1687,10 +1696,13 @@ const STORY={
   ['sayed','6:40 again. Drink your tea, the night\'s waiting.','الساعة ٦:٤٠ تاني. اشرب الشاي، الليل مستنيك.'],
   ['sayed','Fell? Everyone falls. Your Teta fell a hundred times.','وقعت؟ كله بيقع. تيتك وقعت ميت مرة.'],
   ['sayed','The radio\'s still warm. Go again.','الراديو لسه دافي. يلا تاني.'],
-  ['mona','Order cancelled... and reopened. The night isn\'t done with you.','الأوردر اتلغى... واتفتح تاني. الليل لسه مخلصش معاك.']],
+  ['mona','Order cancelled... and reopened. The night isn\'t done with you.','الأوردر اتلغى... واتفتح تاني. الليل لسه مخلصش معاك.'],
+  ['mona','The app gave you one star for "lying down on the job". I gave you five. Go.','الأبلكيشن اداك نجمة واحدة عشان «نايم في الشغل». أنا اديتك خمسة. يلا.'],
+  ['sayed','Sit, catch your breath. The roofs will still be there in a minute.','اقعد خد نفسك. السطوح مش هتطير في دقيقة.'],
+  ['sayed','Your Teta used to say: whoever falls and gets up has learned the roof.','تيتك كانت بتقول: اللي يقع ويقوم يبقى اتعلّم السطح.']],
 };
 // Masri shouts that pop up on big moments (diegetic, like the shop signs)
-const SHOUTS=['عاش!','جامد!','يا سلام!','حلوة دي!','خُد دي!','إيه الحلاوة دي!','يا معلّم!','بالراحة عليه!'];
+const SHOUTS=['يا وحش!','إيه ده يا عم!','اتفضّل!','عاش!','جامد!','يا سلام!','حلوة دي!','خُد دي!','إيه الحلاوة دي!','يا معلّم!','بالراحة عليه!'];
 const PAGES=[
  {id:'city',n:'The second city',nA:'المدينة التانية',h:'Start your first shift',hA:'ابدأ أول وردية',t:'Cairo has two cities. The one in the street, which shouts, and the one on the roofs, which remembers. I\'ve lived in the second one my whole life. — Z.',tA:'القاهرة فيها مدينتين: واحدة في الشارع وبتزعّق، وواحدة فوق السطوح وبتفتكر. أنا عشت عمري كله في التانية. — ز.'},
  {id:'downtown',n:'Downtown, 1974',nA:'وسط البلد، ١٩٧٤',h:'Deliver in Downtown',hA:'وصّل في وسط البلد',t:'I met him on a roof above Emad El-Din Street. A tall shadow with a voice like an old record. He told stories to the pigeons, and the pigeons stayed to listen.',tA:'قابلته على سطح فوق شارع عماد الدين. ضل طويل وصوته زي الأسطوانة القديمة. كان بيحكي حواديت للحمام، والحمام كان بيقعد يسمع.'},
@@ -1828,7 +1840,7 @@ let state='title',di=0,loop=0,paused=false,hitstop=0;
 const P={x:0,y:0,w:20,h:34,vx:0,vy:0,ground:false,face:1,coyote:0,buffer:0,air:0,dashT:0,dashCd:0,canDash:true,inv:0,hp:100,max:100,trail:100,hpFlash:0,hpHold:0,mana:60,manaMax:100,manaFlash:0,skill:'nova',skillCd:0,ward:0,anim:0,sx:1,sy:1,safe:null,safeT:0,glide:false,chg:-1,wallT:0,wallDir:0,wallJ:0,wallAll:0,wallS:null,wallLock:0,sliding:false};
 let perks,run,storm=null,cam={x:0,y:0,shake:0,z:1},iris={v:1,t:1},parts=[],ghosts=[],floaters=[],cine={bars:0,text:null,t:0},slowmo=1,fade=0,Tg=0,dTime=0;
 function newRun(seed,daily){
-  perks={second:false,lock:false,shatta:false,pogo:false,cat:false,regen:0,double:false,dash:false,glide:false,magnet:false,spring:0,charm:false,mult:1,dmg:0,cdMul:1,feast:false};
+  P.combo=0;P.comboT=0;perks={second:false,lock:false,shatta:false,pogo:false,cat:false,regen:0,double:false,dash:false,glide:false,magnet:false,spring:0,charm:false,mult:1,dmg:0,cdMul:1,feast:false};
   run={newPages:[],coins:0,boops:0,delivered:0,time:0,score:0,districtTimes:[],hits:0,teas:0,seed:seed||((Math.random()*1e9)|0),daily:!!daily,noor:0,banked:0,kills:0,offroof:0,route:[0,null,3],stage:0};
   P.max=100+25*ml('soles');P.hp=P.trail=P.max;P.manaMax=100+20*ml('well');P.mana=Math.round(P.manaMax*0.6);P.skill='nova';P.skillCd=0;P.ward=0;di=0;loop=0;P.weapon='stick';P.sec=ml('slipper')?'slipper':null;P.secCd=0;P.atk=null;P.rollCd=0;
 }
@@ -1986,6 +1998,7 @@ function hurt(fromX,why,dmg){
     floatText(P.x+10,P.y-24,tr('Perfect dodge!','زوغة حلوة!'),'#7fd8ff');puff(P.x+10,P.y+16,12,'#7fd8ff',120,0,2.5,0.4);return}
   if(P.inv>0||P.dashT>0)return;
   if(P.ward>0){P.ward=Math.max(0,P.ward-1.3);P.inv=0.45;sfx('hit');hitstop=0.03;puff(P.x+10,P.y+15,14,'#7fd8ff',160,0,3,0.5);floatText(P.x+10,P.y-22,tr('Blocked','اتصدّت'),'#7fd8ff');return}
+  if(P.combo>=5)floatText(P.x+10,P.y-30,tr('Combo broken','الكومبو اتقطع'),'#c8b8d8');P.combo=0;P.comboT=0;
   dmg=Math.round((dmg||15)*(1+0.15*loop));P.hp-=dmg;P.hpFlash=1;P.hpHold=0.55;run.hits++;floatText(P.x+10,P.y-14,'-'+dmg,'#ff7a7a');P.inv=1.4;P.chg=-1;P.vx=(P.x<fromX?-1:1)*300;P.vy=-430;cam.shake=12;sfx('hurt');rumble(0.9,0.6,280);puff(P.x+10,P.y+15,12,'#ff8f8f',120,300,3,0.6);
   if(perks.shatta)for(const e of L.enemies)if(!e.dead&&Math.abs(e.x+e.w/2-P.x-10)<90&&Math.abs(e.y+e.h/2-P.y-17)<80){damageEnemy(e,20,200,false);puff(e.x+e.w/2,e.y+e.h/2,10,'#ff5a2a',120,0,3,0.4)}
   if(P.hp<=0){if(perks.charm){perks.charm=false;P.hp=1;floatText(P.x,P.y-30,tr('Blue eye charm saved you','الخرزة الزرقا نجّدتك'),'#7fd8ff');P.inv=2}else{P.hp=0;die(why)}}
@@ -1995,17 +2008,20 @@ function windSet(v){if(!AC)return;if(!Music.wind){ensureNoise();const s=AC.creat
 function die(why){meta.deaths=(meta.deaths||0)+1;saveMeta();if(meta.deaths>=3)unlockPage('sayed');windSet(0);state='dying';rumble(1,1,600);slowmo=0.25;fade=0;run.cause=why;Music.intensity=0.1;setTimeout(()=>{if(state==='dying')showOver(false)},1300)}
 function atkBox(Wp){return {x:P.face>0?P.x+P.w-6:P.x+6-Wp.reach,y:P.y+P.h/2-Wp.h/2-4,w:Wp.reach,h:Wp.h}}
 function damageEnemy(e,dmg,kb,crit,label){
-  if(e.dead)return;e.hp-=dmg;e.flash=0.12;
+  if(e.dead)return;
+  if(e.armor>0){if(crit){e.armor=0;floaters.push({x:e.x+e.w/2,y:e.y-20,txt:tr('Armour broken!','الدرع اتكسر!'),col:'#9fe8ff',t:1.2,big:true});sfx('crate')}else{e.armor--;e.flash=0.06;floaters.push({x:e.x+e.w/2+R(-6,6),y:e.y-6,txt:tr('Blocked','اتصدّت'),col:'#9fb8c8',t:0.8});sfx('boop');puff(e.x+e.w/2,e.y+e.h/2,6,'#c8d8e8',120,0,2,0.25);return}}e.hp-=dmg;e.flash=0.12;
   const armored=e.type==='boss'||(e.type==='ghoul'&&(e.state==='wind'||e.state==='slam')&&!crit);
   if(!armored){e.vx=kb*(e.type==='ghoul'?0.4:1);e.kbT=0.2;if(e.state!=='lunge'){e.state='hurt';e.t=0}}
   floaters.push({x:e.x+e.w/2+R(-6,6),y:e.y-6,txt:(label?label+' ':'')+Math.round(dmg),col:crit?'#ffd36b':'#fff',t:1,big:crit});
   hitstop=crit?0.09:0.05;cam.shake=Math.max(cam.shake,crit?7:4);sfx('hit');rumble(0.35,0.25,60);
   puff(e.x+e.w/2,e.y+e.h/2,crit?12:7,crit?'#ffd36b':'#ffffff',150,200,2.5,0.3);
+  if(GFX!=='light'){const d=Math.sign(kb)||1;for(let i=0;i<(crit?9:5);i++){const a=R(-0.7,0.7);parts.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:Math.cos(a)*d*R(260,520),vy:Math.sin(a)*R(200,420)-60,g:900,life:R(0.12,0.26),max:0.26,col:crit?'#fff1b0':'#ffffff',s:2})}}
   if(e.hp<=0)killEnemy(e,true);
 }
 function killEnemy(e,drops){
   e.dead=true;run.kills++;sfx('kill');if(Math.random()<0.28||e.type==='ghoul')floaters.push({x:P.x+10,y:P.y-30,txt:pick2(SHOUTS),col:'#ffe08a',t:1.1,big:true});
   puff(e.x+e.w/2,e.y+e.h/2,22,e.type==='lantern'?'#ffb347':'rgba(70,40,90,.9)',140,-40,5,0.8);
+  if(e.trait==='fiery')for(let k=0;k<6;k++){const a=k/6*Math.PI*2;L.proj.push({kind:'fire',x:e.x+e.w/2,y:e.y+e.h/2,vx:Math.cos(a)*170,vy:Math.sin(a)*170,t:0})}
   if(e.elite){run.elites=(run.elites||0)+1;floaters.push({x:e.x+e.w/2,y:e.y-34,txt:tr('Elite down!','المعلّم وقع!'),col:'#ffd36b',t:1.4,big:true});cam.shake=Math.max(cam.shake,9);
     if(drops){L.teas.push({x:e.x+e.w/2,y:e.y+e.h-16,taken:false});for(let i=0;i<4;i++)L.coins.push({x:e.x+e.w/2+R(-20,20),y:e.y+e.h/2-10-i*8,t:0,taken:false})}}
   if(drops){const n=(e.type==='ghoul'?7:(e.type==='lantern'||e.type==='shisha'||e.type==='kite')?3:2)*(e.elite?3:1);for(let i=0;i<n;i++)L.orbs.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:R(-140,140),vy:R(-320,-160),t:0});
@@ -2015,13 +2031,19 @@ function killEnemy(e,drops){
     puff(e.x+32,e.y+48,60,'rgba(90,30,60,.9)',300,-60,7,1.2);floatScreen(tr('The Great Afreet is beaten. Deliver the order!','العفريت الكبير اتهزم. وصّل الأوردر!'));setSong(L.D,false)}
   P.mana=Math.min(P.manaMax,P.mana+6);if(perks.feast&&run.kills%10===0)heal(20,P.x,P.y-24,tr('Ful medames','فول مدمس'),'#ffb36b');
 }
+// 0.6 combo: hits within 2.4 s chain; from the 4th hit each one adds 4% damage (up to +40%). Getting hurt breaks it.
+const COMBO_SHOUTS=[['Nice combo!','كومبو حلو!'],['On fire!','نار يا حبيبي نار!'],['Unstoppable!','محدش يقدر يوقفك!'],['Rooftop legend!','أسطورة السطوح!']];
+function comboHit(){P.combo=(P.comboT>0?P.combo||0:0)+1;P.comboT=2.4;P.comboPop=1;if(P.combo>(run.bestCombo||0))run.bestCombo=P.combo;
+  if(P.combo%10===0){const c=COMBO_SHOUTS[Math.min(COMBO_SHOUTS.length-1,P.combo/10-1)];floaters.push({x:P.x+10,y:P.y-40,txt:tr(c[0],c[1]),col:'#ff9ad0',t:1.3,big:true});P.mana=Math.min(P.manaMax,P.mana+10);P.manaFlash=1;sfx('pick')}
+  return 1+Math.min(0.4,Math.max(0,P.combo-3)*0.04)}
 function updAttack(dt){
+  if(P.comboT>0)P.comboT-=dt;if(P.comboPop>0)P.comboPop-=dt*4;
   const a=P.atk;if(!a)return;const Wp=curW(a);a.t+=dt;
   if(a.ph==='wind'&&a.t>=Wp.wind){a.ph='act';a.t=0;if(P.ground)P.vx+=P.face*(a.heavy?260:90);if(a.heavy){cam.shake=Math.max(cam.shake,5);puff(P.x+10+P.face*30,P.y+P.h,8,'rgba(220,200,170,.8)',90,120,3,0.4)}}
   if(a.ph==='act'){
     const hb=atkBox(Wp);
     for(const e of L.enemies){if(e.dead||a.hit.has(e)||!overlap(hb,e))continue;a.hit.add(e);
-      let dmg=Wp.dmg[a.i]*(1+0.15*ml('grip'))*(1+0.25*perks.dmg),crit=false,label='';
+      let dmg=Wp.dmg[a.i]*(1+0.15*ml('grip'))*(1+0.25*perks.dmg)*comboHit(),crit=false,label='';
       if(e.state==='wind'){dmg*=1.6;crit=true;label=tr('COUNTER','مرتدّة!')}else if(a.heavy){crit=true;label=tr('HEAVY','تقيلة!')}else if(Wp.critLast&&a.i===Wp.combo-1){dmg*=1.5;crit=true}
       damageEnemy(e,dmg,P.face*Wp.kb*(a.i===Wp.combo-1?1.4:1),crit,label);if(a.heavy){hitstop=0.11;cam.shake=Math.max(cam.shake,9);rumble(0.7,0.5,180)}}
     for(const c of L.crates){if(!c.broken&&overlap(hb,c))breakCrate(c)}
@@ -2067,17 +2089,19 @@ function spawnBoss(){
 function updBoss(e,dt,pcx){
   const ecx=e.x+e.w/2,dir=Math.sign(pcx-ecx)||1;
   if(e.phase===1&&e.hp<e.max*0.5){e.phase=2;floatText(ecx,e.y-20,'غضبان!','#ff5f6d');cam.shake=12;sfx('boom');rumble(0.7,0.7,300)}
-  const sp=e.phase===2?1.35:1;
+  if(e.phase===2&&e.hp<e.max*0.25){e.phase=3;e.next=0;floatText(ecx,e.y-20,tr('Remember me!','افتكروني!'),'#ffd36b');cam.shake=14;sfx('boom');rumble(0.8,0.8,400);floatScreen(tr('Al-Mansi throws his memories at you. Watch the shadows!','المنسي بيرمي عليك ذكرياته. خلّي بالك من الضل!'))}
+  const sp=e.phase>=2?1.35:1;
   if(e.state==='idle'){
     const want=clamp(pcx-dir*190,e.minX,e.maxX);e.vx=lerp(e.vx,clamp((want-e.x)*1.5,-140,140)*sp,dt*2);e.face=dir;
     e.y=lerp(e.y,e.homeY+Math.sin(e.anim*1.6)*16,dt*2.5);e.cd-=dt*sp;
-    if(e.cd<=0){let a=['dive','volley','summon','dive','volley','dive'][e.next++%6];
+    if(e.cd<=0){let a=e.phase===3?['photos','dive','volley','photos','summon','dive'][e.next++%6]:['dive','volley','summon','dive','volley','dive'][e.next++%6];
       if(a==='summon'&&L.enemies.filter(x=>!x.dead&&x.type==='smoke').length>=3)a='volley';e.atk=a;e.state='wind';e.t=0;sfx('tell')}
   }else if(e.state==='wind'){
     e.vx*=0.9;e.face=dir;
     if(e.t>(e.atk==='dive'?0.85:0.65)/sp){
       if(e.atk==='dive'){e.state='dive';e.t=0;const tx=pcx-e.w/2,ty=e.top-e.h,a=Math.atan2(ty-e.y,tx-e.x);e.vx=Math.cos(a)*560*sp;e.vy=Math.sin(a)*560*sp;sfx('dash')}
-      else if(e.atk==='volley'){bossVolley(e,pcx);if(e.phase===2&&!e.twice){e.twice=true;e.t=0.65/sp-0.32}else{e.twice=false;e.state='idle';e.cd=1.5}}
+      else if(e.atk==='photos'){for(let k=0;k<9;k++){const px=clamp(pcx+(k-4)*62+R(-14,14),e.minX-40,e.maxX+280);L.proj.push({kind:'photo',x:px,y:e.top-470,vx:0,vy:0,t:-(0.75+k%3*0.28+R(0,0.2)),gy:e.top,spin:R(-1,1)})}sfx('tell');e.state='idle';e.cd=2}
+      else if(e.atk==='volley'){bossVolley(e,pcx);if(e.phase>=2&&!e.twice){e.twice=true;e.t=0.65/sp-0.32}else{e.twice=false;e.state='idle';e.cd=1.5}}
       else{for(const s2 of [-90,90]){const sx=clamp(ecx+s2,e.minX,e.maxX+200);L.enemies.push({type:'smoke',x:sx,y:e.top-40,w:24,h:40,hp:30,max:30,vx:0,vy:0,face:-dir,state:'chase',t:0,cd:1,minX:e.minX-20,maxX:e.maxX+220,flash:0,kbT:0,anim:0,dead:false});puff(sx+12,e.top-20,16,'rgba(70,40,90,.9)',100,-60,5,0.7)}e.state='idle';e.cd=1.7;sfx('fire')}
     }
   }else if(e.state==='dive'){
@@ -2091,13 +2115,13 @@ function updBoss(e,dt,pcx){
   else if(e.state==='rise'){e.y=lerp(e.y,e.homeY,dt*3);if(e.t>0.8){e.state='idle';e.cd=1.1}}
   e.x=clamp(e.x+e.vx*dt,e.minX,e.maxX);
 }
-function bossVolley(e,pcx){const n=e.phase===2?7:5,cx=e.x+e.w/2,cy=e.y+40,base=Math.atan2(P.y+16-cy,pcx-cx);
+function bossVolley(e,pcx){const n=e.phase>=2?7:5,cx=e.x+e.w/2,cy=e.y+40,base=Math.atan2(P.y+16-cy,pcx-cx);
   for(let k=0;k<n;k++){const a=base+(k-(n-1)/2)*0.17;L.proj.push({kind:'fire',x:cx,y:cy,vx:Math.cos(a)*240,vy:Math.sin(a)*240,t:0})}sfx('fire')}
 function updEnemies(dt){
   const pf=P.y+P.h,pcx=P.x+10;
   for(const e of L.enemies){
     if(e.dead||Math.abs(e.x-P.x)>1150||(L.maze&&Math.abs(e.y-P.y)>620))continue;
-    e.t+=dt;e.anim+=dt;if(e.flash>0)e.flash-=dt;if(e.kbT>0)e.kbT-=dt;if(e.cd>0)e.cd-=dt*(e.elite?1.45:1);
+    e.t+=dt;e.anim+=dt;if(e.flash>0)e.flash-=dt;if(e.kbT>0)e.kbT-=dt;if(e.cd>0)e.cd-=dt*(e.elite?(e.trait==='quick'?2:1.45):1);
     if(storm&&storm.on&&e.x<storm.x-20){killEnemy(e,false);continue}
     const ecx=e.x+e.w/2,dx=pcx-ecx,adx=Math.abs(dx),dir=Math.sign(dx)||1;
     if(e.type==='boss'){updBoss(e,dt,pcx);continue}
@@ -2159,6 +2183,9 @@ function updProj(dt){
     if(p.kind==='fire'){p.x+=p.vx*dt;p.y+=p.vy*dt;if(rng()<0.5)parts.push({x:p.x,y:p.y,vx:R(-20,20),vy:R(-40,0),g:0,life:0.3,max:0.3,col:'#ffb347',s:3});
       if(overlap(hb,{x:p.x-6,y:p.y-6,w:12,h:12})){p.dead=true;hurt(p.x,'Burned by a possessed lantern',14)}
       if(p.t>3.5||L.solids.some(s=>(s.bld||s.wall)&&p.x>s.x&&p.x<s.x+s.w&&p.y>s.y&&p.y<s.y+s.h))p.dead=true}
+    else if(p.kind==='photo'){if(p.t<0)continue;p.vy=Math.min(430,p.vy+900*dt);p.y+=p.vy*dt;p.x+=Math.sin(p.t*7+p.spin*3)*40*dt;
+      if(overlap(hb,{x:p.x-9,y:p.y-11,w:18,h:22})){p.dead=true;hurt(p.x,'Buried under old photographs',12)}
+      if(p.y>=p.gy-8){p.dead=true;puff(p.x,p.gy-4,6,'rgba(240,230,210,.9)',90,-40,2.5,0.4)}}
     else if(p.kind==='ring'){if(p.t<0)continue;p.x+=p.vx*dt;p.y+=p.vy*dt+Math.sin(p.t*4)*12*dt;p.vx*=Math.pow(0.55,dt);p.vy*=Math.pow(0.4,dt);p.r=Math.min(15,p.r+dt*10);
       if(overlap(hb,{x:p.x-p.r,y:p.y-p.r,w:p.r*2,h:p.r*2})){p.dead=true;hurt(p.x,'Choked by shisha smoke',12)}
       if(p.t>3.4)p.dead=true}
@@ -2304,7 +2331,7 @@ function step(dt){
     if(d<22){c.taken=true;run.coins+=perks.mult;sfx('coin');puff(c.x,c.y,5,'#ffd36b',60,50,2,0.35)}
   }
   // shai glasses
-  for(const t of L.teas){if(t.taken)continue;if(Math.hypot(P.x+10-t.x,P.y+17-t.y)<22){t.taken=true;run.teas++;if(heal(25,t.x,t.y-14,'شاي','#ffb36b')){}else{run.coins+=5*perks.mult;floatText(t.x,t.y-14,'شاي  +5 £','#ffd36b')}sfx('pick');puff(t.x,t.y,8,'rgba(255,255,255,.7)',40,-60,2,0.7)}}
+  for(const t of L.teas){if(t.taken)continue;if(Math.hypot(P.x+10-t.x,P.y+17-t.y)<22){t.taken=true;run.teas++;if(heal(25,t.x,t.y-14,'شاي','#ffb36b')){}else{run.coins+=5*perks.mult;floatText(t.x,t.y-14,tr('Shai  +','شاي  +')+money(5*perks.mult),'#ffd36b')}sfx('pick');puff(t.x,t.y,8,'rgba(255,255,255,.7)',40,-60,2,0.7)}}
   // khamaseen sandstorm chase
   if(storm){
     if(!storm.on&&dTime>0.8)storm.on=true;
@@ -2337,7 +2364,7 @@ function deliver(ex){
     const cards=(first?STORY.ending:[pick(STORY.epilogue)]).concat((meta.story||[]).includes('name')&&(first||!meta.trueSeen)?STORY.truend:[]);if((meta.story||[]).includes('name'))meta.trueSeen=1;saveMeta();
     playStory(cards,()=>showOver(true))}}},2500);
 }
-function score(){return (run.boss||0)*1500+run.coins*10+run.delivered*500+run.boops*25+run.kills*30+run.offroof*20+(run.timeBonus||0)+loop*1000+(run.chests||0)*40+(run.secrets||0)*100+(run.elites||0)*150}
+function score(){return (run.boss||0)*1500+(run.coins+(run.spent||0))*10+run.delivered*500+run.boops*25+run.kills*30+run.offroof*20+(run.timeBonus||0)+loop*1000+(run.chests||0)*40+(run.secrets||0)*100+(run.elites||0)*150}
 
 /* ============ maze: runtime (rooms seen, keys, vaults, chests, secrets, kiosk travel) ============ */
 const tileAt=(x,y)=>{if(!L||!L.maze)return '.';const ty=Math.floor(y/TS),tx=Math.floor(x/TS),row=L.maze.tiles[ty];if(ty<0)return '.';if(!row)return '#';const v=row[tx];return v===undefined?'#':v};
@@ -2366,7 +2393,15 @@ function wpAim(){const m=L.maze;if(!m||MAP.wp<0)return null;const p=wpPath();if(
   const a=m.cells[p[0]],b=p[1],cols=m.cols;let x,y;
   if(b===a.i+1){x=a.x+CW;y=a.y+14*TS}else if(b===a.i-1){x=a.x;y=a.y+14*TS}else if(b===a.i-cols){x=a.x+15.5*TS;y=a.y}else{x=a.x+15.5*TS;y=a.y+16*TS}
   return {x,y,n:p.length-1}}
-function updMaze(dt){const m=L.maze;if(!m)return;
+function updPerch(dt){if(!L.perch)return;let flap=false; // 0.6: pigeons sitting on the huts take off when you run past
+  for(const b of L.perch){b.t+=dt;if(!b.st){if(Math.abs(b.x-P.x-10)<110&&Math.abs(b.y-P.y-17)<130){b.st=1;b.vx=(b.x<P.x+10?-1:1)*R(140,240);b.vy=-R(180,280);flap=true}}
+    else{b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy-=60*dt}}
+  if(flap)sfx('swing');L.perch=L.perch.filter(b=>!b.st||b.t<40&&b.y>L.bounds.y0-200)}
+function drawPerch(){if(!L.perch)return;for(const b of L.perch){const x=b.x-cam.x,y=b.y-cam.y;if(x<-20||x>W+20||y<-20||y>H+20)continue;
+  ctx.fillStyle='#9a9ca8';ctx.fillRect(SN(x-4),SN(y-6),8,5);ctx.fillStyle='#5a5c6a';
+  if(!b.st){ctx.fillRect(SN(x+(Math.sin(b.t*2)>0.6?3:2)),SN(y-9),3,3);ctx.fillStyle='#e0a050';ctx.fillRect(SN(x+5),SN(y-8),1,1)}
+  else{const up=Math.sin(b.t*30)>0;ctx.fillRect(SN(x-7),SN(y-(up?11:4)),5,up?6:3);ctx.fillRect(SN(x+2),SN(y-(up?11:4)),5,up?6:3);ctx.fillRect(SN(x+(b.vx>0?3:-6)),SN(y-8),3,3)}}}
+function updMaze(dt){const m=L.maze;if(!m)return;updPerch(dt);
   const ci=cellOf(P.x+10,P.y+17);if(!m.seen[ci]){m.seen[ci]=1;run.rooms=(run.rooms||0)+1}m.cur=ci;Music.room=m.cells[ci]?m.cells[ci].kind:'roof';
   if(MAP.wp===ci){MAP.wp=-1;sfx('blip');floatScreen(tr('Waypoint reached','وصلت للعلامة'));screenMsg.life=2}
   if(L.key&&!L.key.got&&Math.hypot(P.x+10-L.key.x,P.y+17-L.key.y)<28){L.key.got=true;L.hasKey=true;sfx('pick');rumble(0.3,0.5,160);puff(L.key.x,L.key.y,14,'#ffd36b',120,-40,3,0.6);
@@ -2380,7 +2415,7 @@ function updMaze(dt){const m=L.maze;if(!m)return;
 }
 function openChest(c){c.open=true;sfx('crate');cam.shake=4;rumble(0.3,0.4,140);puff(c.x+16,c.y+8,16,'#ffd36b',150,220,3,0.6);run.chests=(run.chests||0)+1;
   const n=c.big?14:5;for(let i=0;i<n;i++)L.orbs.push({x:c.x+16,y:c.y+6,vx:R(-160,160),vy:R(-380,-180),t:0});
-  const coins=(c.big?24:RI(5,10))*perks.mult;run.coins+=coins;floatText(c.x+16,c.y-14,`+${coins} £`,'#ffd36b');
+  const coins=(c.big?24:RI(5,10))*perks.mult;run.coins+=coins;floatText(c.x+16,c.y-14,'+'+money(coins),'#ffd36b');
   if(c.big){breakCrate({x:c.x+1,y:c.y-2,w:30,h:26,broken:false});floatScreen(tr("Teta's trunk: something she saved for you.",'صندوق تيتا: حاجة كانت شايلاهالك.'))}
   else if(Math.random()<0.3)L.teas.push({x:c.x+16,y:c.y-12,taken:false})}
 function hitCrack(s,n){s.hp-=n;sfx('hit');puff(s.x+15,s.y+15,8,'#c9b9a0',90,140,3,0.4);
@@ -2419,8 +2454,7 @@ const PERKS=[
  {id:'shatta',an:'شطة',dA:'لما حد يضربك، العفاريت اللي جنبك بتاخد 20 ضرر.',tA:'قتال',g:'♨',name:'Hot sauce',d:'When you get hit, afareet right next to you take 20 damage.',tag:'Combat',ok:()=>!perks.shatta,apply:()=>perks.shatta=true},
  {id:'tip',an:'علبة البقشيش',dA:'كل جنيه بيتحسب باتنين من دلوقتي.',tA:'فلوس',g:'×2',name:'Tip jar',d:'Every coin counts double from now on.',tag:'Coins',ok:()=>perks.mult<2,apply:()=>perks.mult=2},
 ];
-function showKiosk(){
-  state='kiosk';setSong(null,false,'kiosk');P.hp=P.trail=perks.second?P.max:Math.min(P.max,P.hp+25);P.mana=P.manaMax;
+function renderPerks(){
   const opts=PERKS.filter(p=>p.ok()).sort(()=>Math.random()-0.5).slice(0,3+ml('regular'));$('perkList').hidden=false;$('routeBox').hidden=true;
   const list=$('perkList');list.textContent='';
   opts.forEach(p=>{const b=document.createElement('button');b.className='perk';b.type='button';
@@ -2428,17 +2462,51 @@ function showKiosk(){
     const t=document.createElement('small');t.textContent=tr(p.tag,p.tA);
     const n=document.createElement('b');n.textContent=nm(p);
     const d=document.createElement('span');d.textContent=dsc(p);
-    b.append(g,t,n,d);b.addEventListener('click',()=>{p.apply();sfx('pick');if(run.stage===0&&run.route[1]==null)showRoutes();else advance()});list.append(b)});
+    b.append(g,t,n,d);b.addEventListener('click',()=>{p.apply();sfx('pick');if(run.stage===0&&run.route[1]==null)showRoutes();else advance()});list.append(b)});}
+// 0.6 money in Masri: loose change is fadda (فضة), a coin is a gineih (جنيه), and 100 gineih make a big bareeza (بريزة كبيرة)
+function money(n){n=Math.max(0,Math.round(n));const b=Math.floor(n/100),r=n%100;
+  if(lang==='ar')return (b?(b===1?'بريزة كبيرة':b+' بريزة كبيرة')+(r?' و':''):'')+(r||!b?r+' جنيه':'');
+  return (b?(b===1?'1 big bareeza':b+' big bareezas')+(r?' + ':''):'')+(r||!b?r+' gineih':'')}
+// Am Sayed's stall at every kiosk: spend the run's money before you take your free perk
+const SHOP=[
+ {id:'shai',g:'☕',name:'Glass of shai',an:'كوباية شاي',d:'Heal 35 life.',dA:'بتعالج ٣٥ صحة.',cost:12,ok:()=>P.hp<P.max,buy:()=>{P.hp=P.trail=Math.min(P.max,P.hp+35)}},
+ {id:'koshary',g:'♨',name:'Plate of koshary',an:'طبق كشري',d:'+15 max life and a full heal.',dA:'+١٥ صحة قصوى وبتتعالج على الآخر.',cost:45,ok:()=>P.max<220,buy:()=>{P.max+=15;P.hp=P.trail=P.max}},
+ {id:'weapon',g:'⚔',name:'From under the counter',an:'حاجة من تحت الترابيزة',d:'Swap your weapon for another one you have unlocked.',dA:'بدّل سلاحك بسلاح تاني من اللي فاتحهم.',cost:35,ok:()=>pool('w').length>1,buy:()=>{const o=pool('w').filter(w=>w!==P.weapon);P.weapon=pick2(o);return tr(WEAPONS[P.weapon].name,WEAPONS[P.weapon].ar)}},
+ {id:'reroll',g:'↻',name:'Show me something else',an:'وريني حاجة تانية',d:'New perk choices. Costs more every time.',dA:'اختيارات جديدة. بيغلى كل مرة.',cost:15,step:10,ok:()=>true,buy:()=>{renderPerks()}},
+ {id:'extra',g:'✚',name:'One more favour',an:'خدمة كمان',d:'A random perk now, on top of your free pick.',dA:'ميزة عشوائية دلوقتي، غير اللي هتختارها ببلاش.',cost:70,ok:()=>PERKS.some(p=>p.ok()),buy:()=>{const p=pick2(PERKS.filter(p=>p.ok()));p.apply();renderPerks();return nm(p)}},
+];
+const SAY={
+ hello:[['Am Sayed: "The shai is free. Everything else, we can talk about."','عم سيد: «الشاي ببلاش. الباقي نتكلم فيه.»'],['Am Sayed: "Got some fadda on you? Let\'s see."','عم سيد: «معاك فضة؟ وريني.»'],['Am Sayed: "Fresh koshary, hot shai, and things I don\'t ask about."','عم سيد: «كشري سخن، شاي تقيل، وحاجات مابسألش عليها.»']],
+ bought:[['Am Sayed: "Bil hana wel shifa."','عم سيد: «بالهنا والشفا.»'],['Am Sayed: "Mabrook! Come back soon."','عم سيد: «مبروك عليك! تعالى تاني.»'],['Am Sayed: "A pleasure doing business, ya basha."','عم سيد: «اتشرفنا يا باشا.»']],
+ broke:[['Am Sayed: "Your pocket says no, ya basha. Come back with more fadda."','عم سيد: «جيبك بيقول لأ يا باشا. تعالى ومعاك فضة أكتر.»'],['Am Sayed: "That\'s not enough silver. Not even close."','عم سيد: «الصلادي دي مش مكفية. ولا قريبة حتى.»']],
+ haggleWin:[['Am Sayed: "Fine, fine! Twenty percent off, just for you. Don\'t tell Mona."','عم سيد: «خلاص خلاص! خصم عشرين في المية عشان خاطرك. ماتقولش لمنى.»'],['Am Sayed: "You haggle like your Teta. Take the discount and go."','عم سيد: «بتفاصل زي تيتك بالظبط. خد الخصم وامشي.»']],
+ haggleLose:[['Am Sayed: "Haggle? With me? The price is the price, ya habibi."','عم سيد: «تفاصل؟ معايا أنا؟ السعر سعره يا حبيبي.»'],['Am Sayed: "That\'s already the neighbour price. Any lower and I\'m paying you."','عم سيد: «ده أنا مديك سعر الجيران. لو نزلت أكتر هدفعلك أنا.»']]};
+let stall={off:1,haggled:false,rerolls:0};
+const stallPrice=it=>Math.round((it.cost+(it.step||0)*(it.id==='reroll'?stall.rerolls:0))*(1+0.25*loop)*stall.off);
+function stallSay(c){$('shopMsg').textContent=tr(c[0],c[1])}
+function renderStall(){const box=$('shopList');box.textContent='';$('shopPurse').textContent=tr('In your pocket: ','في جيبك: ')+money(run.coins);
+  for(const it of SHOP){const pr=stallPrice(it),b=document.createElement('button');b.type='button';b.className='buy';b.disabled=!it.ok();b.dataset.id=it.id;
+    const g=document.createElement('span');g.className='glyph';g.textContent=it.g;const n=document.createElement('b');n.textContent=nm(it);const d=document.createElement('span');d.textContent=dsc(it);const c=document.createElement('small');c.className='cost'+(run.coins<pr?' short':'');c.textContent=money(pr);
+    b.append(g,n,d,c);b.addEventListener('click',()=>buyStall(it));box.append(b)}
+  const h=document.createElement('button');h.type='button';h.className='buy haggle';h.disabled=stall.haggled;h.dataset.id='haggle';
+  const hb=document.createElement('b');hb.textContent=stall.off<1?tr('Discount: 20% off','خصم ٢٠٪'):tr('Haggle','فاصِل');const hs=document.createElement('span');hs.textContent=stall.haggled?tr('One try per kiosk.','محاولة واحدة في كل كشك.'):tr('Try for a discount. Maybe.','جرّب تاخد خصم. يمكن.');h.append(hb,hs);
+  h.addEventListener('click',()=>{if(stall.haggled)return;stall.haggled=true;if(Math.random()<0.5){stall.off=0.8;stallSay(pick2(SAY.haggleWin));sfx('pick')}else{stallSay(pick2(SAY.haggleLose));sfx('boop')}renderStall()});box.append(h)}
+function buyStall(it){const pr=stallPrice(it);if(!it.ok())return;if(run.coins<pr){stallSay(pick2(SAY.broke));sfx('boop');return}
+  run.coins-=pr;run.spent=(run.spent||0)+pr;run.bought=(run.bought||0)+1;if(it.id==='reroll')stall.rerolls++;const got=it.buy();sfx('coin');
+  const c=pick2(SAY.bought);stallSay(got?[c[0]+' ('+got+')',c[1]+' ('+got+')']:c);renderStall()}
+function showKiosk(){
+  state='kiosk';setSong(null,false,'kiosk');P.hp=P.trail=perks.second?P.max:Math.min(P.max,P.hp+25);P.mana=P.manaMax;
+  $('shopBox').hidden=false;renderPerks();stall={off:1,haggled:false,rerolls:0};renderStall();stallSay(pick2(SAY.hello));
   $('kEyebrow').textContent=tr(`Delivered ${run.delivered} of ${run.route.length} · Kiosk stop`,`وصّلت ${run.delivered} من ${run.route.length} · وقفة الكشك`);
   {const nx=run.stage===0&&run.route[1]==null?tr('you choose','انت تختار'):tr(DISTRICTS[run.route[run.stage+1]].name,DISTRICTS[run.route[run.stage+1]].ar);$('kStats').textContent=tr(`Life ${Math.ceil(P.hp)}/${P.max} · Noor banked ${meta.noor} · Score ${score()} · Next: ${nx}`,`الصحة ${Math.ceil(P.hp)}/${P.max} · النور المتشال ${meta.noor} · السكور ${score()} · الجاية: ${nx}`)}
   {const kr=$('kRadio');kr.textContent='';const add=c=>{const d=document.createElement('div');d.className=c[0];sayLine(d,c);kr.append(d)};
    if(run.stage===0){add(meta.kioskSeen?pick2(STORY.kiosk):STORY.kioskFirst);add(STORY.monaRoute)}else{add(STORY.monaGiza);add(STORY.sayedGiza)}
    if(!meta.kioskSeen){meta.kioskSeen=1;saveMeta()}sfx('blip')}
-  $('kiosk').hidden=false;setTimeout(()=>list.firstChild&&list.firstChild.focus(),50);
+  $('kiosk').hidden=false;setTimeout(()=>{const l=$('perkList');l.firstChild&&l.firstChild.focus()},50);
 }
 function advance(){$('kiosk').hidden=true;run.stage++;di=run.route[run.stage];const sd=meta.seenD||(meta.seenD=[]);if(STORY.dist[di]&&!sd.includes(di)){sd.push(di);saveMeta();playStory(STORY.dist[di],startDistrict)}else startDistrict()}
 const ROUTES=[{d:1,g:'☪',tA:'فوانيس ومآذن',txtA:'القاهرة الإسلامية. سطوح أضيق، وعفاريت أكتر، ومفيش ألواح بكر.',t:'Lanterns and minarets',txt:'Islamic Cairo. Tighter roofs, more afareet, no pulley planks.'},{d:2,g:'≋',tA:'على النيل',txtA:'الزمالك. أضلم، وفيه ألواح بكر فوق الفتحات الواسعة، وأعداء أقل في الفاضي.',t:'Along the Nile',txt:'Zamalek. Darker, with pulley planks over wide gaps and fewer foes in the open.'}];
-function showRoutes(){$('perkList').hidden=true;$('routeBox').hidden=false;const rl=$('routeList');rl.textContent='';
+function showRoutes(){$('perkList').hidden=true;$('shopBox').hidden=true;$('routeBox').hidden=false;const rl=$('routeList');rl.textContent='';
   for(const r of ROUTES){const b=document.createElement('button');b.className='perk';b.type='button';
     const g=document.createElement('span');g.className='glyph';g.textContent=g.textContent=r.g;const t=document.createElement('small');t.textContent=tr(r.t,r.tA);
     const n=document.createElement('b');n.textContent=lang==='ar'?DISTRICTS[r.d].ar+' · '+DISTRICTS[r.d].name:DISTRICTS[r.d].name+' · '+DISTRICTS[r.d].ar;const d=document.createElement('span');d.textContent=tr(r.txt,r.txtA);
@@ -2457,7 +2525,7 @@ function showOver(won){
   ln(tr('Rooms explored','الأوض اللي اكتشفتها'),String(run.rooms||0));
   run.districtTimes.forEach((t,i)=>ln(tr(DISTRICTS[run.route[i]].name,DISTRICTS[run.route[i]].ar),t.toFixed(1)+tr(' s',' ث')));
   if(!won)ln(tr(DISTRICTS[di].name,DISTRICTS[di].ar),tr('not delivered','موصلش'));
-  hr();ln(tr('Coins × 10','الفلوس × 10'),String(run.coins*10));ln(tr('Deliveries × 500','التوصيلات × 500'),String(run.delivered*500));ln(tr('Speed bonus','بونص السرعة'),String(run.timeBonus||0));ln(tr('Afareet × 30','العفاريت × 30'),String(run.kills*30));if(run.boss)ln(tr('Great Afreet × 1500','العفريت الكبير × 1500'),String(run.boss*1500));ln(tr('Off the roof × 20','وقّعتهم من السطح × 20'),String(run.offroof*20));if(run.chests)ln(tr('Chests × 40','الصناديق × 40'),String(run.chests*40));if(run.secrets)ln(tr('Secrets × 100','الأسرار × 100'),String(run.secrets*100));if(run.elites)ln(tr('Elites × 150','المعلّمين × 150'),String(run.elites*150));ln(tr('Dog boops × 25','دلّعت الكلاب × 25'),String(run.boops*25));if(loop)ln(tr('Night bonus','بونص الليل'),String(loop*1000));hr();ln(tr('TOTAL','الإجمالي'),String(s));
+  hr();ln(tr('Money earned × 10','الفلوس اللي جمعتها × 10'),String((run.coins+(run.spent||0))*10));ln(tr('Deliveries × 500','التوصيلات × 500'),String(run.delivered*500));ln(tr('Speed bonus','بونص السرعة'),String(run.timeBonus||0));ln(tr('Afareet × 30','العفاريت × 30'),String(run.kills*30));if(run.boss)ln(tr('Great Afreet × 1500','العفريت الكبير × 1500'),String(run.boss*1500));ln(tr('Off the roof × 20','وقّعتهم من السطح × 20'),String(run.offroof*20));if(run.chests)ln(tr('Chests × 40','الصناديق × 40'),String(run.chests*40));if(run.secrets)ln(tr('Secrets × 100','الأسرار × 100'),String(run.secrets*100));if(run.elites)ln(tr('Elites × 150','المعلّمين × 150'),String(run.elites*150));ln(tr('Dog boops × 25','دلّعت الكلاب × 25'),String(run.boops*25));if(loop)ln(tr('Night bonus','بونص الليل'),String(loop*1000));hr();ln(tr('TOTAL','الإجمالي'),String(s));
   {const orr=$('oRadio');orr.textContent='';if(!won){const d=document.createElement('div');const c=pick2(STORY.death);d.className=c[0];sayLine(d,c);orr.append(d)}
    const np=(run.newPages||[]);$('oPages').hidden=!np.length;$('oPages').textContent=tr('New notebook pages: ','صفحات جديدة في الكشكول: ')+np.map(id=>{const pg=PAGES.find(p=>p.id===id);return tr(pg.n,pg.nA)}).join(' · ')}
   logRun(won,s);
@@ -2776,7 +2844,7 @@ function drawEnemyBody(e){
     else if(t==='lantern')f=e.state==='wind'?2:Math.floor(Tg*6)%2;
     else if(t==='shisha')f=e.state==='wind'?4:e.state==='blow'?5:Math.floor(a*4)%4;
     else if(t==='ghoul')f=e.state==='wind'?4:e.state==='slam'?5:Math.floor(a*4)%4;
-    else if(t==='boss')f=(e.state==='wind'?4:e.state==='dive'?5:(e.state==='stunned'||e.state==='rise')?6:Math.floor(a*3)%4)+(e.phase===2?7:0);
+    else if(t==='boss')f=(e.state==='wind'?4:e.state==='dive'?5:(e.state==='stunned'||e.state==='rise')?6:Math.floor(a*3)%4)+(e.phase>=2?7:0);
     const by=y+e.h+(t==='lantern'?4:2),flip=t!=='lantern'&&e.face<0;
     drawSprite(t,f,x+e.w/2,by,flip,false);if(e.flash>0){if(SET.flash){ctx.save();ctx.globalAlpha*=0.35;drawSprite(t,f,x+e.w/2,by,flip,true);ctx.restore()}else drawSprite(t,f,x+e.w/2,by,flip,true)}return}
   if(e.type==='kite'){const fl=e.flash>0,tilt=e.state==='dive'?Math.atan2(e.vy,e.vx)-Math.PI/2:e.state==='wind'?Math.sin(Tg*40)*0.2:Math.sin(e.anim*3)*0.25;ctx.save();ctx.translate(SN(x+13),SN(y+12));ctx.rotate(tilt);
@@ -2799,7 +2867,7 @@ function drawEnemyBody(e){
     ctx.strokeStyle='#6a4a1a';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(cx,y+6);ctx.lineTo(cx,y+26);ctx.moveTo(cx-9,y+16);ctx.lineTo(cx+9,y+16);ctx.stroke();
     ctx.fillStyle='#2a0a0a';ctx.fillRect(cx-4,y+13,2,3);ctx.fillRect(cx+2,y+13,2,3);
   }else if(e.type==='boss'){
-    const cx=x+e.w/2,p2=e.phase===2,base=fl?'#fff':tell?`rgba(${170+Math.sin(Tg*30)*60},30,50,.9)`:p2?'rgba(80,20,40,.92)':'rgba(40,20,60,.92)';
+    const cx=x+e.w/2,p2=e.phase>=2,base=fl?'#fff':tell?`rgba(${170+Math.sin(Tg*30)*60},30,50,.9)`:p2?'rgba(80,20,40,.92)':'rgba(40,20,60,.92)';
     const g0=ctx.createRadialGradient(cx,y+40,10,cx,y+40,120);g0.addColorStop(0,p2?'rgba(255,60,80,.25)':'rgba(150,90,255,.2)');g0.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g0;ctx.fillRect(cx-130,y-80,260,260);
     for(let k=0;k<10;k++){const a=e.anim*2+k*0.7;ctx.fillStyle=base;ctx.beginPath();ctx.arc(cx+Math.sin(a)*10,y+e.h-6-k*9+Math.cos(a)*3,(e.state==='stunned'?20:16)+Math.sin(k)*4+(k<4?k*2:8-k*0.6),0,Math.PI*2);ctx.fill()}
     ctx.strokeStyle=base;ctx.lineWidth=11;ctx.lineCap='round';const sw=tell?-1.2:Math.sin(e.anim*2)*0.3;
@@ -2820,15 +2888,17 @@ function drawEnemyBody(e){
   ctx.restore();
 }
 function drawEnemyOver(e){const x=e.x-cam.x,y=e.y-cam.y,tell=e.state==='wind';
-  if(e.elite){const a=0.35+0.15*Math.sin(Tg*5);ctx.strokeStyle=`rgba(255,211,107,${a})`;ctx.lineWidth=2;ctx.strokeRect(SN(x-4),SN(y-4),SN(e.w+8),SN(e.h+8));
+  if(e.elite){const a=0.35+0.15*Math.sin(Tg*5);ctx.strokeStyle=e.trait==='armor'?`rgba(160,220,255,${a+0.2})`:e.trait==='fiery'?`rgba(255,120,60,${a+0.2})`:`rgba(255,211,107,${a})`;ctx.lineWidth=2;ctx.strokeRect(SN(x-4),SN(y-4),SN(e.w+8),SN(e.h+8));
     ctx.fillStyle='#ffd36b';for(let k=0;k<3;k++)ctx.fillRect(SN(x+e.w/2-9+k*7),SN(y-28+(k===1?-3:0)),4,4);
-    ctx.font='800 13px '+FM();ctx.textAlign='center';ctx.fillText(tr('ELITE','معلّم'),x+e.w/2,y-34)}
+    ctx.font='800 13px '+FM();ctx.textAlign='center';ctx.fillText(e.trait==='quick'?tr('QUICK ELITE','معلّم سريع'):e.trait==='armor'?tr('ARMOURED ELITE','معلّم مدرّع')+(e.armor>0?' ◆'+e.armor:''):e.trait==='fiery'?tr('FIERY ELITE','معلّم نار'):tr('ELITE','معلّم'),x+e.w/2,y-34)}
   if(tell){ctx.fillStyle='#ff4a4a';ctx.font='400 18px '+FD();ctx.textAlign='center';ctx.fillText('!',x+e.w/2,y-10+Math.sin(Tg*20)*2)}
   if((e.hp<e.max||e.elite)&&e.type!=='boss'){const w=e.type==='ghoul'?44:28;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(x+e.w/2-w/2,y-18,w,4);ctx.fillStyle='#ff5f6d';ctx.fillRect(x+e.w/2-w/2,y-18,w*clamp(e.hp/e.max,0,1),4)}
 }
 function drawProj(){
   for(const p of L.proj){const x=p.x-cam.x,y=p.y-cam.y;if(x<-40||x>W+40)continue;
     if(p.kind==='fire'){const g=ctx.createRadialGradient(x,y,1,x,y,12);g.addColorStop(0,'#fff2c0');g.addColorStop(0.4,'#ff9a3a');g.addColorStop(1,'rgba(255,90,40,0)');ctx.fillStyle=g;ctx.fillRect(x-12,y-12,24,24)}
+    if(p.kind==='photo'){const gx=SN(x),gy=SN(p.gy-cam.y),u=clamp(1+p.t/0.9,0.15,1);ctx.fillStyle=`rgba(20,10,20,${0.25+0.35*u})`;ctx.beginPath();ctx.ellipse(gx,gy-2,10*u+3,3,0,0,Math.PI*2);ctx.fill();
+      if(p.t>=0){ctx.save();ctx.translate(SN(x),SN(y));ctx.rotate(Math.sin(p.t*6+p.spin)*0.5);ctx.fillStyle='#f2ead8';ctx.fillRect(-9,-11,18,22);ctx.fillStyle=['#6a5a8a','#8a5a4a','#4a6a7a'][Math.abs(Math.round(p.spin*3))%3];ctx.fillRect(-7,-9,14,13);ctx.fillStyle='#2a2230';ctx.fillRect(-2,-6,4,4);ctx.fillRect(-4,-2,8,4);ctx.restore()}}
     if(p.kind==='slip'){ctx.save();ctx.translate(x,y);ctx.rotate(p.spin);drawWeaponIcon('slipper','s',0,0,1);ctx.restore()}
     if(p.kind==='ring'&&p.t>=0){const al=clamp(Math.min(p.t*4,(3.4-p.t)*1.5),0,1);ctx.strokeStyle=`rgba(225,220,240,${0.75*al})`;ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(SN(x),SN(y),p.r,p.r*0.7,0,0,Math.PI*2);ctx.stroke();ctx.strokeStyle=`rgba(255,120,140,${0.35*al})`;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(SN(x),SN(y),p.r-3,(p.r-3)*0.7,0,0,Math.PI*2);ctx.stroke()}
     if(p.kind==='rfire'){const g=ctx.createRadialGradient(x,y,1,x,y,13);g.addColorStop(0,'#ffffff');g.addColorStop(0.4,'#6ad0ff');g.addColorStop(1,'rgba(60,140,255,0)');ctx.fillStyle=g;ctx.fillRect(x-13,y-13,26,26)}
@@ -3098,8 +3168,10 @@ function drawHUD(){
   const bw=drawBars();
   if(perks.charm){const cx2=24+bw+16;ctx.fillStyle='#4aa8ff';ctx.beginPath();ctx.arc(cx2,24,7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(cx2,24,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#123';ctx.beginPath();ctx.arc(cx2,24,2,0,Math.PI*2);ctx.fill()}
   ctx.font='600 14px '+FM();ctx.textBaseline='middle';
-  ctx.fillStyle='#ffd36b';ctx.textAlign='left';ctx.fillText(`£ ${run.coins}`,24,64);
-  ctx.fillStyle='#9fe8ff';ctx.fillText(`✦ ${run.noor}`,90,64);
+  ctx.fillStyle='#ffd36b';ctx.textAlign='left';ctx.fillText(money(run.coins),24,64);
+  ctx.fillStyle='#9fe8ff';ctx.fillText(`✦ ${run.noor}`,34+ctx.measureText(money(run.coins)).width,64);
+  if(P.comboT>0&&P.combo>=3){const k=1+Math.max(0,P.comboPop||0)*0.35,al=Math.min(1,P.comboT*1.5);ctx.save();ctx.globalAlpha=al;ctx.translate(24,92);ctx.scale(k,k);ctx.textAlign='left';ctx.font='400 26px '+FD();ctx.fillStyle=P.combo>=10?'#ff9ad0':'#ffe08a';ctx.fillText('×'+P.combo,0,0);
+    ctx.font='600 12px '+FM();ctx.fillStyle='rgba(246,234,216,.85)';ctx.fillText(tr('combo','كومبو')+(P.combo>3?' +'+Math.round(Math.min(40,(P.combo-3)*4))+'%':''),ctx.measureText('×'+P.combo).width+40,2);ctx.fillStyle='rgba(255,255,255,.35)';ctx.fillRect(0,12,60*P.comboT/2.4,3);ctx.restore()}
   // weapon slots
   {const sl=(x,label,id,kind,cdFrac,key)=>{ctx.fillStyle='rgba(8,6,14,.6)';ctx.fillRect(x,H-62,46,46);ctx.strokeStyle='rgba(255,255,255,.25)';ctx.strokeRect(x+.5,H-61.5,45,45);
       if(id)drawWeaponIcon(id,kind,x+23,H-39,1.3);else{ctx.fillStyle='rgba(255,255,255,.25)';ctx.textAlign='center';ctx.fillText('·',x+23,H-39)}
@@ -3112,7 +3184,7 @@ function drawHUD(){
   if(storm&&storm.on){const dist=Math.max(0,Math.round((P.x-storm.x)/10));ctx.fillStyle=dist<25?'#ff8a6b':'#e8c48a';ctx.textAlign='left';ctx.fillText(tr(`Sandstorm ${dist} m behind`,`الخماسين وراك بـ ${dist} متر`),24,84)}
   ctx.textAlign='right';ctx.fillStyle='#f6ead8';ctx.fillText(`${score()}`,W-24,22);
   ctx.fillStyle='rgba(246,234,216,.6)';ctx.font='500 11px '+FM();ctx.fillText(`${dTime.toFixed(1)} `+tr('s','ث'),W-24,40);
-  if(L.boss&&!L.boss.dead){const bw=420,bx=W/2-bw/2;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(bx,H-34,bw,10);ctx.fillStyle=L.boss.phase===2?'#ff3a4a':'#b06cff';ctx.fillRect(bx,H-34,bw*clamp(L.boss.hp/L.boss.max,0,1),10);
+  if(L.boss&&!L.boss.dead){const bw=420,bx=W/2-bw/2;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(bx,H-34,bw,10);ctx.fillStyle=L.boss.phase===3?'#ffb03a':L.boss.phase===2?'#ff3a4a':'#b06cff';ctx.fillRect(bx,H-34,bw*clamp(L.boss.hp/L.boss.max,0,1),10);
     ctx.textAlign='center';ctx.font='400 13px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(tr('Al-Mansi, the Great Afreet  ·  المنسي','المنسي، العفريت الكبير  ·  Al-Mansi'),W/2,H-44)}
   // route progress (the maze shows a minimap instead)
   ctx.textAlign='center';ctx.font='400 14px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(lang==='ar'?`${D.ar}  ·  ${D.name}`:`${D.name}  ·  ${D.ar}`,W/2,16);
@@ -3162,7 +3234,7 @@ function drawGlow(){if(GFX==='light')return;ctx.save();ctx.globalCompositeOperat
   if(L.maze){for(const l of L.lamps)glow(l.x,l.y+3,46,'255,214,150',0.22);for(const k of L.kiosks)if(k.on)glow(k.x+30,k.y+30,60,'255,216,138',0.16);if(L.key&&!L.key.got)glow(L.key.x,L.key.y,40,'255,211,107',0.3)}
   if(L.fx)for(const f of L.fx)glow(f.x,f.y,f.r*1.2,f.col||'170,220,255',0.3*clamp(1-f.t/0.5,0,1));
   if(P.ward>0)glow(P.x+10,P.y+16,50,'80,160,255',0.22);
-  if(L.boss&&!L.boss.dead)glow(L.boss.x+32,L.boss.y+30,140,L.boss.phase===2?'255,50,70':'150,80,255',0.16);
+  if(L.boss&&!L.boss.dead)glow(L.boss.x+32,L.boss.y+30,140,L.boss.phase===3?'255,170,60':L.boss.phase===2?'255,50,70':'150,80,255',0.16);
   ctx.restore()}
 function drawLights(D){
   const room=L.maze?L.maze.cells[cellOf(cam.x+W/2,cam.y+H/2)].kind:'roof',dark=clamp((D.dark||0)+(room==='in'?0.26:room==='under'?0.46:0),0,0.85);if(dark<=0)return;
@@ -3236,7 +3308,7 @@ function render(dt){
   for(const d of L.decor)drawDecor(d,false);
   drawZeena();drawLines();drawShuttles();drawDishPads();drawHazards();for(const ex of (L.exits&&L.exits.length?L.exits:[L.door]))drawDoor(ex);if(L.maze){drawKiosks();drawChests()}drawCoins();drawTeas();
   for(const g of L.dogs)drawDog(g);
-  drawCrates();drawItems();for(const e of L.enemies)if(!e.dead)drawEnemy(e);drawProj();
+  drawCrates();drawItems();drawPerch();for(const e of L.enemies)if(!e.dead)drawEnemy(e);drawProj();
   for(const b of L.birds)if(b.active||state!=='play')drawBird(b);
   if(state!=='title'&&state!=='over'&&state!=='kiosk')drawPlayer();
   drawParticles(dt);
@@ -3262,7 +3334,7 @@ function render(dt){
   if(paused){ctx.fillStyle='rgba(8,6,14,.6)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='400 48px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(tr('Paused','وقفة'),W/2,H/2-10);ctx.font='500 14px '+FM();ctx.fillText(Pad.active?tr(`Press ${lbl('pause')} or ${lbl('jump')} to keep running`,`دوس ${lbl('pause')} أو ${lbl('jump')} عشان تكمّل`):tr('Press P or tap to keep running','دوس P أو المس الشاشة عشان تكمّل'),W/2,H/2+34);ctx.font='500 12px '+FM();ctx.fillStyle='#bff3ea';ctx.fillText(Pad.active?tr(`${lbl('sec')}: settings`,`${lbl('sec')}: الإعدادات`):tr('O: settings','O: الإعدادات'),W/2,H/2+58)}
 }
 // expose a tiny hook for automated testing
-window.__sotouhy={get state(){return state},get P(){return P},get L(){return L},get run(){return run},perks:()=>perks,K,spawnBoss:()=>spawnBoss(),start:(d,l,sd)=>{newRun(sd);di=d;loop=l||0;run.stage=d===0?0:d===3?2:1;run.route=[0,d===2?2:1,3];startDistrict();state='play'},step:(s)=>{for(let i=0;i<s*120;i++)if(state==='play')step(1/120)},MAP,Music,sfx,playStory,STORY,showKiosk,get meta(){return meta},WEAPONS,renderTrack,auditionLead,PRESETS,THEMES,setWaypoint,wpPath,wpAim,mKnown,roomName,damageEnemy,wallSpot:()=>{for(const s of L.solids)if(s.wall&&s.h>=240&&s.x>P.x+60){const y=s.y+60;if(!L.solids.some(o=>o!==s&&overlap({x:s.x-40,y:y-10,w:39,h:80},o)))return {x:s.x,y}}return null},openMap,closeMap,mapGo,mapMove,tryTravel,tileAt,cellOf,ROOMS,TS,CW,CH};
+window.__sotouhy={get state(){return state},get P(){return P},get L(){return L},get run(){return run},perks:()=>perks,K,spawnBoss:()=>spawnBoss(),start:(d,l,sd)=>{newRun(sd);di=d;loop=l||0;run.stage=d===0?0:d===3?2:1;run.route=[0,d===2?2:1,3];startDistrict();state='play'},step:(s)=>{for(let i=0;i<s*120;i++)if(state==='play')step(1/120)},MAP,Music,sfx,playStory,STORY,showKiosk,money,score:()=>score(),get meta(){return meta},WEAPONS,renderTrack,auditionLead,PRESETS,THEMES,setWaypoint,wpPath,wpAim,mKnown,roomName,damageEnemy,wallSpot:()=>{for(const s of L.solids)if(s.wall&&s.h>=240&&s.x>P.x+60){const y=s.y+60;if(!L.solids.some(o=>o!==s&&overlap({x:s.x-40,y:y-10,w:39,h:80},o)))return {x:s.x,y}}return null},openMap,closeMap,mapGo,mapMove,tryTravel,tileAt,cellOf,ROOMS,TS,CW,CH};
 function boot(){newRun();L=genLevel(0,0);genLayers(DISTRICTS[0]);cam.x=0;cam.y=-40;requestAnimationFrame(t=>{last=t;frame(t)})}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot();
 })();

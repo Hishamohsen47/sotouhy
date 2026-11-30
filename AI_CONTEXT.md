@@ -86,7 +86,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 - I'm a beginner coder (I'm a materials engineer and data analyst), so explain new concepts simply.
 - Be honest: if an idea of mine hurts the game, say so and suggest something better.
 
-## Current state: 0.5.0 (2026-11-30)
+## Current state: 0.6.0 (2026-11-30)
 - Done:
   - 4 districts, each a seeded maze of hand-made rooms (0.1.0), with route choice by exit door.
   - 5 enemies (smoke, lantern, shisha, tank ghoul, wild kite) and a 2-phase boss.
@@ -106,6 +106,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - v9: the shisha afreet (projectile kind `ring`), the broom and the frying pan (`reflect`, which turns a fireball into `rfire`), the down-slam (`P.slam`, `downHeld()`), the perks `pogo` and `cat`, the workshop upgrade `thermos`, district radio calls (`STORY.calls`), pigeon towers and zeena flags, the run log (`meta.log`) with `exportCSV()`, and the `SET.speed` assist.
   - 0.1.0: the maze (`ROOMS`, `genMaze`, `updMaze`, `buildCell`, `drawMaze`): rooftop, interior and underground room templates, branches and loops, chests and a key-locked vault (`L.key`, `L.locks`, `L.hasKey`), cracked walls (`hitCrack`), two Downtown exits (`L.exits`), kiosk teleports (`L.kiosks`, `tryTravel`, `mapGo`), the minimap and map screen (`MAP`, `drawMinimap`, `drawMapScreen`), room lighting, and Giza wind gusts in place of the khamaseen chase.
   - 0.2.0: 25 room templates, with district-only rooms (`dist`) and background art (`art`, `roomArt`); elite afareet (`e.elite`, guarding the vault and some dead ends); footprint-checked placement (`fits`, `spot`, `markOr` in `genMaze`); exploration stats on the receipt and in the CSV (`run.rooms`, `run.chests`, `run.secrets`, `run.elites`).
+  - 0.6.0: Am Sayed's stall at the kiosk (`SHOP`, `SAY`, `stall`, `renderStall`, `buyStall`, `renderPerks`), Egyptian money names (`money(n)`: جنيه, فضة, بريزة كبيرة = 100), `run.spent` counted in the score; combos (`comboHit`, `P.combo`, `P.comboT`, `run.bestCombo`, `COMBO_SHOUTS`), elite traits (`e.trait` quick/armor/fiery, `e.armor` in `damageEnemy`), boss phase 3 with the photograph storm (projectile kind `photo`), hit sparks, perched pigeons (`L.perch`, `updPerch`, `drawPerch`) and more Masri lines.
   - 0.5.0: 8 new rooms (33 templates) with new `roomArt` pieces, the wild kite (`type:'kite'`), the umbrella (`WEAPONS.umbrella`, `float`), perks `second`/`lock`/`shatta`, workshop `umbrella`/`network`, the title and kiosk themes (`setSong(d,boss,key)`, preset `minI`) and the `sufi` station.
   - 0.4.0: the music engine rewrite (`THEMES`, `PRESETS`, `RHY`, `section`, `scoreStep`, `makeGraph` buses, reverb and limiter, `Music.combat`, `Music.room`), new sfx, sketched cutscene art (`SCENES`, `sketch`, `skDraw` on `#stArt`), district intro cutscenes (`STORY.dist`) and a boss intro (`STORY.boss`).
   - 0.3.0: ledge mantle (in `step`, after the horizontal collision), fast-fall (hold down), perfect dodge (`P.dodged` in `hurt`), map waypoints (`MAP.cur`, `MAP.wp`, `setWaypoint`, `wpPath`, `wpAim`, `drawWpPath`, `drawWpArrow`), known rooms (`mKnown`), room names (`ROOM_NAMES`, `roomName`), comic fonts (Bangers, Comic Neue, Lalezar, Baloo Bhaijaan 2 via `FD()`/`FM()` and the CSS variables).
@@ -119,6 +120,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - The Arabic version switches to right-to-left and translates the menus.
   - The heavy attack, the wall jump and the settings menu work (`feel.js`).
   - The prologue, kiosk lines, boss intro, ending and notebook work (`story.js`).
+  - Combos, elite traits, the boss's third phase and the pigeons work (`combat6.js`).
   - The kite dives and hits, the umbrella floats, and the new perks, upgrades and themes work (`content.js`).
   - Every music style renders without NaN or clipping, at a balanced loudness with a controlled low end, and every story card has both languages and a sketch (`music.js`).
   - Every radio station plays without errors (`radio.js`).
@@ -132,17 +134,17 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - Performance on low-end phones.
 
 ## Roadmap (suggested next steps, in order)
-1. **Feel pass (mostly done in v7):** still to do are a ledge-grab, a down-attack (a pogo off enemies) and remappable keys in the settings menu.
-2. **New enemies:** the shisha afreet is done (v9). Still to do: a rooftop pigeon swarm (an aerial threat) and a second boss.
-3. **New biome:** Old Cairo / Coptic Cairo or the Alexandria Corniche, as a second route choice after Downtown.
-4. **More weapons:** the broom and the frying pan are done (v9). Still to do: a selfie-stick whip.
-5. **Story beats:** short courier radio calls between districts (text plus a generated "voice" blip), and an ending card after the boss.
-6. **Accessibility and options:** a volume slider, remappable controls, reduced flashing, colour-blind HUD.
-7. **Stats:** the run log and CSV export are done (v9). Still to do: an in-game stats page with charts.
-8. **Steam or itch.io packaging** (a later step, e.g. wrap with Electron or Tauri; keep the single-file core).
-9. **Godot 4 port (planned):** see `docs/GODOT_PORT.md` for the full plan, the rules for work in `godot/`, and a phase checklist to resume from. The web game stays live and keeps its own rules; port work never edits `game/` or `src/`.
+Done since the old roadmap: the ledge mantle (0.3), the down-slam (v9), volume sliders and reduced flashing (v7), the music rewrite (0.4), cutscenes (0.4), new rooms and the kite (0.5), combos, elite traits, the third boss phase and the kiosk stall (0.6).
+1. **A fifth district** (for example Old Cairo or the Alexandria Corniche) as another route choice. This needs a `DISTRICTS` entry, a `THEMES` tune, rooms with `dist`, route changes in `deliver`/`showRoutes`, and updated tests (`maze.js` expects Downtown exits `1,2`).
+2. **A second boss** or a mid-boss for Islamic Cairo or Zamalek.
+3. **Remappable controls** and a colour-blind HUD option in Settings.
+4. **An in-game stats page** with charts (the run log `meta.log` already exists).
+5. **More stall items** (`SHOP`) and a workshop upgrade that discounts the stall.
+6. **A native Masri review** of all lines.
+7. **Packaging** for itch.io (zip of `game/`) or a desktop wrapper. Keep the single-file core.
+8. **Godot 4 port (planned):** see `docs/GODOT_PORT.md` for the full plan, the rules for work in `godot/`, and a phase checklist to resume from. The web game stays live and keeps its own rules; port work never edits `game/` or `src/`.
 
 ## Files in the package
-`README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `docs/GODOT_PORT.md` (Godot 4 port plan and resume checklist), `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).
+`README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `docs/STORY.md`, `docs/HANDOFF.md` (how to pick up this project and release a version), `docs/GODOT_PORT.md` (Godot 4 port plan and resume checklist), `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).
 
 Acknowledge that you understood the rules in 3 lines, then wait for my first request.
