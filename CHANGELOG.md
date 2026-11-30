@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0 (2026-11-30): moves, map and fonts
+No new rooms in this version; it's about how the game plays and reads.
+- **Movement and combat:**
+  - **Ledge mantle:** jump at a wall whose top is at Nour's head or chest height and keep pushing toward it, and Nour pulls up onto it. 3-tile steps are much less fiddly.
+  - **Fast-fall:** hold ↓ in the air to fall faster (up to 1250 instead of 950).
+  - **Perfect dodge:** rolling through an attack or a fireball now refills 12 mana, slows time for a beat and says "Perfect dodge!" (زوغة حلوة!). Counted in `run.dodges`.
+- **Map and navigation:**
+  - Rooms next to an explored room, through an open doorway, show on the map and minimap as unexplored with a "?".
+  - **Waypoints:** on the map, the arrows move a cursor between known rooms, and Space or a click sets a waypoint (C clears it). A guide arrow beside Nour points at the next doorway, shaft ladder or hatch, with a room count. The minimap and map draw the route as a dotted line. The waypoint clears when you arrive.
+  - **Room names** (all 25 rooms, English and Masri) under the map cursor and above the minimap.
+  - Living elites are marked on the map, and opened chests stay as grey dots. The legend lists elites and the waypoint.
+- **Fonts:** a comic-book look. English uses Bangers for titles and Comic Neue for text; Arabic uses Lalezar for titles and Baloo Bhaijaan 2 for text. Offline, it falls back to Comic Sans MS or Tahoma.
+- **Text:** the title screen and Giza's warning now describe the maze and the khamaseen gusts instead of the old sandstorm chase.
+- **Tests:** new `mech.js`. The test hook adds `setWaypoint, wpPath, wpAim, mKnown, roomName`.
+
+
 ## 0.2.0 (2026-11-30): deeper mazes
 - **9 new hand-made rooms, 25 in all.** Most belong to one or two districts (new `dist` field) and have their own background art (new `art` field, drawn by `roomArt`):
   - Downtown: a billboard roof and an old cinema with a screen and curtains.

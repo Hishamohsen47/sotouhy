@@ -185,6 +185,11 @@ Every enemy is a plain object `{type,x,y,w,h,hp,max,vx,vy,face,state,t,cd,minX,m
   - `same` jumps per wall, reset when you touch a different wall (`P.wallS`).
   - `total` jumps per airtime, reset on landing.
 
+### 3.11b Moves added in 0.3.0
+- **Ledge mantle:** in `step`, after the horizontal collision. If Nour hits a wall in the air while pushing into it (`want===hitW`, `vy>-300`, not attacking or slamming), the code looks for a `#` tile whose top is between `P.y-12` and `P.y+22` with two open tiles above it, on both the wall column and Nour's own column, and no prop in the way. Then it snaps Nour onto it.
+- **Fast-fall:** holding down while falling adds 1100/s² and raises the cap to 1250. It doesn't apply while sliding, gliding or slamming.
+- **Perfect dodge:** in `hurt()`, the first hit that lands during a roll (`P.dashT>0`, `!P.dodged`) gives +12 mana, `slowmo=0.3` and a floater. Rebar doesn't count. `P.dodged` resets when a roll starts.
+
 ### 3.12 The maze (0.1.0): `ROOMS`, `genMaze`, `updMaze`
 Since 0.1.0 `startDistrict` builds levels with `genMaze(di,loop)`. The old `genLevel` still runs the title-screen backdrop.
 - **Grid:** `TS=30` px tiles, rooms of `TCOL×TROW = 32×18` tiles (`CW=960`, `CH=540`). Size comes from `MAZE[di]` plus one column per loop (max 8). Row 0 is rooftops (`kind:'roof'`), the middle rows are interiors (`'in'`), the last row is underground (`'under'`).
@@ -198,6 +203,7 @@ Since 0.1.0 `startDistrict` builds levels with `genMaze(di,loop)`. The old `genL
 - **Placement:** `fits(cx,floorY,w)` checks the whole footprint (3 tiles high) for open air, solid ground under the centre, and no rebar, dish, crate, tank or hut nearby, and no other placed thing. `spot()` tries solid floors first, then platforms. `markOr()` uses the template's `$`/`K` mark if it fits, otherwise searches. Order: kiosks, exits, chests, vault, key.
 - **Elites:** after treasure, the vault and some dead ends (30% + 12% per difficulty step) promote one enemy in the room to `elite` (or spawn a smoke afreet). Elites have 2.4× life and a 1.45× attack cooldown rate, and drop shai, coins and triple orbs (`killEnemy`). Counted in `run.elites`.
 - **Runtime:** `updMaze` marks rooms seen (`m.seen`, `run.rooms`), picks up the key, opens locks and chests, finds kiosks and runs Giza wind gusts. `hitCrack` breaks cracked walls (2 hp) and counts `run.secrets`. Walkers find the floor with `groundTop`. `tileAt(x,y)` and `cellOf(x,y)` read the grid.
+- **Map and waypoints (0.3.0):** `mKnown(i)` is true for rooms you've seen or that touch a seen room through an opening. `MAP.cur` is the map cursor and `MAP.wp` the waypoint (−1 = none, reset each district). `wpPath()` is a BFS over known rooms; `wpAim()` returns the next opening (side doorway, shaft top, hatch), or the room itself if no known route exists. `drawWpArrow()` draws the guide arrow in the HUD and `drawWpPath()` draws the dotted route. `ROOM_NAMES[tpl]` holds `[English, Masri]`. Add a name there whenever you add a room.
 - **Drawing:** `buildCell` renders each room once onto a low-res canvas (rebuilt after sprites load); `drawMaze` blits them. `drawMinimap` and `drawMapScreen` use `mapCanvas`/`mapIcons`. Lighting is darker inside (+0.26) and underground (+0.46), with holes for lamps, kiosks, chests and the key.
 
 **Add a room**
@@ -230,7 +236,7 @@ Since 0.1.0 `startDistrict` builds levels with `genMaze(di,loop)`. The old `genL
   - **Props:** crate, tank and windows.
   - Every sprite path falls back to the old vector drawing when its PNG isn't loaded.
 - **Text:** `wtext(text, worldX, worldY, font, colour)` queues a world label. `flushText(dt)` draws the queued labels and the damage floaters after the upscale, with an outline.
-- **Fonts:** `FM()`/`FD()` return `"Pixelify Sans","Handjet"` (English) or `"Handjet","Pixelify Sans"` (Arabic). The CSS uses the same pair.
+- **Fonts (0.3.0):** `FM()` returns Comic Neue (English) or Baloo Bhaijaan 2 (Arabic) for text; `FD()` returns Bangers or Lalezar for titles, always at weight 400. The CSS variables `--body`, `--mono` and `--display` use the same fonts, with Comic Sans MS, Tahoma and Pixelify Sans as offline fallbacks.
 - **Graphics mode:** `GFX` is `'full'` or `'light'`, stored in `sotouhy.gfx`. Light skips `lit()`, rays, fog and glow.
 
 ## 4b. v5 systems
@@ -273,7 +279,7 @@ Since 0.1.0 `startDistrict` builds levels with `genMaze(di,loop)`. The old `genL
   - `applyLang()` also sets `<html lang dir>` and refreshes the dynamic texts (radio, mute, pad status, best line, shop).
 - **Canvas:**
   - The canvas is `dir="ltr"`, so HUD numbers stay put. Arabic strings are still shaped right to left by the browser.
-  - Fonts go through `FM()`, which gives Cairo in Arabic and IBM Plex Mono in English.
+  - Fonts go through `FM()` and `FD()` (see above).
 - **CSS:** `:root[lang=ar]` switches the fonts and removes letter-spacing, because spacing breaks Arabic letter joining.
 - **Adding text:** never hard-code an English string the player will see. Always add the Masri version too.
 
@@ -324,6 +330,7 @@ Since 0.1.0 `startDistrict` builds levels with `genMaze(di,loop)`. The old `genL
 npm install && npx playwright install chromium
 npm test              # all
 npm run test:maze     # room template checker + maze features (keys, vaults, cracks, kiosk travel, map)
+npm run test:mech     # mantle, fast-fall, perfect dodge, waypoints, room names
 npm run test:levels   # 30 seeded mazes: districts 0-3 × loops 0-1 × 3 seeds + Downtown's 2nd exit, all must "deliver"
 npm run test:combat   # fights + radio cycling + boss kill, no JS errors
 npm run test:gamepad  # simulated Xbox and DualSense: labels, movement, jumping
@@ -335,4 +342,4 @@ npm run test:arabic   # language toggle, RTL, translated kiosk
 - A `NOT FINISHED` line prints its seed. Replay that level in the console with `__sotouhy.start(d, loop, seed)`.
 - Giza (district 3) is in the bot run (boss set to dead) and `smoke_combat.js` tests the boss fight.
 
-Last results (0.2.0): maze checks and placement sweep OK, levels 30/30 delivered, boss beaten, gamepads OK, 3 skills OK, Arabic OK, no errors.
+Last results (0.3.0): mech OK, maze checks and placement sweep OK, levels 30/30 delivered, boss beaten, gamepads OK, 3 skills OK, Arabic OK, no errors.

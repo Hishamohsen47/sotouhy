@@ -10,7 +10,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Handjet:wght@400;500;600;700;800&family=Jersey+10&family=Rakkas&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@400;700&family=Lalezar&family=Baloo+Bhaijaan+2:wght@400;600;700;800&family=Pixelify+Sans:wght@500;700&display=swap">
 <style>
 /* Layout: one-screen arcade cabinet. A letterboxed 16:9 stage, with HTML overlays for title, kiosk upgrades and run results. Deliberately single dark theme: Cairo at night. */
 :root{
@@ -23,12 +23,12 @@
   --rose:#e0566b;       /* danger */
   --line:#33283f;
   --veil:rgba(14,11,22,.86);
-  --display:'Jersey 10','Pixelify Sans','Handjet',system-ui,sans-serif;
-  --body:'Pixelify Sans','Handjet',system-ui,sans-serif;
-  --mono:'Pixelify Sans','Handjet',ui-monospace,monospace;
+  --display:'Bangers','Comic Sans MS','Pixelify Sans',system-ui,sans-serif;
+  --body:'Comic Neue','Comic Sans MS','Pixelify Sans',system-ui,sans-serif;
+  --mono:'Comic Neue','Comic Sans MS','Pixelify Sans',ui-monospace,monospace;
   color-scheme:dark;
 }
-:root[lang=ar]{--body:'Handjet','Pixelify Sans',Tahoma,sans-serif;--mono:'Handjet','Pixelify Sans',Tahoma,sans-serif;--display:'Rakkas','Handjet',Tahoma,sans-serif}
+:root[lang=ar]{--body:'Baloo Bhaijaan 2',Tahoma,sans-serif;--mono:'Baloo Bhaijaan 2',Tahoma,sans-serif;--display:'Lalezar','Baloo Bhaijaan 2',Tahoma,sans-serif}
 h1,h2,.btn,.perk b,#stWho,.page b{font-weight:400!important}h1{letter-spacing:.01em}:root[lang=ar] h1{line-height:1.05}
 :root[lang=ar] .btn{font-size:21px}:root[lang=ar] .perk b{font-size:26px}:root[lang=ar] .perk span{font-size:18px}:root[lang=ar] .fine,:root[lang=ar] .eyebrow,:root[lang=ar] .perk small,:root[lang=ar] .stat span,:root[lang=ar] .card h3{font-size:16px}
 :root[lang=ar] .keys{font-size:18px}:root[lang=ar] .receipt{font-size:17px}:root[lang=ar] #bar,:root[lang=ar] #bar button{font-size:15px}:root[lang=ar] h2{font-size:clamp(40px,7vw,64px)}
@@ -153,7 +153,7 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
   <div class="sheet">
     <p class="eyebrow" data-ar="أكشن روجلايك على السطوح · القاهرة، الليلة دي · إصدار 0.1">A rooftop action roguelike · Cairo, tonight · v0.1</p>
     <h1 data-ar="سطوحي&lt;span class=&quot;ar&quot;&gt;Sotouhy&lt;/span&gt;">Sotouhy<span class="ar">سطوحي</span></h1>
-    <p class="lede" data-ar="إنت نور، السطوحي: دليفري وردية الليل اللي عايش فوق السطوح. الليلة دي العفاريت طالعة: عفاريت دخان، وفوانيس رمضان ملبوسة، وغيلان بتطلع من خزانات المية المصدّية. عدّي منهم بعصاية تحطيب وشبشب طاير ومهارات نور، من وسط البلد لحد عاصفة رملة في الجيزة. كل جولة بتبني مدينة جديدة. شيل النور اللي بتجمعه واصرفه في الورشة بين الجولات.">You are Nour, the sotouhy: a night-shift courier who lives on the roofs. Tonight the afareet are out: smoke spirits, possessed Ramadan lanterns and ghouls that crawl out of rusty water tanks. Fight through with a tahtib stick, a thrown shibshib and noor skills, from Downtown to a sandstorm at Giza. Every run builds a new city. Bank the noor you collect and spend it in the workshop between runs.</p>
+    <p class="lede" data-ar="إنت نور، السطوحي: دليفري وردية الليل اللي عايش فوق السطوح. الليلة دي العفاريت طالعة: عفاريت دخان، وفوانيس رمضان ملبوسة، وغيلان بتطلع من خزانات المية المصدّية. عدّي منهم بعصاية تحطيب وشبشب طاير ومهارات نور، في متاهة من السطوح والشقق والصهاريج القديمة من وسط البلد لحد الجيزة. كل جولة بتبني مدينة جديدة. شيل النور اللي بتجمعه واصرفه في الورشة بين الجولات.">You are Nour, the sotouhy: a night-shift courier who lives on the roofs. Tonight the afareet are out: smoke spirits, possessed Ramadan lanterns and ghouls that crawl out of rusty water tanks. Fight through with a tahtib stick, a thrown shibshib and noor skills, through a maze of roofs, flats and old cisterns from Downtown to Giza. Every run builds a new city. Bank the noor you collect and spend it in the workshop between runs.</p>
     <div class="cols">
       <div class="card">
         <h3 data-ar="التحكم">Controls</h3>
@@ -177,6 +177,7 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
         <ul>
           <li data-ar="الدشات اللي بتلمع بتطيّرك لفوق">Satellite dishes with a glint launch you high</li>
           <li data-ar="لو لزقت في حيطة وانت نازل هتتزحلق عليها. نط وانت ماسك ناحية الحيطة عشان تطلع عليها، أو نط بعيد عنها عشان تتنطط للحيطة اللي قصادك">Slide down walls. Jump while holding toward the wall to climb it, or away from it to leap to the opposite wall</li>
+          <li data-ar="دوس ↓ في الهوا عشان تنزل أسرع. نط على حافة ولزّق فيها عشان تطلع عليها. اتدحرج من خلال ضربة في آخر لحظة: زوغة حلوة بترجّعلك مانا">Hold ↓ in the air to fall faster. Jump at a ledge and keep pushing to climb onto it. Roll through a hit at the last moment for a perfect dodge and some mana back</li>
           <li data-ar="حبال الغسيل بتتنطط، استعملها فوق الفتحات الواسعة">Laundry lines are springy, so use them over wide gaps</li>
           <li data-ar="الحديد المصدّي بيعوّر. نط فوقه">Rusty rebar hurts. Jump it</li>
           <li data-ar="العفاريت بتنوّر أحمر قبل ما تضرب. اتدحرج من خلالها، أو اضربها وهي منوّرة عشان تعمل ضربة مرتدّة">Afareet flash red before they strike. Roll through it, or hit them during the flash for a counter</li>
@@ -192,7 +193,7 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
       <div class="card">
         <h3 data-ar="الجولة">The run</h3>
         <ul>
-          <li data-ar="٣ مناطق في الليلة: وسط البلد، وبعدين تختار القاهرة الإسلامية أو الزمالك، وبعدها مطاردة عاصفة رملة في الجيزة وزعيم: العفريت الكبير">3 districts per night: Downtown, then your choice of Islamic Cairo or Zamalek, then a sandstorm chase at Giza and a boss, the Great Afreet</li>
+          <li data-ar="٣ مناطق في الليلة: وسط البلد، وبعدين تختار القاهرة الإسلامية أو الزمالك، وبعدها سطوح الجيزة والهوا شديد، وزعيم: العفريت الكبير">3 districts per night: Downtown, then your choice of Islamic Cairo or Zamalek, then the windy roofs of Giza and a boss, the Great Afreet</li>
           <li data-ar="سلّم عند باب السطح المنوّر عشان تشيل النور بتاعك. لو مُت هيضيع اللي معاك">Deliver at the lit rooftop door to bank your noor. Die and you lose what you carry</li>
           <li data-ar="بين كل منطقة والتانية، اقف عند الكشك واختار حاجة من ٣">Between districts, stop at a kiosk and pick 1 of 3 upgrades</li>
           <li data-ar="خلّص الجيزة عشان تبدأ وردية ليل أصعب">Finish Giza to start a harder night shift</li>
@@ -295,8 +296,9 @@ cv.width=W*DPR;cv.height=H*DPR;
 let rng=Math.random;
 let lang='en';try{lang=localStorage.getItem('sotouhy.lang')==='ar'?'ar':'en'}catch(e){}
 const tr=(en,ar)=>lang==='ar'?ar:en;
-const FM=()=>lang==='ar'?'"Handjet","Pixelify Sans",sans-serif':'"Pixelify Sans","Handjet",sans-serif';
-const FD=()=>lang==='ar'?'"Rakkas","Handjet",sans-serif':'"Jersey 10","Pixelify Sans","Rakkas",sans-serif';
+// comic-book fonts: Bangers (titles) and Comic Neue (text) in English, Lalezar and Baloo Bhaijaan 2 in Arabic; system fallbacks keep it working offline
+const FM=()=>lang==='ar'?'"Baloo Bhaijaan 2",Tahoma,sans-serif':'"Comic Neue","Comic Sans MS","Pixelify Sans",sans-serif';
+const FD=()=>lang==='ar'?'"Lalezar","Baloo Bhaijaan 2",Tahoma,sans-serif':'"Bangers","Comic Sans MS","Pixelify Sans",sans-serif';
 const nm=o=>lang==='ar'&&o.an?o.an:o.name, dsc=o=>lang==='ar'&&o.dA?o.dA:o.d;
 const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const R=(a,b)=>a+rng()*(b-a), RI=(a,b)=>Math.floor(R(a,b+1));
@@ -332,8 +334,8 @@ const DISTRICTS=[
   far:'#1a3448',mid:'#11263a',bld:['#5e7068','#52645e','#6c7c72','#4a5a56','#7a887c'],win:'#ffe2a6',haze:'rgba(70,170,180,.12)',
   rim:'190,222,255',fog:'140,190,230',maqam:'saba',bpm:112,style:'tarab',signs:['كافيه','مكوجي','ورد','جيلاتي','كشك','جاليري','كتب قديمة','بيطري','مخبز فرنساوي','بوتيك'],dark:.28,
   warn:'Pulley planks carry you across the widest gaps. Wait for one, then hop on.'},
- {name:'Giza',ar:'الجيزة',sub:'Pyramids Road · 9:20 PM',subA:'طريق الهرم · الساعة ٩:٢٠ بالليل',warnA:'عاصفة خماسين جاية من الصحرا. متقفش.',len:8400,diff:3,storm:true,dark:.4,
-  warn:'A khamaseen sandstorm is rolling in from the desert. Keep moving.',
+ {name:'Giza',ar:'الجيزة',sub:'Pyramids Road · 9:20 PM',subA:'طريق الهرم · الساعة ٩:٢٠ بالليل',warnA:'الخماسين بتهبّ على السطوح المكشوفة. خلّي بالك من الهبّات.',len:8400,diff:3,storm:true,dark:.4,
+  warn:'The khamaseen is gusting over the open roofs. Watch the wind.',
   sky:['#05081a','#121c44','#2c3a72'],orb:{c:'#f2f0e0',x:.78,y:.2,r:22,glow:'rgba(200,210,255,.25)'},stars:140,
   far:'#2a2048',mid:'#1c1634',bld:['#8a4a36','#7a4232','#9a5842','#6e3c2e','#a8644c'],win:'#ffc070',haze:'rgba(140,100,190,.14)',brick:true,
   rim:'205,212,255',fog:'170,175,235',maqam:'nahawand',bpm:120,style:'mahraganat',signs:['كافيه','موبايلات','شاورما','مخبز','سوبر ماركت','حواوشي','كوافير','سايبر','عصير','زينة وأفراح']},
@@ -1544,7 +1546,7 @@ function newRun(seed,daily){
 }
 function startDistrict(){
   const D=DISTRICTS[di];
-  L=genMaze(di,loop);genLayers(D);MAP.open=false;bossCard=0;setSong(D);if(ml('thermos'))P.hp=P.trail=Math.min(P.max,P.hp+15*ml('thermos'));if(D.storm)unlockPage('khamaseen');
+  L=genMaze(di,loop);genLayers(D);MAP.open=false;MAP.wp=-1;bossCard=0;setSong(D);if(ml('thermos'))P.hp=P.trail=Math.min(P.max,P.hp+15*ml('thermos'));if(D.storm)unlockPage('khamaseen');
   Object.assign(P,{x:L.spawn.x,y:L.spawn.y,vx:0,vy:0,ground:true,face:1,dashT:0,inv:0,air:0,safe:{x:L.spawn.x,y:L.spawn.y}});
   cam.x=P.x-W*0.35;cam.y=P.y-H*0.6;cam.z=1.22;iris.v=0;iris.t=1;parts=[];ghosts=[];floaters=[];dTime=0;P.on=null;
   storm=D.storm&&!L.maze?{x:P.x-760,on:false}:null;P.atk=null;cam.x=camX(cam.x);cam.y=camY(cam.y);P.secCd=0;hitstop=0;
@@ -1558,7 +1560,7 @@ const JUMP=['Space','ArrowUp','KeyW','KeyZ'],DASH=['ShiftLeft','ShiftRight','Key
 addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)&&!isOverlayOpen())e.preventDefault();
   if(e.repeat)return;
-  if(MAP.open&&state==='play'){e.preventDefault();if(['Escape','Tab','KeyE','KeyM'].includes(e.code))closeMap();else if(['ArrowLeft','KeyA','ArrowUp','KeyW'].includes(e.code))mapMove(-1);else if(['ArrowRight','KeyD','ArrowDown','KeyS'].includes(e.code))mapMove(1);else if(['Space','Enter','KeyJ','KeyX','KeyZ'].includes(e.code))mapGo();return}
+  if(MAP.open&&state==='play'){e.preventDefault();if(['Escape','Tab','KeyE','KeyM'].includes(e.code))closeMap();else if(['ArrowLeft','KeyA'].includes(e.code))mapMove(-1,0);else if(['ArrowRight','KeyD'].includes(e.code))mapMove(1,0);else if(['ArrowUp','KeyW'].includes(e.code))mapMove(0,-1);else if(['ArrowDown','KeyS'].includes(e.code))mapMove(0,1);else if(e.code==='KeyC'){MAP.wp=-1;closeMap()}else if(['Space','Enter','KeyJ','KeyX','KeyZ'].includes(e.code))mapGo();return}
   if(e.code==='Tab'&&state==='play'&&L&&L.maze&&!isOverlayOpen()){e.preventDefault();openMap(false);return}
   K[e.code]=true;
   if(['ArrowDown','KeyS','KeyE'].includes(e.code)&&tryTravel())return;
@@ -1624,7 +1626,7 @@ function pollPad(dt){
     Pad.rep-=dt;
     if(pr('A')||pr('Start')){const a=document.activeElement;if(a&&ov.contains(a)&&a.tagName==='BUTTON')a.click();else menuMove(0)}
   }else{
-    if(MAP.open){padIn.l=padIn.r=padIn.j=padIn.a=padIn.d=false;if(pr('B')||pr('Back'))closeMap();else if(pr('L')||pr('U'))mapMove(-1);else if(pr('R')||pr('D'))mapMove(1);else if(pr('A')||pr('X'))mapGo();Pad.prev=c;return}
+    if(MAP.open){padIn.l=padIn.r=padIn.j=padIn.a=padIn.d=false;if(pr('B')||pr('Back'))closeMap();else if(pr('L'))mapMove(-1,0);else if(pr('R'))mapMove(1,0);else if(pr('U'))mapMove(0,-1);else if(pr('D'))mapMove(0,1);else if(pr('A')||pr('X'))mapGo();Pad.prev=c;return}
     padIn.l=c.L;padIn.r=c.R;padIn.j=c.A;padIn.a=c.X;padIn.d=c.D;
     if(paused){if(pr('Start')||pr('A'))togglePause();else if(pr('Y'))openSettings()}
     else{
@@ -1646,7 +1648,7 @@ let screenMsg=null;function floatScreen(t){screenMsg={t,life:2.4}}
 function onJump(){if(state==='play'&&!paused)P.buffer=0.13}
 function onJumpUp(){if(P.vy<-260&&!P.bounced)P.vy=-260}
 function onDash(){if(state!=='play'||paused||P.dashT>0||P.rollCd>0)return;if(!P.ground&&!(perks.dash&&P.canDash))return;
-  if(!P.ground)P.canDash=false;P.dashT=0.3;P.rollCd=0.45;P.atk=null;P.chg=-1;P.vy=P.ground?0:Math.min(P.vy,0);P.face=left()?-1:right()?1:P.face;P.vx=P.face*450;sfx('dash');rumble(0.2,0.4,110)}
+  if(!P.ground)P.canDash=false;P.dodged=false;P.dashT=0.3;P.rollCd=0.45;P.atk=null;P.chg=-1;P.vy=P.ground?0:Math.min(P.vy,0);P.face=left()?-1:right()?1:P.face;P.vx=P.face*450;sfx('dash');rumble(0.2,0.4,110)}
 function onAttack(){if(state!=='play'||paused||P.dashT>0)return;
   if(!P.ground&&downHeld()&&!P.slam){P.slam=true;P.vy=Math.max(P.vy,760);P.vx*=0.3;P.atk=null;P.chg=-1;P.wallT=0;P.sliding=false;sfx('dash');rumble(0.2,0.3,80);return}
   P.chg=0;if(!P.atk)startSwing(0);else if(!P.atk.heavy)P.atk.queue=true}
@@ -1679,7 +1681,8 @@ $('tD').addEventListener('pointerdown',e=>{e.preventDefault();onDash()});
 bindTouch('tA','a',onAttack);
 $('tS').addEventListener('pointerdown',e=>{e.preventDefault();onSecondary()});
 $('tK').addEventListener('pointerdown',e=>{e.preventDefault();onSkill()});
-cv.addEventListener('pointerdown',e=>{audioInit();if(MAP.open){closeMap();return}if(state==='play'&&L&&L.maze){const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)/r.width*W,my=(e.clientY-r.top)/r.height*H;if(mx>W-200&&my>40&&my<160){openMap(false);return}}if(paused)togglePause();else if(e.pointerType==='mouse'&&e.button===0){mouseA=true;onAttack()}});
+cv.addEventListener('pointerdown',e=>{audioInit();if(MAP.open){const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)/r.width*W,my=(e.clientY-r.top)/r.height*H,g=MAP.g;
+    if(g&&!MAP.travel){const c=Math.floor((mx-g.ox)/(TCOL*g.s)),rr=Math.floor((my-g.oy)/(TROW*g.s));if(c>=0&&c<L.maze.cols&&rr>=0&&rr<L.maze.rows){MAP.cur=rr*L.maze.cols+c;mapGo();return}}closeMap();return}if(state==='play'&&L&&L.maze){const r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)/r.width*W,my=(e.clientY-r.top)/r.height*H;if(mx>W-200&&my>40&&my<160){openMap(false);return}}if(paused)togglePause();else if(e.pointerType==='mouse'&&e.button===0){mouseA=true;onAttack()}});
 addEventListener('pointerup',e=>{if(e.pointerType==='mouse')mouseA=false});
 cv.addEventListener('contextmenu',e=>{if(state==='play'){e.preventDefault();onSecondary()}});
 $('muteBtn').addEventListener('click',e=>{audioInit();setMute(!muted);e.currentTarget.blur()});
@@ -1691,6 +1694,8 @@ function floatText(x,y,txt,col){floaters.push({x,y,txt,col,t:1})}
 /* ============ update ============ */
 function heal(n,x,y,label,col){if(P.hp>=P.max)return false;const a=Math.min(n,P.max-P.hp);P.hp+=a;if(P.trail<P.hp)P.trail=P.hp;floatText(x,y,(label?label+'  ':'')+'+'+Math.round(a),col||'#7dffb0');return true}
 function hurt(fromX,why,dmg){
+  if(P.dashT>0&&!P.dodged&&why!=='Stepped on rebar'){P.dodged=true;run.dodges=(run.dodges||0)+1;P.mana=Math.min(P.manaMax,P.mana+12);P.manaFlash=1;slowmo=0.3;hitstop=0.04;sfx('pick');rumble(0.2,0.5,90);
+    floatText(P.x+10,P.y-24,tr('Perfect dodge!','زوغة حلوة!'),'#7fd8ff');puff(P.x+10,P.y+16,12,'#7fd8ff',120,0,2.5,0.4);return}
   if(P.inv>0||P.dashT>0)return;
   if(P.ward>0){P.ward=Math.max(0,P.ward-1.3);P.inv=0.45;sfx('hit');hitstop=0.03;puff(P.x+10,P.y+15,14,'#7fd8ff',160,0,3,0.5);floatText(P.x+10,P.y-22,tr('Blocked','اتصدّت'),'#7fd8ff');return}
   dmg=Math.round((dmg||15)*(1+0.15*loop));P.hp-=dmg;P.hpFlash=1;P.hpHold=0.55;run.hits++;floatText(P.x+10,P.y-14,'-'+dmg,'#ff7a7a');P.inv=1.4;P.chg=-1;P.vx=(P.x<fromX?-1:1)*300;P.vy=-430;cam.shake=12;sfx('hurt');rumble(0.9,0.6,280);puff(P.x+10,P.y+15,12,'#ff8f8f',120,300,3,0.6);
@@ -1917,7 +1922,8 @@ function step(dt){
     P.vy+=1900*dt;if(P.atk&&!P.ground&&P.vy>0)P.vy*=0.92;
     P.glide=perks.glide&&jumpHeld()&&P.vy>0;
     P.sliding=P.wallT>0&&P.vy>0&&want!==-P.wallDir&&P.wallJ<WALL.same+(perks.cat?1:0)&&P.wallAll<WALL.total;
-    const maxFall=P.sliding?WALL.slide*(perks.cat?0.7:1):P.glide?150:950;if(P.vy>maxFall)P.vy=maxFall;
+    const ff=downHeld()&&P.vy>0&&!P.sliding&&!P.glide&&!P.slam;if(ff)P.vy+=1100*dt; // fast-fall: hold down in the air
+    const maxFall=P.sliding?WALL.slide*(perks.cat?0.7:1):P.glide?150:ff?1250:950;if(P.vy>maxFall)P.vy=maxFall;
     if(P.sliding&&Math.random()<0.25)parts.push({x:P.x+(P.wallDir>0?P.w:0),y:P.y+R(0,P.h),vx:-P.wallDir*20,vy:-20,g:0,life:0.3,max:0.3,col:'rgba(220,200,170,.7)',s:2});
   }
   // move & collide
@@ -1928,6 +1934,10 @@ function step(dt){
   if(P.sliding&&!want&&P.wallLock<=0)P.vx=P.wallDir*60;
   P.x+=P.vx*dt;let hitW=0,hitS=null;if(P.wallT>0)P.wallT-=dt;
   for(const s of L.solids){if(s.x>P.x+60||s.x+s.w<P.x-60)continue;if(overlap(P,s)){if(P.vx>0){P.x=s.x-P.w;hitW=1;hitS=s}else if(P.vx<0){P.x=s.x+s.w;hitW=-1;hitS=s}P.vx=0}}
+  // ledge mantle: pushing into a wall whose top is at head or chest height pulls Nour up onto it
+  if(hitW&&!P.ground&&L.maze&&P.dashT<=0&&want===hitW&&P.vy>-300&&!P.slam&&!P.atk){const wx=hitW>0?P.x+P.w+3:P.x-3,nx=hitW>0?P.x+P.w-3:P.x+3,open=(x,y)=>{const t=tileAt(x,y);return t!=='#'&&t!=='w'};
+    for(let r=Math.ceil((P.y-12)/TS);r*TS<=P.y+22;r++){const ty=r*TS;if(tileAt(wx,ty+4)==='#'&&open(wx,ty-TS+4)&&open(wx,ty-2*TS+4)&&open(nx,ty-TS+4)&&open(nx,ty-2*TS+4)&&!L.solids.some(o=>!o.wall&&overlap({x:P.x+hitW*10,y:ty-P.h,w:P.w,h:P.h-1},o))){
+      P.y=ty-P.h;P.x+=hitW*10;P.vy=0;P.vx=hitW*90;hitW=0;P.mantles=(P.mantles||0)+1;P.sx=1.15;P.sy=0.85;sfx('land');puff(P.x+10,ty,6,'rgba(220,200,170,.8)',60,60,2.5,0.35);break}}}
   if(hitW&&!P.ground&&P.dashT<=0&&(want===hitW||(!want&&P.sliding))){if(hitS!==P.wallS||hitW!==P.wallDir){P.wallJ=0;P.wallS=hitS}P.wallT=WALL.grace;P.wallDir=hitW}
   const prevBottom=P.y+P.h;P.y+=P.vy*dt;P.ground=false;P.on=null;let landedOn=null;
   for(const s of L.solids){if(s.x>P.x+60||s.x+s.w<P.x-60)continue;if(overlap(P,s)){if(P.vy>0){P.y=s.y-P.h;P.vy=0;P.ground=true;landedOn=s}else if(P.vy<0){P.y=s.y+s.h;P.vy=0}}}
@@ -2035,9 +2045,26 @@ function groundTop(x,y0,y1){
   for(let ty=Math.floor((y0-10)/TS);ty<=Math.floor(y1/TS)+1;ty++)if(tileAt(x,ty*TS+1)==='#')return ty*TS;return 1e9}
 const camX=x=>L&&L.maze?clamp(x,L.bounds.x0,L.bounds.x1-W):x;
 const camY=y=>L&&L.maze?clamp(y,L.bounds.y0,L.bounds.y1-H):clamp(y,-260,60);
-const MAP={open:false,travel:false,sel:0,t:0};
+const MAP={open:false,travel:false,sel:0,t:0,cur:0,wp:-1,g:null};
+// room names for the map and the minimap (English, Masri)
+const ROOM_NAMES={r_dishes:['Dish roof','سطح الدش'],r_tanks:['Water-tank roof','سطح الخزانات'],r_laundry:['Laundry roof','سطح الغسيل'],r_pigeons:['Pigeon roof','سطح الحمام'],r_hut:['Rooftop room','أوضة السطوح'],r_river:['Nile roof','سطح على النيل'],
+ i_flat:['Old flat','شقة قديمة'],i_stairs:['Stairwell','بير السلم'],i_workshop:['Workshop','الورشة'],i_secret:['Storeroom','الكرار'],i_kiosk:['Corner shop','الدكان'],u_cistern:['Old cistern','الصهريج القديم'],u_pipes:['Pipe room','أوضة المواسير'],u_vault:['Basement vault','خزنة البدروم'],u_market:['Basement market','سوق البدروم'],
+ r_billboard:['Billboard roof','سطح الإعلان'],r_minaret:['Minaret roof','سطح المادنة'],r_bridge:['Nile bridge','كوبري النيل'],r_scaffold:['Scaffold roof','سطح السقالة'],i_cinema:['Old cinema','السينما القديمة'],i_courtyard:['Mashrabiya court','حوش المشربية'],i_villa:['Zamalek villa','فيلا الزمالك'],u_metro:['Old metro tunnel','نفق المترو القديم'],u_hammam:['Old hammam','الحمّام القديم'],arena:['The last roof','آخر سطح']};
+const roomName=c=>{const n=ROOM_NAMES[c.tpl];return n?tr(n[0],n[1]):''};
+// a room is "known" once you've been in it or next to it through an open doorway
+const mKnown=i=>{const m=L.maze;return !!(m.seen[i]||m.adj[i].some(j=>m.seen[j]))};
+// waypoint route: rooms you know, from where you stand to the waypoint
+function wpPath(){const m=L.maze;if(!m||MAP.wp<0)return null;const s0=cellOf(P.x+10,P.y+17),prev=new Array(m.cells.length).fill(-2);prev[s0]=-1;const q=[s0];
+  while(q.length){const i=q.shift();if(i===MAP.wp)break;for(const j of m.adj[i])if(prev[j]===-2&&mKnown(j)){prev[j]=i;q.push(j)}}
+  if(prev[MAP.wp]===-2)return null;const p=[];for(let i=MAP.wp;i!==-1;i=prev[i])p.unshift(i);return p}
+// where to head in this room for the next step of the route (a doorway, the shaft ladder or the hatch)
+function wpAim(){const m=L.maze;if(!m||MAP.wp<0)return null;const p=wpPath();if(!p){const w=m.cells[MAP.wp];return {x:w.x+CW/2,y:w.y+CH*0.7,n:-1}} // no known route yet: point straight at itif(p.length<2){const c=m.cells[p[0]];return {x:c.x+CW/2,y:c.y+CH*0.7,last:true,n:0}}
+  const a=m.cells[p[0]],b=p[1],cols=m.cols;let x,y;
+  if(b===a.i+1){x=a.x+CW;y=a.y+14*TS}else if(b===a.i-1){x=a.x;y=a.y+14*TS}else if(b===a.i-cols){x=a.x+15.5*TS;y=a.y}else{x=a.x+15.5*TS;y=a.y+16*TS}
+  return {x,y,n:p.length-1}}
 function updMaze(dt){const m=L.maze;if(!m)return;
   const ci=cellOf(P.x+10,P.y+17);if(!m.seen[ci]){m.seen[ci]=1;run.rooms=(run.rooms||0)+1}m.cur=ci;
+  if(MAP.wp===ci){MAP.wp=-1;sfx('blip');floatScreen(tr('Waypoint reached','وصلت للعلامة'));screenMsg.life=2}
   if(L.key&&!L.key.got&&Math.hypot(P.x+10-L.key.x,P.y+17-L.key.y)<28){L.key.got=true;L.hasKey=true;sfx('pick');rumble(0.3,0.5,160);puff(L.key.x,L.key.y,14,'#ffd36b',120,-40,3,0.6);
     floatScreen(tr("Teta's roof key! It opens a locked shutter somewhere in this district.",'مفتاح سطوح تيتا! بيفتح باب صاج مقفول في حتة هنا.'));screenMsg.life=4}
   for(const lk of L.locks){if(lk.open)continue;const near=P.x+P.w>lk.x-26&&P.x<lk.x+lk.w+26&&P.y+P.h>lk.y-40&&P.y<lk.y+lk.h+40;if(!near)continue;
@@ -2057,10 +2084,13 @@ function hitCrack(s,n){s.hp-=n;sfx('hit');puff(s.x+15,s.y+15,8,'#c9b9a0',90,140,
     const t=L.maze&&L.maze.tiles[Math.round(s.y/TS)];if(t)t[Math.round(s.x/TS)]='.';L.mapDirty=1;
     if(!L.secretMsg){L.secretMsg=1;run.secrets=(run.secrets||0)+1;floatText(s.x+15,s.y-12,tr('Secret!','سرّ!'),'#bff3ea')}}}
 function kioskList(){return L.kiosks.filter(k=>k.on).sort((a,b)=>a.cell-b.cell||a.x-b.x)}
-function openMap(travel){if(!L||!L.maze||state!=='play')return;MAP.open=true;MAP.travel=!!travel;MAP.t=0;const ks=kioskList();MAP.sel=Math.max(0,ks.findIndex(k=>k.here));sfx('blip')}
+function openMap(travel){if(!L||!L.maze||state!=='play')return;MAP.open=true;MAP.travel=!!travel;MAP.t=0;const ks=kioskList();MAP.sel=Math.max(0,ks.findIndex(k=>k.here));MAP.cur=MAP.wp>=0?MAP.wp:cellOf(P.x+10,P.y+17);sfx('blip')}
 function closeMap(){MAP.open=false}
-function mapMove(d){const ks=kioskList();if(!MAP.travel||!ks.length)return;MAP.sel=(MAP.sel+d+ks.length)%ks.length;sfx('blip')}
-function mapGo(){if(!MAP.travel){closeMap();return}const k=kioskList()[MAP.sel];closeMap();if(!k||k.here)return;
+function mapMove(d,dy){const ks=kioskList();if(MAP.travel){if(!ks.length)return;MAP.sel=(MAP.sel+(d||dy)+ks.length)%ks.length;sfx('blip');return}
+  // free cursor: jump to the next known room in that direction
+  const m=L.maze,cols=m.cols;let c=MAP.cur%cols,r=(MAP.cur/cols)|0;for(let k=0;k<Math.max(cols,m.rows);k++){c+=d||0;r+=dy||0;if(c<0||c>=cols||r<0||r>=m.rows)return;const i=r*cols+c;if(mKnown(i)){MAP.cur=i;sfx('blip');return}}}
+function setWaypoint(i){if(i==null||i<0||!mKnown(i)||i===cellOf(P.x+10,P.y+17)||i===MAP.wp){MAP.wp=-1;return false}MAP.wp=i;sfx('pick');return true}
+function mapGo(){if(!MAP.travel){const on=setWaypoint(MAP.cur);closeMap();floatScreen(on?tr('Waypoint set. Follow the arrow.','العلامة اتحطّت. امشي ورا السهم.'):tr('Waypoint cleared','العلامة اتشالت'));screenMsg.life=2.5;return}const k=kioskList()[MAP.sel];closeMap();if(!k||k.here)return;
   P.x=k.x+20;P.y=k.y+k.h-P.h;P.vx=P.vy=0;P.safe={x:P.x,y:P.y};P.atk=null;P.inv=Math.max(P.inv,0.6);fade=1;sfx('dash');rumble(0.3,0.3,120);
   cam.x=camX(P.x-W*0.38);cam.y=camY(P.y-H*0.58);run.travels=(run.travels||0)+1}
 function tryTravel(){if(state!=='play'||paused||!L.maze||MAP.open)return false;if(L.kiosks.some(k=>k.here&&k.on)&&P.ground){openMap(true);return true}return false}
@@ -2296,7 +2326,7 @@ function drawDoor(d){
   {ctx.save();ctx.globalCompositeOperation='lighter';const bg=ctx.createLinearGradient(0,y-520,0,y+d.h);bg.addColorStop(0,'rgba(255,210,130,0)');bg.addColorStop(1,`rgba(255,210,130,${0.16*pulse})`);ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(x+4,y+d.h);ctx.lineTo(x-26,y-520);ctx.lineTo(x+d.w+26,y-520);ctx.lineTo(x+d.w-4,y+d.h);ctx.fill();ctx.restore()}
   ctx.fillStyle='#ffd88a';ctx.fillRect(x,y,d.w,d.h);ctx.fillStyle='#5a3a2a';ctx.fillRect(x+4,y+4,d.w-8,d.h-4);ctx.fillStyle='#ffd88a';ctx.fillRect(x+d.w-12,y+36,4,4);
   if(L.bossPending||(L.boss&&!L.boss.dead)){ctx.strokeStyle='#b06cff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-4,y+8);ctx.lineTo(x+d.w+4,y+d.h-8);ctx.moveTo(x+d.w+4,y+8);ctx.lineTo(x-4,y+d.h-8);ctx.stroke()}
-  ctx.font='600 12px '+FM();ctx.fillStyle='#ffd88a';ctx.textAlign='center';wtext(L.exits&&L.exits.length>1&&d.to!=null?tr('DELIVER · '+DISTRICTS[d.to].name,'سلّم هنا · '+DISTRICTS[d.to].ar):tr('DELIVER','سلّم هنا'),d.x+21,d.y-36,'700 16px '+FD(),'#ffd88a');
+  ctx.font='600 12px '+FM();ctx.fillStyle='#ffd88a';ctx.textAlign='center';wtext(L.exits&&L.exits.length>1&&d.to!=null?tr('DELIVER · '+DISTRICTS[d.to].name,'سلّم هنا · '+DISTRICTS[d.to].ar):tr('DELIVER','سلّم هنا'),d.x+21,d.y-36,'400 16px '+FD(),'#ffd88a');
   ctx.beginPath();ctx.moveTo(x+21,y-14+Math.sin(Tg*5)*3);ctx.lineTo(x+14,y-24+Math.sin(Tg*5)*3);ctx.lineTo(x+28,y-24+Math.sin(Tg*5)*3);ctx.fill();
 }
 function drawLines(){
@@ -2409,7 +2439,7 @@ function drawPlayer(){
 function drawCrates(){for(const c of L.crates){if(c.broken)continue;const x=c.x-cam.x,y=c.y-cam.y;if(x<-40||x>W+40)continue;
   if(SPR.crate){drawSprite('crate',0,x+c.w/2,y+c.h+2,false);const pulse=0.5+0.5*Math.sin(Tg*4);ctx.strokeStyle=`rgba(255,211,107,${0.3+pulse*0.4})`;ctx.lineWidth=2;ctx.strokeRect(SN(x-4)+1,SN(y-4)+1,SN(c.w+8)-2,SN(c.h+8)-2);continue}
   ctx.fillStyle='#a8743e';ctx.fillRect(x,y,c.w,c.h);ctx.strokeStyle='#6e4a24';ctx.lineWidth=2;ctx.strokeRect(x+1,y+1,c.w-2,c.h-2);ctx.beginPath();ctx.moveTo(x+2,y+2);ctx.lineTo(x+c.w-2,y+c.h-2);ctx.stroke();
-  ctx.fillStyle='#3a2410';ctx.font='700 8px '+FD();ctx.textAlign='center';ctx.fillText('قابل للكسر',x+c.w/2,y+c.h/2+3);
+  ctx.fillStyle='#3a2410';ctx.font='400 8px '+FD();ctx.textAlign='center';ctx.fillText('قابل للكسر',x+c.w/2,y+c.h/2+3);
   const pulse=0.5+0.5*Math.sin(Tg*4);ctx.strokeStyle=`rgba(255,211,107,${0.3+pulse*0.4})`;ctx.lineWidth=1.5;ctx.strokeRect(x-3,y-3,c.w+6,c.h+6)}}
 function itemName(it){const o=it.kind==='w'?WEAPONS[it.id]:it.kind==='k'?SKILLS[it.id]:SECONDS[it.id];return tr(o.name,o.ar)}
 function drawWeaponIcon(id,kind,x,y,s){
@@ -2426,8 +2456,8 @@ function drawWeaponIcon(id,kind,x,y,s){
   ctx.restore()}
 function drawItems(){for(const it of L.items){if(it.gone)continue;const x=it.x-cam.x,y=it.y-cam.y+Math.sin(Tg*3)*3;if(x<-60||x>W+60)continue;
   const g=ctx.createRadialGradient(x,y,2,x,y,26);g.addColorStop(0,'rgba(255,220,140,.5)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(x-26,y-26,52,52);
-  drawWeaponIcon(it.id,it.kind,x,y,1.2);ctx.font='600 11px '+FM();ctx.textAlign='center';ctx.fillStyle='#ffe2a8';wtext(itemName(it),it.x,it.y-24,'700 15px '+FD(),'#ffe2a8');
-  ctx.fillStyle='rgba(246,234,216,.6)';ctx.font='500 9px '+FM();wtext(tr('walk over to swap','عدّي عليه عشان تبدّل'),it.x,it.y+30,'500 13px '+FD(),'rgba(246,234,216,.8)')}}
+  drawWeaponIcon(it.id,it.kind,x,y,1.2);ctx.font='600 11px '+FM();ctx.textAlign='center';ctx.fillStyle='#ffe2a8';wtext(itemName(it),it.x,it.y-24,'400 15px '+FD(),'#ffe2a8');
+  ctx.fillStyle='rgba(246,234,216,.6)';ctx.font='500 9px '+FM();wtext(tr('walk over to swap','عدّي عليه عشان تبدّل'),it.x,it.y+30,'400 13px '+FD(),'rgba(246,234,216,.8)')}}
 function drawEnemy(e){const x=e.x-cam.x,y=e.y-cam.y;if(x<-140||x>W+140)return;
   contactShadow(e.x+e.w/2,e.y+e.h,e.w*1.1);const pad=e.type==='boss'?150:60;
   lit(()=>drawEnemyBody(e),x-pad,y-pad,e.w+pad*2,e.h+pad*2,e.w,e.type==='lantern'?0.45:e.type==='shisha'?0.7:1);drawEnemyOver(e)}
@@ -2480,7 +2510,7 @@ function drawEnemyOver(e){const x=e.x-cam.x,y=e.y-cam.y,tell=e.state==='wind';
   if(e.elite){const a=0.35+0.15*Math.sin(Tg*5);ctx.strokeStyle=`rgba(255,211,107,${a})`;ctx.lineWidth=2;ctx.strokeRect(SN(x-4),SN(y-4),SN(e.w+8),SN(e.h+8));
     ctx.fillStyle='#ffd36b';for(let k=0;k<3;k++)ctx.fillRect(SN(x+e.w/2-9+k*7),SN(y-28+(k===1?-3:0)),4,4);
     ctx.font='800 13px '+FM();ctx.textAlign='center';ctx.fillText(tr('ELITE','معلّم'),x+e.w/2,y-34)}
-  if(tell){ctx.fillStyle='#ff4a4a';ctx.font='800 18px '+FD();ctx.textAlign='center';ctx.fillText('!',x+e.w/2,y-10+Math.sin(Tg*20)*2)}
+  if(tell){ctx.fillStyle='#ff4a4a';ctx.font='400 18px '+FD();ctx.textAlign='center';ctx.fillText('!',x+e.w/2,y-10+Math.sin(Tg*20)*2)}
   if((e.hp<e.max||e.elite)&&e.type!=='boss'){const w=e.type==='ghoul'?44:28;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(x+e.w/2-w/2,y-18,w,4);ctx.fillStyle='#ff5f6d';ctx.fillRect(x+e.w/2-w/2,y-18,w*clamp(e.hp/e.max,0,1),4)}
 }
 function drawProj(){
@@ -2658,7 +2688,8 @@ function mapCanvas(){const m=L.maze;if(L.mapC&&!L.mapDirty)return L.mapC;const w
 function mapIcons(g,ox,oy,s,full){const m=L.maze,seen=i=>m.seen[i];
   const dot=(wx,wy,col,r)=>{g.fillStyle=col;g.fillRect(Math.round(ox+wx/TS*s-r),Math.round(oy+wy/TS*s-r),r*2,r*2)};
   for(const k of L.kiosks)if(k.on)dot(k.x+30,k.y+40,'#2fb7a6',full?5:3);
-  for(const c of L.chests)if(!c.open&&seen(c.cell))dot(c.x+16,c.y+12,c.big?'#7da8ff':'#ffd36b',full?3:2);
+  for(const c of L.chests)if(seen(c.cell))dot(c.x+16,c.y+12,c.open?'rgba(150,140,130,.6)':c.big?'#7da8ff':'#ffd36b',full?3:2);
+  for(const e of L.enemies)if(e.elite&&!e.dead&&seen(cellOf(e.x+e.w/2,e.y+e.h/2))){dot(e.x+e.w/2,e.y+e.h/2,'#ff5f6d',full?4:2);if(full)dot(e.x+e.w/2,e.y+e.h/2-6*s/2,'#ffd36b',2)}
   if(L.key&&!L.key.got&&seen(L.key.cell))dot(L.key.x,L.key.y,'#ffd36b',full?4:2);
   for(const lk of L.locks)if(!lk.open&&(seen(lk.cell)||seen(cellOf(lk.x+40,lk.y+30))||seen(cellOf(lk.x-10,lk.y+30))))dot(lk.x+15,lk.y+60,'#c9c4b8',full?4:2);
   for(const e of L.exits)if(seen(e.cell))dot(e.x+21,e.y+35,'#ffd88a',full?5:3);
@@ -2666,28 +2697,42 @@ function mapIcons(g,ox,oy,s,full){const m=L.maze,seen=i=>m.seen[i];
 function drawMinimap(){const m=L.maze;if(!m)return;const mc=mapCanvas(),s=2,vw=168,vh=96,X=W-24-vw,Y=50;
   ctx.save();ctx.fillStyle='rgba(8,6,14,.62)';ctx.fillRect(X-4,Y-4,vw+8,vh+8);ctx.beginPath();ctx.rect(X,Y,vw,vh);ctx.clip();
   const ox=Math.round(X+vw/2-(P.x+10)/TS*s),oy=Math.round(Y+vh/2-(P.y+17)/TS*s);ctx.imageSmoothingEnabled=false;ctx.drawImage(mc,ox,oy,mc.width*s,mc.height*s);
-  ctx.fillStyle='rgba(8,6,14,.94)';for(const c of m.cells)if(!m.seen[c.i])ctx.fillRect(ox+c.c*TCOL*s,oy+c.r*TROW*s,TCOL*s,TROW*s);
-  mapIcons(ctx,ox,oy,s,false);ctx.restore();
+  for(const c of m.cells)if(!m.seen[c.i]){ctx.fillStyle=mKnown(c.i)?'rgba(8,6,14,.82)':'rgba(8,6,14,.97)';ctx.fillRect(ox+c.c*TCOL*s,oy+c.r*TROW*s,TCOL*s,TROW*s);
+    if(mKnown(c.i)){ctx.strokeStyle='rgba(191,243,234,.25)';ctx.strokeRect(ox+c.c*TCOL*s+.5,oy+c.r*TROW*s+.5,TCOL*s-1,TROW*s-1)}}
+  mapIcons(ctx,ox,oy,s,false);drawWpPath(ctx,ox,oy,s);ctx.restore();
   ctx.strokeStyle='rgba(255,255,255,.22)';ctx.strokeRect(X-3.5,Y-3.5,vw+7,vh+7);
   ctx.font='600 11px '+FM();ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillStyle='rgba(246,234,216,.8)';
   const seenN=m.seen.reduce((a,b)=>a+b,0);ctx.fillText(tr(`Rooms ${seenN}/${m.cells.length}`,`الأوض ${seenN}/${m.cells.length}`)+(L.hasKey?tr('  · key','  · المفتاح'):''),W-24,Y+vh+14);
-  ctx.fillStyle='rgba(246,234,216,.5)';ctx.fillText(Pad.active?tr(`${lbl('map')} map`,`${lbl('map')} الخريطة`):tr('Tab map','Tab الخريطة'),W-24,Y+vh+28)}
+  ctx.fillStyle='rgba(246,234,216,.5)';ctx.fillText(Pad.active?tr(`${lbl('map')} map`,`${lbl('map')} الخريطة`):tr('Tab map','Tab الخريطة'),W-24,Y+vh+28);
+  const rc=m.cells[cellOf(P.x+10,P.y+17)];if(rc){ctx.fillStyle='rgba(255,216,138,.85)';ctx.font='600 12px '+FM();ctx.fillText(roomName(rc),X+vw,Y-14)}}
+// the waypoint route as a dotted line through room centres (minimap and full map)
+function drawWpPath(g,ox,oy,s){if(!L.maze||MAP.wp<0)return;const p=wpPath()||[],m=L.maze;g.strokeStyle='rgba(191,243,234,.85)';g.lineWidth=Math.max(2,s/2);g.setLineDash([4,4]);g.beginPath();
+  g.moveTo(ox+(P.x+10)/TS*s,oy+(P.y+17)/TS*s);for(let k=1;k<p.length;k++){const c=m.cells[p[k]];g.lineTo(ox+(c.x+CW/2)/TS*s,oy+(c.y+CH*0.7)/TS*s)}g.stroke();g.setLineDash([]);
+  const w=m.cells[MAP.wp],wx=ox+(w.x+CW/2)/TS*s,wy=oy+(w.y+CH*0.7)/TS*s,r=3+s;g.fillStyle='#bff3ea';g.beginPath();g.moveTo(wx,wy-r*1.6);g.lineTo(wx+r,wy-r*0.2);g.lineTo(wx,wy+r);g.lineTo(wx-r,wy-r*0.2);g.fill()}
+// the guide arrow beside Nour that points at the next doorway on the waypoint route
+function drawWpArrow(){if(!L.maze||MAP.wp<0||state!=='play')return;const a=wpAim();if(!a)return;const [px,py]=scr(P.x+10,P.y+8),[tx,ty]=scr(a.x,a.y);const ang=Math.atan2(ty-py,tx-px),r=46+Math.sin(Tg*6)*3,x=px+Math.cos(ang)*r,y=py+Math.sin(ang)*r;
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.fillStyle='rgba(10,6,16,.7)';ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-8,-10);ctx.lineTo(-3,0);ctx.lineTo(-8,10);ctx.fill();ctx.fillStyle='#bff3ea';ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-6,-7);ctx.lineTo(-2,0);ctx.lineTo(-6,7);ctx.fill();ctx.restore();
+  if(a.n!==0){ctx.font='700 11px '+FM();ctx.textAlign='center';ctx.fillStyle='#bff3ea';ctx.fillText(a.n<0?tr('no known way yet','لسه مفيش طريق معروف'):tr(a.n+(a.n>1?' rooms':' room'),a.n+(a.n>1?' أوض':' أوضة')),px+Math.cos(ang)*(r+20),py+Math.sin(ang)*(r+20))}}
 function drawMapScreen(dt){if(!MAP.open)return;MAP.t+=dt||0.016;const m=L.maze,mc=mapCanvas();
   const s=Math.max(2,Math.floor(Math.min((W-120)/mc.width,(H-170)/mc.height))),mw=mc.width*s,mh=mc.height*s,ox=Math.round(W/2-mw/2),oy=Math.round(H/2-mh/2+10);
   ctx.save();ctx.fillStyle='rgba(6,4,12,.88)';ctx.fillRect(0,0,W,H);ctx.imageSmoothingEnabled=false;ctx.drawImage(mc,ox,oy,mw,mh);
-  ctx.fillStyle='#08060e';for(const c of m.cells)if(!m.seen[c.i])ctx.fillRect(ox+c.c*TCOL*s,oy+c.r*TROW*s,TCOL*s,TROW*s);
+  MAP.g={ox,oy,s};
+  for(const c of m.cells)if(!m.seen[c.i]){const kn=mKnown(c.i),x0=ox+c.c*TCOL*s,y0=oy+c.r*TROW*s;ctx.fillStyle=kn?'rgba(8,6,14,.86)':'#08060e';ctx.fillRect(x0,y0,TCOL*s,TROW*s);
+    if(kn){ctx.font='400 '+Math.round(TROW*s*0.4)+'px '+FD();ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='rgba(191,243,234,.35)';ctx.fillText('?',x0+TCOL*s/2,y0+TROW*s/2)}}
   ctx.strokeStyle='rgba(255,255,255,.08)';for(const c of m.cells)ctx.strokeRect(ox+c.c*TCOL*s+.5,oy+c.r*TROW*s+.5,TCOL*s-1,TROW*s-1);
-  mapIcons(ctx,ox,oy,s,true);
+  mapIcons(ctx,ox,oy,s,true);drawWpPath(ctx,ox,oy,s);
   ctx.textAlign='center';ctx.textBaseline='middle';
+  if(!MAP.travel){const c=m.cells[MAP.cur],x0=ox+c.c*TCOL*s,y0=oy+c.r*TROW*s,pu=2+Math.sin(MAP.t*6)*1.5;ctx.strokeStyle='#bff3ea';ctx.lineWidth=2;ctx.strokeRect(x0-pu,y0-pu,TCOL*s+pu*2,TROW*s+pu*2);
+    ctx.font='700 13px '+FM();ctx.fillStyle='#bff3ea';ctx.fillText(m.seen[c.i]?roomName(c):tr('Unexplored room','أوضة لسه ماكتشفتهاش'),x0+TCOL*s/2,y0+TROW*s+14)}
   for(const e of L.exits)if(m.seen[e.cell]){const lab=e.to!=null&&L.exits.length>1?tr(DISTRICTS[e.to].name,DISTRICTS[e.to].ar):tr('Deliver','التسليم');ctx.font='700 12px '+FM();ctx.fillStyle='#ffd88a';ctx.fillText(lab,ox+(e.x+21)/TS*s,oy+(e.y)/TS*s-10)}
   const ks=kioskList();if(MAP.travel&&ks.length){const k=ks[MAP.sel%ks.length],kx=ox+(k.x+30)/TS*s,ky=oy+(k.y+40)/TS*s,r=10+Math.sin(MAP.t*6)*2;ctx.strokeStyle='#bff3ea';ctx.lineWidth=2;ctx.strokeRect(kx-r,ky-r,r*2,r*2)}
-  ctx.font='700 30px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(lang==='ar'?`خريطة ${L.D.ar}`:`${L.D.name} map`,W/2,40);
+  ctx.font='400 30px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(lang==='ar'?`خريطة ${L.D.ar}`:`${L.D.name} map`,W/2,40);
   ctx.font='500 13px '+FM();ctx.fillStyle='rgba(246,234,216,.75)';
   const seenN=m.seen.reduce((a,b)=>a+b,0);
   ctx.fillText(tr(`Rooms explored ${seenN}/${m.cells.length} · chests opened ${run.chests||0} · secrets ${run.secrets||0}`,`الأوض اللي اكتشفتها ${seenN}/${m.cells.length} · صناديق اتفتحت ${run.chests||0} · أسرار ${run.secrets||0}`),W/2,70);
   ctx.fillStyle='#bff3ea';
-  ctx.fillText(MAP.travel?(Pad.active?tr(`← → pick a kiosk · ${lbl('jump')} travel · ${lbl('roll')} close`,`← → اختار كشك · ${lbl('jump')} اتنقّل · ${lbl('roll')} اقفل`):tr('← → pick a kiosk · Space travel · Esc close','← → اختار كشك · Space اتنقّل · Esc اقفل')):(Pad.active?tr(`${lbl('roll')} or ${lbl('map')} close`,`${lbl('roll')} أو ${lbl('map')} اقفل`):tr('Tab or Esc to close','Tab أو Esc عشان تقفل')),W/2,H-34);
-  {ctx.font='500 11px '+FM();const items=[['#2fb7a6',tr('kiosk','كشك')],['#ffd36b',tr('chest','صندوق')],['#7da8ff',tr("Teta's trunk",'صندوق تيتا')],['#c9c4b8',tr('locked shutter','باب صاج مقفول')],['#ffd88a',tr('delivery door','باب التسليم')]];
+  ctx.fillText(MAP.travel?(Pad.active?tr(`← → pick a kiosk · ${lbl('jump')} travel · ${lbl('roll')} close`,`← → اختار كشك · ${lbl('jump')} اتنقّل · ${lbl('roll')} اقفل`):tr('← → pick a kiosk · Space travel · Esc close','← → اختار كشك · Space اتنقّل · Esc اقفل')):(Pad.active?tr(`D-pad pick a room · ${lbl('jump')} set waypoint · ${lbl('roll')} close`,`الأسهم اختار أوضة · ${lbl('jump')} حط علامة · ${lbl('roll')} اقفل`):tr('Arrows pick a room · Space or click set waypoint · C clear · Esc close','الأسهم اختار أوضة · Space أو دوس حط علامة · C شيلها · Esc اقفل')),W/2,H-34);
+  {ctx.font='500 11px '+FM();const items=[['#2fb7a6',tr('kiosk','كشك')],['#ffd36b',tr('chest','صندوق')],['#7da8ff',tr("Teta's trunk",'صندوق تيتا')],['#c9c4b8',tr('locked shutter','باب صاج مقفول')],['#ffd88a',tr('delivery door','باب التسليم')],['#ff5f6d',tr('elite','معلّم')],['#bff3ea',tr('waypoint','علامة')]];
    const ws=items.map(it=>ctx.measureText(it[1]).width+30);let x=W/2-ws.reduce((a,b)=>a+b,0)/2;ctx.textAlign='left';
    items.forEach((it,k)=>{ctx.fillStyle=it[0];ctx.fillRect(x,H-62,8,8);ctx.fillStyle='rgba(246,234,216,.7)';ctx.fillText(it[1],x+13,H-58);x+=ws[k]});ctx.textAlign='center'}
   ctx.restore()}
@@ -2695,7 +2740,7 @@ const TQ=[];function wtext(t,wx,wy,font,col){TQ.push([t,wx,wy,font,col])}
 // text drawn after the pixel upscale so it stays sharp: queued world labels, then damage numbers
 function flushText(dt){ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   for(const [t,wx,wy,font,col] of TQ){const [x,y]=scr(wx,wy);ctx.font=font;ctx.lineWidth=4;ctx.strokeStyle='rgba(10,6,16,.85)';ctx.strokeText(t,x,y);ctx.fillStyle=col;ctx.fillText(t,x,y)}TQ.length=0;
-  for(const f of floaters){f.t-=dt*0.7;f.y-=30*dt;ctx.globalAlpha=clamp(f.t,0,1);const [x,y]=scr(f.x,f.y);ctx.font=(f.big?'700 24px ':'600 18px ')+FD();ctx.lineWidth=4;ctx.strokeStyle='rgba(10,6,16,.85)';ctx.strokeText(f.txt,x,y);ctx.fillStyle=f.col;ctx.fillText(f.txt,x,y)}
+  for(const f of floaters){f.t-=dt*0.7;f.y-=30*dt;ctx.globalAlpha=clamp(f.t,0,1);const [x,y]=scr(f.x,f.y);ctx.font=(f.big?'400 26px ':'400 20px ')+FD();ctx.lineWidth=4;ctx.strokeStyle='rgba(10,6,16,.85)';ctx.strokeText(f.txt,x,y);ctx.fillStyle=f.col;ctx.fillText(f.txt,x,y)}
   ctx.globalAlpha=1;floaters=floaters.filter(f=>f.t>0)}
 // ambient dust motes in the light
 const motes=Array.from({length:40},()=>({x:R(0,W),y:R(0,H),s:R(0.5,1.8),v:R(4,14),p:R(0,6)}));
@@ -2739,10 +2784,10 @@ function drawHUD(){
   ctx.textAlign='right';ctx.fillStyle='#f6ead8';ctx.fillText(`${score()}`,W-24,22);
   ctx.fillStyle='rgba(246,234,216,.6)';ctx.font='500 11px '+FM();ctx.fillText(`${dTime.toFixed(1)} `+tr('s','ث'),W-24,40);
   if(L.boss&&!L.boss.dead){const bw=420,bx=W/2-bw/2;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(bx,H-34,bw,10);ctx.fillStyle=L.boss.phase===2?'#ff3a4a':'#b06cff';ctx.fillRect(bx,H-34,bw*clamp(L.boss.hp/L.boss.max,0,1),10);
-    ctx.textAlign='center';ctx.font='700 13px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(tr('Al-Mansi, the Great Afreet  ·  المنسي','المنسي، العفريت الكبير  ·  Al-Mansi'),W/2,H-44)}
+    ctx.textAlign='center';ctx.font='400 13px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(tr('Al-Mansi, the Great Afreet  ·  المنسي','المنسي، العفريت الكبير  ·  Al-Mansi'),W/2,H-44)}
   // route progress (the maze shows a minimap instead)
-  ctx.textAlign='center';ctx.font='700 14px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(lang==='ar'?`${D.ar}  ·  ${D.name}`:`${D.name}  ·  ${D.ar}`,W/2,16);
-  if(L.maze){ctx.save();drawMinimap();ctx.restore()}
+  ctx.textAlign='center';ctx.font='400 14px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(lang==='ar'?`${D.ar}  ·  ${D.name}`:`${D.name}  ·  ${D.ar}`,W/2,16);
+  if(L.maze){ctx.save();drawWpArrow();drawMinimap();ctx.restore()}
   else{const px=W/2-150,pw=300,prog=clamp(P.x/L.door.x,0,1);
   ctx.fillStyle='rgba(255,255,255,.15)';ctx.fillRect(px,32,pw,3);ctx.fillStyle='#2fb7a6';ctx.fillRect(px,32,pw*prog,3);
   ctx.fillStyle='#2fb7a6';ctx.fillRect(px+pw*prog-5,28,10,10);ctx.fillStyle='#ffd88a';ctx.fillRect(px+pw-3,27,6,12)}
@@ -2753,7 +2798,7 @@ function drawHUD(){
   ctx.restore();
 }
 function drawBossCard(dt){if(bossCard<=0)return;bossCard-=dt||0.016;const al=clamp(Math.min((3.2-bossCard)*2,bossCard),0,1);ctx.save();ctx.globalAlpha=al;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,H*0.3,W,130);ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='700 46px '+FD();ctx.fillStyle='#ff6b7a';ctx.fillText(lang==='ar'?'المنسي':'AL-MANSI',W/2,H*0.3+48);ctx.font='600 16px '+FM();ctx.fillStyle='#f6ead8';ctx.fillText(tr('THE FORGOTTEN ONE · THE GREAT AFREET OF THE PYRAMIDS ROAD','العفريت الكبير بتاع طريق الهرم · اللي البلد نسيته'),W/2,H*0.3+96);ctx.restore()}
+  ctx.font='400 46px '+FD();ctx.fillStyle='#ff6b7a';ctx.fillText(lang==='ar'?'المنسي':'AL-MANSI',W/2,H*0.3+48);ctx.font='600 16px '+FM();ctx.fillStyle='#f6ead8';ctx.fillText(tr('THE FORGOTTEN ONE · THE GREAT AFREET OF THE PYRAMIDS ROAD','العفريت الكبير بتاع طريق الهرم · اللي البلد نسيته'),W/2,H*0.3+96);ctx.restore()}
 function drawCine(dt){drawBossCard(dt);
   const target=(state==='intro'||state==='deliver'||state==='dying')?1:0;
   cine.bars=lerp(cine.bars,target,dt*3);
@@ -2762,8 +2807,8 @@ function drawCine(dt){drawBossCard(dt);
     const t=cine.t,al=clamp(Math.min(t*1.6,(state==='intro'?(cine.text.d?3.6:3.2):2.6)-t),0,1);
     ctx.save();ctx.globalAlpha=al;ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=18;
-    ctx.font='700 56px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(cine.text.a,W/2,H*0.4-(1-al)*10);
-    ctx.font='700 34px '+FD();ctx.fillStyle='#f2a541';ctx.fillText(cine.text.b,W/2,H*0.4+50);
+    ctx.font='400 56px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(cine.text.a,W/2,H*0.4-(1-al)*10);
+    ctx.font='400 34px '+FD();ctx.fillStyle='#f2a541';ctx.fillText(cine.text.b,W/2,H*0.4+50);
     ctx.font='500 14px '+FM();ctx.fillStyle='rgba(246,234,216,.8)';ctx.fillText(cine.text.c.toUpperCase(),W/2,H*0.4+92);
     if(cine.text.d){ctx.font='600 17px '+FM();ctx.fillStyle='#ffcf8a';ctx.fillText(cine.text.d,W/2,H*0.4+124)}
     ctx.restore();
@@ -2885,10 +2930,10 @@ function render(dt){
   drawIris(dt);
   if(state==='play')drawMapScreen(dt);
   if(screenMsg){screenMsg.life-=dt||0.016;ctx.save();ctx.globalAlpha=clamp(screenMsg.life,0,1);ctx.font='600 14px '+FM();const tw=ctx.measureText(screenMsg.t).width;ctx.fillStyle='rgba(14,11,22,.8)';ctx.fillRect(W/2-tw/2-14,H-58,tw+28,30);ctx.fillStyle='#bff3ea';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(screenMsg.t,W/2,H-43);ctx.restore();if(screenMsg.life<=0)screenMsg=null}
-  if(paused){ctx.fillStyle='rgba(8,6,14,.6)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 48px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(tr('Paused','وقفة'),W/2,H/2-10);ctx.font='500 14px '+FM();ctx.fillText(Pad.active?tr(`Press ${lbl('pause')} or ${lbl('jump')} to keep running`,`دوس ${lbl('pause')} أو ${lbl('jump')} عشان تكمّل`):tr('Press P or tap to keep running','دوس P أو المس الشاشة عشان تكمّل'),W/2,H/2+34);ctx.font='500 12px '+FM();ctx.fillStyle='#bff3ea';ctx.fillText(Pad.active?tr(`${lbl('sec')}: settings`,`${lbl('sec')}: الإعدادات`):tr('O: settings','O: الإعدادات'),W/2,H/2+58)}
+  if(paused){ctx.fillStyle='rgba(8,6,14,.6)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='400 48px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(tr('Paused','وقفة'),W/2,H/2-10);ctx.font='500 14px '+FM();ctx.fillText(Pad.active?tr(`Press ${lbl('pause')} or ${lbl('jump')} to keep running`,`دوس ${lbl('pause')} أو ${lbl('jump')} عشان تكمّل`):tr('Press P or tap to keep running','دوس P أو المس الشاشة عشان تكمّل'),W/2,H/2+34);ctx.font='500 12px '+FM();ctx.fillStyle='#bff3ea';ctx.fillText(Pad.active?tr(`${lbl('sec')}: settings`,`${lbl('sec')}: الإعدادات`):tr('O: settings','O: الإعدادات'),W/2,H/2+58)}
 }
 // expose a tiny hook for automated testing
-window.__sotouhy={get state(){return state},get P(){return P},get L(){return L},get run(){return run},perks:()=>perks,K,spawnBoss:()=>spawnBoss(),start:(d,l,sd)=>{newRun(sd);di=d;loop=l||0;run.stage=d===0?0:d===3?2:1;run.route=[0,d===2?2:1,3];startDistrict();state='play'},step:(s)=>{for(let i=0;i<s*120;i++)if(state==='play')step(1/120)},MAP,damageEnemy,wallSpot:()=>{for(const s of L.solids)if(s.wall&&s.h>=240&&s.x>P.x+60){const y=s.y+60;if(!L.solids.some(o=>o!==s&&overlap({x:s.x-40,y:y-10,w:39,h:80},o)))return {x:s.x,y}}return null},openMap,closeMap,mapGo,mapMove,tryTravel,tileAt,cellOf,ROOMS,TS,CW,CH};
+window.__sotouhy={get state(){return state},get P(){return P},get L(){return L},get run(){return run},perks:()=>perks,K,spawnBoss:()=>spawnBoss(),start:(d,l,sd)=>{newRun(sd);di=d;loop=l||0;run.stage=d===0?0:d===3?2:1;run.route=[0,d===2?2:1,3];startDistrict();state='play'},step:(s)=>{for(let i=0;i<s*120;i++)if(state==='play')step(1/120)},MAP,setWaypoint,wpPath,wpAim,mKnown,roomName,damageEnemy,wallSpot:()=>{for(const s of L.solids)if(s.wall&&s.h>=240&&s.x>P.x+60){const y=s.y+60;if(!L.solids.some(o=>o!==s&&overlap({x:s.x-40,y:y-10,w:39,h:80},o)))return {x:s.x,y}}return null},openMap,closeMap,mapGo,mapMove,tryTravel,tileAt,cellOf,ROOMS,TS,CW,CH};
 function boot(){newRun();L=genLevel(0,0);genLayers(DISTRICTS[0]);cam.x=0;cam.y=-40;requestAnimationFrame(t=>{last=t;frame(t)})}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot();
 })();

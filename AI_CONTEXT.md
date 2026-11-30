@@ -69,7 +69,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - Draw sprites with `drawSprite(sheet, frame, cx, bottomY, flip, white)`. Sheet sizes live in `SPR_DEF` and must match the PNGs (one row of frames; characters face right; feet at the bottom centre).
   - New characters should get a PNG sheet, and keep a vector fallback if it's simple.
   - Any text in the world goes through `wtext()`, and floaters through `flushText()`, so it stays sharp. Never `fillText` inside the world pass.
-  - Fonts come from `FM()`/`FD()`: Pixelify Sans, with Handjet for Arabic.
+  - Fonts come from `FM()` (text) and `FD()` (titles): Comic Neue and Bangers in English, Baloo Bhaijaan 2 and Lalezar in Arabic (since 0.3.0). Use weight 400 with `FD()`, because Bangers and Lalezar have one weight.
   - Respect `GFX==='light'`: skip expensive effects in that mode.
 - **2.5D rules:**
   - Characters and enemies are drawn through `lit(fn, ...)`, which adds rim light and shading. Use it for new enemy drawings.
@@ -86,7 +86,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 - I'm a beginner coder (I'm a materials engineer and data analyst), so explain new concepts simply.
 - Be honest: if an idea of mine hurts the game, say so and suggest something better.
 
-## Current state: 0.2.0 (2026-11-30)
+## Current state: 0.3.0 (2026-11-30)
 - Done:
   - 4 districts, each a seeded maze of hand-made rooms (0.1.0), with route choice by exit door.
   - 3 enemies and a 2-phase boss.
@@ -106,8 +106,10 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - v9: the shisha afreet (projectile kind `ring`), the broom and the frying pan (`reflect`, which turns a fireball into `rfire`), the down-slam (`P.slam`, `downHeld()`), the perks `pogo` and `cat`, the workshop upgrade `thermos`, district radio calls (`STORY.calls`), pigeon towers and zeena flags, the run log (`meta.log`) with `exportCSV()`, and the `SET.speed` assist.
   - 0.1.0: the maze (`ROOMS`, `genMaze`, `updMaze`, `buildCell`, `drawMaze`): rooftop, interior and underground room templates, branches and loops, chests and a key-locked vault (`L.key`, `L.locks`, `L.hasKey`), cracked walls (`hitCrack`), two Downtown exits (`L.exits`), kiosk teleports (`L.kiosks`, `tryTravel`, `mapGo`), the minimap and map screen (`MAP`, `drawMinimap`, `drawMapScreen`), room lighting, and Giza wind gusts in place of the khamaseen chase.
   - 0.2.0: 25 room templates, with district-only rooms (`dist`) and background art (`art`, `roomArt`); elite afareet (`e.elite`, guarding the vault and some dead ends); footprint-checked placement (`fits`, `spot`, `markOr` in `genMaze`); exploration stats on the receipt and in the CSV (`run.rooms`, `run.chests`, `run.secrets`, `run.elites`).
+  - 0.3.0: ledge mantle (in `step`, after the horizontal collision), fast-fall (hold down), perfect dodge (`P.dodged` in `hurt`), map waypoints (`MAP.cur`, `MAP.wp`, `setWaypoint`, `wpPath`, `wpAim`, `drawWpPath`, `drawWpArrow`), known rooms (`mKnown`), room names (`ROOM_NAMES`, `roomName`), comic fonts (Bangers, Comic Neue, Lalezar, Baloo Bhaijaan 2 via `FD()`/`FM()` and the CSS variables).
 - Verified by automated tests:
   - Every room template passes the reachability checker, mazes are repeatable per seed, and a 96-maze sweep finds nothing inside walls, on hazards or stacked (`maze.js`).
+  - Mantle, fast-fall, perfect dodge, waypoints and room names work (`mech.js`).
   - 30/30 seeded maze runs can be finished by the bot, including Downtown's second exit (`bot_levels.js`).
   - The boss can be beaten.
   - Both controller types work.

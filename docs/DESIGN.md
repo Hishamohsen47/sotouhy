@@ -107,7 +107,7 @@ Crates on the roofs drop weapons and throwables. Walking over a dropped item swa
 **Detailed pixel art (v6):**
 - A 480×270 world scaled ×2.
 - Sprites have selective outlines (each outline pixel is a darker shade of its neighbour) and 3-tone shading.
-- Dithered skies and pixel fonts (Pixelify Sans and Handjet).
+- Dithered skies and comic-book fonts (0.3.0): Bangers and Comic Neue in English, Lalezar and Baloo Bhaijaan 2 in Arabic.
 - Lighting, fog and depth from v5 sit on top of the pixel grid.
 
 **2.5D (v5):**

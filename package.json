@@ -1,6 +1,6 @@
 {
   "name": "sotouhy",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT",
   "repository": "github:Hishamohsen47/sotouhy",
@@ -11,13 +11,14 @@
     "sync": "node tools/sync_artifact.js",
     "test:feel": "node tests/feel.js",
     "test:radio": "node tests/radio.js",
-    "test": "node tests/maze.js && node tests/bot_levels.js && node tests/smoke_combat.js && node tests/gamepad.js && node tests/skills.js && node tests/arabic.js && node tests/feel.js && node tests/story.js && node tests/radio.js && node tests/v9.js && node tests/fuzz.js",
+    "test": "node tests/maze.js && node tests/bot_levels.js && node tests/smoke_combat.js && node tests/gamepad.js && node tests/skills.js && node tests/arabic.js && node tests/feel.js && node tests/story.js && node tests/radio.js && node tests/v9.js && node tests/mech.js && node tests/fuzz.js",
     "test:levels": "node tests/bot_levels.js",
     "test:combat": "node tests/smoke_combat.js",
     "test:gamepad": "node tests/gamepad.js",
     "test:skills": "node tests/skills.js",
     "test:arabic": "node tests/arabic.js",
-    "test:maze": "node tests/maze.js"
+    "test:maze": "node tests/maze.js",
+    "test:mech": "node tests/mech.js"
   },
   "devDependencies": {
     "playwright": "^1.47.0"
