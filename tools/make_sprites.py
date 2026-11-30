@@ -149,6 +149,29 @@ def smoke(i, wind=False, lunge=False):
     return c.outline()
 sheet('smoke', [smoke(i) for i in range(4)] + [smoke(0, True), smoke(1, True), smoke(0, False, True)], meta)
 
+# ---------------- shisha afreet (18x28): 0-3 float, 4 wind (coal flares red), 5 blow
+def shisha(i, wind=False, blow=False):
+    c = Cel(18, 28); bob = round(math.sin(i*1.57))
+    glass, gl_s, gl_h = hx('#3a9a8a'), hx('#1e5a52'), hx('#8ae0d0')
+    for y in range(18, 27):  # round glass vase
+        for x in range(2, 16):
+            if ((x-8.5)/6.2)**2+((y-22.5+bob)/4.4)**2 <= 1: c.px(x, y, glass)
+    c.shade_rows(glass, gl_h, gl_s, 2, 2)
+    c.rect(7, 10+bob, 10, 18+bob, hx('#c8a050')); c.rect(7, 10+bob, 7, 18+bob, hx('#8a6a30'))  # brass stem
+    c.rect(5, 8+bob, 12, 9+bob, hx('#e8c070'))                                                # tray
+    coal = hx('#ff3a2a') if wind or blow else hx('#ff9a3a')
+    c.rect(7, 5+bob, 10, 7+bob, hx('#6a4a3a')); c.rect(7, 4+bob, 10, 4+bob, coal); c.px(8, 3+bob, hx('#ffe08a') if not wind else hx('#ffffff'))
+    eye = hx('#ff4a4a') if wind or blow else hx('#ffd36b')
+    c.px(6, 21+bob, eye); c.px(11, 21+bob, eye)
+    if blow: c.disc(8.5, 24+bob, 1.3, hx('#0a1a18'))
+    else: c.px(8, 24+bob, hx('#0a1a18')); c.px(9, 24+bob, hx('#0a1a18'))
+    for k in range(3):  # hose curling out like a tail
+        c.px(14+k, 14+bob+k, hx('#d04060')); c.px(16, 17+bob+k, hx('#d04060'))
+    for k in range(3):  # smoke wisps rising
+        c.disc(9+math.sin(i+k*1.7)*2, 1.5-k*0.2+((i+k) % 2), 1.2, hx('#c8c4d8', 180))
+    return c.outline()
+sheet('shisha', [shisha(i) for i in range(4)] + [shisha(0, True), shisha(1, False, True)], meta)
+
 # ---------------- possessed fanous (14x20)
 BR, BR_S, BR_H = hx('#b88a3a'), hx('#7a5420'), hx('#e8c070')
 def lantern(i, wind=False):
@@ -255,8 +278,15 @@ def icon(name):
     if name == 'shai':
         c.rect(4, 4, 9, 12, hx('#f6f0e0', 200)); c.rect(5, 6, 8, 11, hx('#b0402a')); c.rect(5, 6, 8, 6, hx('#e07a4a')); c.rect(4, 12, 9, 12, hx('#c8c0b0'))
         c.px(6, 2, hx('#ffffff', 140)); c.px(7, 1, hx('#ffffff', 110))
+    if name == 'broom':  # مقشة: long handle, straw bristles tied with red string
+        c.line(11, 1, 5, 9, hx('#b07a44'), 1); c.line(12, 1, 6, 9, hx('#7a5020'), 1)
+        for k in range(6): c.line(5+k*0.4-1, 9, 1+k*1.2, 13, hx('#e8c870') if k % 2 else hx('#c8a040'), 1)
+        c.rect(4, 9, 6, 10, hx('#e0566b'))
+    if name == 'pan':  # طاسة: black iron frying pan
+        c.disc(5.5, 8, 4.5, hx('#3a3a44'), hx('#7a7a88'), hx('#1a1a22')); c.disc(5.5, 8, 2.6, hx('#26262e'))
+        c.line(9, 6, 13, 2, hx('#6a4a2a'), 2); c.px(4, 6, hx('#c8c8d8'))
     return c.outline(0.32)
-ICONS = ['stick', 'tray', 'keys', 'slipper', 'cracker', 'nova', 'bolts', 'ward', 'coin', 'orb', 'shai']
+ICONS = ['stick', 'tray', 'keys', 'slipper', 'cracker', 'nova', 'bolts', 'ward', 'coin', 'orb', 'shai', 'broom', 'pan']
 sheet('icons', [icon(n) for n in ICONS], meta)
 
 # ---------------- props: crate (16x14), tank (24x30), windows (8x11 x4)

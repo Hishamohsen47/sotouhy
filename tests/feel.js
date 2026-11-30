@@ -4,7 +4,7 @@ const load=require('./_load');
  // settings menu from the title
  await page.keyboard.press('KeyO');await page.waitForTimeout(100);
  const s=await page.evaluate(()=>({open:!document.getElementById('settings').hidden,title:!document.getElementById('title').hidden,n:document.querySelectorAll('#setList button').length}));
- if(!s.open||s.title||s.n!==6)fail('settings did not open '+JSON.stringify(s));
+ if(!s.open||s.title||s.n!==7)fail('settings did not open '+JSON.stringify(s));
  await page.click('#setList button[data-k="shake"]');
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('sotouhy.settings')||'{}').shake);
  if(saved!==50)fail('shake not saved: '+saved);

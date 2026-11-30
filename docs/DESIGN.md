@@ -69,6 +69,7 @@ Crates on the roofs drop weapons and throwables. Walking over a dropped item swa
 - **Smoke afreet:** patrols, then shakes and glows before lunging. Hit it while it's telegraphing for a counter.
 - **Possessed fanous:** a floating lantern that shoots fireballs. You can swat fireballs with a swing.
 - **Tank ghoul:** slow, tough, a ground slam. Armored while winding up, so roll away or interrupt it with a crit.
+- **Shisha afreet (v9):** a floating hookah that keeps its distance. Its coal flares red, then it blows 3 slow smoke rings that hang in the air. Swat them, burst them, or go around.
 - **The Great Afreet (boss):** waits on the last Giza roof. It dives with a shockwave, fires volleys and summons smoke. Below half HP it enrages (غضبان!) and gets faster.
 
 ## 8. Progression

@@ -1,5 +1,28 @@
 # Changelog
 
+## v9.0 (2026-11-30): bigger in every direction
+- **New enemy, the shisha afreet** (عفريت الشيشة):
+  - A floating hookah spirit in Islamic Cairo, Zamalek and Giza that keeps its distance.
+  - It telegraphs (its coal flares red), then blows 3 slow smoke rings that hang in the air and block the way.
+  - Swat the rings with any attack, or clear them with Noor burst.
+- **New weapons, unlocked in the Workshop:**
+  - **Broom** (مقشة): the longest reach.
+  - **Frying pan** (طاسة): hitting a fireball sends it back as a blue "return to sender" shot.
+- **Down-slam:** press down + attack in the air. Nour drops fast and bounces off an afreet (a pogo), or makes a small shockwave on landing.
+- **Progression:**
+  - New kiosk perks: Iron heel (double slam damage, wider shockwave) and Rooftop cat (an extra wall jump per wall, slower slide).
+  - New workshop upgrades: Unlock Broom, Unlock Frying pan, Shai thermos (+15 life at the start of each district, 2 levels).
+- **Story:** Mona radios in at the start of every district.
+- **Look:** pigeon towers (غيّة) on some roofs, and Ramadan zeena flag strings over the gaps in Downtown and Islamic Cairo. New pixel icons and a shisha sprite sheet (`shisha.png`, 6 frames).
+- **Stats:**
+  - Every run is logged (date, seed, night, route, deliveries, kills, noor, score, time, result, where you fell).
+  - **Export stats (CSV)** on the results screen downloads `sotouhy-runs.csv`, ready for Excel, Power BI, Tableau or R.
+- **Accessibility:**
+  - New *Game speed (assist)* setting (100/85/70%).
+  - If the game runs below about 36 fps, it suggests the Light graphics mode once.
+- **Fixes:** a clipboard permission error no longer appears when exporting.
+- New test: `v9.js`.
+
 ## v8.0 (2026-11-30): the story, Teta's radio, and a better look
 - **Story** (`docs/STORY.md`). Nour carries Teta Zeinab's old radio across the roofs to Al-Mansi, "the Forgotten One".
   - The night repeats every time Nour falls, which is the roguelike loop told inside the story.

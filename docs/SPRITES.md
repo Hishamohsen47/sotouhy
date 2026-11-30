@@ -24,7 +24,8 @@ Each PNG is **one row of frames**, all the same size, left to right. Frame 0 is 
 | `lantern.png` | 14×20 | 0–1 flicker · 2 warning (about to shoot) |
 | `ghoul.png` | 26×30 | 0–3 walk · 4 warning (arms up) · 5 slam |
 | `boss.png` | 44×56 | phase 1: 0–3 idle · 4 warning · 5 dive · 6 stunned · then **phase 2 (enraged)** uses the same 7 poses as frames 7–13 |
-| `icons.png` | 14×14 | 0 stick · 1 tray · 2 keys · 3 shibshib · 4 firecracker · 5 Noor burst · 6 sparks · 7 blue-eye ward · 8 coin · 9 noor orb · 10 shai glass |
+| `shisha.png` | 18×28 | 0–3 float · 4 warning (coal flares red) · 5 blow |
+| `icons.png` | 14×14 | 0 stick · 1 tray · 2 keys · 3 shibshib · 4 firecracker · 5 Noor burst · 6 sparks · 7 blue-eye ward · 8 coin · 9 noor orb · 10 shai glass · 11 broom · 12 frying pan |
 | `crate.png` | 16×14 | 0 crate |
 | `tank.png` | 24×30 | 0 rooftop water tank |
 | `windows.png` | 8×11 | 0 dark · 1 warm light · 2 TV blue · 3 shutters |

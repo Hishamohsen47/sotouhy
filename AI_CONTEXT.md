@@ -5,13 +5,14 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 ## What the game is
 - A **cinematic 2D action roguelike platformer** set on the rooftops of **present-day Cairo**. The atmosphere is evening into night: satellite dishes, water tanks, laundry lines, minarets, the Nile and the Pyramids on the horizon.
 - You play **Nour**, a night courier who runs a delivery route across the roofs.
-  - The roofs are haunted by **afareet** (spirits): the smoke afreet, the possessed fanous lantern, the tank ghoul, and the Great Afreet boss in Giza.
+  - The roofs are haunted by **afareet** (spirits): the smoke afreet, the possessed fanous lantern, the tank ghoul, the shisha afreet (smoke rings), and the Great Afreet boss (Al-Mansi) in Giza.
 - **Run structure:** Downtown → (choose) Islamic Cairo *or* Zamalek → Giza (a sandstorm chase, then the boss).
   - A kiosk between districts offers perks.
   - Dying ends the run. Noor (light orbs) banked at each delivery buys permanent upgrades in the Workshop.
   - "Another night" loops harder. "Daily city" uses a shared date seed.
 - **Combat:**
-  - 3 melee weapons with combos: tahtib stick, copper tray, ring of keys.
+  - 5 melee weapons with combos: tahtib stick, copper tray, ring of keys, broom (long reach), frying pan (sends fireballs back).
+  - A down-slam: down + attack in the air.
   - 2 throwables: shibshib boomerang and firecracker.
   - A dodge roll with invincibility frames.
   - A charged heavy attack (hold attack for 0.42 s, then let go): `P.chg`, `CHARGE`, `heavyOf()`, `startHeavy()`.
@@ -84,7 +85,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 - I'm a beginner coder (I'm a materials engineer and data analyst), so explain new concepts simply.
 - Be honest: if an idea of mine hurts the game, say so and suggest something better.
 
-## Current state: v8.0 (2026-11-30)
+## Current state: v9.0 (2026-11-30)
 - Done:
   - 4 districts, route choice and a sandstorm chase.
   - 3 enemies and a 2-phase boss.
@@ -101,6 +102,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - v8: the story (`docs/STORY.md`) with a prologue, kiosk lines, an ending, a true ending and 12 notebook pages (`STORY`, `PAGES`, `playStory`, `unlockPage`).
   - v8: Teta's radio, with 4 era stations (`cassette`, `mawwal`, `pop90`, `tarab`) and Masri DJ lines (`DJ`).
   - v8: the wall jump rework (`WALL`), new palettes, facade detail, Jersey 10 and Rakkas display fonts, and more Masri.
+  - v9: the shisha afreet (projectile kind `ring`), the broom and the frying pan (`reflect`, which turns a fireball into `rfire`), the down-slam (`P.slam`, `downHeld()`), the perks `pogo` and `cat`, the workshop upgrade `thermos`, district radio calls (`STORY.calls`), pigeon towers and zeena flags, the run log (`meta.log`) with `exportCSV()`, and the `SET.speed` assist.
 - Verified by automated tests:
   - 18/18 seeded levels can be finished.
   - The boss can be beaten.
@@ -111,6 +113,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - The prologue, kiosk lines, ending and notebook work (`story.js`).
   - Every radio station plays without errors (`radio.js`).
   - Random input across every district and both languages throws no errors (`fuzz.js`).
+  - The shisha rings, pan reflect, broom reach, down-slam bounce, CSV export and game-speed setting work (`v9.js`).
   - No JS errors.
 - Not verified:
   - How the music sounds to a human ear (the tests can't listen).
@@ -120,12 +123,12 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 
 ## Roadmap (suggested next steps, in order)
 1. **Feel pass (mostly done in v7):** still to do are a ledge-grab, a down-attack (a pogo off enemies) and remappable keys in the settings menu.
-2. **New enemies:** a shisha afreet (floating smoke rings, area denial) and a rooftop pigeon swarm (an aerial threat).
+2. **New enemies:** the shisha afreet is done (v9). Still to do: a rooftop pigeon swarm (an aerial threat) and a second boss.
 3. **New biome:** Old Cairo / Coptic Cairo or the Alexandria Corniche, as a second route choice after Downtown.
-4. **More weapons:** a broom (long reach), a frying pan (a parry window), a selfie-stick whip.
+4. **More weapons:** the broom and the frying pan are done (v9). Still to do: a selfie-stick whip.
 5. **Story beats:** short courier radio calls between districts (text plus a generated "voice" blip), and an ending card after the boss.
 6. **Accessibility and options:** a volume slider, remappable controls, reduced flashing, colour-blind HUD.
-7. **Save more stats** (per-district deaths, time) and add an "export CSV" button.
+7. **Stats:** the run log and CSV export are done (v9). Still to do: an in-game stats page with charts.
 8. **Steam or itch.io packaging** (a later step, e.g. wrap with Electron or Tauri; keep the single-file core).
 
 ## Files in the package

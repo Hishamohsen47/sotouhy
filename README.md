@@ -6,7 +6,7 @@ before the night is over. On the way you fight the *afareet* (spirits) that have
 The whole thing is one HTML file. It uses no libraries, and its music is generated live in Egyptian styles
 (sha'bi, mahraganat and takht). It has a detailed **pixel-art** look with editable PNG sprites, 2.5D lighting, a life bar and mana skills, and it comes in **English and Egyptian Arabic (مصري)**.
 
-> Version 8.0 · 2026-11-30 · Everything in it is original: the code, the pixel art, the music and the characters.
+> Version 9.0 · 2026-11-30 · Everything in it is original: the code, the pixel art, the music and the characters.
 
 **▶ Play in your browser:** https://hishamohsen47.github.io/sotouhy/
 
@@ -37,6 +37,7 @@ Works in Chrome, Edge, Firefox and Safari. Use Chrome or Edge for the best contr
 | Attack (combo) | J / X / click | X | □ |
 | Heavy attack (hold attack, then let go) | hold J | hold X | hold □ |
 | Wall slide / wall jump (twice per jump) | push into a wall while falling, then jump | same | same |
+| Down-slam (in the air) | ↓ / S + attack | Down + X | Down + □ |
 | Throwable (secondary) | K / C | Y / LB | △ / L1 |
 | Noor skill (costs mana) | Q / I / V | RB / LT | R1 / L2 |
 | Dodge roll (invincible) | Shift / L | B / RT | ○ / R2 |
@@ -85,7 +86,8 @@ sotouhy/
     ├── feel.js          ← heavy attack, wall jump and the settings menu
     ├── story.js         ← prologue, kiosk lines, ending and notebook
     ├── radio.js         ← plays every radio station
-    └── fuzz.js          ← random input in every district, looking for errors
+    ├── fuzz.js          ← random input in every district, looking for errors
+    └── v9.js            ← shisha afreet, pan reflect, broom, down-slam, CSV export, game speed
 ```
 
 `game/index.html` and `src/sotouhy.artifact.html` contain **the same game code**. Edit `game/index.html`, then run `npm run sync` to update the other copy (see GUIDE.md, section 4).
@@ -109,6 +111,8 @@ The game saves to the browser's `localStorage`:
 - `sotouhy.lang`: `en` or `ar`
 - `sotouhy.settings`: volumes, screen shake, reduced flashing and rumble (the ⚙ Settings menu)
 - `sotouhy.gfx`: `full` or `light` (the Graphics button under the game; Light turns off fog, rays, glow and sprite lighting for slower devices)
+
+**Your stats as data:** on the results screen, press **Export stats (CSV)**. It downloads `sotouhy-runs.csv` with one row per run (date, seed, night, route, deliveries, kills, noor, score, time, result, where you fell), ready for Excel, Power BI, Tableau or R.
 
 To reset your progress, open the browser console (F12) and run `localStorage.clear()`.
 
