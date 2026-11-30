@@ -393,17 +393,17 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [ ] Reduced flashing is saved but not used yet (there are few flashes so far; wire it up with the Phase 7 effects)
 
 ### Phase 5: UI, Arabic, story
-- [ ] Title, HUD (life, mana, trail), kiosk, shop, over, pause screens
-- [ ] `strings.csv` + `TranslationServer`; data helpers `nm()`/`dsc()`
-- [ ] Arabic theme fonts + RTL `layout_direction`; English theme fonts
-- [ ] Test: no empty string in either language
-- [ ] Story cards (`playStory`), prologue, district and boss intros, endings
-- [ ] Sketched cutscene replay from exported stroke data
-- [ ] Notebook pages and unlocks
-- [ ] Pad glyphs (Xbox / PlayStation) in hints
+- [x] Title, HUD (life, mana, trail), kiosk, shop, over, pause screens (`scenes/menus.gd`, `scenes/hud_bars.gd`)
+- [x] Data helpers `nm()`/`dsc()` and `Lang.t()`; decision: no `strings.csv`/`TranslationServer`, strings stay next to the code in both languages like the web's `tr()`
+- [x] Arabic theme fonts + RTL `layout_direction`; English theme fonts
+- [x] Test: every table entry and all 64 story lines have English and Masri text (`test_strings`)
+- [x] Story cards (`playStory`): prologue on the first run, district intros on first visit, the boss cards the first time he wakes, the ending, epilogue lines and the true ending
+- [ ] Sketched cutscene art: a simple ink-on-paper placeholder per scene for now (`scenes/story_art.gd`); port the web's `SCENES` sketches in Phase 7
+- [x] Notebook (12 pages, all unlock conditions from the web) on the title screen; radio lines at the kiosk, Mona's call when a district starts, Am Sayed or Mona on the death receipt
+- [x] Pad glyphs (Xbox / PlayStation) in hints and HUD slots
 - [ ] Remappable controls screen
-- [ ] Touch controls
-- [ ] Native Egyptian speaker review done
+- [ ] Touch controls (with the Android export, Phase 8)
+- [ ] Native Egyptian speaker review done (the lines are the web's, already in Masri)
 
 ### Phase 6: audio
 - [ ] `tools/render_audio.js`: per-bus stems per theme × style, OGG
@@ -445,3 +445,4 @@ Add one line per work session, newest at the bottom: date, who (Hisham / which A
 | 2026-11-30 | Claude | **Phase 2 done.** `scripts/maze.gd` ports `genMaze` line by line; 28 of 28 reference mazes are identical to the web. `main.gd` now plays real district mazes: key, vault lock, chests, kiosks, kiosk travel, exit doors and the route, minimap and map screen (`scenes/map_view.gd`), district intro card. Tests: 40 passing. Controls changed: Tab / View opens the map (as on the web), N / RB new night, 1–4 jump to a district, T language. | Phase 3: combat (port `WEAPONS`, `startSwing`/`updAttack`, enemies from the data `maze.gd` already makes, the boss). |
 | 2026-11-30 | Claude | **Phase 3 done.** `scripts/combat.gd` ports onAttack, updAttack, damageEnemy, killEnemy, comboHit, hurt, updEnemies, updBoss, updProj, crates, cracked walls, items, dogs and shai from web 0.6.0 with the web's numbers. New tables exported: weapons, seconds, skills, causes_ar, shouts. Combat HUD in `scenes/hud_bars.gd`. Controls added: J/X attack, K/C throw, Q/I/V skill (pad: X/□, Y/△ or LB, RB/R1 or LT). Testing helpers N, R, T, 1–4 are keyboard only now; B wakes the Giza boss. Dying replays the district (same seed) until Phase 4. Screenshot flags `--boss` and `--frames=N`. Note: `trait` is a reserved word in GDScript 4.7, so the enemy field is read with `e.get("trait")`. Tests: 52 passing. | Phase 4: the run loop (deliveries bank noor, kiosk perks, workshop, saves, settings, death screen and run log). |
 | 2026-11-30 | Claude | **Phase 4 done.** The run loop: title screen, workshop, settings, pause, deliver with noor banking and speed bonus, Am Sayed's kiosk (stall + free perk + route choice), death beat, receipt with score/best, run log and CSV export. All 18 perks and 13 workshop upgrades work (perk effects in `nour.gd`, `combat.gd`, `main.gd`). New: `autoload/save.gd` (autoload `Save`), `scenes/menus.gd` (every menu, built in code, keyboard/mouse/pad through focus), `tests/flow_test.tscn` (16 checks, needs autoloads so it runs as a scene; added to CI). New tables exported: meta_def, perks, shop, shop_say, routes. Testing keys still work during play (N, 1–4, B, R). Screenshot flag `--menu=title|kiosk|over|workshop`. Decision: menus are plain Godot Controls made in code (no .tscn per screen) so an AI can read and change them in one file. | Phase 5: story and notebook (STORY cards, the notebook pages, Am Sayed/Mona radio lines), then the UI polish. |
+| 2026-11-30 | Claude | **Phase 5 done** (except remapping, touch and the sketched art). Story cards and Teta's notebook: `scenes/story_art.gd` (placeholder art), story/notebook screens in `menus.gd`, `unlock_page()` and every story trigger in `main.gd` (prologue, district intros, boss cards, ending/epilogue/true ending, Mona's district calls, kiosk and death radio lines, all 12 page conditions). New tables: story, story_who, pages. Tests: 53 unit + 23 flow checks. New `main.state` value `"cut"` while cards show. Screenshot flags `--menu=story|notebook`. | Phase 6: audio (the procedural maqam music as stems or a GDScript synth, and the sfx). |

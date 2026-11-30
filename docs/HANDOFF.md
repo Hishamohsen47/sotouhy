@@ -6,7 +6,7 @@ This file is for whoever picks the project up next: another AI agent, another Cl
 - The game is complete and playable: 4 districts built as seeded mazes of 33 hand-made rooms, 5 enemies plus elites with traits, a 3-phase boss, 6 weapons, 18 kiosk perks, 13 workshop upgrades, Am Sayed's stall, a story with sketched cutscenes and a true ending, 9 radio stations of generated Egyptian music, and full English and Egyptian Arabic (Masri).
 - `CHANGELOG.md` lists every version, newest first. Its top entry is the latest work.
 - The live build is served by GitHub Pages from `game/` on `main`. The `tests` GitHub Action runs on every push.
-- **Godot 4 port (in progress, Godot 4.7.2):** the plan, its rules and a resume checklist are in `docs/GODOT_PORT.md`; the project is in `godot/` (see `godot/README.md`). Phases 1 (movement), 2 (the seeded maze, identical to the web) 3 (combat: weapons, skills, every enemy and the boss) and 4 (the run loop: kiosk, perks, workshop, saves, menus) are done; next is Phase 5, story and notebook. The port never edits `game/` or `src/`.
+- **Godot 4 port (in progress, Godot 4.7.2):** the plan, its rules and a resume checklist are in `docs/GODOT_PORT.md`; the project is in `godot/` (see `godot/README.md`). Phases 1 (movement), 2 (the seeded maze, identical to the web) 3 (combat: weapons, skills, every enemy and the boss) 4 (the run loop: kiosk, perks, workshop, saves, menus) and 5 (story cards and Teta's notebook) are done; next is Phase 6, audio. The port never edits `game/` or `src/`.
 - **The web game is frozen at 0.6.0** (the person's decision, 2026-11-30). New features go to the Godot port only. Fix web bugs only if the person asks.
 
 ## The person's preferences (keep these)

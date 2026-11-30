@@ -19,6 +19,8 @@ const C_BG := Color(0.07, 0.04, 0.1, 0.92)
 const C_TEXT := Color("f3e6c8")
 const C_DIM := Color("c8b8d8")
 const C_GOLD := Color("ffd36b")
+const StoryArt = preload("res://scenes/story_art.gd")
+const SC_OF := {mona = "phone", sayed = "sayed", nour = "nour", mansi = "mansi", teta = "notebook", hak = "radio"}
 
 func _ready() -> void:
 	layer = 10
@@ -219,6 +221,7 @@ func show_title() -> void:
 	_button(col, T("Start a run", "ابدأ جولة"), func(): main.start_run(false))
 	_button(col, T("Daily city", "مدينة النهارده"), func(): main.start_run(true))
 	_button(col, T("Workshop (%d noor)" % Save.meta.noor, "الورشة (%d نور)" % Save.meta.noor), show_workshop)
+	_button(col, T("Teta's notebook (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()], "كشكول تيتا (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()]), show_notebook)
 	_button(col, T("Settings", "الإعدادات"), func(): show_settings(show_title))
 	_button(col, T("عربي · Arabic", "English · الإنجليزي"), func(): Lang.toggle())
 	_button(col, T("Quit", "خروج"), func(): get_tree().quit())
@@ -310,6 +313,7 @@ func show_pause() -> void:
 
 var stall := {off = 1.0, haggled = false, rerolls = 0, msg = ["", ""]}
 var perk_opts: Array = []
+var radio: Array = []
 
 func stall_price(it: Dictionary) -> int:
 	var step: int = it.get("step", 0) * (stall.rerolls if it.id == "reroll" else 0)
@@ -319,6 +323,18 @@ func show_kiosk(fresh := false) -> void:
 	if fresh:
 		stall = {off = 1.0, haggled = false, rerolls = 0, msg = main.pick_say("hello")}
 		perk_opts = main.roll_perks()
+		# the radio at the kiosk: Am Sayed and Mona (showKiosk on the web)
+		var S: Dictionary = main.STORY
+		radio = []
+		if main.run.stage == 0:
+			radio.append(S.kiosk.pick_random() if Save.meta.get("kioskSeen", 0) else S.kioskFirst)
+			radio.append(S.monaRoute)
+		else:
+			radio.append(S.monaGiza)
+			radio.append(S.sayedGiza)
+		if not Save.meta.get("kioskSeen", 0):
+			Save.meta.kioskSeen = 1
+			Save.save_meta()
 	var box := _open("kiosk", show_kiosk, Callable())
 	var run: Dictionary = main.run
 	_label(box, T("Delivered %d of %d · Kiosk stop" % [run.delivered, run.route.size()], "وصّلت %d من %d · وقفة الكشك" % [run.delivered, run.route.size()]), 18, C_DIM, false, true)
@@ -332,6 +348,8 @@ func show_kiosk(fresh := false) -> void:
 	var P = main.nour
 	_label(box, T("Life %d/%d · Noor banked %d · Score %d · Next: %s" % [P.hp, P.max_hp, Save.meta.noor, main.score(), nx],
 		"الصحة %d/%d · النور المتشال %d · السكور %d · الجاية: %s" % [P.hp, P.max_hp, Save.meta.noor, main.score(), nx]), 18, C_TEXT, false, true)
+	for line in radio:
+		_label(box, say_line(line), 16, Color("9fe8ff"), false, true)
 	var cols := _row(box)
 	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# left: the free perk
@@ -406,6 +424,10 @@ func show_over(o: Dictionary) -> void:
 	else:
 		title = T(o.cause, main.causes_ar.get(o.cause, o.cause)) if o.cause != "" else T("The package didn't make it", "الشحنة موصلتش")
 	_label(box, title, 44, C_GOLD, true, true)
+	if o.get("radio", []).size() > 0:
+		_label(box, say_line(o.radio), 17, Color("9fe8ff"), false, true)
+	if o.get("pages", []).size() > 0:
+		_label(box, T("New notebook pages: ", "صفحات جديدة في الكشكول: ") + " · ".join(o.pages), 17, C_GOLD, false, true)
 	var g := _grid(box, 5)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var lost := T(" · %d lost" % o.lost, " · %d ضاع" % o.lost) if o.lost else ""
@@ -453,3 +475,79 @@ func show_over(o: Dictionary) -> void:
 		var p: String = Save.export_csv()
 		main.hud.say("Saved the run log to " + p, "اتحفظ سجل الجولات في " + p, 4.0))
 	_focus_first(T("Next night (harder)", "الليلة اللي بعدها (أصعب)") if won else "")
+
+# ---------------------------------------------------------------- story cards (playStory) and Teta's notebook
+
+var _story := {cards = [], i = 0, done = Callable()}
+
+## a radio line: [speaker, English, Arabic] → "Am Sayed: ..." in the current language
+func say_line(c: Array) -> String:
+	var who: Array = main.WHO.get(c[0], [])
+	var text := T(c[1], c[2])
+	return (T(who[0], who[1]) + ": " + text) if not who.is_empty() else text
+
+func play_story(cards: Array, done: Callable) -> void:
+	_story = {cards = cards, i = 0, done = done}
+	_show_card()
+
+func _show_card() -> void:
+	var box := _open("story", _show_card, _story_end)
+	var c: Array = _story.cards[_story.i]
+	var art := StoryArt.new()
+	art.scene = c[3] if c.size() > 3 else SC_OF.get(c[0], "skyline")
+	art.custom_minimum_size = Vector2(0, 250)
+	art.clip_contents = true
+	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	art.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	box.add_child(art)
+	var who: Array = main.WHO.get(c[0], [])
+	if not who.is_empty():
+		_label(box, T(who[0], who[1]), 22, C_GOLD)
+	var l := _label(box, T(c[1], c[2]), 24, C_TEXT if not who.is_empty() else C_DIM)
+	l.custom_minimum_size.y = 120
+	var row := _row(box)
+	var cnt := _label(row, "%d / %d" % [_story.i + 1, _story.cards.size()], 16, C_DIM)
+	cnt.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(sp)
+	_button(row, T("Skip", "تخطّي"), _story_end)
+	var last: bool = _story.i >= _story.cards.size() - 1
+	var nb := _button(row, T("Yalla", "يلا") if last else T("Next", "اللي بعده"), _story_next)
+	await get_tree().process_frame
+	nb.grab_focus()
+
+func _story_next() -> void:
+	_story.i += 1
+	if _story.i >= _story.cards.size():
+		_story_end()
+	else:
+		_show_card()
+
+func _story_end() -> void:
+	close()
+	var d: Callable = _story.done
+	_story = {cards = [], i = 0, done = Callable()}
+	if d.is_valid():
+		d.call()
+
+func show_notebook() -> void:
+	var box := _open("notebook", show_notebook, show_title)
+	var got: Array = Save.meta.get("story", [])
+	_label(box, T("Teta's notebook", "كشكول تيتا"), 44, C_GOLD, true, true)
+	_label(box, "%d / %d" % [got.size(), main.PAGES.size()], 18, C_DIM, false, true)
+	var g := _grid(box, 2)
+	var i := 0
+	for p in main.PAGES:
+		i += 1
+		var has: bool = got.has(p.id)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(v)
+		_label(v, "%d. %s" % [i, T(p.n, p.nA) if has else T("???", "؟؟؟")], 20, C_GOLD if has else C_DIM)
+		_label(v, T(p.t, p.tA) if has else T("Locked. ", "مقفولة. ") + T(p.h, p.hA), 16, C_TEXT if has else C_DIM)
+	var row := _row(box)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_button(row, T("Read the prologue again", "اقرا البداية تاني"), func(): play_story(main.STORY.prologue, show_notebook))
+	_button(row, T("Back", "رجوع"), show_title)
+	_focus_first()

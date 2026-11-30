@@ -29,7 +29,7 @@ The web game in `../game/` is still the main version and is untouched by this fo
 | English / عربي | T | | |
 | Back to the start of the district | R | | |
 
-## What's in it (Phases 1 to 4)
+## What's in it (Phases 1 to 5)
 - Nour's movement, ported line by line from `step()` in the web game: run, variable jump, coyote time, jump buffer, wall slide, wall climb and cross jump, roll, ledge mantle, fast-fall, one-way planks, springy clotheslines, satellite dishes, pulley planks, rebar and pits.
 - The real seeded district mazes (`scripts/maze.gd`, a port of `genMaze`): the same seed builds exactly the same maze as the web game. Exit doors take you along the route (Downtown → Islamic Cairo or Zamalek → Giza → the next night).
 - Teta's key, the locked vault, chests, kiosks and kiosk travel, a minimap and a map screen.
@@ -37,6 +37,7 @@ The web game in `../game/` is still the main version and is untouched by this fo
 - A full-resolution HUD in English or Masri with a right-to-left layout and the game's fonts.
 - Combat (`scripts/combat.gd`, Phase 3): stick combos, charged heavy, down-slam, counters, hit-stop, throwables, the three Noor skills, mana, perfect dodge; smoke afreets, lanterns, shisha afreets, tank ghouls, kites, elites, roof dogs, shai; the Great Afreet in Giza. Life/mana bars and skill slots in `scenes/hud_bars.gd`.
 - The run loop (Phase 4): title screen, three deliveries per night, Am Sayed's kiosk between them (a stall priced in gineih and big bareezas, haggling, and one free perk), the route choice, Teta's workshop for permanent upgrades bought with banked noor, the receipt with your score and best, "Next night", the daily city, settings, pause and a run log you can export as CSV.
+- The story (Phase 5): the prologue, district intros, the Great Afreet's cards, the ending and the true ending, Mona's radio calls and Am Sayed's lines, and Teta's notebook with 12 pages to unlock (on the title screen). The cutscene pictures are simple placeholders until Phase 7.
 - Saves in `user://save.json` (on Windows: `%APPDATA%\Godot\app_userdata\Sotouhy\`).
 - Flat placeholder art in each district's colours (real art is Phase 7, sounds Phase 6).
 
@@ -64,5 +65,5 @@ CI runs the same tests (`.github/workflows/godot.yml`) whenever `godot/` changes
 
 Screenshot for checking visuals (needs a display; on a Linux server wrap it in `xvfb-run`):
 ```bash
-godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --district=1 --seed=7 --lang=ar --run   # add --map for the map, --boss for the Giza boss, --menu=title|kiosk|over|workshop for a menu, --frames=N to wait longer
+godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --district=1 --seed=7 --lang=ar --run   # add --map for the map, --boss for the Giza boss, --menu=title|kiosk|over|workshop|story|notebook for a menu, --frames=N to wait longer
 ```

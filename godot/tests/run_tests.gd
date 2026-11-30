@@ -29,6 +29,7 @@ func _initialize() -> void:
 	test_maze_parity()
 	test_maze_play()
 	test_combat()
+	test_strings()
 	print("\n%d passed, %d failed" % [passes, fails])
 	quit(1 if fails else 0)
 
@@ -414,3 +415,34 @@ func test_combat() -> void:
 		c.damage_enemy(b, 50, 0, false)
 	check(b.dead and minion.dead and c.lv.orbs.size() >= 25, "beating the boss clears its minions and drops noor orbs")
 	for n in w: n.queue_free()
+
+# ---------------------------------------------------------------- every player-facing string in both languages (Phase 5)
+
+func test_strings() -> void:
+	print("Strings")
+	var missing := []
+	var pairs := {perks = [["name", "an"], ["d", "dA"], ["tag", "tA"]], shop = [["name", "an"], ["d", "dA"]], meta_def = [["name", "an"], ["d", "dA"]],
+		pages = [["n", "nA"], ["t", "tA"], ["h", "hA"]], routes = [["t", "tA"], ["txt", "txtA"]]}
+	for file in pairs:
+		for o in load_json("res://data/%s.json" % file):
+			for pr in pairs[file]:
+				if str(o.get(pr[0], "")) == "" or str(o.get(pr[1], "")) == "":
+					missing.append("%s %s %s" % [file, o.get("id", "?"), pr[1]])
+	var story: Dictionary = load_json("res://data/story.json")
+	var cards := []
+	for k in story:
+		var v = story[k]
+		if v is Array and v.size() > 0 and v[0] is String:
+			cards.append(v)   # a single line like kioskFirst
+		elif v is Array:
+			for c in v:
+				if c is Array and c.size() > 0 and c[0] is Array:
+					cards.append_array(c)
+				elif c is Array:
+					cards.append(c)
+	for c in cards:
+		var en: String = c[1] if c.size() > 2 else c[0]
+		var ar: String = c[2] if c.size() > 2 else c[1]
+		if en == "" or ar == "":
+			missing.append("story " + str(c))
+	check(cards.size() > 60 and missing.is_empty(), "%d story lines and every table entry have English and Masri text%s" % [cards.size(), "" if missing.is_empty() else ": missing " + ", ".join(missing)])

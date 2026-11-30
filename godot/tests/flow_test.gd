@@ -33,14 +33,18 @@ func _ready() -> void:
 	var slip: Dictionary = main.META_DEF.filter(func(m): return m.id == "slipper")[0]
 	check(Save.buy(soles) and Save.buy(slip) and Save.meta.noor == 40 and Save.ml("soles") == 1, "the workshop spends banked noor (40 + 20)")
 	check(not Save.buy(main.META_DEF.filter(func(m): return m.id == "network")[0]), "you can't buy what you can't afford")
-	# a run
+	# a run: the very first one starts with the prologue cards
 	main.start_run(false)
+	check(main.menus.page == "story" and main.state == "cut", "the first run starts with the story")
+	main.menus._story_end()
 	var P = main.nour
+	check(Save.meta.story.has("city"), "and unlocks the first notebook page")
 	check(main.state == "play" and main.menus.page == "" and P.max_hp == 125 and P.sec == "slipper", "a run starts with the workshop upgrades (125 life, shibshib)")
 	steps(main, 0.5)
 	P.noor = 17; P.coins = 80
 	main._deliver(main.room.lv.exits[0])
 	check(main.state == "deliver" and Save.meta.noor == 57 and P.noor == 0, "delivering banks the run's noor")
+	check(Save.meta.story.has("downtown"), "delivering in Downtown unlocks its notebook page")
 	steps(main, 2.6)
 	check(main.state == "kiosk" and main.menus.page == "kiosk" and main.menus.perk_opts.size() == 3, "then Am Sayed's kiosk offers 3 perks")
 	# the stall
@@ -56,6 +60,9 @@ func _ready() -> void:
 	if not routed:
 		check(main.menus.page == "routes", "with no route picked yet, the kiosk asks where to go next")
 		main.pick_route(2)
+	if main.menus.page == "story":   # the first visit to a district has its own cards
+		check(main.state == "cut", "a new district plays its story first")
+		main.menus._story_end()
 	check(P.perks.double and main.state == "play" and main.di == main.run.route[1], "the perk applies and the next district starts")
 	check(not main.perk_ok(dbl), "a perk you own isn't offered again")
 	# death and the receipt
@@ -69,6 +76,17 @@ func _ready() -> void:
 	check(log.size() == runs_before + 1 and log[-1].result == "Burned by a possessed lantern" and log[-1].delivered == 1, "the run is logged with its cause of death")
 	check(main.run.lost == 9, "noor you were carrying is lost")
 	check(main.score() >= 500 + (68 + 12) * 10, "the score counts the delivery and the money")
+	# finishing the night: the ending cards, then the receipt with "Next night"
+	main.start_run(false)
+	main.run.stage = 2; main.run.route = [0, 1, 3]; main.di = 3
+	main.start_district()
+	main._deliver(main.room.lv.exits[0])
+	steps(main, 2.6)
+	check(main.menus.page == "story" and main.menus._story.cards.size() == main.STORY.ending.size(), "the first finished night plays the ending")
+	main.menus._story_end()
+	check(main.state == "over" and int(Save.meta.wins) == 1, "then the receipt, and the win is saved")
+	main.next_night()
+	check(main.loop == 1 and main.di == 0 and main.state == "play" and Save.meta.story.has("repeat"), "Next night starts night 2 in Downtown")
 	# charm
 	main.start_run(false)
 	P.perks.charm = true; P.inv = 0; P.hp = 3

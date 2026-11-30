@@ -26,6 +26,11 @@ var PERKS: Array = []
 var SHOP: Array = []
 var SAY: Dictionary = {}
 var ROUTES: Array = []
+var STORY: Dictionary = {}
+var WHO: Dictionary = {}
+var PAGES: Array = []
+var _call_t := 0.0      # Mona's radio call a moment after each district starts
+var _boops_seen := 0
 var state := "title"    # title, play, paused, deliver, kiosk, dying, over (state on the web)
 var run: Dictionary = {}
 var d_time := 0.0       # seconds in this district (dTime)
@@ -54,6 +59,9 @@ func _ready() -> void:
 	SHOP = _load_json("res://data/shop.json")
 	SAY = _load_json("res://data/shop_say.json")
 	ROUTES = _load_json("res://data/routes.json")
+	STORY = _load_json("res://data/story.json")
+	WHO = _load_json("res://data/story_who.json")
+	PAGES = _load_json("res://data/pages.json")
 	menus.main = self
 	nour.room = room
 	combat.setup(self, room, nour)
@@ -81,6 +89,10 @@ func _ready() -> void:
 		"kiosk": _show_kiosk()
 		"over": combat.died.emit("Burned by a possessed lantern"); _show_over(false)
 		"workshop": state = "title"; Save.meta.noor = maxi(Save.meta.noor, 120); menus.show_workshop()
+		"notebook": state = "title"; menus.show_notebook()
+		"story": state = "title"; menus.play_story(STORY.prologue, to_title)
+	if _boss_for_shot:
+		Save.meta.bossSeen = 1
 	if _boss_for_shot and room.lv.boss_pending:
 		var b: Dictionary = room.lv.door.bld
 		nour.place(Vector2(b.x + 200, b.top - nour.H - 1))
@@ -104,21 +116,46 @@ func new_run(seed: int, daily: bool) -> void:
 	nour.reset_perks()
 	nour.combo = 0; nour.combo_t = 0.0
 	run = {coins = 0, boops = 0, delivered = 0, time = 0.0, district_times = [], seed = seed, daily = daily, banked = 0,
-		route = [0, -1, 3], stage = 0, spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
+		route = [0, -1, 3], stage = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
 	nour.max_hp = 100 + 25 * ml("soles"); nour.hp = nour.max_hp; nour.trail = nour.max_hp
 	nour.mana_max = 100.0 + 20 * ml("well"); nour.mana = roundf(nour.mana_max * 0.6)
 	nour.skill = "nova"; nour.skill_cd = 0.0; nour.ward = 0.0
 	nour.weapon = "stick"; nour.sec = "slipper" if ml("slipper") else ""; nour.sec_cd = 0.0
 	nour.atk = null; nour.roll_cd = 0.0
 	nour.coins = 0; nour.noor = 0
+	_boops_seen = 0
 	combat.kills = 0; combat.elites = 0; combat.offroof = 0; combat.boops = 0; combat.boss_kills = 0
 	di = 0; loop = 0
 
 ## the button on the title or receipt screens
 func start_run(daily: bool) -> void:
 	menus.close()
-	new_run(_daily_seed() if daily else randi_range(1, 999999999), daily)
-	start_district()
+	var go := func():
+		new_run(_daily_seed() if daily else randi_range(1, 999999999), daily)
+		unlock_page("city")
+		start_district()
+	if not Save.meta.get("intro", 0):
+		Save.meta.intro = 1
+		Save.save_meta()
+		state = "cut"
+		menus.play_story(STORY.prologue, go)
+	else:
+		go.call()
+
+## unlockPage(id): a notebook page, once ever; the last page ("His name") comes when the other 11 are found
+func unlock_page(id: String) -> void:
+	if not Save.meta.has("story"):
+		Save.meta.story = []
+	if Save.meta.story.has(id):
+		return
+	Save.meta.story.append(id)
+	if not run.is_empty():
+		run.new_pages.append(id)
+	Save.save_meta()
+	var pg: Dictionary = PAGES.filter(func(p): return p.id == id)[0]
+	hud.say("New notebook page: " + pg.n, "صفحة جديدة في الكشكول: " + pg.nA, 3.0)
+	if id != "name" and PAGES.all(func(p): return p.id == "name" or Save.meta.story.has(p.id)):
+		get_tree().create_timer(2.6).timeout.connect(func(): unlock_page("name"))
 
 func replay() -> void:
 	menus.close()
@@ -128,6 +165,8 @@ func replay() -> void:
 func next_night() -> void:
 	menus.close()
 	loop += 1
+	run.new_pages = []
+	unlock_page("repeat")
 	di = 0
 	run.stage = 0
 	run.route = [0, -1, 3]
@@ -173,6 +212,9 @@ func start_district() -> void:
 			k.on = true
 	if ml("thermos"):
 		nour.hp = mini(nour.max_hp, nour.hp + 15 * ml("thermos")); nour.trail = nour.hp
+	if data.districts[di].get("storm", false):
+		unlock_page("khamaseen")
+	_call_t = 3.0
 	nour.atk = null; nour.inv = 0.0; nour.sec_cd = 0.0
 	nour.place(room.spawn_point())
 	cam_tl = _cam_target(); _apply_cam()
@@ -206,6 +248,11 @@ func _physics_process(dt: float) -> void:
 	dt *= slowmo * Save.speed_mul()
 	run.time += dt
 	d_time += dt
+	if _call_t > 0:
+		_call_t -= dt
+		if _call_t <= 0 and di < STORY.calls.size():
+			var c: Array = STORY.calls[di]
+			hud.say("Mona: " + c[0], "منى: " + c[1], 4.5)
 	nour.inp.left = Input.is_action_pressed("move_left")
 	nour.inp.right = Input.is_action_pressed("move_right") or _auto_run
 	nour.inp.down = Input.is_action_pressed("move_down")
@@ -277,6 +324,19 @@ func _upd_maze() -> void:
 	# the Great Afreet wakes when you reach the far roof of the exit building (spawnBoss on the web)
 	if lv.boss_pending and ci == lv.door.cell and nour.x > lv.door.bld.x + 140 and nour.y < lv.door.bld.top:
 		combat.spawn_boss()
+		if not Save.meta.get("bossSeen", 0):   # the first time: the boss's story cards
+			Save.meta.bossSeen = 1
+			Save.save_meta()
+			state = "cut"
+			menus.play_story(STORY.boss, func(): state = "play")
+			return
+	if combat.boops > _boops_seen:   # roof dogs booped, counted over every run for the "Roof dogs" page
+		Save.meta.boops = int(Save.meta.get("boops", 0)) + combat.boops - _boops_seen
+		_boops_seen = combat.boops
+		if Save.meta.boops >= 15:
+			unlock_page("dogs")
+	if combat.boss_kills > 0:
+		unlock_page("mansi")
 	for ex in lv.exits:
 		if nour._overlap(ex.zone):
 			if not lv.boss_pending and (combat.boss == null or combat.boss.dead) and state == "play":
@@ -305,6 +365,8 @@ func _on_died(cause: String) -> void:
 		return
 	Save.meta.deaths = int(Save.meta.get("deaths", 0)) + 1
 	Save.save_meta()
+	if Save.meta.deaths >= 3:
+		unlock_page("sayed")
 	state = "dying"
 	dying = 1.3
 	shake = 14.0
@@ -329,6 +391,10 @@ func _deliver(ex: Dictionary) -> void:
 	run.banked += nb
 	nour.noor = 0
 	Save.save_meta()
+	if di <= 2:
+		unlock_page(["downtown", "lanterns", "river"][di])
+	if Save.meta.noorAll >= 150:
+		unlock_page("noor")
 	Controls.rumble(0.3, 0.7, 320)
 	hud.say("Order delivered · %.1f s · speed bonus +%d · %d noor banked" % [d_time, bonus, nb],
 		"تم التوصيل · %.1f ث · بونص سرعة +%d · %d نور اتشال" % [d_time, bonus, nb], 2.5)
@@ -337,9 +403,20 @@ func _after_deliver() -> void:
 	if run.stage < run.route.size() - 1:
 		_show_kiosk()
 	else:
+		# the end of the night: the ending the first time, an epilogue line after that, and the true ending
+		# once Teta's last page ("His name") is in the notebook
+		var first: bool = not Save.meta.get("wins", 0)
 		Save.meta.wins = int(Save.meta.get("wins", 0)) + 1
+		if run.daily:
+			unlock_page("daily")
+		var has_name: bool = Save.meta.get("story", []).has("name")
+		var cards: Array = STORY.ending.duplicate() if first else [STORY.epilogue.pick_random()]
+		if has_name and (first or not Save.meta.get("trueSeen", 0)):
+			cards += STORY.truend
+			Save.meta.trueSeen = 1
 		Save.save_meta()
-		_show_over(true)
+		state = "cut"
+		menus.play_story(cards, func(): _show_over(true))
 
 ## showKiosk: heal, refill mana, open Am Sayed's stall
 func _show_kiosk() -> void:
@@ -430,7 +507,16 @@ func _advance() -> void:
 	menus.close()
 	run.stage += 1
 	di = run.route[run.stage]
-	start_district()
+	# the first visit to a district plays its story cards
+	var seen: Array = Save.meta.get("seenD", [])
+	if STORY.dist[di] != null and not seen.has(di):
+		seen.append(di)
+		Save.meta.seenD = seen
+		Save.save_meta()
+		state = "cut"
+		menus.play_story(STORY.dist[di], start_district)
+	else:
+		start_district()
 
 ## score() on the web
 func score() -> int:
@@ -491,7 +577,11 @@ func _show_over(won: bool) -> void:
 		score = sc, time = roundi(run.time), rooms = run.rooms, chests = run.chests, secrets = run.secrets, elites = combat.elites,
 		result = "won" if won else (run.cause if run.cause != "" else "quit"), diedIn = "" if won else data.districts[di].name})
 	menus.show_over({won = won, cause = run.cause, lost = run.lost, score = sc, delivered = run.delivered, route_len = run.route.size(),
-		kills = combat.kills, banked = run.banked, best = maxi(best, sc), is_best = is_best, daily = run.daily, receipt = receipt})
+		kills = combat.kills, banked = run.banked, best = maxi(best, sc), is_best = is_best, daily = run.daily, receipt = receipt,
+		radio = [] if won else STORY.death.pick_random(),
+		pages = run.new_pages.map(func(id):
+			var pg: Dictionary = PAGES.filter(func(q): return q.id == id)[0]
+			return Lang.t(pg.n, pg.nA))})
 
 # ---------------------------------------------------------------- buttons
 
