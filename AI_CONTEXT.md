@@ -139,13 +139,13 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 ## Roadmap (suggested next steps, in order)
 Done since the old roadmap: the ledge mantle (0.3), the down-slam (v9), volume sliders and reduced flashing (v7), the music rewrite (0.4), cutscenes (0.4), new rooms and the kite (0.5), combos, elite traits, the third boss phase and the kiosk stall (0.6).
 1. **A fifth district** (for example Old Cairo or the Alexandria Corniche) as another route choice. This needs a `DISTRICTS` entry, a `THEMES` tune, rooms with `dist`, route changes in `deliver`/`showRoutes`, and updated tests (`maze.js` expects Downtown exits `1,2`).
-2. **A second boss** or a mid-boss for Islamic Cairo or Zamalek.
-3. **Remappable controls** and a colour-blind HUD option in Settings.
-4. **An in-game stats page** with charts (the run log `meta.log` already exists).
-5. **More stall items** (`SHOP`) and a workshop upgrade that discounts the stall.
+2. ~~A mid-boss~~: done in Godot (El-Ghaffir, second district). A second full boss is still open.
+3. ~~Remappable controls~~ (done in Godot) and a colour-blind HUD option in Settings.
+4. ~~An in-game stats page~~: done in Godot.
+5. ~~More stall items and a stall discount~~: done in Godot.
 6. **A native Masri review** of all lines.
 7. ~~Packaging for itch.io~~: done with the Godot 0.7.0 release (`docs/itch/`).
-8. **Godot 4 port:** done through Phase 9 (0.7.0). Next in Godot: the radio station switcher, map waypoints and the guide arrow, remappable controls, Godot audio buses (muffled sound indoors), an Android build tested on a phone, and Steam later. Do new features in `godot/`, never in `game/`.
+8. **Godot 4 port:** done through Phase 9 (0.7.0), plus upgrade rounds 2–7 (see CHANGELOG "next version"). Next in Godot: package 0.8.0 for itch.io once Hisham has played the upgrades, an Android build tested on a phone, a second full boss or a fifth district, a colour-blind option, and Steam (GodotSteam, achievements already have stable ids). Do new features in `godot/`, never in `game/`.
 
 ## Files in the package
 `README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `docs/STORY.md`, `docs/HANDOFF.md` (how to pick up this project and release a version), `docs/GODOT_PORT.md` (Godot 4 port plan and resume checklist), `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).
