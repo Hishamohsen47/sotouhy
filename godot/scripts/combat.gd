@@ -285,7 +285,12 @@ func _upd_pigeon(dt: float) -> void:
 	var sp := 9.0 if tg != null else 6.0
 	pigeon.x += to.x * minf(1.0, dt * sp); pigeon.y += to.y * minf(1.0, dt * sp)
 	if tg != null and to.length() < 14:
-		damage_enemy(tg, 6 * mul(), signf(to.x if to.x != 0 else 1.0) * 60, false, "")
+		# a light peck: no hit-stop, shake or knockback (those are for Nour's own hits)
+		var dm := 6 * mul()
+		tg.hp -= dm; tg.flash = 0.08
+		float_text(tg.x + tg.w / 2.0, tg.y - 6, str(roundi(dm)), "#c8cad8", false, 0.7)
+		if tg.hp <= 0:
+			kill_enemy(tg, true)
 		pigeon.tgt = null; pigeon.cd = 1.6
 		puff(pigeon.x, pigeon.y, 5, "#c8cad8", 80, 100, 2, 0.3)
 
@@ -1506,8 +1511,10 @@ func _upd_wraith(e: Dictionary, dt: float, P, pcx: float, ecx: float, adx: float
 	elif e.state == "drop":
 		e.vy = minf(580, e.vy + 1500 * dt)
 		if P._overlap(e) and P.inv <= 0 and P.dash_t <= 0:
-			P.wrap = 1.4
+			var hp0: int = P.hp
 			hurt(ecx, "Wrapped up by a laundry wraith", 10)
+			if P.hp < hp0:   # only a real hit wraps you (not one the ward blocked)
+				P.wrap = 1.4
 		var below_t: String = room.tile_at(ecx, e.y + e.h + 4)
 		if e.t > 1.0 or below_t == "#":
 			e.state = "rise"; e.t = 0.0; e.vy = 0.0
@@ -1610,7 +1617,12 @@ func _upd_watch(e: Dictionary, dt: float, pcx: float) -> void:
 		"rec":
 			e.vx *= 0.85
 			if e.t > 0.75: e.state = "idle"; e.t = 0.0; e.cd = R(0.9, 1.4)
-	e.x = jclamp(e.x + e.vx * dt, e.min_x, e.max_x)
+	# he walks on the roof, never over a gap: a step with no floor under it is refused (jumps can cross)
+	var nx := jclamp(e.x + e.vx * dt, e.min_x, e.max_x)
+	if e.state == "jump" or absf(_ground_top(nx + e.w / 2.0, e.top - 12, e.top + 12) - e.top) < 14:
+		e.x = nx
+	else:
+		e.vx = 0.0
 
 func _watch_down(e: Dictionary) -> void:
 	if main:

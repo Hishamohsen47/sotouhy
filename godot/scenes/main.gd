@@ -302,7 +302,7 @@ func start_district() -> void:
 	state = "play"
 	Audio.district_song(di)
 	var lvd: Dictionary = MazeGen.new().generate(di, loop, seed_value, data)
-	Extras.apply(lvd, di, loop, seed_value, data.districts[di])   # Godot-only enemies and the mid-boss
+	Extras.apply(lvd, di, loop, seed_value, data.districts[di], run.get("stage", -1))   # Godot-only enemies and the mid-boss
 	room.load_level(lvd)
 	backdrop.setup(data.districts[di], seed_value)
 	combat.reset(room.lv, loop)
@@ -729,7 +729,7 @@ func _music_combat() -> void:
 ## score() on the web
 func score() -> int:
 	return combat.boss_kills * 1500 + (nour.coins + run.spent) * 10 + run.delivered * 500 + combat.boops * 25 + combat.kills * 30 \
-		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150
+		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400
 
 ## showOver(won) + logRun: the receipt, the best score and one row in the run log
 func _show_over(won: bool) -> void:
@@ -771,6 +771,8 @@ func _show_over(won: bool) -> void:
 		receipt.append([Lang.t("Chests × 40", "الصناديق × 40"), str(run.chests * 40)])
 	if combat.elites:
 		receipt.append([Lang.t("Elites × 150", "المعلّمين × 150"), str(combat.elites * 150)])
+	if combat.mid_kills:
+		receipt.append([Lang.t("El-Ghaffir × 400", "الغفير × 400"), str(combat.mid_kills * 400)])
 	receipt.append([Lang.t("Dog boops × 25", "دلّعت الكلاب × 25"), str(combat.boops * 25)])
 	if loop:
 		receipt.append([Lang.t("Night bonus", "بونص الليلة"), str(loop * 1000)])

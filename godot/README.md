@@ -62,6 +62,7 @@ From this folder:
 godot --headless --import                              # first time, or after adding files
 godot --headless --script res://tests/run_tests.gd     # must end with "0 failed"
 godot --headless res://tests/flow_test.tscn            # the run loop through the real game; must end with "0 failed"
+godot --headless res://tests/fuzz_test.tscn            # random play in every district and event (about 40 s); must end with "0 failed"
 ```
 On Windows, use the full path to the Godot `.exe`, or use the `_console.exe` that comes in the zip, so you see the output.
 CI runs the same tests (`.github/workflows/godot.yml`) whenever `godot/` changes.

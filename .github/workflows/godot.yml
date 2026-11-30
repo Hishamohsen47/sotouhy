@@ -27,3 +27,6 @@ jobs:
       - name: Run the run-loop test (main scene, kiosk, workshop, saves)
         working-directory: godot
         run: godot --headless res://tests/flow_test.tscn
+      - name: Run the fuzz test (random play in every district, about 40 s)
+        working-directory: godot
+        run: godot --headless res://tests/fuzz_test.tscn

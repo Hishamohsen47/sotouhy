@@ -390,8 +390,7 @@ func show_pause() -> void:
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.custom_minimum_size.x = 380
 	col.add_theme_constant_override("separation", 10)
-	box.add_child(col)
-	if not main.run.is_empty():   # how this run is going (Godot only)
+	if not main.run.is_empty():   # how this run is going (Godot only), above the buttons
 		var r: Dictionary = main.run
 		var D: Dictionary = main.data.districts[main.di]
 		var secs := int(r.time)
@@ -405,6 +404,7 @@ func show_pause() -> void:
 				owned.append(T(pk.name, pk.an))
 		if not owned.is_empty():
 			_label(box, T("Perks: ", "المزايا: ") + "، ".join(owned) if Lang.is_ar() else T("Perks: ", "المزايا: ") + ", ".join(owned), 16, C_DIM, false, true)
+	box.add_child(col)
 	_button(col, T("Resume", "كمّل"), func(): main.resume())
 	_button(col, T("Settings", "الإعدادات"), func(): show_settings(show_pause))
 	_button(col, T("Give up this run", "سيب الجولة دي"), func(): main.give_up())
