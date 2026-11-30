@@ -6,6 +6,7 @@ This file is for whoever picks the project up next: another AI agent, another Cl
 - The game is complete and playable: 4 districts built as seeded mazes of 33 hand-made rooms, 5 enemies plus elites with traits, a 3-phase boss, 6 weapons, 18 kiosk perks, 13 workshop upgrades, Am Sayed's stall, a story with sketched cutscenes and a true ending, 9 radio stations of generated Egyptian music, and full English and Egyptian Arabic (Masri).
 - `CHANGELOG.md` lists every version, newest first. Its top entry is the latest work.
 - The live build is served by GitHub Pages from `game/` on `main`. The `tests` GitHub Action runs on every push.
+- **Godot 4 port (in progress, Godot 4.7.2):** the plan, its rules and a resume checklist are in `docs/GODOT_PORT.md`; the project is in `godot/` (see `godot/README.md`). Phase 1, a movement slice, is done. The port never edits `game/` or `src/`.
 
 ## The person's preferences (keep these)
 - **Music:** the person loves the 0.4 sound. Keep the bass low, keep sections that change (intro, A, B in a new key, break, finale), and keep the lead instruments rotating. Never copy real songs. New tunes go in `THEMES` and new styles in `PRESETS`. Check new music with `tests/music.js`, which measures loudness, clipping and the bass share.
