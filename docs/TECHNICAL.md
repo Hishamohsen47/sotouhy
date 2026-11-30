@@ -106,9 +106,16 @@ Every enemy is a plain object `{type,x,y,w,h,hp,max,vx,vy,face,state,t,cd,minX,m
 | `ghoul` (tank) | slow chase → **wind 0.85 s** → slam (shockwave). Armored while winding up or slamming | 90 |
 | `boss` (the Great Afreet) | `updBoss`: idle → **wind** → one of dive (crash plus shockwave, then `stunned` 1.4 s, then `rise`), volley (5 fireballs, 7 in phase 2) or summon (2 smoke afareet). Phase 2 starts below 50% HP and is 35% faster. Armored, so it takes no knockback | scaled |
 
+**Boss phase 3 (0.6.0):** below 25% HP, `e.phase=3` adds the `photos` attack. It spawns 9 `photo` projectiles over Nour, each with a negative `t` (a telegraph that draws a shadow at `gy`), which then fall and deal 12 damage.
+
+**Elite traits (0.6.0):** `genMaze` gives every elite `e.trait`. `quick` speeds up its cooldown (×2 instead of ×1.45). `armor` sets `e.armor=3`, so `damageEnemy` blocks plain hits and a crit breaks it. `fiery` spawns 6 `fire` projectiles in `killEnemy`.
+
+**Combos (0.6.0):** `comboHit()` runs on every melee hit. It counts `P.combo` within a 2.4 s window (`P.comboT`) and returns the damage multiplier. `hurt` resets it, and the HUD draws it under the coins.
+
 `hpS` scales HP with district difficulty and loop. Enemies that fall off a roof die instantly, which counts as an "Off the roof" kill.
 
 ### 3.6 Run, perks and workshop
+- **Stall (0.6.0):** `showKiosk` calls `renderStall()`. `SHOP` entries are `{id,g,name,an,d,dA,cost,step?,ok(),buy()}`, and `buy` may return a name to show. `stallPrice` adds `step` per reroll, +25% per loop, and the haggle discount (`stall.off`). Spending moves money from `run.coins` to `run.spent`, and the score counts both. `money(n)` formats amounts: جنيه and gineih, with 100 = بريزة كبيرة or a big bareeza. To add an item, add a `SHOP` entry with Masri text.
 - `run` holds the per-run totals: coins, kills, noor (not yet banked), route, stage, seed and daily.
 - **Route:** `run.route=[0, choice, 3]`.
   - Downtown, then the player picks Islamic Cairo (1) or Zamalek (2) on the kiosk screen (`showRoutes`), then Giza (3).
