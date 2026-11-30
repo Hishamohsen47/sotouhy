@@ -6,10 +6,14 @@ extends CanvasLayer
 const MapView = preload("res://scenes/map_view.gd")
 const Bars = preload("res://scenes/hud_bars.gd")
 const Menus = preload("res://scenes/menus.gd")
+const Cine = preload("res://scenes/cine.gd")
 
 var root: Control
 var title: Label
+var title2: Label   # the name in the other language, in orange (cine.text.b on the web)
 var sub: Label
+var warn: Label     # a district warning line (D.warn)
+var cine: Control
 var top: Label
 var hint: Label
 var msg: Label
@@ -18,7 +22,9 @@ var map_mini: Control
 var map_full: Control
 var bars: Control
 var _card := {}
-var _card_t := 0.0
+var _card_t := 0.0     # seconds since the card appeared
+var _card_len := 0.0   # how long it stays
+var _seed := ""
 var _msg_t := 0.0
 var _msg := ["", ""]
 var font_en: Font = preload("res://fonts/ComicNeue-Bold.ttf")
@@ -31,6 +37,10 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cine = Cine.new()
+	root.add_child(cine)
+	cine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cine.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	map_mini = _map(false)
 	bars = Bars.new()
 	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -41,20 +51,33 @@ func _ready() -> void:
 	hint = _label(15, 500, 24)
 	msg = _label(24, 400, 24)
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title = _label(54, 180, 60)
+	title = _label(56, 168, 60)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub = _label(22, 250, 32)
+	title2 = _label(34, 240, 60)
+	title2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title2.add_theme_color_override("font_color", Color("f2a541"))
+	sub = _label(18, 292, 32)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	warn = _label(18, 322, 48)
+	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	warn.add_theme_color_override("font_color", Color("ffcf8a"))
 	map_full = _map(true)
 	map_full.visible = false
 	map_title = _label(30, 22, 40)
 	map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	map_title.visible = false
+	var iris: ColorRect = cine.make_iris()
+	root.add_child(iris)
+	iris.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Lang.changed.connect(_refresh)
 	_refresh()
 
 func setup(room, nour, main = null) -> void:
 	bars.main = main
+	cine.main = main
+	cine.nour = nour
+	if main:
+		cine.cam = main.cam
 	for m in [map_mini, map_full]:
 		m.room = room
 		m.nour = nour
@@ -84,17 +107,32 @@ func _label(size: int, y: float, margin: float, narrow := false) -> Label:
 	return l
 
 func _process(dt: float) -> void:
-	_card_t -= dt
+	_card_t += dt
 	_msg_t -= dt
-	var a := clampf(_card_t, 0.0, 1.0)
-	title.modulate.a = a
-	sub.modulate.a = a
+	# fade in fast, hold, fade out (the web's clamp(min(t*1.6, len - t), 0, 1)), drifting up into place
+	var a := clampf(minf(_card_t * 1.6, _card_len - _card_t), 0.0, 1.0)
+	for l in [title, title2, sub, warn]:
+		l.modulate.a = a
+	title.offset_top = 168 - (1 - a) * 10
+	title.offset_bottom = title.offset_top + 56 * 1.8
 	msg.modulate.a = clampf(_msg_t * 2, 0.0, 1.0)
 
 ## the district intro card (cine.text on the web)
 func district_card(D: Dictionary, loop: int, seed_value: int) -> void:
-	_card = {D = D, loop = loop, seed = seed_value}
-	_card_t = 3.2
+	var en := " · Night %d" % (loop + 1) if loop else ""
+	var ar := " · الليلة %d" % (loop + 1) if loop else ""
+	_card = {a = [D.name, D.ar], c = [D.sub + en, D.get("subA", D.sub) + ar], d = [D.get("warn", ""), D.get("warnA", "")]}
+	_seed = str(seed_value)
+	_card_t = 0.0
+	_card_len = 3.6 if D.get("warn", "") != "" else 3.2
+	cine.district_start()
+	_refresh()
+
+## "Order delivered" with the time, speed bonus and banked noor (cine.text after deliver() on the web)
+func deliver_card(secs: float, bonus: int, noor: int) -> void:
+	_card = {a = ["Order delivered", "تم التوصيل"], c = ["%.1f s · speed bonus +%d · %d noor banked" % [secs, bonus, noor], "%.1f ث · بونص سرعة +%d · %d نور اتشال" % [secs, bonus, noor]], d = ["", ""]}
+	_card_t = 0.0
+	_card_len = 2.6
 	_refresh()
 
 func say(en: String, ar: String, secs: float) -> void:
@@ -110,7 +148,7 @@ func open_map(travel: bool) -> void:
 		for i in ks.size():
 			if ks[i].get("here", false):
 				map_full.sel = i
-	_card_t = 0.0
+	_card_t = _card_len
 	map_full.visible = true
 	map_title.visible = true
 	map_mini.visible = false
@@ -127,15 +165,17 @@ func _refresh() -> void:
 	# the minimap stays top right in both languages, so the stats line keeps clear of it on whichever side it starts
 	top.offset_left = 24.0 + (254.0 if ar else 0.0)
 	top.offset_right = -24.0 - (0.0 if ar else 254.0)
-	for l in [top, hint, msg, sub]:
+	for l in [top, hint, msg, sub, warn]:
 		l.add_theme_font_override("font", font_ar if ar else font_en)
-	for l in [title, map_title]:
+	for l in [title, title2, map_title]:
 		l.add_theme_font_override("font", font_title_ar if ar else font_title_en)
 	if not _card.is_empty():
-		var D: Dictionary = _card.D
-		var night := "" if _card.loop == 0 else Lang.t(" · night %d" % (_card.loop + 1), " · الليلة %d" % (_card.loop + 1))
-		title.text = Lang.t(D.name, D.ar)
-		sub.text = Lang.t(D.sub, D.get("subA", D.sub)) + night
+		var i := 1 if ar else 0
+		title.text = _card.a[i]
+		title2.text = _card.a[1 - i]
+		title2.add_theme_font_override("font", font_title_en if ar else font_title_ar)
+		sub.text = _card.c[i] if ar else _card.c[i].to_upper()
+		warn.text = _card.d[i]
 	msg.text = Lang.t(_msg[0], _msg[1])
 	if map_full.travel:
 		map_title.text = Lang.t("Travel: ← → pick a kiosk, jump to go", "تنقّل: ← → اختار كشك، ونط عشان تروح")
@@ -153,7 +193,7 @@ func _refresh() -> void:
 func update_stats(nour, room_name: Array, has_key: bool) -> void:
 	var key_en := " · 🔑 key" if has_key else ""
 	var key_ar := " · 🔑 المفتاح" if has_key else ""
-	var seed_txt: String = str(_card.get("seed", ""))
+	var seed_txt: String = _seed
 	var money: String = Menus.money(nour.coins)
 	top.text = Lang.t("%s%s · %s · seed %s" % [money, key_en, room_name[0], seed_txt],
 		"%s%s · %s · رقم الليلة %s" % [money, key_ar, room_name[1], seed_txt])

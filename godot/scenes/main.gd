@@ -47,6 +47,8 @@ var cam_tl := Vector2.ZERO   # camera top-left, like cam.x / cam.y on the web
 var shake := 0.0
 var map_open := false
 var delivering := 0.0
+var _door = null        # the exit being delivered to (the camera pans to it)
+var zoom := 1.0         # cam.z on the web: a gentle push-in for the intro, deliveries, rolls and death
 var hitstop := 0.0      # freeze frames on big hits (hitStop on the web)
 var slowmo := 1.0       # brief slow motion on a perfect dodge or a boss kill
 var dying := 0.0
@@ -100,6 +102,11 @@ func _ready() -> void:
 		"workshop": state = "title"; Save.meta.noor = maxi(Save.meta.noor, 120); menus.show_workshop()
 		"notebook": state = "title"; menus.show_notebook()
 		"story": state = "title"; menus.play_story(STORY.prologue, to_title)
+		"deliver":
+			var ex: Dictionary = room.lv.exits[0]
+			nour.place(Vector2(ex.x + 10, ex.y + ex.h - nour.H - 1))
+			cam_tl = _cam_target(); _apply_cam()
+			_deliver(ex)
 	if _boss_for_shot:
 		Save.meta.bossSeen = 1
 	if _boss_for_shot and room.lv.boss_pending:
@@ -236,7 +243,7 @@ func start_district() -> void:
 	_call_t = 3.0
 	nour.atk = null; nour.inv = 0.0; nour.sec_cd = 0.0
 	nour.place(room.spawn_point())
-	cam_tl = _cam_target(); _apply_cam()
+	cam_tl = _cam_target(); zoom = 1.22; _apply_cam()
 	var D: Dictionary = data.districts[di]
 	hud.district_card(D, loop, seed_value)
 	hud.close_map()
@@ -255,6 +262,9 @@ func _physics_process(dt: float) -> void:
 		return
 	if state == "deliver":
 		delivering -= dt
+		# the camera drifts to the door while the card shows (deliver state in frame() on the web)
+		if _door:
+			cam_tl.x = _clamp_x(lerpf(cam_tl.x, _door.x - VIEW_W * 0.5, dt * 2))
 		if delivering <= 0:
 			_after_deliver()
 		return
@@ -403,6 +413,7 @@ func _on_died(cause: String) -> void:
 ## deliver(ex) on the web: bank the noor, add the speed bonus, then the kiosk (or the end of the night)
 func _deliver(ex: Dictionary) -> void:
 	state = "deliver"
+	_door = ex
 	delivering = 2.5
 	Audio.sfx("deliver")
 	Audio.set_combat(0)
@@ -424,8 +435,7 @@ func _deliver(ex: Dictionary) -> void:
 	if Save.meta.noorAll >= 150:
 		unlock_page("noor")
 	Controls.rumble(0.3, 0.7, 320)
-	hud.say("Order delivered · %.1f s · speed bonus +%d · %d noor banked" % [d_time, bonus, nb],
-		"تم التوصيل · %.1f ث · بونص سرعة +%d · %d نور اتشال" % [d_time, bonus, nb], 2.5)
+	hud.deliver_card(d_time, bonus, nb)
 
 func _after_deliver() -> void:
 	if run.stage < run.route.size() - 1:
@@ -700,6 +710,8 @@ func _travel() -> void:
 # ---------------------------------------------------------------- camera
 
 func _process(dt: float) -> void:
+	var zt := 1.16 if state == "deliver" else 1.3 if state == "dying" else 1.04 if (state == "play" and nour.dash_t > 0) else 1.0
+	zoom = lerpf(zoom, zt, minf(1.0, dt * (1.2 if hud.cine.intro_t > 0 else 2.5)))
 	_apply_cam()
 	var tl := cam.position - Vector2(VIEW_W, VIEW_H) * 0.5
 	backdrop.light = Save.settings.get("light", false)
@@ -731,6 +743,7 @@ func _apply_cam() -> void:
 	# Camera2D looks at its centre; snap to 2 world px (one screen pixel), like SN() on the web
 	var c := cam_tl + Vector2(VIEW_W, VIEW_H) * 0.5 + s
 	cam.position = (c / 2.0).round() * 2.0
+	cam.zoom = Vector2(0.5, 0.5) * zoom
 
 # ---------------------------------------------------------------- screenshots for AIs and CI
 ## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--frames=90]` saves a

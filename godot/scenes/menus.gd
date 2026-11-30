@@ -499,9 +499,9 @@ func _show_card() -> void:
 	var c: Array = _story.cards[_story.i]
 	var art := StoryArt.new()
 	art.scene = c[3] if c.size() > 3 else SC_OF.get(c[0], "skyline")
-	art.custom_minimum_size = Vector2(0, 250)
+	art.custom_minimum_size = Vector2(600, 250)   # the web's 360×150 sketch space, scaled
 	art.clip_contents = true
-	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	art.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	box.add_child(art)
 	var who: Array = main.WHO.get(c[0], [])

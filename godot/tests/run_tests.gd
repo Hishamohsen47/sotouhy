@@ -32,6 +32,7 @@ func _initialize() -> void:
 	test_strings()
 	test_audio_files()
 	test_backdrop()
+	test_pigeons()
 	print("\n%d passed, %d failed" % [passes, fails])
 	quit(1 if fails else 0)
 
@@ -488,3 +489,26 @@ func test_backdrop() -> void:
 		ok = ok and again._lists.far.size() == b._lists.far.size() and again._lists.mid[5][1] == b._lists.mid[5][1]
 		b.free(); again.free()
 	check(ok, "all 4 districts build sky, far, mid, fog and near layers, the same for the same seed (far: %s)" % str(sizes))
+
+## a pigeon flock hurts for 8 and scatters; rolling through scatters it without a hit; perched pigeons fly off
+func test_pigeons() -> void:
+	print("Pigeons")
+	var w := combat_world(0)
+	var nour = w[1]
+	var c = w[2]
+	c.lv.enemies.clear()
+	var by: float = nour.y + 10
+	c.lv.birds = [{x = nour.x + 60, y = by, base_y = by, w = 18, h = 12, vx = -80.0, phase = 0.0}]
+	nour.inv = 0.0
+	run(nour, 1.2)
+	check(nour.hp == 92 and c.lv.birds[0].get("scat", 0.0) > 0, "a flock flying into Nour hurts for 8 and scatters (hp %d)" % nour.hp)
+	nour.hp = 100; nour.inv = 0.0
+	nour.place(w[0].spawn_point()); run(nour, 1.0); nour.face = 1; nour.roll_cd = 0.0
+	by = nour.y + 10
+	c.lv.birds = [{x = nour.x + 40, y = by, base_y = by, w = 18, h = 12, vx = -80.0, phase = 0.0}]
+	nour.on_dash()
+	run(nour, 0.2)
+	check(nour.hp == 100 and c.lv.birds[0].get("scat", 0.0) > 0, "rolling through a flock scatters it with no damage (hp %d, dash %.2f, bird x %.0f vs %.0f)" % [nour.hp, nour.dash_t, c.lv.birds[0].x, nour.x])
+	c.lv.perch = [{x = nour.x + 50, y = nour.y, t = 0.0}]
+	run(nour, 0.5)
+	check(c.lv.perch.is_empty() or c.lv.perch[0].get("st", 0) == 1, "a pigeon on a hut takes off when Nour comes close")

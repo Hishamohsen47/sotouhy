@@ -1,6 +1,6 @@
 # Porting Sotouhy (سطوحي) to Godot 4: the plan
 
-**Status:** Phases 1 (movement), 2 (the seeded maze), 3 (combat), 4 (the run loop), 5 (story), 6 (audio) done; Phase 7 (visual polish) in progress, see the [port log](#12-port-log). Engine: **Godot 4.7.2**. Plan written 2026-11-30 against web 0.5.0; web 0.6.0 landed the same day.
+**Status:** Phases 1 (movement), 2 (the seeded maze), 3 (combat), 4 (the run loop), 5 (story), 6 (audio) and 7 (visual polish, except rim light) done, see the [port log](#12-port-log). Engine: **Godot 4.7.2**. Plan written 2026-11-30 against web 0.5.0; web 0.6.0 landed the same day.
 **Audience:** Hisham (a beginner in game dev) and any AI agent (Claude, Codex, Cursor, Gemini, others) that picks up this work later.
 **This file is self-contained.** You can paste it into a fresh AI chat together with `AI_CONTEXT.md` and continue from the [resume checklist](#11-resume-checklist-for-ai-agents-and-for-hisham).
 
@@ -398,7 +398,7 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] Arabic theme fonts + RTL `layout_direction`; English theme fonts
 - [x] Test: every table entry and all 64 story lines have English and Masri text (`test_strings`)
 - [x] Story cards (`playStory`): prologue on the first run, district intros on first visit, the boss cards the first time he wakes, the ending, epilogue lines and the true ending
-- [ ] Sketched cutscene art: a simple ink-on-paper placeholder per scene for now (`scenes/story_art.gd`); port the web's `SCENES` sketches in Phase 7
+- [x] Sketched cutscene art: `scenes/story_art.gd` (ported in Phase 7)
 - [x] Notebook (12 pages, all unlock conditions from the web) on the title screen; radio lines at the kiosk, Mona's call when a district starts, Am Sayed or Mona on the death receipt
 - [x] Pad glyphs (Xbox / PlayStation) in hints and HUD slots
 - [ ] Remappable controls screen
@@ -420,8 +420,10 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] Fog, rays, glow, motes, vignette (vignette is a tiny shader using `SCREEN_UV`). Grain not yet
 - [x] Room art (`scripts/cell_art.gd`), kiosks, chests, key, locks, lamps, exit doors with the light beam, clotheslines with sag (`room.gd`)
 - [ ] Rim light shader with district colours
-- [ ] Cinematic intro and deliver cards, iris, speed lines, slow motion, deliver zoom
-- [ ] Sketched story art (port `SCENES`), pigeons, poles and cables, particles polish, foreground blur, grain
+- [x] Cinematic intro and deliver cards (both languages, warning line), iris, letterbox bars, camera push-in (`main.zoom`, the web's `cam.z`), camera pan to the door, speed lines (`scenes/cine.gd`, cards in `hud.gd`). Slow motion was already there
+- [x] Sketched story art: `scenes/story_art.gd` ports `SCENES`, `sketch()` and `skDraw()` (all 15 scenes, paper, stroke-by-stroke draw-in, line boil)
+- [x] Pigeons: flying flocks (hurt 8, roll through to scatter) and perched pigeons on huts (`combat.gd` `_upd_birds`)
+- [ ] Rim light shader, particles polish, foreground blur. (Grain: the web defines `drawGrain` but never calls it, so it's skipped. Poles and street cables belong to the old non-maze levels, so they're skipped too)
 - [x] Light graphics mode (setting "Light graphics": no fog, rays, glow or motes)
 - [ ] 60 fps on a mid-range Android phone
 
@@ -451,3 +453,4 @@ Add one line per work session, newest at the bottom: date, who (Hisham / which A
 | 2026-11-30 | Claude | **Phase 5 done** (except remapping, touch and the sketched art). Story cards and Teta's notebook: `scenes/story_art.gd` (placeholder art), story/notebook screens in `menus.gd`, `unlock_page()` and every story trigger in `main.gd` (prologue, district intros, boss cards, ending/epilogue/true ending, Mona's district calls, kiosk and death radio lines, all 12 page conditions). New tables: story, story_who, pages. Tests: 53 unit + 23 flow checks. New `main.state` value `"cut"` while cards show. Screenshot flags `--menu=story|notebook`. | Phase 6: audio (the procedural maqam music as stems or a GDScript synth, and the sfx). |
 | 2026-11-30 | Claude | **Phase 6 done** (baked mix, no radio stations yet). `tools/render_audio.js` renders the web's own synth to `godot/audio/` (11 music loops, 20 sfx). `autoload/audio.gd` plays them: district explore/fight stems in sync, boss/title/kiosk tracks, sfx with pitch spread, volumes from settings. Sounds hooked in `nour.gd` (jump, double jump, roll, bounce), `combat.gd` (swing, hit, kill, throw, boom, tell, fire, crate, orb, boop) and `main.gd`/`menus.gd` (land, hurt, coin, pick, deliver, blip). Test: every sound the code asks for has a file. 54 unit + 23 flow checks. | Phase 7: visual polish (facades and room art, the sketched story art, lamps, pigeons, parallax, particles, light). |
 | 2026-11-30 | Claude | **Phase 7, part 1.** The city behind the roofs and painted rooms. New `scripts/backdrop.gd` (parallax sky and skylines per district, fog, rays, motes, vignette; layer −1 under the world and a "Front" layer 1 over it), `scripts/cell_art.gd` (buildCell + roomArt, one node per room so only visible rooms draw), `scripts/lights.gd` (darkness by district and room kind with eased transitions, point lights, additive glow). `room.gd` now draws kiosks, chests, key, locks, lamps, doors like the web. Setting "Light graphics" added (`Save.settings.light`). Fixes: `--district` screenshots always showed Downtown (new_run reset it); smoke afreet lunge crashed on `_ov(box, P)` (Nour is a node, now handled). Screenshot flag `--room=in|under`. Gotcha: a `ColorRect` shader in a scaled CanvasLayer inside the SubViewport got wrong `UV`; use `SCREEN_UV` for screen-space effects. 56 unit + 23 flow checks. | Phase 7, part 2: cinematics (intro/deliver cards, iris, deliver zoom, speed lines), the sketched story art, rim light, pigeons and cables, grain. Then Phase 8 (exports, touch, Android). |
+| 2026-11-30 | Claude | **Phase 7, part 2.** New `scenes/cine.gd` (letterbox, iris shader, speed lines) in the HUD; district and deliver cards rebuilt like `drawCine` (name, other-language name in orange, subtitle, warning); camera push-in/zoom and door pan in `main.gd`. `scenes/story_art.gd` rewritten as a port of the web sketches. Pigeons in `combat.gd`. Story art is 600×250 (the web's 360×150 scaled ×1.67) so washes clip like the web canvas. Screenshot flag `--menu=deliver`. 59 unit + 23 flow checks. | Rim light (optional), then Phase 8: export presets (Windows, Linux, web, Android), touch controls, 60 fps on a phone. |

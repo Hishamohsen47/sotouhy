@@ -222,9 +222,46 @@ func update(dt: float) -> void:
 	_upd_enemies(dt)
 	_upd_proj(dt)
 	_upd_items()
+	_upd_birds(dt)
 	_upd_parts(dt)
 	_front.queue_redraw()
 	queue_redraw()
+
+## pigeons: flocks that fly at you across open roofs (hurt unless you roll through them, then they scatter),
+## and the ones sitting on stair huts that take off when you run past (L.birds and updPerch on the web)
+func _upd_birds(dt: float) -> void:
+	var P := nour
+	var cam_x: float = main.cam_tl.x if main else P.x - 400
+	var hb := {x = P.x, y = P.y, w = P.W, h = P.H}
+	for b in lv.get("birds", []):
+		if not b.get("active", false) and b.x - cam_x < 960 + 120:
+			b.active = true
+		if not b.get("active", false):
+			continue
+		b.phase += dt * 14
+		if b.get("scat", 0.0) > 0:
+			b.scat -= dt; b.y -= 200 * dt; b.x += b.vx * dt * 2
+			continue
+		b.x += b.vx * dt
+		b.y = b.base_y + sin(b.phase * 0.18) * 24
+		if _ov(hb, {x = b.x - 9, y = b.y - 6, w = b.w, h = b.h}):
+			if P.dash_t > 0:
+				puff(b.x, b.y, 6, "#cfd2dc", 80, 60, 2, 0.6)
+			else:
+				hurt(b.x, "Hit by a pigeon flock", 8)
+			b.scat = 3.0
+	var flap := false
+	var perch: Array = lv.get("perch", [])
+	for b in perch:
+		b.t += dt
+		if not b.get("st", 0):
+			if absf(b.x - P.x - 10) < 110 and absf(b.y - P.y - 17) < 130:
+				b.st = 1; b.vx = (-1 if b.x < P.x + 10 else 1) * randf_range(140, 240); b.vy = -randf_range(180, 280); flap = true
+		else:
+			b.x += b.vx * dt; b.y += b.vy * dt; b.vy -= 60 * dt
+	if flap:
+		sfx("swing")
+	lv.perch = perch.filter(func(b): return not b.get("st", 0) or (b.t < 40 and b.y > room.bounds.y0 - 200))
 
 func atk_box(W: Dictionary) -> Dictionary:
 	var P := nour
@@ -1069,6 +1106,13 @@ func _sprite(sheet: String, f: int, cx: float, by: float, flip: bool, col := Col
 	else:
 		draw_texture_rect_region(sheets[sheet], r, src, col)
 
+class Room2:
+	static func ell_pts(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
+		var p := PackedVector2Array()
+		for i in 12:
+			p.append(c + Vector2(cos(i * TAU / 12) * rx, sin(i * TAU / 12) * ry))
+		return p
+
 func _draw() -> void:
 	if lv.is_empty():
 		return
@@ -1097,6 +1141,28 @@ func _draw() -> void:
 			draw_rect(Rect2(it.x - 10, it.y - 10, 20, 20), Color("2a6fd6"))
 	for o in lv.orbs:
 		draw_circle(Vector2(o.x, o.y), 4, Color("9fe8ff"))
+	# pigeons on the huts (drawPerch) and flying flocks (drawBird)
+	for b in lv.get("perch", []):
+		var X := roundf(b.x / 2) * 2
+		var Y := roundf(b.y / 2) * 2
+		draw_rect(Rect2(X - 4, Y - 6, 8, 5), Color("9a9ca8"))
+		if not b.get("st", 0):
+			draw_rect(Rect2(X + (3 if sin(b.t * 2) > 0.6 else 2), Y - 9, 3, 3), Color("5a5c6a")); draw_rect(Rect2(X + 5, Y - 8, 1, 1), Color("e0a050"))
+		else:
+			var up := sin(b.t * 30) > 0
+			var wc := Color("5a5c6a")
+			draw_rect(Rect2(X - 7, Y - (11 if up else 4), 5, 6 if up else 3), wc); draw_rect(Rect2(X + 2, Y - (11 if up else 4), 5, 6 if up else 3), wc)
+			draw_rect(Rect2(X + (3 if b.vx > 0 else -6), Y - 8, 3, 3), wc)
+	for b in lv.get("birds", []):
+		if not b.get("active", false):
+			continue
+		var d := -1.0 if b.vx < 0 else 1.0
+		var o := Vector2(b.x, b.y)
+		var fl := sin(b.phase)
+		draw_colored_polygon(Room2.ell_pts(o, 8, 4.5), Color("8f93a3"))
+		draw_circle(o + Vector2(7 * d, -3), 3.2, Color("8f93a3"))
+		draw_rect(Rect2(o.x + (9.5 if d > 0 else -12.5), o.y - 3.5, 3, 1.5), Color("e8a33a"))
+		draw_colored_polygon(PackedVector2Array([o + Vector2(2 * d, -1), o + Vector2(-6 * d, -1 - fl * 11), o + Vector2(-8 * d, 1)]), Color("6f7383"))
 	# enemies
 	for e in lv.enemies:
 		if e.dead:
