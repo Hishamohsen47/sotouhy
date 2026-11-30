@@ -59,6 +59,49 @@ func buy(def: Dictionary) -> bool:
 	save_meta()
 	return true
 
+# ---------------------------------------------------------------- achievements (Godot only)
+## Kept in meta.ach {id: date}. The ids are stable so they can map to Steam achievements later (GodotSteam).
+## main.gd checks them after deliveries, at the end of a run, on coins, pages and workshop buys.
+const ACH := [
+	{id = "first_delivery", n = ["First delivery", "أول توصيلة"], d = ["Deliver a package.", "وصّل أوردر."]},
+	{id = "night_one", n = ["Night shift", "وردية الليل"], d = ["Finish a whole night: all three deliveries.", "خلّص ليلة كاملة: التلات توصيلات."]},
+	{id = "boss", n = ["Al-Mansi down", "المنسي وقع"], d = ["Beat the Great Afreet.", "اغلب العفريت الكبير."]},
+	{id = "night3", n = ["Third night", "تالت ليلة"], d = ["Reach night 3.", "وصّل لليلة التالتة."]},
+	{id = "fast", n = ["Express delivery", "توصيل إكسبريس"], d = ["Deliver a district in under 60 seconds.", "وصّل حي في أقل من 60 ثانية."]},
+	{id = "rich", n = ["Big bareeza", "بريزة كبيرة"], d = ["Carry 100 gineih at once.", "شيل 100 جنيه مرة واحدة."]},
+	{id = "afareet100", n = ["Afreet hunter", "صياد عفاريت"], d = ["Beat 100 afareet in total.", "اغلب 100 عفريت في المجموع."]},
+	{id = "afareet500", n = ["Legend of the roofs", "أسطورة السطوح"], d = ["Beat 500 afareet in total.", "اغلب 500 عفريت في المجموع."]},
+	{id = "elites10", n = ["Mo'allem breaker", "كسّار المعلّمين"], d = ["Beat 10 elite afareet in total.", "اغلب 10 معلّمين في المجموع."]},
+	{id = "boops10", n = ["Good boy", "كلب شاطر"], d = ["Boop 10 roof dogs in total.", "دلّع 10 كلاب سطوح في المجموع."]},
+	{id = "rooms40", n = ["Know every roof", "عارف كل سطح"], d = ["Explore 40 rooms in one run.", "اكتشف 40 أوضة في جولة واحدة."]},
+	{id = "secret", n = ["Secret keeper", "شايل السر"], d = ["Find a secret room.", "لاقي أوضة سرّية."]},
+	{id = "chests25", n = ["Treasure hunter", "صياد الكنوز"], d = ["Open 25 chests in total.", "افتح 25 صندوق في المجموع."]},
+	{id = "daily", n = ["Same city, everyone", "نفس المدينة للكل"], d = ["Play the daily city.", "العب مدينة النهارده."]},
+	{id = "notebook", n = ["Teta's whole notebook", "كشكول تيتا كله"], d = ["Unlock all 12 notebook pages.", "افتح الـ12 صفحة في الكشكول."]},
+	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
+]
+
+func has_ach(id: String) -> bool:
+	return meta.get("ach", {}).has(id)
+
+## award an achievement; true when it's new
+func award(id: String) -> bool:
+	if has_ach(id):
+		return false
+	if not meta.has("ach") or not meta.ach is Dictionary:
+		meta.ach = {}
+	var t := Time.get_date_dict_from_system()
+	meta.ach[id] = "%04d-%02d-%02d" % [t.year, t.month, t.day]
+	save_meta()
+	return true
+
+## totals over every logged run plus `extra` (the run that's still going)
+func total(field: String, extra := 0) -> int:
+	var n := extra
+	for r in meta.get("log", []):
+		n += int(r.get(field, 0))
+	return n
+
 func log_run(row: Dictionary) -> void:
 	if not meta.has("log"):
 		meta.log = []

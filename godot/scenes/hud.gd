@@ -19,6 +19,9 @@ var pad: Node2D     # on-screen buttons on touch screens
 var top: Label
 var hint: Label
 var msg: Label
+var ach: Label   # the achievement pop-up (Godot only)
+var _ach_t := 0.0
+var _ach_txt := ["", ""]
 var map_title: Label
 var map_mini: Control
 var map_full: Control
@@ -53,6 +56,10 @@ func _ready() -> void:
 	hint = _label(15, 500, 24)
 	msg = _label(24, 400, 24)
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ach = _label(20, 96, 30)
+	ach.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ach.add_theme_color_override("font_color", Color("ffd36b"))
+	ach.modulate.a = 0.0
 	title = _label(56, 168, 60)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title2 = _label(34, 240, 60)
@@ -124,6 +131,8 @@ func _process(dt: float) -> void:
 	title.offset_top = 168 - (1 - a) * 10
 	title.offset_bottom = title.offset_top + 56 * 1.8
 	msg.modulate.a = clampf(_msg_t * 2, 0.0, 1.0)
+	_ach_t -= dt
+	ach.modulate.a = clampf(minf(_ach_t * 2, (3.5 - _ach_t) * 4), 0.0, 1.0)
 
 ## the district intro card (cine.text on the web)
 func district_card(D: Dictionary, loop: int, seed_value: int) -> void:
@@ -142,6 +151,12 @@ func deliver_card(secs: float, bonus: int, noor: int) -> void:
 	_card_t = 0.0
 	_card_len = 2.6
 	_refresh()
+
+## an achievement pop-up near the top of the screen for 3.5 s
+func toast(en: String, ar: String) -> void:
+	_ach_txt = [en, ar]
+	_ach_t = 3.5
+	ach.text = Lang.t("★ Achievement: " + en, "★ إنجاز: " + ar)
 
 func say(en: String, ar: String, secs: float) -> void:
 	_msg = [en, ar]

@@ -8,6 +8,10 @@
 - **Rim light:** the edge of Nour and the afareet that faces the district's sun or moon takes its colour, like the web.
 - **Remappable controls (Godot only):** Settings → Controls lets you change the keyboard key for every action, with a reset. The hints and HUD slots show your keys.
 - The editor-only "new run" testing key moves from N to F2, because N is the radio now.
+- **Your stats (Godot only):** a new page on the title screen with charts from your run log: totals, your score over the last 30 runs (finished nights in gold), how you fell and where you fell. The CSV export is there too.
+- **Achievements (Godot only):** 16 achievements in English and Masri, with a pop-up when you earn one, listed on the stats page. Their ids are stable, so they can become Steam achievements later.
+- **Am Sayed's stall:** two new items, a ful sandwich (fills your mana) and a blue eye bead (saves you once). There's also a new workshop upgrade, Am Sayed's friend, which makes everything at the stall 10% cheaper per level (2 levels).
+- **Fix:** breaking the first cracked wall in a district now counts as a secret on the receipt and in the score, as it does on the web.
 
 ## Godot 0.7.0 (2026-11-30): the first Godot release
 The game now runs on Godot 4.7.2 (`godot/`), with downloadable Windows and Linux builds and a web build for itch.io. It plays like the web 0.6.0: the same seeded mazes (identical per seed), combat, enemies, boss, kiosk and stall, perks, workshop, story, notebook, music and both languages.
