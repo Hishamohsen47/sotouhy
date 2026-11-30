@@ -6,7 +6,7 @@ before the night is over. On the way you fight the *afareet* (spirits) that have
 The whole thing is one HTML file. It uses no libraries, and its music is generated live in Egyptian styles
 (sha'bi, mahraganat and takht). It has a detailed **pixel-art** look with editable PNG sprites, 2.5D lighting, a life bar and mana skills, and it comes in **English and Egyptian Arabic (مصري)**.
 
-> Version 7.0 · 2026-11-30 · Everything in it is original: the code, the pixel art, the music and the characters.
+> Version 8.0 · 2026-11-30 · Everything in it is original: the code, the pixel art, the music and the characters.
 
 **▶ Play in your browser:** https://hishamohsen47.github.io/sotouhy/
 
@@ -41,7 +41,7 @@ Works in Chrome, Edge, Firefox and Safari. Use Chrome or Edge for the best contr
 | Noor skill (costs mana) | Q / I / V | RB / LT | R1 / L2 |
 | Dodge roll (invincible) | Shift / L | B / RT | ○ / R2 |
 | Pause | P / Esc | Start (Menu) | Options |
-| Change radio station | N | L3 (click left stick) | L3 |
+| Change radio station (Teta's radio: 7 stations) | N | L3 (click left stick) | L3 |
 | Mute music | M | View | Create |
 | Settings (volume, shake, flashing, rumble, graphics) | O, or the ⚙ button | Y while paused | △ while paused |
 
@@ -68,6 +68,7 @@ sotouhy/
 │   └── sotouhy.artifact.html ← the same code without the <!doctype>/<head> wrapper (the form claude.ai Artifacts use)
 ├── docs/
 │   ├── GUIDE.md         ← beginner guide: how to change things and how to keep building with an AI
+│   ├── STORY.md         ← the story, characters, notebook pages and writing guide
 │   ├── SPRITES.md       ← how to edit the pixel art in Aseprite, Piskel or Photoshop
 │   ├── TECHNICAL.md     ← architecture, every system, the file map, how to add content
 │   └── DESIGN.md        ← game design doc: story, pillars, districts, enemies, music, roadmap
@@ -81,7 +82,10 @@ sotouhy/
     ├── gamepad.js       ← simulates an Xbox and a DualSense controller
     ├── skills.js        ← checks the life bar, mana and the 3 skills
     ├── arabic.js        ← switches to Arabic and checks the RTL screens
-    └── feel.js          ← heavy attack, wall jump and the settings menu
+    ├── feel.js          ← heavy attack, wall jump and the settings menu
+    ├── story.js         ← prologue, kiosk lines, ending and notebook
+    ├── radio.js         ← plays every radio station
+    └── fuzz.js          ← random input in every district, looking for errors
 ```
 
 `game/index.html` and `src/sotouhy.artifact.html` contain **the same game code**. Edit `game/index.html`, then run `npm run sync` to update the other copy (see GUIDE.md, section 4).
@@ -91,14 +95,14 @@ sotouhy/
 ```bash
 npm install
 npx playwright install chromium   # once
-npm test                          # runs all six test scripts
+npm test                          # runs all the test scripts
 ```
 Each script prints its results and exits with code 1 if it finds a JavaScript error or a level that can't be finished.
 
 ## Saved data
 
 The game saves to the browser's `localStorage`:
-- `sotouhy.meta`: noor you have banked and workshop upgrades
+- `sotouhy.meta`: noor you have banked, workshop upgrades, notebook pages (`story`) and story progress
 - `sotouhy.station`: the radio station you picked
 - `sotouhy.best` and `sotouhy.daily.<date>`: your best scores
 - `sotouhy.muted`: whether sound is muted

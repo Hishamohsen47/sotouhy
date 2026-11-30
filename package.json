@@ -9,8 +9,9 @@
   "scripts": {
     "start": "npx --yes http-server game -p 8080 -c-1",
     "sync": "node tools/sync_artifact.js",
-    "test:feel": "node tests/feel.js && node tests/story.js && node tests/fuzz.js",
-    "test": "node tests/bot_levels.js && node tests/smoke_combat.js && node tests/gamepad.js && node tests/skills.js && node tests/arabic.js && node tests/feel.js && node tests/story.js && node tests/fuzz.js",
+    "test:feel": "node tests/feel.js",
+    "test:radio": "node tests/radio.js",
+    "test": "node tests/bot_levels.js && node tests/smoke_combat.js && node tests/gamepad.js && node tests/skills.js && node tests/arabic.js && node tests/feel.js && node tests/story.js && node tests/radio.js && node tests/fuzz.js",
     "test:levels": "node tests/bot_levels.js",
     "test:combat": "node tests/smoke_combat.js",
     "test:gamepad": "node tests/gamepad.js",

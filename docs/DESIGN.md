@@ -2,6 +2,9 @@
 
 *"Sotouhy" is Egyptian slang for "someone of the rooftops" (from سطح, roof).*
 
+## 0. Story
+See `docs/STORY.md`. Nour carries Teta Zeinab's radio to Al-Mansi, the Forgotten One. The night repeats each time Nour falls. There are 12 notebook pages and a true ending.
+
 ## 1. Pitch
 A night courier sprints across the rooftops of today's Cairo with one package and one deadline. The roofs are full of satellite dishes, water tanks, laundry lines and pigeon towers. Tonight they are also haunted by afareet. It's a cinematic, fast 2D roguelike run, scored by generated sha'bi, mahraganat and takht music.
 
@@ -24,9 +27,9 @@ After Giza + boss: score screen ▶ "Another night" (harder loop) or Workshop (s
 
 | # | District | Time | Music (Auto radio) | Twist |
 |---|---|---|---|---|
-| 0 | Downtown · وسط البلد | 6:40 PM | Sha'bi, bayati | Tutorial pace, sunset |
-| 1 | Islamic Cairo · القاهرة الإسلامية | 7:55 PM | Takht, hijaz | Tighter roofs, more afareet, lanterns, minarets |
-| 2 | Zamalek · الزمالك | 8:40 PM | Takht, saba | By the Nile: darker, with pulley planks over wide gaps |
+| 0 | Downtown · وسط البلد | 6:40 PM | Radio Zahma (taxi-cassette sha'bi), bayati | Tutorial pace, sunset |
+| 1 | Islamic Cairo · القاهرة الإسلامية | 7:55 PM | Mawwal FM, hijaz | Tighter roofs, more afareet, lanterns, minarets |
+| 2 | Zamalek · الزمالك | 8:40 PM | Sahrat Tarab, saba | By the Nile: darker, with pulley planks over wide gaps |
 | 3 | Giza · الجيزة | 9:20 PM | Mahraganat, nahawand | A khamaseen sandstorm chases you, then the Great Afreet boss |
 
 Route: Downtown → **choose** Islamic Cairo or Zamalek → Giza.
@@ -81,6 +84,13 @@ Crates on the roofs drop weapons and throwables. Walking over a dropped item swa
 - **Mahraganat:** the modern Cairo street sound, with an 808, claps and an auto-tune lead.
 - The music gets more intense in fights and in the storm.
 - The radio lets players pick their favourite style.
+- **Teta's radio (v8):** four fictional "ghost stations" that went off the air years ago. Only Teta's radio still picks them up:
+  - **Radio Zahma · إذاعة الزحمة:** 70s–80s taxi-cassette sha'bi (org lead, baladi, tape hiss).
+  - **Mawwal FM · موّال إف إم:** a free mawwal voice that opens into a tabla groove.
+  - **Nostalgia 90 · نوستالجيا ٩٠:** 80s–90s jeel pop (malfuf drum machine, synth lead, pads).
+  - **Sahrat Tarab · سهرة طرب:** a slow late-night string section with qanun.
+  - Each station has a Masri DJ line.
+  - The stations are *inspired by eras and moods only*. They name no real artists, play no real songs and copy no melodies.
 
 ## 10. Visual direction
 **Detailed pixel art (v6):**

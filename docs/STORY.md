@@ -92,6 +92,15 @@ After the normal ending:
 2. *Teta (the page):* "If you're reading this, the radio found you. Al-Mansi was my friend, the storyteller of the roofs. When people stopped listening, he forgot his own name. Tell him his name is Hakawati."
 3. *Al-Mansi, now Hakawati:* "...Hakawati. Yes. Sit down, Nour. It's a long night, and I have a story for you."
 
+## 4b. Teta's radio
+The radio in Nour's box picks up stations that went off the air decades ago, and Am Sayed says the roofs still remember them:
+- Radio Zahma (the taxi tapes of the 70s and 80s)
+- Mawwal FM
+- Nostalgia 90
+- Sahrat Tarab
+
+The DJs speak Masri. The music is always newly composed in the style of an era, never a real song.
+
 ## 5. Teta's notebook (كشكول تيتا): 12 pages you unlock
 
 | # | Page | Unlocks when you… |

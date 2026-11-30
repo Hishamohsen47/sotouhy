@@ -1,5 +1,37 @@
 # Changelog
 
+## v8.0 (2026-11-30): the story, Teta's radio, and a better look
+- **Story** (`docs/STORY.md`). Nour carries Teta Zeinab's old radio across the roofs to Al-Mansi, "the Forgotten One".
+  - The night repeats every time Nour falls, which is the roguelike loop told inside the story.
+  - **Prologue cutscene** on the first shift (Next/Skip, keyboard, pad or touch).
+  - **Kiosk radio lines:** Am Sayed (who somehow runs every kiosk) and Mona the dispatcher.
+  - **Ending cutscene** after the boss, short epilogues on later wins, and a **true ending**.
+  - **Teta's notebook:** 12 pages unlocked across runs, readable from the title screen.
+  - The results screen has a line from Am Sayed or Mona, plus any pages you just unlocked.
+- **Teta's radio:** four new original stations, each with a Masri DJ:
+  - Radio Zahma (70s–80s taxi-cassette sha'bi)
+  - Mawwal FM (a free mawwal that opens into a groove)
+  - Nostalgia 90 (jeel pop)
+  - Sahrat Tarab (late-night strings and qanun)
+  - Auto mode now uses them per district.
+- **Wall jump reworked:**
+  - Jump while holding toward the wall to climb it (3 per wall), or away from it for a strong leap to the opposite wall (the count resets on a new wall).
+  - The slide is slower, Nour stays on the wall without input, and the timing window is wider.
+- **Look:**
+  - New district palettes: khedival ochre Downtown, limestone and mashrabiya in Islamic Cairo, art-deco greens in Zamalek, and Giza's unfinished red-brick blocks with concrete frames.
+  - Facade detail: AC units with drips, satellite dishes and balcony laundry.
+- **Fonts:** Jersey 10 for English titles and Rakkas (Egyptian poster style) for Arabic titles, alongside Pixelify Sans and Handjet.
+- **More Masri:**
+  - 40 shop signs.
+  - Kill shouts (عاش! جامد! يا معلّم!).
+  - The boss now has a name, المنسي.
+  - Corrected "hold" wording in the controls.
+- **Bug fixes:**
+  - You could walk off the back of the first roof and fall.
+  - The settings menu could open during cutscenes.
+  - The end wall is taller, so the wall jump can't skip it.
+- New tests: `story.js`, `radio.js` and `fuzz.js` (random input in every district, both languages and both graphics modes).
+
 ## v7.0 (2026-11-30): feel pass, settings, open source
 - **Charged heavy attack.** Hold attack (J, □ or X, or the touch button). Nour glows gold after 0.42 s; let go to swing.
   - The heavy swing does twice the weapon's best hit, has a longer reach and knockback, lunges forward, and breaks the tank ghoul's armour.

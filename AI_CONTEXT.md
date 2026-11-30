@@ -17,7 +17,8 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - A charged heavy attack (hold attack for 0.42 s, then let go): `P.chg`, `CHARGE`, `heavyOf()`, `startHeavy()`.
   - A wall slide and wall jump, two per jump: `P.wallT`, `P.wallDir`, `P.wallJ`, `P.wallLock`.
   - Counters (×1.6 damage when you hit an enemy during its telegraph), armor, hit-stop, screen shake and rumble.
-- **Music** is generated live with Web Audio in Egyptian styles, switchable like a radio: **sha'bi** (accordion, tabla, org), **mahraganat** (808, auto-tune-style lead) and **takht** (oud, ney, maqsum rhythm). It uses maqamat (bayati, hijaz, saba, nahawand, with quarter tones).
+- **Story:** see `docs/STORY.md`. New lines go in the `STORY`/`PAGES` tables (English + Masri), and the tone must stay warm.
+- **Music** is generated live with Web Audio in Egyptian styles, switchable like a radio (Teta's radio). The era stations are Radio Zahma, Mawwal FM, Nostalgia 90 and Sahrat Tarab, plus the original styles: **sha'bi** (accordion, tabla, org), **mahraganat** (808, auto-tune-style lead) and **takht** (oud, ney, maqsum rhythm). It uses maqamat (bayati, hijaz, saba, nahawand, with quarter tones).
 - **Life and mana:** a life bar (100 base) with a damage trail, and a mana bar that powers 3 Noor skills (burst, homing sparks, blue-eye ward).
 - **Languages:** English and full **Egyptian Arabic (Masri, not MSA)** with a right-to-left layout, toggled in-game.
 - **Look:** detailed **pixel art**. The world renders at 480×270 and is scaled ×2. Characters, enemies, icons and props are PNG sprite sheets in `game/sprites/`. Also 2.5D: Rooftops are extruded boxes in perspective, sprites get rim light and volume shading, and there are fog layers, light rays, a blurred foreground, glow and contact shadows.
@@ -83,7 +84,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 - I'm a beginner coder (I'm a materials engineer and data analyst), so explain new concepts simply.
 - Be honest: if an idea of mine hurts the game, say so and suggest something better.
 
-## Current state: v7.0 (2026-11-30)
+## Current state: v8.0 (2026-11-30)
 - Done:
   - 4 districts, route choice and a sandstorm chase.
   - 3 enemies and a 2-phase boss.
@@ -97,6 +98,9 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - Cinematic intro and deliver cards, lighting.
   - v7: a charged heavy attack, a wall slide and wall jump, and a settings menu (volumes, shake, reduced flashing, rumble, graphics).
   - v7: open source on GitHub (MIT), with AGENTS.md and CLAUDE.md.
+  - v8: the story (`docs/STORY.md`) with a prologue, kiosk lines, an ending, a true ending and 12 notebook pages (`STORY`, `PAGES`, `playStory`, `unlockPage`).
+  - v8: Teta's radio, with 4 era stations (`cassette`, `mawwal`, `pop90`, `tarab`) and Masri DJ lines (`DJ`).
+  - v8: the wall jump rework (`WALL`), new palettes, facade detail, Jersey 10 and Rakkas display fonts, and more Masri.
 - Verified by automated tests:
   - 18/18 seeded levels can be finished.
   - The boss can be beaten.
@@ -104,6 +108,9 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - All 3 skills spend mana and deal damage.
   - The Arabic version switches to right-to-left and translates the menus.
   - The heavy attack, the wall jump and the settings menu work (`feel.js`).
+  - The prologue, kiosk lines, ending and notebook work (`story.js`).
+  - Every radio station plays without errors (`radio.js`).
+  - Random input across every district and both languages throws no errors (`fuzz.js`).
   - No JS errors.
 - Not verified:
   - How the music sounds to a human ear (the tests can't listen).

@@ -311,15 +311,15 @@ const DISTRICTS=[
  {name:'Downtown',ar:'وسط البلد',sub:'Wust El Balad · 6:40 PM',subA:'وسط البلد · الساعة ٦:٤٠ المغرب',len:6400,diff:0,
   sky:['#2a1d45','#9a4560','#f39a52'],orb:{c:'#ffd27e',x:.72,y:.62,r:44,glow:'rgba(255,170,90,.55)'},stars:0,
   far:'#6e3654',mid:'#432540',bld:['#a07658','#8e6a52','#b4885f','#7c5c4a','#c29a6c'],win:'#ffcf6e',haze:'rgba(255,140,90,.16)',
-  rim:'255,196,140',fog:'255,170,140',maqam:'bayati',bpm:100,style:'shaabi',signs:['كشري','صيدلية','عصير قصب','بقالة','مكتبة','حلواني','استوديو تصوير','كبدة وسجق','أحذية','مكوجي'],dark:0},
+  rim:'255,196,140',fog:'255,170,140',maqam:'bayati',bpm:100,style:'cassette',signs:['كشري','صيدلية','عصير قصب','بقالة','مكتبة','حلواني','استوديو تصوير','كبدة وسجق','أحذية','مكوجي'],dark:0},
  {name:'Islamic Cairo',ar:'القاهرة الإسلامية',sub:'Near Khan el-Khalili · 7:55 PM',subA:'جنب خان الخليلي · الساعة ٧:٥٥ بالليل',len:7400,diff:1,
   sky:['#12163a','#3e2a63','#b4587c'],orb:{c:'#ffb38a',x:.2,y:.78,r:30,glow:'rgba(220,110,140,.4)'},stars:60,
   far:'#33295a',mid:'#241c40',bld:['#7a6450','#8a7058','#6a5648','#957a5c','#705a48'],win:'#ffbf5a',haze:'rgba(190,90,140,.14)',mash:true,
-  rim:'255,180,210',fog:'200,150,210',maqam:'hijaz',bpm:108,style:'takht',signs:['فول وطعمية','عطارة','قهوة','فوانيس','نحاس','خيامية','بخور وعطور','سبح','تمر هندي','فطاطري'],dark:.16},
+  rim:'255,180,210',fog:'200,150,210',maqam:'hijaz',bpm:108,style:'mawwal',signs:['فول وطعمية','عطارة','قهوة','فوانيس','نحاس','خيامية','بخور وعطور','سبح','تمر هندي','فطاطري'],dark:.16},
  {name:'Zamalek',ar:'الزمالك',sub:'By the Nile · 8:40 PM',subA:'على النيل · الساعة ٨:٤٠ بالليل',warnA:'ألواح البكر بتعدّيك الفتحات الواسعة. استنى لما ييجي واحد ونط عليه.',len:7800,diff:2,river:true,
   sky:['#071628','#14375a','#3d6c88'],orb:{c:'#fff2d0',x:.16,y:.24,r:20,glow:'rgba(180,220,255,.3)'},stars:90,
   far:'#1a3448',mid:'#11263a',bld:['#5e7068','#52645e','#6c7c72','#4a5a56','#7a887c'],win:'#ffe2a6',haze:'rgba(70,170,180,.12)',
-  rim:'190,222,255',fog:'140,190,230',maqam:'saba',bpm:112,style:'takht',signs:['كافيه','مكوجي','ورد','جيلاتي','كشك','جاليري','كتب قديمة','بيطري','مخبز فرنساوي','بوتيك'],dark:.28,
+  rim:'190,222,255',fog:'140,190,230',maqam:'saba',bpm:112,style:'tarab',signs:['كافيه','مكوجي','ورد','جيلاتي','كشك','جاليري','كتب قديمة','بيطري','مخبز فرنساوي','بوتيك'],dark:.28,
   warn:'Pulley planks carry you across the widest gaps. Wait for one, then hop on.'},
  {name:'Giza',ar:'الجيزة',sub:'Pyramids Road · 9:20 PM',subA:'طريق الهرم · الساعة ٩:٢٠ بالليل',warnA:'عاصفة خماسين جاية من الصحرا. متقفش.',len:8400,diff:3,storm:true,dark:.4,
   warn:'A khamaseen sandstorm is rolling in from the desert. Keep moving.',
@@ -387,22 +387,35 @@ function makeMotif(){ // 8 eighth notes, a random walk on the maqam, with rests
   m[7]=Math.random()<.5?null:m[7];return m;
 }
 function newSong(){Music.motifs=[makeMotif(),makeMotif(),makeMotif()];}
-const STATIONS=['auto','shaabi','mahraganat','takht'],STATION_EN={auto:'Auto',shaabi:"Sha'bi",mahraganat:'Mahraganat',takht:'Takht'},STATION_AR={auto:'أوتوماتيك',shaabi:'شعبي',mahraganat:'مهرجانات',takht:'تخت'};
+const STATIONS=['auto','cassette','mawwal','pop90','tarab','shaabi','mahraganat','takht'];
+const STATION_EN={auto:'Auto',cassette:'Radio Zahma',mawwal:'Mawwal FM',pop90:'Nostalgia 90',tarab:'Sahrat Tarab',shaabi:"Sha'bi",mahraganat:'Mahraganat',takht:'Takht'};
+const STATION_AR={auto:'أوتوماتيك',cassette:'إذاعة الزحمة',mawwal:'موّال إف إم',pop90:'نوستالجيا ٩٠',tarab:'سهرة طرب',shaabi:'شعبي',mahraganat:'مهرجانات',takht:'تخت'};
+// the DJ on Teta's radio: fictional stations, original music, no real songs or artists
+const DJ={auto:['Teta\'s radio finds the right station for every district.','راديو تيتا بيلاقي المحطة المناسبة لكل منطقة.'],
+ cassette:['Radio Zahma: a tape from the taxi glovebox. Traffic\'s crawling, the org isn\'t.','إذاعة الزحمة: شريط من درج التاكسي. العربيات واقفة، بس الأورج ماشي.'],
+ mawwal:['Mawwal FM: first the mawwal, slow and sweet. Then the tabla comes in.','موّال إف إم: الأول الموّال، على مهله. وبعدين الطبلة تدخل.'],
+ pop90:['Nostalgia 90: straight from the Walkman days. Turn it up!','نوستالجيا ٩٠: من أيام الووكمان والكاسيت. علّي الصوت!'],
+ tarab:['Sahrat Tarab: it\'s late, the violins are doing the talking. Allah!','سهرة طرب: الوقت اتأخر، والكمنجات هي اللي بتتكلم. الله!'],
+ shaabi:['Sha\'bi tonight: accordion, tabla and a street wedding two roofs over.','شعبي الليلة: أكورديون وطبلة وفرح في الشارع على بعد سطحين.'],
+ mahraganat:['Mahraganat: the 808 is loud and the neighbours have given up.','مهرجانات: الـ٨٠٨ عالي والجيران استسلموا.'],
+ takht:['Takht: oud, ney and a maqsum rhythm, like a café in the old city.','تخت: عود وناي وإيقاع مقسوم، زي قهوة في البلد القديمة.']};
 const stName=k=>lang==='ar'?STATION_AR[k]:STATION_EN[k];
 let GFX=store.get('sotouhy.gfx')==='light'?'light':'full';
 let station=store.get('sotouhy.station')||'auto';if(!STATIONS.includes(station))station='auto';
 let songSrc=null;
 function setSong(d,boss){songSrc={d,boss};
   const st=boss?'mahraganat':(station==='auto'?(d.style||'takht'):station);Music.style=st;
-  Music.bpm=boss?136:st==='shaabi'?118:st==='mahraganat'?(d.style==='mahraganat'?128:124):d.bpm;
+  Music.bpm=boss?136:st==='shaabi'?118:st==='mahraganat'?(d.style==='mahraganat'?128:124):({cassette:106,mawwal:96,pop90:124,tarab:74})[st]||d.bpm;Music.cycle=Music.step;
   Music.scale=MAQAM[boss?'hijaz':d.maqam];newSong();Music.lastLead=null;if(AC)droneTo()}
-function nextStation(){station=STATIONS[(STATIONS.indexOf(station)+1)%STATIONS.length];store.set('sotouhy.station',station);$('radioBtn').textContent=tr('Radio: ','الراديو: ')+stName(station);if(songSrc)setSong(songSrc.d,songSrc.boss);floatScreen(tr('Radio: ','الراديو: ')+stName(station)+(station==='auto'?tr(' (each district picks its own)',' (كل منطقة بتختار مزيكتها)'):''))}
+function nextStation(){station=STATIONS[(STATIONS.indexOf(station)+1)%STATIONS.length];store.set('sotouhy.station',station);$('radioBtn').textContent=tr('Radio: ','الراديو: ')+stName(station);if(songSrc)setSong(songSrc.d,songSrc.boss);floatScreen(tr('Teta\'s radio · ','راديو تيتا · ')+stName(station)+' — '+tr(DJ[station][0],DJ[station][1]));screenMsg.life=4;sfx('blip')}
 function droneTo(){
   if(!AC)return;
   if(!Music.drone){const g=AC.createGain();g.gain.value=0;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=520;lp.connect(g).connect(musicBus);
     const a=AC.createOscillator(),b=AC.createOscillator();a.type='sawtooth';b.type='sawtooth';a.detune.value=-6;b.detune.value=5;a.connect(lp);b.connect(lp);a.start();b.start();Music.drone={g,a,b}}
   Music.drone.a.frequency.setTargetAtTime(ROOT/2,AC.currentTime,0.3);Music.drone.b.frequency.setTargetAtTime(ROOT/2*1.5,AC.currentTime,0.3);
-  Music.drone.g.gain.setTargetAtTime(Music.style==='takht'?0.05:0.015,AC.currentTime,1.5);
+  Music.drone.g.gain.setTargetAtTime(({takht:0.05,mawwal:0.06,tarab:0.04})[Music.style]||0.015,AC.currentTime,1.5);
+  if(!Music.hiss){ensureNoise();const s2=AC.createBufferSource();s2.buffer=noiseBuf;s2.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=4200;bp.Q.value=0.6;const g=AC.createGain();g.gain.value=0;s2.connect(bp).connect(g).connect(musicBus);s2.start();Music.hiss=g}
+  Music.hiss.gain.setTargetAtTime(Music.style==='cassette'?0.022:0,AC.currentTime,0.4);
 }
 // maqsum rhythm in 16 steps: D . T . . . T . D . . . T . . .
 const DRUM={0:'D',2:'T',6:'T',8:'D',12:'T'};const GHOST=[3,5,10,11,14,15];
@@ -462,12 +475,89 @@ function schedMahra(t,st,bar,I,spb){
   if(st%2===0){const phr=[0,1,0,2][bar%4],m=Music.motifs[phr]||[],i=st/2,deg=m[i];
     if(deg!=null&&I>0.1)tuneLead(S[deg]+12,t,noteLen(m,i)*spb*2*0.92,I>0.4?0.06:0.04)}
 }
+/* ---- Teta's radio: era stations (original synthesis and melodies) ---- */
+function env(g,t,a,dur,vol,rel){g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+a);g.gain.setValueAtTime(vol,t+Math.max(a+0.01,dur-rel));g.gain.linearRampToValueAtTime(0.0001,t+dur)}
+function voiceSyn(semi,t,dur,vol,orn){ // a wordless "aah" singer: buzz through two vowel formants, vibrato that blooms
+  const f=hz(semi),g=AC.createGain();env(g,t,0.08,dur,vol,0.18);
+  const f1=AC.createBiquadFilter();f1.type='bandpass';f1.frequency.value=760;f1.Q.value=5;const f2=AC.createBiquadFilter();f2.type='bandpass';f2.frequency.value=1180;f2.Q.value=6;
+  const mix=AC.createGain();mix.gain.value=2.2;f1.connect(mix);f2.connect(mix);mix.connect(g).connect(musicBus);
+  const vib=AC.createOscillator();vib.frequency.value=5.4;const vg=AC.createGain();vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(f*0.016,t+Math.min(0.5,dur*0.6));vib.connect(vg);
+  for(const [type,det] of [['sawtooth',0],['sawtooth',7]]){const o=AC.createOscillator();o.type=type;o.detune.value=det;
+    if(orn!=null){o.frequency.setValueAtTime(hz(orn),t);o.frequency.setValueAtTime(f,t+0.07);o.frequency.setValueAtTime(hz(orn),t+0.11);o.frequency.setValueAtTime(f,t+0.16)}else o.frequency.setValueAtTime(f,t);
+    vg.connect(o.frequency);o.connect(f1);o.connect(f2);o.start(t);o.stop(t+dur+0.05)}
+  vib.start(t);vib.stop(t+dur+0.05)}
+function orgLead(semi,t,dur,vol,orn){ // 70s electric org with a fast vibrato and a little tape wow
+  const f=hz(semi),g=AC.createGain();env(g,t,0.012,dur,vol,0.04);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;
+  const vib=AC.createOscillator();vib.frequency.value=6.8;const vg=AC.createGain();vg.gain.value=f*0.011;vib.connect(vg);
+  const wow=AC.createOscillator();wow.frequency.value=0.6;const wg=AC.createGain();wg.gain.value=f*0.004;wow.connect(wg);
+  for(const [type,m,lv] of [['square',1,1],['sawtooth',2,0.35]]){const o=AC.createOscillator();o.type=type;
+    if(orn!=null){o.frequency.setValueAtTime(hz(orn)*m,t);o.frequency.setValueAtTime(f*m,t+0.05)}else o.frequency.setValueAtTime(f*m,t);
+    vg.connect(o.frequency);wg.connect(o.frequency);const og=AC.createGain();og.gain.value=lv;o.connect(og).connect(lp);o.start(t);o.stop(t+dur+0.05)}
+  lp.connect(g).connect(musicBus);vib.start(t);vib.stop(t+dur+0.05);wow.start(t);wow.stop(t+dur+0.05)}
+function strings(semis,t,dur,vol){ // a small string section: detuned saws, slow bow
+  const g=AC.createGain();env(g,t,Math.min(0.3,dur*0.3),dur,vol,Math.min(0.35,dur*0.4));const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1900;lp.connect(g).connect(musicBus);
+  for(const sm of semis)for(const det of [-11,0,12]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=hz(sm);o.detune.value=det;
+    const vib=AC.createOscillator();vib.frequency.value=5+Math.random();const vg=AC.createGain();vg.gain.value=hz(sm)*0.006;vib.connect(vg).connect(o.frequency);o.connect(lp);o.start(t);o.stop(t+dur+0.05);vib.start(t);vib.stop(t+dur+0.05)}}
+function qanun(semi,t,vol,n){ // bright plucked zither, n quick repeats for a tremolo
+  for(let k=0;k<(n||1);k++){const tt=t+k*0.045,s2=AC.createBufferSource();s2.buffer=pluckBuf(hz(semi),0.7);const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=280;
+    const g=AC.createGain();g.gain.setValueAtTime(vol*(k?0.6:1),tt);g.gain.exponentialRampToValueAtTime(0.001,tt+0.7);s2.connect(hp).connect(g).connect(musicBus);s2.start(tt);s2.stop(tt+0.7)}}
+function synLead(semi,t,dur,vol){ // 90s pop synth: two detuned saws, filter that closes
+  const f=hz(semi),g=AC.createGain();env(g,t,0.01,dur,vol,0.06);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(3600,t);lp.frequency.exponentialRampToValueAtTime(1100,t+Math.max(0.1,dur));lp.Q.value=3;
+  for(const det of [-14,14]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=det;o.connect(lp);o.start(t);o.stop(t+dur+0.05)}
+  const o2=AC.createOscillator();o2.type='square';o2.frequency.value=f*2;const g2=AC.createGain();g2.gain.value=0.15;o2.connect(g2).connect(lp);o2.start(t);o2.stop(t+dur+0.05);lp.connect(g).connect(musicBus)}
+function pad(semis,t,dur,vol){const g=AC.createGain();env(g,t,0.25,dur,vol,0.3);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1300;lp.connect(g).connect(musicBus);
+  for(const sm of semis)for(const det of [-8,8]){const o=AC.createOscillator();o.type='triangle';o.frequency.value=hz(sm);o.detune.value=det;o.connect(lp);o.start(t);o.stop(t+dur+0.05)}}
+function snare(t,vol){noise(t,0.14,'bandpass',1900,0.8,vol);const o=AC.createOscillator();o.type='triangle';o.frequency.setValueAtTime(200,t);o.frequency.exponentialRampToValueAtTime(120,t+0.08);const g=AC.createGain();g.gain.setValueAtTime(vol*0.5,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.1);o.connect(g).connect(musicBus);o.start(t);o.stop(t+0.12)}
+const upper=(S,deg)=>S[Math.min(deg+1,S.length-1)]+12;
+function melody(bar,st,order){const phr=(order||[0,0,1,0,2,2,1,0])[bar%8],m=Music.motifs[phr]||[],i=st/2;return {m,i,deg:m[i]}}
+function schedCassette(t,st,bar,I,spb){ // 70s-80s taxi-cassette sha'bi: baladi rhythm, org lead, accordion shadow
+  const S=Music.scale;
+  if(I>0.4){
+    if(st===0||st===2||st===8)doum(t,st===2?0.45:0.6);else if(st===6||st===12)tak(t,0.34);else if(st%2===1)tak(t,0.04+Math.random()*0.05);
+    if(st%2===0)hat(t,st%4===0?0.05:0.025);
+    if(st===4||st===12)orgStab([S[0]+12,S[2]+12,S[4]+12],t,0.03);
+    if(st===0)bassSaw(S[0]-12,t,spb*3,0.2);if(st===8)bassSaw(S[bar%2?3:0]-12,t,spb*3,0.18);
+    if(bar%8===7&&st>=10)tak(t,0.28);if(bar%8===3&&st===14)hey(t,0.3);
+  }
+  if(st%2===0){const {m,i,deg}=melody(bar,st);if(deg!=null&&I>0.1){const len=noteLen(m,i)*spb*2,orn=len>spb*3&&Math.random()<0.6?upper(S,deg):null;
+    orgLead(S[deg]+12,t,len*0.95,I>0.4?0.05:0.035,orn);accordion(S[deg],t,len*0.9,0.025)}}
+}
+function schedMawwal(t,st,bar,I,spb){ // free mawwal for 4 bars, then a maqsum groove with call and answer
+  const S=Music.scale,b=(bar-Math.floor((Music.cycle||0)/16))%16;
+  if(b<4){ // rubato: long sung notes over the drone, no drums
+    if(st===0||(st===8&&Math.random()<0.6)){Music.mw=clamp((Music.mw==null?4:Music.mw)+pick2([-2,-1,-1,1,1,2]),0,8);const len=spb*(st===0?(b===3?16:8):8);
+      voiceSyn(S[Music.mw]+12,t+Math.random()*0.08,len*0.98,0.055,Math.random()<0.7?upper(S,Music.mw):null);if(st===0)oud(S[0],t,0.18,2)}
+    return}
+  if(I>0.4){if(DRUM[st]==='D')doum(t,0.55);else if(DRUM[st]==='T')tak(t,0.3);else if(GHOST.includes(st))tak(t,0.06+Math.random()*0.04);if(st%2===0)hat(t,0.03);
+    if(st===0)oud(S[0]-12+12,t,0.3,1.4);if(b===15&&st>=12)tak(t,0.26)}
+  if(st%2===0){const {m,i,deg}=melody(bar,st,[0,1,0,2]);if(deg!=null&&I>0.1){const len=noteLen(m,i)*spb*2;
+    if(bar%2===0)voiceSyn(S[deg]+12,t,len*0.95,0.05,len>spb*3?upper(S,deg):null);else accordion(S[deg]+12,t,len*0.9,0.055)}}
+}
+function schedPop90(t,st,bar,I,spb){ // 80s-90s jeel pop: malfuf drum machine, synth bass, pads, bright lead
+  const S=Music.scale;
+  if(I>0.4){
+    if(st===0||st===8)kick808(t,0.7,S[0]-24);if(st===3||st===11)tak(t,0.22);if(st===6||st===14)snare(t,0.32);
+    if(st%2===0)hat(t,st%4===2?0.05:0.03);if(st===15)noise(t,0.12,'highpass',7000,0.5,0.04);
+    if(st%2===0)bassSaw(S[st%4===0?0:0]-12+(st%4===2?12:0)+(bar%4===2?S[3]:0),t,spb*1.6,0.16);
+    if(bar%8===7&&st>=12)snare(t,0.25);if(bar%4===3&&st===12)clap(t,0.3);
+  }
+  if(st===0){const r=[0,3,4,0][bar%4];pad([S[r],S[r+2]||S[r]+7,S[r]+12],t,spb*16,0.025)}
+  if(st%2===0){const {m,i,deg}=melody(bar,st,[0,1,0,2,0,1,2,2]);if(deg!=null&&I>0.1)synLead(S[deg]+12,t,noteLen(m,i)*spb*2*0.9,I>0.4?0.045:0.03)}
+}
+function schedTarab(t,st,bar,I,spb){ // slow late-night tarab: string section in unison, qanun answering, soft wahda
+  const S=Music.scale;
+  if(I>0.4){if(st===0)doum(t,0.45);if(st===8)tak(t,0.18);if(st===4||st===12)hat(t,0.03);if(st===6&&bar%2)tak(t,0.08)}
+  if(st%4===0){const m=Music.motifs[[0,1,0,2][(bar>>1)%4]]||[],i=(bar%2)*4+st/4,deg=m[i];
+    if(deg!=null&&I>0.1){let n=1;while(n<3&&i+n<8&&m[i+n]==null)n++;const len=n*spb*4;strings([S[deg]+12,S[deg]],t,len*0.97,0.012);qanun(S[deg]+24,t+spb*2,0.12,Math.random()<0.5?3:1)}}
+  if(st===0&&bar%2===0)strings([S[0]-12],t,spb*32,0.01);
+}
 function schedule(){
   if(!AC)return;
   const spb=60/Music.bpm/4;
   while(Music.next<AC.currentTime+0.12){
     const t=Music.next,st=Music.step%16,bar=Math.floor(Music.step/16),I=Music.intensity;
-    if(Music.style==='shaabi'||Music.style==='mahraganat'){(Music.style==='shaabi'?schedShaabi:schedMahra)(t,st,bar,I,spb);Music.step++;Music.next+=spb;if(Music.step%128===0)newSong();continue}
+    const SCH={shaabi:schedShaabi,mahraganat:schedMahra,cassette:schedCassette,mawwal:schedMawwal,pop90:schedPop90,tarab:schedTarab}[Music.style];
+    if(SCH){SCH(t,st,bar,I,spb);Music.step++;Music.next+=spb;if(Music.step%(Music.style==='tarab'?256:128)===0)newSong();continue}
     if(I>0.4){
       if(DRUM[st]==='D')doum(t,0.55);else if(DRUM[st]==='T')tak(t,0.32);
       else if(GHOST.includes(st))tak(t,0.07+Math.random()*0.05);
@@ -736,7 +826,8 @@ const STORY={
   ['sayed','Every light you pick up is somebody\'s memory. Bank it before you lose it.','كل نور بتلمّه ده ذكرى حد. شيله قبل ما يضيع منك.'],
   ['sayed','Sugar? You look like a two-spoons kind of night.','سكر؟ شكلها ليلة معلقتين.'],
   ['sayed','Twenty years I\'ve poured tea up here. You\'re the first courier who keeps coming back.','عشرين سنة بصبّ شاي هنا. إنت أول دليفري يفضل يرجع.'],
-  ['sayed','Mind the dogs. They bark, but they\'re on our side.','خلّي بالك من الكلاب. بتهوهو، بس هما في صفّنا.']],
+  ['sayed','Mind the dogs. They bark, but they\'re on our side.','خلّي بالك من الكلاب. بتهوهو، بس هما في صفّنا.'],
+  ['sayed','That radio catches stations that went off the air before you were born. The roofs still remember them.','الراديو ده بيلقط إذاعات قفلت من قبل ما تتولد. السطوح لسه فاكراها.']],
  monaRoute:['mona','Two ways to Giza. The old city, tight and full of lanterns, or along the Nile through Zamalek. The app says both are "fine". The app lies.','فيه طريقين للجيزة: البلد القديمة، ضيقة ومليانة فوانيس، أو على النيل من الزمالك. الأبلكيشن بيقول الاتنين «تمام». الأبلكيشن بيكدب.'],
  monaGiza:['mona','GPS just died. Last ping says Giza, a roof facing the pyramids. There\'s a sandstorm on the radar... wait. It\'s moving toward you.','الـGPS فصل. آخر إشارة بتقول الجيزة، سطح قصاد الهرم. فيه عاصفة رملة على الرادار... استنى. دي جاية ناحيتك.'],
  sayedGiza:['sayed','Khamaseen in Giza tonight. Run, and don\'t look back at the sand.','فيه خماسين في الجيزة الليلة. اجري، وماتبصّش ورا على الرملة.'],

@@ -119,13 +119,18 @@ Every enemy is a plain object `{type,x,y,w,h,hp,max,vx,vy,face,state,t,cd,minX,m
 ### 3.7 Music (the procedural "radio")
 - The `Music` object holds `{style,bpm,scale,intensity,motifs,...}`. `schedule()` runs on a timer and looks ahead about 0.1 s, queuing notes on the AudioContext clock.
 - `setSong(D,boss)` picks the style, chosen by the **radio station**:
-  - `auto` lets each district choose: Downtown is *sha'bi*, Islamic Cairo and Zamalek are *takht*, and Giza is *mahraganat*.
-  - `shaabi`, `mahraganat` or `takht` force one style everywhere.
+  - `auto` lets each district choose (`D.style`): Downtown is *cassette* (Radio Zahma), Islamic Cairo is *mawwal*, Zamalek is *tarab* and Giza is *mahraganat*.
+  - Any other station forces one style everywhere. `STATIONS` lists them, `STATION_EN`/`STATION_AR` name them, and `DJ` holds each station's DJ line, shown when you switch.
   - The boss always gets mahraganat in maqam hijaz at 136 bpm.
 - Styles:
   - **takht:** maqsum rhythm (doum/tak with ghost notes), oud melody built from `makeMotif()` phrases in the district's maqam, ney answers, and a drone.
   - **sha'bi:** accordion (detuned squares through a filter) playing maqam riffs, tabla rolls, organ stabs, saw bass, and "hey!" shouts on the pickup.
   - **mahraganat:** 808 kick, claps, hats, a sub bass and `tuneLead` (a lead that steps between pitches like auto-tune).
+  - **cassette** (`schedCassette`): 70s–80s taxi-tape sha'bi. A baladi rhythm, `orgLead` (an electric org with vibrato and tape wow), an accordion shadow and looping tape hiss (`Music.hiss`).
+  - **mawwal** (`schedMawwal`): a 16-bar cycle. For 4 bars, `voiceSyn` (a wordless formant singer) sings free, with ornaments over the drone. Then a maqsum groove where the voice and the accordion answer each other.
+  - **pop90** (`schedPop90`): 80s–90s jeel pop. A malfuf drum machine, `snare`, synth bass, `pad` chords and `synLead`.
+  - **tarab** (`schedTarab`): slow late-night tarab at 74 bpm. `strings` (a detuned section in unison and octave), `qanun` tremolo answers and a soft wahda rhythm.
+  - To add a station: write a `schedX(t,st,bar,I,spb)` (16 steps per bar), register it in the `SCH` map inside `schedule()`, add its bpm in `setSong`, and add entries to `STATIONS`, `STATION_EN`, `STATION_AR` and `DJ`.
 - `Music.intensity` rises during fights and with the storm, adding layers.
 - All melodies are generated, so no real song is copied. **Keep it that way:** never transcribe existing songs.
 - Station is saved in `sotouhy.station`. Change it with key N, gamepad L3 or the `#radioBtn`. Mute with M or View/Create.
@@ -149,6 +154,35 @@ Every enemy is a plain object `{type,x,y,w,h,hp,max,vx,vy,face,state,t,cd,minX,m
 - **Camera:** `cam.z` zoom (1.22 → 1 on intro, 1.16 on deliver, 1.3 while dying), smooth follow and shake.
 - **Lighting:** `drawLights(D)` fills a darkness layer (alpha `D.dark`), then cuts light holes with `destination-out` around windows, lanterns, the player and fire.
 - **Grain, vignette, iris transition and speed lines** while rolling. The boss card is drawn by `drawBossCard`.
+
+### 3.10 Story (v8)
+- Full story: `docs/STORY.md`. In code, the `/* ============ story ============ */` section holds:
+  - `WHO`: speakers.
+  - `STORY`: `prologue`, `ending`, `truend`, `epilogue`, kiosk and dispatcher lines, and `death` lines. Each card is `[speaker, English, Arabic]`, and `''` means narration.
+  - `PAGES`: the 12 notebook pages, each with `n/nA` name, `t/tA` text and `h/hA` unlock hint.
+  - `SHOUTS`: Masri exclamations that pop up on kills.
+- **Cutscenes:**
+  - `playStory(cards, done)` shows the `#story` overlay (Next / Skip, works with a pad) and calls `done` at the end.
+  - The prologue plays on the very first shift (`meta.intro`).
+  - The ending plays after the final delivery. The first win gets the full ending; later wins get one epilogue card.
+  - The true ending is added once the `name` page is unlocked.
+- **Unlocks:** `unlockPage(id)` saves the page in `meta.story`.
+  - Hooks live in `deliver`, `die`, the dog boop, `killEnemy` (boss), `startDistrict` (storm) and the loop button.
+  - Lifetime counters are `meta.deaths`, `meta.boops`, `meta.noorAll` and `meta.wins`.
+- **Where the text appears:**
+  - The kiosk shows two radio lines in `#kRadio` (`sayLine`).
+  - The results screen shows Am Sayed or Mona in `#oRadio`, plus any new pages.
+  - `#notebook` shows the pages, opened with the title screen's "Teta's notebook" button.
+
+### 3.11 Wall jump tuning
+- `WALL={same,total,grace,slide,climbVx,crossVx}`.
+- Touching a wall while falling and pushing into it starts a slide (`P.sliding`), and Nour stays on the wall with no input.
+- **Jumping off the wall:**
+  - Holding toward the wall (or nothing) gives a *climb*: a full-height jump with a small kick, so you come back to the same wall higher.
+  - Holding away gives a *cross*: a strong kick to the opposite wall.
+- **Limits:**
+  - `same` jumps per wall, reset when you touch a different wall (`P.wallS`).
+  - `total` jumps per airtime, reset on landing.
 
 ## 4. Render order (`render`)
 1. Sky, far layer (parallax 0.12), haze, mid layer (0.32), **light rays**, **back fog**.
@@ -225,6 +259,7 @@ Every enemy is a plain object `{type,x,y,w,h,hp,max,vx,vy,face,state,t,cd,minX,m
 ## 5. Test hook
 `window.__sotouhy` exposes:
 `state, P, L, run, perks(), K (keyboard map), spawnBoss(), start(district, loop, seed), step(seconds)`.
+- `tests/_load.js` marks the prologue as seen (`meta.intro=1`) so tests start straight in. Pass `{fresh:true}` to get a first-time profile, as `tests/story.js` does.
 - `start` skips the menus and intro and puts you straight into `play`. It also sets `run.stage` and `run.route` to match the district.
 - `step(s)` advances the simulation by `s` seconds at 1/120 s, without rendering.
 - The Playwright scripts in `tests/` use only this hook. **Keep it working** when you refactor.
