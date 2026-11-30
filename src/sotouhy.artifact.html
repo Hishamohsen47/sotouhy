@@ -1443,10 +1443,12 @@ function showOver(won){
 function logRun(won,s){const log=meta.log||(meta.log=[]);log.push({date:new Date().toISOString().slice(0,16).replace('T',' '),seed:run.seed,daily:run.daily?1:0,night:loop+1,
   route:run.route.slice(0,Math.max(1,run.delivered+(won?0:1))).map(i=>DISTRICTS[i]?DISTRICTS[i].name:'').join(' > '),delivered:run.delivered,kills:run.kills,banked:run.banked,coins:run.coins,score:s,time:Math.round(run.time),
   result:won?'won':(run.cause||'quit'),diedIn:won?'':DISTRICTS[di].name});if(log.length>300)log.splice(0,log.length-300);saveMeta()}
+let DL=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
 function exportCSV(){const log=meta.log||[];const cols=['date','seed','daily','night','route','delivered','kills','banked','coins','score','time','result','diedIn'];
   const esc=v=>{v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const csv=cols.join(',')+'\n'+log.map(r=>cols.map(c=>esc(r[c])).join(',')).join('\n');
-  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='sotouhy-runs.csv';document.body.append(a);a.click();a.remove()}catch(e){}
+  const anchor=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='sotouhy-runs.csv';document.body.append(a);a.click();a.remove()}catch(e){}};
+  if(DL){try{DL.save({filename:'sotouhy-runs.csv',data:csv}).catch(()=>{})}catch(e){anchor()}}else anchor();
   try{navigator.clipboard&&navigator.clipboard.writeText(csv).catch(()=>{})}catch(e){}
   floatScreen(tr(`Exported ${log.length} runs to sotouhy-runs.csv`,`اتصدّر ${log.length} جولة في ملف sotouhy-runs.csv`));return csv}
 function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
