@@ -87,7 +87,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 - Be honest: if an idea of mine hurts the game, say so and suggest something better.
 
 ## Current state: Godot 0.7.0 (2026-11-30)
-**The Godot version (`godot/`) is now the main game.** 0.7.0 is its first release, packaged for itch.io (Windows, Linux and a web build; see `docs/itch/UPLOAD_STEPS.md`). It has everything the web 0.6.0 has. Since 0.7.0 the Godot version also has map waypoints, the radio stations, remappable keys, muffled sound indoors, hit sparks, rim light, a stats page with charts, 17 achievements, new stall items, two new afareet (spark afreet, laundry wraith) and a mid-boss, El-Ghaffir, with his own story cards and a bonus notebook page, and district events (power cut, wedding) (`scripts/extras.gd` places them after the maze is built, so maze parity with the web holds) (see CHANGELOG, not released yet). The web game in `game/` is frozen at 0.6.0. Rules for work in `godot/`, the phase checklist and the port log are in `docs/GODOT_PORT.md`. The list below describes the web game's features, which the Godot version ports one to one.
+**The Godot version (`godot/`) is now the main game.** 0.7.0 is its first release, packaged for itch.io (Windows, Linux and a web build; see `docs/itch/UPLOAD_STEPS.md`). It has everything the web 0.6.0 has. Since 0.7.0 the Godot version also has map waypoints, the radio stations, remappable keys, muffled sound indoors, hit sparks, rim light, a stats page with charts, 17 achievements, new stall items, two new afareet (spark afreet, laundry wraith) and a mid-boss, El-Ghaffir, with his own story cards and a bonus notebook page, district events (power cut, wedding), the brass kettle, three more perks and a colour-blind friendly setting (`scripts/extras.gd` places them after the maze is built, so maze parity with the web holds) (see CHANGELOG, not released yet). The web game in `game/` is frozen at 0.6.0. Rules for work in `godot/`, the phase checklist and the port log are in `docs/GODOT_PORT.md`. The list below describes the web game's features, which the Godot version ports one to one.
 
 ## Web game state: 0.6.0 (2026-11-30)
 - Done:
@@ -140,12 +140,12 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 Done since the old roadmap: the ledge mantle (0.3), the down-slam (v9), volume sliders and reduced flashing (v7), the music rewrite (0.4), cutscenes (0.4), new rooms and the kite (0.5), combos, elite traits, the third boss phase and the kiosk stall (0.6).
 1. **A fifth district** (for example Old Cairo or the Alexandria Corniche) as another route choice. This needs a `DISTRICTS` entry, a `THEMES` tune, rooms with `dist`, route changes in `deliver`/`showRoutes`, and updated tests (`maze.js` expects Downtown exits `1,2`).
 2. ~~A mid-boss~~: done in Godot (El-Ghaffir, second district). A second full boss is still open.
-3. ~~Remappable controls~~ (done in Godot) and a colour-blind HUD option in Settings.
+3. ~~Remappable controls and a colour-blind option~~: done in Godot.
 4. ~~An in-game stats page~~: done in Godot.
 5. ~~More stall items and a stall discount~~: done in Godot.
 6. **A native Masri review** of all lines.
 7. ~~Packaging for itch.io~~: done with the Godot 0.7.0 release (`docs/itch/`).
-8. **Godot 4 port:** done through Phase 9 (0.7.0), plus upgrade rounds 2–7 (see CHANGELOG "next version"). Next in Godot: package 0.8.0 for itch.io once Hisham has played the upgrades, an Android build tested on a phone, a second full boss or a fifth district, a colour-blind option, and Steam (GodotSteam, achievements already have stable ids). Do new features in `godot/`, never in `game/`.
+8. **Godot 4 port:** done through Phase 9 (0.7.0), plus upgrade rounds 2–7 (see CHANGELOG "next version"). Next in Godot: package 0.8.0 for itch.io once Hisham has played the upgrades, an Android build tested on a phone, a second full boss or a fifth district, and Steam (GodotSteam, achievements already have stable ids). Do new features in `godot/`, never in `game/`.
 
 ## Files in the package
 `README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `docs/STORY.md`, `docs/HANDOFF.md` (how to pick up this project and release a version), `docs/GODOT_PORT.md` (Godot 4 port plan and resume checklist), `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).

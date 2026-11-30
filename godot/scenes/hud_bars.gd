@@ -14,7 +14,8 @@ var _hurt_t := 0.0
 var _fps_t := 0.0
 var _fps := 0
 
-const ICON_W := {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella = 1}
+const ICON_W := {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella = 1, kettle = 100}   # 100+ = sprites/icons_godot.png
+var tex_icons2: Texture2D = load("res://sprites/icons_godot.png")
 const ICON_SKILL := {nova = 5, bolts = 6, ward = 7}
 
 func _process(dt: float) -> void:
@@ -50,15 +51,16 @@ func _draw() -> void:
 	var C = main.combat
 	# low life: a red edge that beats like a heart; a hit: a short red flash on the edges (both softer with Reduced flashing)
 	var soft: bool = Save.settings.get("flash", false)
+	var cb: bool = Save.settings.get("cb", false)   # colour-blind friendly: Okabe-Ito colours (orange, blue, yellow)
 	if _last_hp >= 0 and P.hp < _last_hp and main.state == "play":
 		_hurt_t = 0.35
 	_last_hp = P.hp
 	var f_life: float = float(P.hp) / P.max_hp
 	if main.state in ["play", "paused"] and f_life < 0.3 and P.hp > 0:
 		var beat := pow(maxf(0.0, sin(t * 6.0)), 6.0)
-		_edges(Color(0.8, 0.05, 0.1, (0.18 + 0.22 * beat) * (0.5 if soft else 1.0)), 90)
+		_edges(Color(0.9, 0.62, 0.0, (0.2 + 0.24 * beat) * (0.5 if soft else 1.0)) if cb else Color(0.8, 0.05, 0.1, (0.18 + 0.22 * beat) * (0.5 if soft else 1.0)), 90)
 	if _hurt_t > 0:
-		_edges(Color(1, 0.15, 0.1, _hurt_t / 0.35 * (0.25 if soft else 0.5)), 60)
+		_edges((Color(0.84, 0.37, 0.0) if cb else Color(1, 0.15, 0.1)) * Color(1, 1, 1, _hurt_t / 0.35 * (0.25 if soft else 0.5)), 60)
 	if Save.settings.get("fps", false):
 		_text(Vector2(size.x - 224, 96), "%d FPS" % _fps, 16, Color("9fe8ff"), HORIZONTAL_ALIGNMENT_RIGHT, 200)
 	# life
@@ -69,9 +71,9 @@ func _draw() -> void:
 	var f_trail: float = clampf(P.trail / P.max_hp, 0, 1)
 	var f_hp: float = clampf(float(P.hp) / P.max_hp, 0, 1)
 	draw_rect(Rect2(x0, y0, bw * f_trail, 14), Color("f3e6c8"))
-	var hp_col := Color("e8643a").lerp(Color.WHITE, clampf(P.hp_flash, 0, 1) * 0.6)
+	var hp_col := Color("e69f00" if cb else "e8643a").lerp(Color.WHITE, clampf(P.hp_flash, 0, 1) * 0.6)
 	if f_hp < 0.3 and fmod(t, 0.6) < 0.3:
-		hp_col = Color("ff9a7a")
+		hp_col = Color("f0e442") if cb else Color("ff9a7a")
 	draw_rect(Rect2(x0, y0, bw * f_hp, 14), hp_col)
 	_text(Vector2(x0 + 6, y0 + 12), "%d / %d" % [P.hp, P.max_hp], 14, Color.WHITE)
 	# mana
@@ -98,7 +100,10 @@ func _draw() -> void:
 		draw_rect(r, Color("8a7aa0"), false, 2.0)
 		if i == 1 and P.sec == "":
 			continue   # no throwable yet (the workshop's "Spare shibshib", or one from a crate)
-		draw_texture_rect_region(tex_icons, Rect2(sx + 7, sy + 7, 28, 28), Rect2(slots[i][0] * 14, 0, 14, 14))
+		if slots[i][0] >= 100:
+			draw_texture_rect_region(tex_icons2, Rect2(sx + 7, sy + 7, 28, 28), Rect2((slots[i][0] - 100) * 14, 0, 14, 14))
+		else:
+			draw_texture_rect_region(tex_icons, Rect2(sx + 7, sy + 7, 28, 28), Rect2(slots[i][0] * 14, 0, 14, 14))
 		var cd: float = clampf(slots[i][1], 0, 1)
 		if cd > 0:
 			draw_rect(Rect2(sx, sy + 42 * (1 - cd), 42, 42 * cd), Color(0, 0, 0, 0.55))

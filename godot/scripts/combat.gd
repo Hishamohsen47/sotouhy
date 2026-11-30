@@ -38,9 +38,11 @@ var _front: Node2D
 var sheets := {}
 const SHEET := {smoke = [18, 26], lantern = [14, 20], ghoul = [26, 30], boss = [44, 56], shisha = [18, 28]}
 var tex_icons: Texture2D = preload("res://sprites/icons.png")
+var tex_icons2: Texture2D = load("res://sprites/icons_godot.png") if ResourceLoader.exists("res://sprites/icons_godot.png") else null   # Godot-only icons
 
 func _init() -> void:
 	WEAPONS = _json("res://data/weapons.json")
+	WEAPONS.kettle = {name = "Brass kettle", ar = "برّاد نحاس", dmg = [15, 15, 24], combo = 3, reach = 52, h = 40, wind = 0.08, act = 0.1, rec = 0.22, kb = 240, col = "#d0a040", burn = true}   # Godot only
 	SECONDS = _json("res://data/seconds.json")
 	SKILLS = _json("res://data/skills.json")
 	SHOUTS = _json("res://data/shouts.json")
@@ -68,6 +70,7 @@ func reset(level: Dictionary, night: int) -> void:
 	boss = null
 	parts.clear()
 	floaters.clear()
+	pigeon.on = false; pigeon.tgt = null
 
 ## Lang.t through the tree, so this file also compiles in the headless tests (no autoloads there)
 func T(en: String, ar: String) -> String:
@@ -245,12 +248,60 @@ func update(dt: float) -> void:
 	_upd_proj(dt)
 	_upd_items()
 	_upd_birds(dt)
+	_upd_pigeon(dt)
 	_upd_parts(dt)
 	_front.queue_redraw()
 	queue_redraw()
 
 ## pigeons: flocks that fly at you across open roofs (hurt unless you roll through them, then they scatter),
 ## and the ones sitting on stair huts that take off when you run past (L.birds and updPerch on the web)
+## Teta's pigeon (Godot-only perk): flies by Nour's shoulder and every 1.6 s pecks the nearest afreet within reach
+var pigeon := {x = 0.0, y = 0.0, cd = 1.0, tgt = null, t = 0.0, on = false}
+
+func _upd_pigeon(dt: float) -> void:
+	var P := nour
+	if not P.perks.get("pigeon", false):
+		pigeon.on = false
+		return
+	if not pigeon.on:
+		pigeon.on = true; pigeon.x = P.x - 20; pigeon.y = P.y - 30
+	pigeon.t += dt
+	pigeon.cd -= dt
+	var home := Vector2(P.x + 10 - P.face * 22, P.y - 18 + sin(pigeon.t * 3) * 4)
+	var tg = pigeon.tgt
+	if tg != null and (tg.dead or pigeon.cd < -1.2):
+		tg = null
+	if tg == null and pigeon.cd <= 0:
+		var bd := 230.0
+		for e in lv.enemies:
+			if e.dead or e.type == "boss" and e.state == "dive":
+				continue
+			var d := Vector2(e.x + e.w / 2.0 - P.x - 10, e.y + e.h / 2.0 - P.y - 17).length()
+			if d < bd:
+				bd = d; tg = e
+	pigeon.tgt = tg
+	var aim := home if tg == null else Vector2(tg.x + tg.w / 2.0, tg.y + 6)
+	var to := aim - Vector2(pigeon.x, pigeon.y)
+	var sp := 9.0 if tg != null else 6.0
+	pigeon.x += to.x * minf(1.0, dt * sp); pigeon.y += to.y * minf(1.0, dt * sp)
+	if tg != null and to.length() < 14:
+		damage_enemy(tg, 6 * mul(), signf(to.x if to.x != 0 else 1.0) * 60, false, "")
+		pigeon.tgt = null; pigeon.cd = 1.6
+		puff(pigeon.x, pigeon.y, 5, "#c8cad8", 80, 100, 2, 0.3)
+
+func _draw_pigeon(t: float) -> void:
+	if not pigeon.on:
+		return
+	var d := -1.0 if (pigeon.tgt != null and pigeon.tgt.x < pigeon.x) or (pigeon.tgt == null and nour.face > 0) else 1.0
+	var o := Vector2(pigeon.x, pigeon.y)
+	var fl := sin(t * 22)
+	draw_colored_polygon(Room2.ell_pts(o, 7, 4), Color("a4a6b6"))
+	draw_circle(o + Vector2(6 * d, -3), 3, Color("a4a6b6"))
+	draw_rect(Rect2(o.x + (8.5 if d > 0 else -11.5), o.y - 3.5, 3, 1.5), Color("e8a33a"))
+	draw_rect(Rect2(o.x + (6 if d > 0 else -7), o.y - 4, 1, 1), Color("1a1020"))
+	draw_colored_polygon(PackedVector2Array([o + Vector2(2 * d, -1), o + Vector2(-5 * d, -1 - fl * 9), o + Vector2(-7 * d, 1)]), Color("7c7e8e"))
+	draw_rect(Rect2(o.x - 2, o.y - 1, 4, 2), Color("78b8a0"))   # the green neck sheen of Teta's birds
+
 func _upd_birds(dt: float) -> void:
 	var P := nour
 	var cam_x: float = main.cam_tl.x if main else P.x - 400
@@ -321,6 +372,8 @@ func _upd_attack(dt: float) -> void:
 			elif W.get("critLast", false) and a.i == W.combo - 1:
 				dmg *= 1.5; crit = true
 			damage_enemy(e, dmg, P.face * W.kb * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
+			if W.get("burn", false) and not e.dead:   # the kettle: the afreet burns for 2 s
+				e.burn = 2.0
 			if a.get("heavy", false):
 				hitstop(0.11); shake(9); rumble(0.7, 0.5, 180)
 		for c in lv.crates:
@@ -480,6 +533,10 @@ func hurt(from_x: float, why: String, dmg: int) -> void:
 			main.slowmo = 0.3
 		hitstop(0.04); rumble(0.2, 0.5, 90)
 		float_text(P.x + 10, P.y - 24, T("Perfect dodge!", "زوغة حلوة!"), "#7fd8ff")
+		if P.perks.get("sabr", false) and P.hp < P.max_hp:   # Patience: a perfect dodge heals
+			var hl := mini(6, P.max_hp - P.hp)
+			P.hp += hl
+			float_text(P.x + 10, P.y - 40, "+%d" % hl, "#9fff8a")
 		puff(P.x + 10, P.y + 16, 12, "#7fd8ff", 120, 0, 2.5, 0.4)
 		return
 	if P.inv > 0 or P.dash_t > 0:
@@ -587,7 +644,7 @@ func after_step(dt: float, prev_bottom: float) -> void:
 		if Vector2(P.x + 10 - t.x, P.y + 17 - t.y).length() < 22:
 			t.taken = true
 			if P.hp < P.max_hp:
-				var a := mini(25, P.max_hp - P.hp)
+				var a := mini(50 if P.perks.get("sugar", false) else 25, P.max_hp - P.hp)
 				P.hp += a
 				float_text(t.x, t.y - 14, "شاي  +%d" % a, "#ffb36b")
 			else:
@@ -711,6 +768,17 @@ func _upd_enemies(dt: float) -> void:
 
 func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
 	e.t += dt; e.anim += dt
+	if e.get("burn", 0.0) > 0:   # burning (the kettle): 3 damage every 0.4 s, with steam
+		var before: float = e.burn
+		e.burn -= dt
+		if randf() < 0.4:
+			parts.append({x = e.x + R(0, e.w), y = e.y + R(0, e.h), vx = R(-10, 10), vy = R(-60, -30), g = 0.0, life = 0.5, max = 0.5, col = Color(1, 0.7, 0.4, 0.7), s = 3.0})
+		if int(before / 0.4) != int(maxf(e.burn, 0.0) / 0.4):
+			e.hp -= 3
+			float_text(e.x + e.w / 2.0 + R(-6, 6), e.y - 4, "3", "#ffb36b", false, 0.6)
+			if e.hp <= 0:
+				kill_enemy(e, true)
+				return
 	if e.flash > 0: e.flash -= dt
 	if e.get("kb_t", 0.0) > 0: e.kb_t -= dt
 	if e.cd > 0:
@@ -1206,7 +1274,9 @@ func _draw() -> void:
 			continue
 		var icon := _item_icon(it)
 		draw_circle(Vector2(it.x, it.y), 18, Color(1, 0.9, 0.5, 0.18 + 0.08 * sin(t * 5)))
-		if icon >= 0:
+		if icon >= 100:   # Godot-only icons (sprites/icons_godot.png)
+			draw_texture_rect_region(tex_icons2, Rect2(it.x - 14, it.y - 14 + sin(t * 3) * 2, 28, 28), Rect2((icon - 100) * 14, 0, 14, 14))
+		elif icon >= 0:
 			draw_texture_rect_region(tex_icons, Rect2(it.x - 14, it.y - 14 + sin(t * 3) * 2, 28, 28), Rect2(icon * 14, 0, 14, 14))
 		else:
 			draw_rect(Rect2(it.x - 10, it.y - 10, 20, 20), Color("2a6fd6"))
@@ -1238,6 +1308,7 @@ func _draw() -> void:
 	var view := Rect2(main.cam_tl - Vector2(160, 160), Vector2(1280, 860)) if main else Rect2(-1e6, -1e6, 2e6, 2e6)
 	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
 	var tells: bool = sv == null or sv.settings.get("tells", true)
+	var cb: bool = sv != null and sv.settings.get("cb", false)
 	for e in lv.enemies:
 		if e.dead or not view.has_point(Vector2(e.x, e.y)):
 			continue
@@ -1266,8 +1337,12 @@ func _draw() -> void:
 		else:
 			var by: float = e.y + e.h + (4 if e.type == "lantern" else 2)
 			_sprite(e.type, f, e.x + e.w / 2.0, by, e.type != "lantern" and e.face < 0, col)
+		if e.get("burn", 0.0) > 0:
+			draw_circle(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.6, Color(1, 0.55, 0.2, 0.15 + 0.08 * sin(t * 20)))
 		if e.get("elite", false):
 			draw_arc(Vector2(e.x + e.w / 2.0, e.y - 8), 5, 0, TAU, 12, Color("ffd36b"), 2)
+		if cb and e.state == "wind":   # colour-blind friendly: a white ring as well as the !
+			draw_arc(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.75 + sin(t * 18) * 2, 0, TAU, 20, Color(1, 1, 1, 0.85), 2)
 		if tells and e.state == "wind":   # attack warning: a ! that pops over the afreet (Settings → Attack warnings)
 			var wx: float = e.x + e.w / 2.0
 			var wy: float = e.y - (24 if e.get("elite", false) else 14) - minf(e.t * 40, 4)
@@ -1279,7 +1354,9 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		if e.type != "boss" and e.type != "watch" and e.hp < e.max:
 			draw_rect(Rect2(e.x, e.y - 6, e.w, 3), Color(0, 0, 0, 0.5))
-			draw_rect(Rect2(e.x, e.y - 6, e.w * maxf(0, e.hp / e.max), 3), Color("ff5f6d"))
+			draw_rect(Rect2(e.x, e.y - 6, e.w * maxf(0, e.hp / e.max), 3), Color("f0e442") if cb else Color("ff5f6d"))
+
+	_draw_pigeon(t)
 
 func _rline(a: Vector2, b: Vector2, c: Color, w: float) -> void:   # a round-capped line (lineCap round)
 	draw_line(a, b, c, w)
@@ -1340,7 +1417,7 @@ func _draw_kite(e: Dictionary, t: float) -> void:
 
 func _item_icon(it: Dictionary) -> int:
 	match it.kind:
-		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12}.get(it.id, -1)
+		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, kettle = 100}.get(it.id, -1)
 		"s": return 3 if it.id == "slipper" else 4
 		_: return {nova = 5, bolts = 6, ward = 7}.get(it.id, -1)
 

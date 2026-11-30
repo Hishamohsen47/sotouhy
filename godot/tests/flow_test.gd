@@ -214,6 +214,35 @@ func _ready() -> void:
 	main.combat.lv.proj.append({kind = "spark", x = P.x + 10, y = P.y + P.H, vx = 0.0, t = 0.0})
 	main.combat._upd_proj(1.0 / 120)
 	check(P.hp < hp0, "a spark running along the floor hurts")
+	# round 8: the kettle burns, Teta's pigeon pecks, extra sugar and patience heal
+	var C2 = main.combat
+	C2.lv.enemies.clear(); C2.lv.proj.clear()
+	var be := {type = "lantern", home_y = P.y - 60, x = P.x + 300, y = P.y - 60, w = 24, h = 32, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = 1, state = "idle", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, burn = 2.0}
+	C2.lv.enemies.append(be)
+	for i in 130:
+		C2._upd_enemy(be, 1.0 / 60, P, P.y + P.H, P.x + 10)
+	check(be.hp <= 30.0 - 12 and be.burn <= 0 and C2.WEAPONS.has("kettle") and C2.WEAPONS.kettle.get("burn", false), "the brass kettle's burn ticks for 2 seconds")
+	Save.meta.lv.kettle = 1
+	check(Save.pool("w").has("kettle") and main.PERKS.any(func(p): return p.id == "pigeon"), "the kettle unlocks in the workshop and the new perks are offered")
+	Save.meta.lv.erase("kettle")
+	P.perks.pigeon = true
+	var pe := {type = "smoke", x = P.x + 40, y = P.y - 6, w = 24, h = 40, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = 1, state = "idle", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false}
+	C2.lv.enemies = [pe]
+	C2.pigeon.cd = 0.0
+	for i in 120:
+		C2._upd_pigeon(1.0 / 60)
+	check(pe.hp < 30.0 and C2.pigeon.on, "Teta's pigeon flies to the nearest afreet and pecks it")
+	P.perks.erase("pigeon")
+	P.perks.sugar = true
+	P.hp = P.max_hp - 60
+	C2.lv.teas = [{x = P.x + 10, y = P.y + 17, taken = false}]
+	C2.after_step(1.0 / 60, P.y + P.H)
+	check(P.hp == P.max_hp - 10, "extra sugar: a glass of shai heals 50")
+	P.perks.sabr = true
+	P.hp = P.max_hp - 20; P.dash_t = 0.2; P.dodged = false
+	C2.hurt(P.x + 40, "test", 10)
+	check(P.hp == P.max_hp - 14, "patience: a perfect dodge heals 6")
+	P.perks.erase("sugar"); P.perks.erase("sabr"); P.dash_t = 0.0
 	check(["zap", "whistle", "flap", "party"].all(func(n): return ResourceLoader.exists("res://audio/sfx/%s.ogg" % n)) and ResourceLoader.exists("res://audio/music/mid.ogg"), "the new sounds and El-Ghaffir's fight music are there")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))

@@ -20,6 +20,9 @@
 - **Pause screen:** shows how the run is going (night, district, time, money, afareet, rooms) and the perks you have.
 - **Show FPS** setting, and faster drawing in big fights: off-screen afareet and dogs aren't drawn, and particles are capped.
 - **New sounds (Godot only):** a crackling zap for the spark afreet, a cloth flap for the laundry wraith, El-Ghaffir's whistle, and a wedding jingle with a darbuka. El-Ghaffir has his own fight music, the boss style playing the Islamic Cairo tune in maqam saba. All are made with the same synth as the 0.4 music (`tools/render_audio.js`).
+- **Brass kettle (Godot only):** a new weapon, Teta's old kettle. Its hits leave an afreet burning for 2 seconds (3 damage every 0.4 s). Unlock it in the workshop (65 noor), then it appears in crates.
+- **New kiosk perks (Godot only):** Teta's pigeon (a pigeon flies with you and pecks the nearest afreet), Patience (a perfect dodge heals 6) and Extra sugar (shai heals twice as much).
+- **Colour-blind friendly setting (Godot only):** the life bar, the low-life edge and enemy health bars switch to orange and yellow colours that stay clear with red-green colour blindness, and an afreet about to attack gets a white ring as well as the !.
 - The boss bar shows the name of whoever you're fighting, and messages move up out of its way.
 - **Fix:** breaking the first cracked wall in a district now counts as a secret on the receipt and in the score, as it does on the web.
 

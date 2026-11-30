@@ -63,6 +63,7 @@ func _ready() -> void:
 	META_DEF = _load_json("res://data/meta_def.json")
 	META_DEF.append_array(GODOT_META)
 	PERKS = _load_json("res://data/perks.json")
+	PERKS.append_array(GODOT_PERKS)
 	SHOP = _load_json("res://data/shop.json")
 	SHOP.append_array(GODOT_SHOP)   # Godot-only additions live here, so re-exporting the web tables never drops them
 	SAY = _load_json("res://data/shop_say.json")
@@ -142,6 +143,12 @@ func _ready() -> void:
 		nour.place(Vector2(b.x + 200, b.top - nour.H - 1))
 		cam_tl = _cam_target(); _apply_cam()
 		combat.spawn_boss()
+	if _kettle_for_shot:   # the brass kettle in hand, Teta's pigeon, burning afareet
+		nour.weapon = "kettle"; nour.perks.pigeon = true
+		for e in room.lv.enemies:
+			e.burn = 99.0
+	if _cb_for_shot:
+		Save.settings.cb = true
 	if _lowhp_for_shot:
 		nour.hp = 22; nour.trail = 22
 		Save.settings.fps = true
@@ -648,7 +655,15 @@ const GODOT_SHOP := [
 	{id = "ful", g = "◉", name = "Ful sandwich", an = "سندوتش فول", d = "Fills your mana.", dA = "بيملا النور (المانا) على الآخر.", cost = 18},
 	{id = "bead", g = "◈", name = "Blue eye bead", an = "خرزة زرقا", d = "Saves you once from a fall that would end the run.", dA = "بتنجّدك مرة من وقعة كانت هتخلّص الجولة.", cost = 60},
 ]
+## Godot-only kiosk perks (same fields as the web's PERKS); combat.gd and nour.gd read nour.perks.get(id)
+const GODOT_PERKS := [
+	{id = "pigeon", g = "🕊", name = "Teta's pigeon", an = "حمامة تيتا", d = "One of Teta's pigeons flies with you and pecks the nearest afreet.", dA = "حمامة من حمام تيتا بتطير معاك وبتنقر أقرب عفريت.", tag = "Friend", tA = "صاحب"},
+	{id = "sabr", g = "≈", name = "Patience", an = "طولة بال", d = "A perfect dodge also heals 6 life.", dA = "الزوغة الحلوة كمان بترجّع ٦ صحة.", tag = "Defence", tA = "دفاع"},
+	{id = "sugar", g = "☕", name = "Extra sugar", an = "سكر زيادة", d = "Glasses of shai heal twice as much.", dA = "كوباية الشاي بترجّع الضعف.", tag = "Healing", tA = "علاج"},
+]
+
 const GODOT_META := [
+	{id = "kettle", g = "♨", name = "Unlock: Brass kettle", an = "افتح: البرّاد النحاس", d = "Teta's old kettle. Its hits leave the afareet burning for a moment. Appears in crates.", dA = "برّاد تيتا القديم. ضربته بتسيب العفريت محروق شوية. بيظهر في الصناديق.", max = 1, cost = [65]},
 	{id = "friend", g = "☕", name = "Am Sayed's friend", an = "صاحب عم سيد", d = "Everything at the stall costs 10% less per level.", dA = "كل حاجة في الفرشة أرخص ١٠٪ في كل مستوى.", max = 2, cost = [45, 90]},
 ]
 
@@ -985,13 +1000,15 @@ func _apply_cam() -> void:
 	cam.zoom = Vector2(0.5, 0.5) * zoom
 
 # ---------------------------------------------------------------- screenshots for AIs and CI
-## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--fight] [--mid] [--event=power|wedding] [--lowhp] [--nocard] [--nohud] [--wp] [--frames=90]` saves a
+## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--fight] [--mid] [--event=power|wedding] [--lowhp] [--kettle] [--cb] [--nocard] [--nohud] [--wp] [--frames=90]` saves a
 ## screenshot after --frames rendered frames (about 1.5 s) and quits. --boss starts in Giza next to the Great Afreet (needs a display; on Linux servers use xvfb-run). --run holds right.
 var _shot := ""
 var _shot_frames := 0
 var _mid_for_shot := false
 var _event_for_shot := ""
 var _lowhp_for_shot := false
+var _kettle_for_shot := false
+var _cb_for_shot := false
 var _auto_run := false
 
 func _parse_args() -> void:
@@ -1022,6 +1039,10 @@ func _parse_args() -> void:
 			_room_for_shot = a.substr(7)
 		elif a.begins_with("--event="):   # force tonight's event: power or wedding
 			_event_for_shot = a.substr(8)
+		elif a == "--kettle":
+			_kettle_for_shot = true
+		elif a == "--cb":   # colour-blind friendly colours (not saved)
+			_cb_for_shot = true
 		elif a == "--lowhp":   # low life (shows the heartbeat edge) and the FPS counter
 			_lowhp_for_shot = true
 		elif a == "--mid":   # district 2 next to El-Ghaffir, the mid-boss
