@@ -281,6 +281,8 @@ func show_settings(back: Callable, focus_k := "") -> void:
 		["rumble", T("Controller rumble", "اهتزاز الدراع"), on.call(S.rumble), T("Vibration on Xbox and PlayStation pads.", "الاهتزاز في دراعات Xbox وPlayStation."), func():
 			S.rumble = not S.rumble
 			if S.rumble: Controls.rumble(0.4, 0.4, 150)],
+		["tells", T("Attack warnings", "تحذير الضربات"), on.call(S.tells), T("A ! over an afreet that's about to attack.", "علامة ! فوق العفريت اللي هيضرب."), func(): S.tells = not S.tells],
+		["fps", T("Show FPS", "اعرض الـFPS"), on.call(S.fps), T("Frames per second in the corner, to check how smooth it runs.", "عدد الفريمات في الثانية في الركن، عشان تشوف اللعبة ناعمة قد إيه."), func(): S.fps = not S.fps],
 		["speed", T("Game speed (assist)", "سرعة اللعبة (مساعدة)"), "%d%%" % S.speed, T("Slow the whole game down if fights feel too fast.", "بطّأ اللعبة كلها لو الخناقات سريعة عليك."), func(): S.speed = 85 if S.speed == 100 else (70 if S.speed == 85 else 100)],
 	]
 	var focus_btn: Button = null
@@ -388,6 +390,20 @@ func show_pause() -> void:
 	col.custom_minimum_size.x = 380
 	col.add_theme_constant_override("separation", 10)
 	box.add_child(col)
+	if not main.run.is_empty():   # how this run is going (Godot only)
+		var r: Dictionary = main.run
+		var D: Dictionary = main.data.districts[main.di]
+		var secs := int(r.time)
+		var line := T("Night %d · %s · %d:%02d · %s · %d afareet · %d rooms", "الليلة %d · %s · %d:%02d · %s · %d عفريت · %d أوضة")
+		_label(box, line % [main.loop + 1, T(D.name, D.ar), secs / 60, secs % 60, money(main.nour.coins), main.combat.kills, r.rooms], 18, C_DIM, false, true)
+		var owned: Array = []
+		var k: Dictionary = main.nour.perks
+		for pk in main.PERKS:
+			var v = k.get(pk.id, null)
+			if (v is bool and v) or (pk.id in ["dmg", "spring", "regen"] and v != null and v > 0) or (pk.id == "tip" and k.mult > 1) or (pk.id == "cd" and k.cdMul < 1.0):
+				owned.append(T(pk.name, pk.an))
+		if not owned.is_empty():
+			_label(box, T("Perks: ", "المزايا: ") + "، ".join(owned) if Lang.is_ar() else T("Perks: ", "المزايا: ") + ", ".join(owned), 16, C_DIM, false, true)
 	_button(col, T("Resume", "كمّل"), func(): main.resume())
 	_button(col, T("Settings", "الإعدادات"), func(): show_settings(show_pause))
 	_button(col, T("Give up this run", "سيب الجولة دي"), func(): main.give_up())

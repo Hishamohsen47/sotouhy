@@ -1157,6 +1157,8 @@ func _upd_parts(dt: float) -> void:
 		p.x += p.vx * dt
 		p.y += p.vy * dt
 	parts = parts.filter(func(p): return p.life > 0)
+	if parts.size() > 600:   # a cap, so a big fight can't pile up particles
+		parts = parts.slice(parts.size() - 600)
 	for f in floaters:
 		f.t -= dt
 		f.y -= 40 * dt
@@ -1190,7 +1192,8 @@ func _draw() -> void:
 	var t: float = nour.time if nour else 0.0
 	# dogs (drawDog on the web)
 	for g in lv.dogs:
-		_draw_dog(g, t)
+		if main == null or absf(g.x - main.cam_tl.x - 480) < 700:
+			_draw_dog(g, t)
 	# teas, items, orbs
 	for te in lv.teas:
 		if not te.taken:
@@ -1228,9 +1231,12 @@ func _draw() -> void:
 		draw_circle(o + Vector2(7 * d, -3), 3.2, Color("8f93a3"))
 		draw_rect(Rect2(o.x + (9.5 if d > 0 else -12.5), o.y - 3.5, 3, 1.5), Color("e8a33a"))
 		draw_colored_polygon(PackedVector2Array([o + Vector2(2 * d, -1), o + Vector2(-6 * d, -1 - fl * 11), o + Vector2(-8 * d, 1)]), Color("6f7383"))
-	# enemies
+	# enemies (only the ones near the screen)
+	var view := Rect2(main.cam_tl - Vector2(160, 160), Vector2(1280, 860)) if main else Rect2(-1e6, -1e6, 2e6, 2e6)
+	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
+	var tells: bool = sv == null or sv.settings.get("tells", true)
 	for e in lv.enemies:
-		if e.dead:
+		if e.dead or not view.has_point(Vector2(e.x, e.y)):
 			continue
 		var col := (Color(1.6, 1.5, 1.4) if soft_flash() else Color(3, 3, 3)) if e.flash > 0 else (Color(1.25, 1.1, 0.7) if e.get("elite", false) else Color.WHITE)
 		var a: float = e.anim
@@ -1259,6 +1265,15 @@ func _draw() -> void:
 			_sprite(e.type, f, e.x + e.w / 2.0, by, e.type != "lantern" and e.face < 0, col)
 		if e.get("elite", false):
 			draw_arc(Vector2(e.x + e.w / 2.0, e.y - 8), 5, 0, TAU, 12, Color("ffd36b"), 2)
+		if tells and e.state == "wind":   # attack warning: a ! that pops over the afreet (Settings → Attack warnings)
+			var wx: float = e.x + e.w / 2.0
+			var wy: float = e.y - (24 if e.get("elite", false) else 14) - minf(e.t * 40, 4)
+			var pop := 1.4 + maxf(0.0, 0.15 - e.t) * 4
+			draw_set_transform(Vector2(wx, wy), 0, Vector2(pop, pop))
+			draw_colored_polygon(PackedVector2Array([Vector2(0, -10), Vector2(8, 4), Vector2(-8, 4)]), Color("1a1222"))
+			draw_colored_polygon(PackedVector2Array([Vector2(0, -8), Vector2(6, 3), Vector2(-6, 3)]), Color("ffd36b"))
+			draw_rect(Rect2(-1, -5, 2, 5), Color("1a1222")); draw_rect(Rect2(-1, 1, 2, 1.5), Color("1a1222"))
+			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		if e.type != "boss" and e.type != "watch" and e.hp < e.max:
 			draw_rect(Rect2(e.x, e.y - 6, e.w, 3), Color(0, 0, 0, 0.5))
 			draw_rect(Rect2(e.x, e.y - 6, e.w * maxf(0, e.hp / e.max), 3), Color("ff5f6d"))

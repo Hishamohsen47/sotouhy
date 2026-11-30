@@ -9,13 +9,31 @@ var tex_icons: Texture2D = preload("res://sprites/icons.png")
 var font_en: Font = preload("res://fonts/ComicNeue-Bold.ttf")
 var font_ar: Font = preload("res://fonts/BalooBhaijaan2.ttf")
 var t := 0.0
+var _last_hp := -1
+var _hurt_t := 0.0
+var _fps_t := 0.0
+var _fps := 0
 
 const ICON_W := {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella = 1}
 const ICON_SKILL := {nova = 5, bolts = 6, ward = 7}
 
 func _process(dt: float) -> void:
 	t += dt
+	_hurt_t = maxf(0.0, _hurt_t - dt)
+	_fps_t -= dt
+	if _fps_t <= 0:
+		_fps_t = 0.5
+		_fps = int(Engine.get_frames_per_second())
 	queue_redraw()
+
+## a soft coloured band along every edge of the screen (the low-life and hurt vignette)
+func _edges(col: Color, w: float) -> void:
+	var c0 := Color(col, 0.0)
+	var S := size
+	for q in [[Vector2(0, 0), Vector2(S.x, 0), Vector2(S.x, w), Vector2(0, w), true], [Vector2(0, S.y - w), Vector2(S.x, S.y - w), Vector2(S.x, S.y), Vector2(0, S.y), false]]:
+		draw_polygon(PackedVector2Array([q[0], q[1], q[2], q[3]]), PackedColorArray([col, col, c0, c0] if q[4] else [c0, c0, col, col]))
+	for q in [[Vector2(0, 0), Vector2(w, 0), Vector2(w, S.y), Vector2(0, S.y), true], [Vector2(S.x - w, 0), Vector2(S.x, 0), Vector2(S.x, S.y), Vector2(S.x - w, S.y), false]]:
+		draw_polygon(PackedVector2Array([q[0], q[1], q[2], q[3]]), PackedColorArray([col, c0, c0, col] if q[4] else [c0, col, col, c0]))
 
 func _font() -> Font:
 	return font_ar if Lang.is_ar() else font_en
@@ -30,6 +48,19 @@ func _draw() -> void:
 		return
 	var P = main.nour
 	var C = main.combat
+	# low life: a red edge that beats like a heart; a hit: a short red flash on the edges (both softer with Reduced flashing)
+	var soft: bool = Save.settings.get("flash", false)
+	if _last_hp >= 0 and P.hp < _last_hp and main.state == "play":
+		_hurt_t = 0.35
+	_last_hp = P.hp
+	var f_life: float = float(P.hp) / P.max_hp
+	if main.state in ["play", "paused"] and f_life < 0.3 and P.hp > 0:
+		var beat := pow(maxf(0.0, sin(t * 6.0)), 6.0)
+		_edges(Color(0.8, 0.05, 0.1, (0.18 + 0.22 * beat) * (0.5 if soft else 1.0)), 90)
+	if _hurt_t > 0:
+		_edges(Color(1, 0.15, 0.1, _hurt_t / 0.35 * (0.25 if soft else 0.5)), 60)
+	if Save.settings.get("fps", false):
+		_text(Vector2(size.x - 224, 96), "%d FPS" % _fps, 16, Color("9fe8ff"), HORIZONTAL_ALIGNMENT_RIGHT, 200)
 	# life
 	var x0 := 24.0
 	var y0 := 58.0

@@ -114,6 +114,7 @@ func _ready() -> void:
 		"over": combat.died.emit("Burned by a possessed lantern"); _show_over(false)
 		"workshop": state = "title"; Save.meta.noor = maxi(Save.meta.noor, 120); menus.show_workshop()
 		"notebook": state = "title"; menus.show_notebook()
+		"pause": run.time = 754.0; run.rooms = 9; combat.kills = 14; nour.coins = 132; nour.perks.double = true; nour.perks.magnet = true; state = "paused"; menus.show_pause()
 		"ghaffir": state = "cut"; menus.play_story(GODOT_STORY.ghaffir, to_title)
 		"ghaffir_down": state = "cut"; menus.play_story(GODOT_STORY.ghaffir_down.slice(2), to_title)
 		"controls": state = "title"; menus.show_controls(menus.show_title)
@@ -141,6 +142,9 @@ func _ready() -> void:
 		nour.place(Vector2(b.x + 200, b.top - nour.H - 1))
 		cam_tl = _cam_target(); _apply_cam()
 		combat.spawn_boss()
+	if _lowhp_for_shot:
+		nour.hp = 22; nour.trail = 22
+		Save.settings.fps = true
 	if _event_for_shot != "":
 		room.lv.event = _event_for_shot
 		room.refresh_all()
@@ -981,12 +985,13 @@ func _apply_cam() -> void:
 	cam.zoom = Vector2(0.5, 0.5) * zoom
 
 # ---------------------------------------------------------------- screenshots for AIs and CI
-## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--fight] [--mid] [--event=power|wedding] [--nocard] [--nohud] [--wp] [--frames=90]` saves a
+## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--fight] [--mid] [--event=power|wedding] [--lowhp] [--nocard] [--nohud] [--wp] [--frames=90]` saves a
 ## screenshot after --frames rendered frames (about 1.5 s) and quits. --boss starts in Giza next to the Great Afreet (needs a display; on Linux servers use xvfb-run). --run holds right.
 var _shot := ""
 var _shot_frames := 0
 var _mid_for_shot := false
 var _event_for_shot := ""
+var _lowhp_for_shot := false
 var _auto_run := false
 
 func _parse_args() -> void:
@@ -1017,6 +1022,8 @@ func _parse_args() -> void:
 			_room_for_shot = a.substr(7)
 		elif a.begins_with("--event="):   # force tonight's event: power or wedding
 			_event_for_shot = a.substr(8)
+		elif a == "--lowhp":   # low life (shows the heartbeat edge) and the FPS counter
+			_lowhp_for_shot = true
 		elif a == "--mid":   # district 2 next to El-Ghaffir, the mid-boss
 			_mid_for_shot = true
 			di = 1

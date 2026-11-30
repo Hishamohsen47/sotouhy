@@ -15,6 +15,10 @@
 - **Mid-boss (Godot only):** El-Ghaffir, the sleepless watchman (الغفير اللي مابينامش), guards the delivery door in the second district. He sweeps with his stick, stomps (two sparks run along the floor), whistles up laundry wraiths and gets faster at half life. The door stays shut until he's beaten. There's a new achievement for it (17 now).
 - **El-Ghaffir's story (Godot only):** story cards the first time you meet him and the first time you beat him, with new sketches, and a bonus notebook page from Teta about Am Ragab, the watchman. Bonus pages aren't needed for Teta's last page, so the true ending works as before.
 - **District events (Godot only):** from the second district on, some nights bring an event, and Mona warns you on the radio. In a **power cut** everything is darker, the lamps and lit huts are off and Nour's phone light reaches further. At a **wedding** the guests throw money, so every afreet you beat drops coins and confetti.
+- **Attack warnings (Godot only):** a ! pops up over an afreet that's winding up an attack. It's on by default, and you can turn it off in Settings.
+- **Low life and hits (Godot only):** the screen edge beats red like a heart when your life is under 30%, and flashes red when you're hit (softer with Reduced flashing).
+- **Pause screen:** shows how the run is going (night, district, time, money, afareet, rooms) and the perks you have.
+- **Show FPS** setting, and faster drawing in big fights: off-screen afareet and dogs aren't drawn, and particles are capped.
 - The boss bar shows the name of whoever you're fighting, and messages move up out of its way.
 - **Fix:** breaking the first cracked wall in a district now counts as a secret on the receipt and in the score, as it does on the web.
 
