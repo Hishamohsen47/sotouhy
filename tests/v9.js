@@ -2,12 +2,12 @@
 const load=require('./_load');
 (async()=>{const {browser,page,errors}=await load();let ok=true;const fail=m=>{ok=false;console.log('FAIL',m)};
  await page.click('#startBtn');await page.waitForTimeout(3500);
- const r=await page.evaluate(()=>{const G=window.__sotouhy,P=G.P,L=G.L,out={};P.hp=P.max=9999;P.inv=0;
+ const r=await page.evaluate(()=>{const G=window.__sotouhy;G.start(0,0,4242);G.step(0.5);const P=G.P,L=G.L,out={};P.hp=P.max=9999;P.inv=0;
   // shisha: spawn one in range, let it wind up and blow rings
   const e={type:'shisha',x:P.x+240,y:P.y-60,homeY:P.y-60,w:28,h:44,hp:36,max:36,vx:0,vy:0,face:-1,state:'idle',t:0,cd:0,minX:P.x,maxX:P.x+600,flash:0,kbT:0,anim:0,dead:false};L.enemies.push(e);
   G.step(0.9);out.rings=L.proj.filter(p=>p.kind==='ring').length;out.shishaState=e.state;e.dead=true;L.proj.length=0;
   // pan reflects a fireball into an enemy
-  P.weapon='pan';P.face=1;P.atk=null;const tgt={type:'smoke',x:P.x+300,y:P.y-6,w:24,h:40,hp:200,max:200,vx:0,vy:0,face:-1,state:'idle',t:0,cd:99,minX:P.x+300,maxX:P.x+301,flash:0,kbT:0,anim:0,dead:false};L.enemies.push(tgt);
+  P.weapon='pan';P.face=1;P.atk=null;const tgt={type:'lantern',x:P.x+300,y:P.y-6,homeY:P.y-6,w:24,h:40,hp:200,max:200,vx:0,vy:0,face:-1,state:'idle',t:0,cd:99,minX:P.x+300,maxX:P.x+301,flash:0,kbT:0,anim:0,dead:false};L.enemies.push(tgt);
   L.proj.push({kind:'fire',x:P.x+P.w+20,y:P.y+P.h/2-4,vx:-200,vy:0,t:0});
   window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyJ'}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyJ'}));G.step(0.12);
   out.reflected=L.proj.some(p=>p.kind==='rfire');G.step(1.0);out.panHit=Math.round(200-tgt.hp);tgt.dead=true;

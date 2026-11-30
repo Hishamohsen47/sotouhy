@@ -32,14 +32,14 @@ npm run sync     # copy game/index.html → src/sotouhy.artifact.html
   - Genre inspiration is fine.
   - Never copy names, characters, art, levels or music from existing games.
   - Never reproduce real songs. All music is generated procedurally.
-- **Seeded level generation:** inside `genLevel` and `genLayers`, use `rng()`, `R()`, `RI()` and `pick()`, never `Math.random()`.
+- **Seeded level generation:** inside `genMaze`, `genLevel` and `genLayers`, use `rng()`, `R()`, `RI()` and `pick()`, never `Math.random()`.
 - **Physics constants** (gravity 1900, jump −680) set the gap widths. If you change them, run `npm run test:levels`.
 - **Every player-facing string exists in English and Egyptian Arabic (Masri, not MSA).**
   - Use `tr('English','مصري')`.
   - In data tables, use the `an`, `dA` and `tA` fields.
   - In static HTML, use `data-ar`.
 - **Keep the test hook** `window.__sotouhy` and its fields working.
-- **Data-driven tables:** add content as entries in `DISTRICTS`, `WEAPONS`, `SECONDS`, `PERKS`, `META_DEF` and `SKILLS`.
+- **Data-driven tables:** add content as entries in `ROOMS` (maze room templates; see docs/TECHNICAL.md §3.12), `DISTRICTS`, `WEAPONS`, `SECONDS`, `PERKS`, `META_DEF` and `SKILLS`.
 - **Rendering:**
   - Draw world graphics on the low-res buffer.
   - Snap with `SN()` and draw sprites with `drawSprite()`.

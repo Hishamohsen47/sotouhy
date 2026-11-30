@@ -75,6 +75,7 @@ over ──"Another night"──▶ intro (loop+1, harder)    over ──"Worksh
 - On the last district of a run, `L.bossPending` is set. Reaching the last roof calls `spawnBoss()`, which also sets `storm=null` so the storm can't kill the boss.
 
 ### 3.3 The level object `L`
+Maze levels (0.1.0) also have `maze, exits, kiosks, chests, locks, key, hasKey, lamps, pits, spawn, bounds` (see §3.12).
 `solids, oneway, hazards, dishes, coins, dogs, birds, blds, decor, lines, cables, teas, enemies, proj, crates, items, orbs, door, doorZone, len, D, diff, bossPending`
 
 ### 3.4 Combat
@@ -184,6 +185,24 @@ Every enemy is a plain object `{type,x,y,w,h,hp,max,vx,vy,face,state,t,cd,minX,m
   - `same` jumps per wall, reset when you touch a different wall (`P.wallS`).
   - `total` jumps per airtime, reset on landing.
 
+### 3.12 The maze (0.1.0): `ROOMS`, `genMaze`, `updMaze`
+Since 0.1.0 `startDistrict` builds levels with `genMaze(di,loop)`. The old `genLevel` still runs the title-screen backdrop.
+- **Grid:** `TS=30` px tiles, rooms of `TCOL×TROW = 32×18` tiles (`CW=960`, `CH=540`). Size comes from `MAZE[di]` plus one column per loop (max 8). Row 0 is rooftops (`kind:'roof'`), the middle rows are interiors (`'in'`), the last row is underground (`'under'`).
+- **Maze:** a seeded randomized DFS spanning tree (horizontal moves preferred), plus 1–3 extra links for loops. `m.adj[i]` lists each cell's neighbours; `m.dist` is the BFS distance from the start.
+- **Exits:** Downtown gets two (`to:1` and `to:2`) in far cells; Islamic Cairo and Zamalek get one (`to:3`). In Giza the exit cell is a roof in the last two columns, built from the `arena` template, and the boss spawns when you enter it. `L.door=L.exits[0]` for older code. `deliver(ex)` sets `run.route[1]=ex.to` on stage 0.
+- **Leaves:** dead-end cells get chests. One leaf becomes the **vault** (a side shutter or a hatch over its shaft, in `L.locks`), and the key (`L.key`) goes in another leaf. Extra chests appear at about 18%.
+- **Kiosks:** cell 0, then farthest-point sampling (1 + N/8 more, at least 3 rooms apart). `k.on` is set when found. `tryTravel()` opens the map in travel mode; `mapGo()` teleports.
+- **Stitching (openings):** left/right doorways are rows 12–15 (0–15 on roofs). Up/down use a shaft in cols 13–18: the cell below gets a ladder of `=` platforms at rows 13, 10, 7, 4, 1; the cell above gets `=` hatches on row 16. Closed sides are filled with `#`. Roof cells get invisible blockers above them and a world ceiling.
+- **Template legend:** `#` wall · `.` air · `=` platform (hold ↓ to drop) · `~` springy clothesline · `^` rebar · `p` pit · `P` pulley-plank track · `w` cracked wall · `E` walker afreet · `F` flyer · `c` coin · `t` shai · `d` dog · `b` dish · `T` tank · `h` pigeon hut · `$` chest spot · `K` kiosk spot · `x` crate · `l` lamp. Tags: `river` (pulley planks), `noShaft`.
+- **Jump-fairness rules** (checked by `tests/maze.js`): jump height is about 121 px (4 tiles). A 3-tile step up needs a run-up from the next column, so never put a pit right next to a 3-high wall. Rows 12–15 at the edges and the centre floor (cols 12–19, rows 16–17) must stay free for stitching. Every coin, chest, kiosk and exit must be reachable from the left doorway.
+- **Runtime:** `updMaze` marks rooms seen (`m.seen`, `run.rooms`), picks up the key, opens locks and chests, finds kiosks and runs Giza wind gusts. `hitCrack` breaks cracked walls (2 hp) and counts `run.secrets`. Walkers find the floor with `groundTop`. `tileAt(x,y)` and `cellOf(x,y)` read the grid.
+- **Drawing:** `buildCell` renders each room once onto a low-res canvas (rebuilt after sprites load); `drawMaze` blits them. `drawMinimap` and `drawMapScreen` use `mapCanvas`/`mapIcons`. Lighting is darker inside (+0.26) and underground (+0.46), with holes for lamps, kiosks, chests and the key.
+
+**Add a room**
+1. Add an entry to `ROOMS` with a unique `id`, a `kind` and 18 strings of 32 characters.
+2. Follow the stitching and fairness rules above.
+3. Run `npm run test:maze`, then `npm run test:levels`.
+
 ## 4. Render order (`render`)
 1. Sky, far layer (parallax 0.12), haze, mid layer (0.32), **light rays**, **back fog**.
 2. Camera zoom begins: street, buildings (3D boxes), back decor, lines, shuttles, dishes, hazards, door (with its light beam), coins, teas, dogs, crates, items, enemies (lit, with contact shadows), projectiles and skill rings, birds, player (lit), particles, storm.
@@ -258,7 +277,7 @@ Every enemy is a plain object `{type,x,y,w,h,hp,max,vx,vy,face,state,t,cd,minX,m
 
 ## 5. Test hook
 `window.__sotouhy` exposes:
-`state, P, L, run, perks(), K (keyboard map), spawnBoss(), start(district, loop, seed), step(seconds)`.
+`state, P, L, run, perks(), K (keyboard map), spawnBoss(), start(district, loop, seed), step(seconds)`, and for the maze `MAP, openMap(), closeMap(), mapGo(), mapMove(), tryTravel(), wallSpot(), tileAt(), cellOf(), ROOMS, TS, CW, CH`.
 - `tests/_load.js` marks the prologue as seen (`meta.intro=1`) so tests start straight in. Pass `{fresh:true}` to get a first-time profile, as `tests/story.js` does.
 - `start` skips the menus and intro and puts you straight into `play`. It also sets `run.stage` and `run.route` to match the district.
 - `step(s)` advances the simulation by `s` seconds at 1/120 s, without rendering.
@@ -302,15 +321,16 @@ Every enemy is a plain object `{type,x,y,w,h,hp,max,vx,vy,face,state,t,cd,minX,m
 ```bash
 npm install && npx playwright install chromium
 npm test              # all
-npm run test:levels   # 18 seeded levels: districts 0-2 × loops 0-1 × 3 seeds, all must "deliver"
+npm run test:maze     # room template checker + maze features (keys, vaults, cracks, kiosk travel, map)
+npm run test:levels   # 30 seeded mazes: districts 0-3 × loops 0-1 × 3 seeds + Downtown's 2nd exit, all must "deliver"
 npm run test:combat   # fights + radio cycling + boss kill, no JS errors
 npm run test:gamepad  # simulated Xbox and DualSense: labels, movement, jumping
 npm run test:skills   # life bar, mana spend, nova / bolts / ward
 npm run test:arabic   # language toggle, RTL, translated kiosk
 # smoke_combat also flips the Graphics toggle both ways
 ```
-- The level bot only runs and jumps; it never fights. It plays with 9999 life, so it tests that levels can be **finished**, not that they are easy.
+- The level bot walks the maze room by room (BFS over `m.adj`), climbs shaft ladders and drops through hatches. It only runs and jumps; it never fights. It plays with 9999 life, so it tests that levels can be **finished**, not that they are easy.
 - A `NOT FINISHED` line prints its seed. Replay that level in the console with `__sotouhy.start(d, loop, seed)`.
-- Giza (district 3) is tested by `smoke_combat.js` through the boss fight.
+- Giza (district 3) is in the bot run (boss set to dead) and `smoke_combat.js` tests the boss fight.
 
-Last results (v6.0): levels 18/18 delivered, boss beaten, gamepads OK, 3 skills OK, Arabic OK, no errors.
+Last results (0.1.0): maze checks OK, levels 30/30 delivered, boss beaten, gamepads OK, 3 skills OK, Arabic OK, no errors.

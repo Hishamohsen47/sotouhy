@@ -22,8 +22,8 @@ const load=require('./_load');
  if(!hv.charged||!hv.heavy||hv.damage<40)fail('heavy attack '+JSON.stringify(hv));
  console.log('heavy:',JSON.stringify(hv));
  // wall slide and wall jump on the side of a building
- const wj=await page.evaluate(()=>{const G=window.__sotouhy,P=G.P,L=G.L,K=G.K;const b=L.blds[2];
-   P.x=b.x-P.w-1;P.y=b.top+70;P.vx=100;P.vy=300;P.ground=false;P.dashT=0;P.wallJ=0;P.inv=5;K.ArrowRight=true;G.step(0.15);
+ const wj=await page.evaluate(()=>{const G=window.__sotouhy,P=G.P,L=G.L,K=G.K;const w=G.wallSpot();
+   P.x=w.x-P.w-1;P.y=w.y;P.vx=100;P.vy=300;P.ground=false;P.dashT=0;P.wallJ=0;P.inv=5;K.ArrowRight=true;G.step(0.15);
    const sliding=P.sliding,vy=Math.round(P.vy);
    window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}));G.step(0.03);const vx2=Math.round(P.vx),vy2=Math.round(P.vy);
    window.dispatchEvent(new KeyboardEvent('keyup',{code:'Space'}));K.ArrowRight=false;return {sliding,vy,vx2,vy2,wallJ:P.wallJ}});

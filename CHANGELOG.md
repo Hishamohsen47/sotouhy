@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.0 (2026-11-30): the maze update
+The version number restarts at 0.1.0: this is the first build with real exploration, so it counts as the first "proper" version of the game.
+- **Seeded mazes of hand-made rooms.** Every district is now a grid of rooms (5×3 in Downtown, 6×3 later, one column wider on each loop, up to 8). Each room is a 32×18-tile template drawn by hand, picked by seed and stitched together.
+  - **Three layers:** open rooftops on top (`r_*`), flats, stairwells and workshops inside the buildings (`i_*`), basements and old cisterns underneath (`u_*`). 16 templates in all, including a river roof with pulley planks and the Giza boss arena.
+  - **Paths:** a seeded maze (a spanning tree) plus 1–3 extra links, so there are loops, branches and real dead ends. Doorways go left and right, shaft ladders go up, platform hatches drop you down (hold ↓).
+- **Secrets and treasure:** dead ends hold chests. One becomes a **vault**, closed by a shutter or a hatch, and **Teta's roof key** sits in another dead end. Cracked walls (2 hits) hide coins and chests.
+- **Multiple exits:** Downtown has two delivery doors, to Islamic Cairo and to Zamalek. The one you use sets your route.
+- **Kiosk teleports:** kiosks are spread across the maze. Each one you find is a travel point: ↓ at a kiosk, or pick one on the map.
+- **Minimap and map screen:** the minimap (top right) fills in as you explore and shows kiosks, chests, the key, the vault and exits. **Tab** (pad: View) opens the full map. Click or tap the minimap to open it too.
+- **Lighting:** rooms inside are darker and the cisterns darker still, lit by hanging lamps, kiosks and chests.
+- **Giza:** the khamaseen chase is replaced by wind gusts on the open roofs. Al-Mansi spawns when you reach the arena roof.
+- **New death cause:** "Fell into an old cistern" (وقعت في صهريج قديم).
+- **Fairness:** every template is checked for reachable exits and items with jump-arc rules (`tests/maze.js`), and the level bot now navigates the maze room by room. All 30 bot runs deliver, and a sweep of more than 5,000 seeds found no unfinishable level.
+- **Tests:** new `maze.js`; `bot_levels.js` rewritten for mazes; `feel.js` and `v9.js` updated.
+
+
 ## v9.0 (2026-11-30): bigger in every direction
 - **New enemy, the shisha afreet** (عفريت الشيشة):
   - A floating hookah spirit in Islamic Cairo, Zamalek and Giza that keeps its distance.

@@ -38,9 +38,10 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 ## Hard technical rules
 - **One HTML file plus the PNG sprite sheets in `sprites/`.** No libraries, no frameworks, no build step. The only other external files are two Google Fonts, with fallbacks. The game must still run when someone double-clicks the file offline.
 - All graphics are Canvas 2D at a logical **960×540**, scaled by DPR (max 2). All audio is Web Audio synthesis.
-- **Seeded randomness:** everything inside level generation (`genLevel`, `genLayers`) must use `rng()` / `R()` / `RI()` / `pick()`, never `Math.random()`. The seed is `run.seed + di*7919 + loop*104729`. Cosmetic particles may use `Math.random`.
-- **Physics constants:** gravity 1900, jump −680, max fall 950, substeps of about 1/120 s. Gap widths in `genLevel` depend on these. If you change jump or gravity, re-run the level test.
-- **Level safety rules:**
+- **Seeded randomness:** everything inside level generation (`genMaze`, `genLevel`, `genLayers`) must use `rng()` / `R()` / `RI()` / `pick()`, never `Math.random()`. The seed is `run.seed + di*7919 + loop*104729`. Cosmetic particles may use `Math.random`.
+- **Physics constants:** gravity 1900, jump −680, max fall 950, substeps of about 1/120 s. Room templates and gap widths depend on these (jump height is about 121 px: a 3-tile step up needs a run-up from the next column, so never put a pit right beside a 3-high wall). If you change jump or gravity, re-run the level test.
+- **Maze rules (0.1.0):** levels come from `genMaze`. Every room template must keep its doorway rows (12–15, or 0–15 on roofs) and its centre floor (cols 12–19, rows 16–17) free for the stitching code, and must pass the checker in `tests/maze.js`. Run `npm run test:maze` and `npm run test:levels` after editing `ROOMS`.
+- **Level safety rules (the old linear `genLevel`, still used by the title screen):**
   - Nothing is placed in the last 135 px before a roof edge (that's the take-off zone).
   - The respawn safe point is only recorded more than 130 px from an edge.
   - Special gaps of 190–232 px always have a launch dish.
@@ -85,9 +86,9 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 - I'm a beginner coder (I'm a materials engineer and data analyst), so explain new concepts simply.
 - Be honest: if an idea of mine hurts the game, say so and suggest something better.
 
-## Current state: v9.0 (2026-11-30)
+## Current state: 0.1.0 (2026-11-30)
 - Done:
-  - 4 districts, route choice and a sandstorm chase.
+  - 4 districts, each a seeded maze of hand-made rooms (0.1.0), with route choice by exit door.
   - 3 enemies and a 2-phase boss.
   - 3 weapons, 2 throwables and 3 mana skills, 13 kiosk perks, 8 workshop upgrades.
   - A life bar and a mana bar.
@@ -103,8 +104,10 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - v8: Teta's radio, with 4 era stations (`cassette`, `mawwal`, `pop90`, `tarab`) and Masri DJ lines (`DJ`).
   - v8: the wall jump rework (`WALL`), new palettes, facade detail, Jersey 10 and Rakkas display fonts, and more Masri.
   - v9: the shisha afreet (projectile kind `ring`), the broom and the frying pan (`reflect`, which turns a fireball into `rfire`), the down-slam (`P.slam`, `downHeld()`), the perks `pogo` and `cat`, the workshop upgrade `thermos`, district radio calls (`STORY.calls`), pigeon towers and zeena flags, the run log (`meta.log`) with `exportCSV()`, and the `SET.speed` assist.
+  - 0.1.0: the maze (`ROOMS`, `genMaze`, `updMaze`, `buildCell`, `drawMaze`): rooftop, interior and underground room templates, branches and loops, chests and a key-locked vault (`L.key`, `L.locks`, `L.hasKey`), cracked walls (`hitCrack`), two Downtown exits (`L.exits`), kiosk teleports (`L.kiosks`, `tryTravel`, `mapGo`), the minimap and map screen (`MAP`, `drawMinimap`, `drawMapScreen`), room lighting, and Giza wind gusts in place of the khamaseen chase.
 - Verified by automated tests:
-  - 18/18 seeded levels can be finished.
+  - Every room template passes the reachability checker, and mazes are repeatable per seed (`maze.js`).
+  - 30/30 seeded maze runs can be finished by the bot, including Downtown's second exit (`bot_levels.js`).
   - The boss can be beaten.
   - Both controller types work.
   - All 3 skills spend mana and deal damage.

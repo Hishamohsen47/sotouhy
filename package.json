@@ -1,22 +1,23 @@
 {
   "name": "sotouhy",
-  "version": "9.0.0",
+  "version": "0.1.0",
   "private": true,
   "license": "MIT",
   "repository": "github:Hishamohsen47/sotouhy",
   "homepage": "https://hishamohsen47.github.io/sotouhy/",
-  "description": "Sotouhy (\u0633\u0637\u0648\u062d\u064a): a cinematic Cairo rooftop action roguelike in one HTML file.",
+  "description": "Sotouhy (سطوحي): a Cairo rooftop action roguelike with hand-made rooms stitched into seeded mazes, in one HTML file.",
   "scripts": {
     "start": "npx --yes http-server game -p 8080 -c-1",
     "sync": "node tools/sync_artifact.js",
     "test:feel": "node tests/feel.js",
     "test:radio": "node tests/radio.js",
-    "test": "node tests/bot_levels.js && node tests/smoke_combat.js && node tests/gamepad.js && node tests/skills.js && node tests/arabic.js && node tests/feel.js && node tests/story.js && node tests/radio.js && node tests/v9.js && node tests/fuzz.js",
+    "test": "node tests/maze.js && node tests/bot_levels.js && node tests/smoke_combat.js && node tests/gamepad.js && node tests/skills.js && node tests/arabic.js && node tests/feel.js && node tests/story.js && node tests/radio.js && node tests/v9.js && node tests/fuzz.js",
     "test:levels": "node tests/bot_levels.js",
     "test:combat": "node tests/smoke_combat.js",
     "test:gamepad": "node tests/gamepad.js",
     "test:skills": "node tests/skills.js",
-    "test:arabic": "node tests/arabic.js"
+    "test:arabic": "node tests/arabic.js",
+    "test:maze": "node tests/maze.js"
   },
   "devDependencies": {
     "playwright": "^1.47.0"

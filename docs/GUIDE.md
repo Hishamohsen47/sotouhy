@@ -54,6 +54,12 @@ Other easy, safe tweaks to try:
 
 Work in `game/index.html`. Then run `npm run sync` (or `node tools/sync_artifact.js`), which copies the code into `src/sotouhy.artifact.html` without the wrapper. If you prefer to do it by hand, copy everything **between** the wrapper lines (from `<title>Sotouhy</title>` down to just before `</body>`).
 
+## 4c. Drawing your own maze room (no coding needed)
+Search `game/index.html` for `const ROOMS=[`. Each room is a little picture made of 18 lines of 32 characters: `#` is wall, `.` is air, `=` is a platform, `c` is a coin, `E` a walking afreet, `$` a chest spot (the full legend is in docs/TECHNICAL.md §3.12).
+1. Copy a room of the same kind (`roof`, `in` or `under`), give it a new `id`, and change the picture.
+2. Keep rows 12–15 open at the left and right edges (that's where doorways go) and keep the floor under columns 12–19 solid (that's where shafts go).
+3. Run `npm run test:maze`. It tells you if a coin or exit can't be reached. Then `npm run test:levels`.
+
 ## 4a. Editing the pixel art
 Open `game/sprites/*.png` in Aseprite, Piskel or Photoshop, keep the frame sizes, save, and refresh. Full walkthrough: [SPRITES.md](SPRITES.md).
 

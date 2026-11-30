@@ -1,4 +1,4 @@
-# Sotouhy (سطوحي): game design document (v6.0)
+# Sotouhy (سطوحي): game design document (0.1.0)
 
 *"Sotouhy" is Egyptian slang for "someone of the rooftops" (from سطح, roof).*
 
@@ -32,7 +32,15 @@ After Giza + boss: score screen ▶ "Another night" (harder loop) or Workshop (s
 | 2 | Zamalek · الزمالك | 8:40 PM | Sahrat Tarab, saba | By the Nile: darker, with pulley planks over wide gaps |
 | 3 | Giza · الجيزة | 9:20 PM | Mahraganat, nahawand | A khamaseen sandstorm chases you, then the Great Afreet boss |
 
-Route: Downtown → **choose** Islamic Cairo or Zamalek → Giza.
+Route: Downtown → **choose** Islamic Cairo or Zamalek → Giza. Since 0.1.0 the choice is made by which of Downtown's two exit doors you reach.
+
+## 4b. The maze (0.1.0)
+Each district is a grid of rooms that you explore, inspired by the structure of exploration roguelikes (hand-made rooms, stitched by seed) but with an original Cairo setting.
+- **Vertical slice of the city:** the top row is open rooftops (dishes, tanks, laundry lines, pigeon huts, the Nile pulley planks), the middle rows are inside the buildings (flats, stairwells, workshops, a kiosk room), and the bottom row is the underground (old cisterns, pipes, a basement market, a vault).
+- **Why rooms:** a hand-made room guarantees a fair, readable fight space; the seeded stitching keeps every night different.
+- **Goals in a district:** reach an exit. Optional: open chests, find Teta's key and open the vault, break cracked walls, find every kiosk.
+- **Pacing tools:** kiosks are teleports, so backtracking for the vault is cheap once you've found them. Dead ends always pay out.
+- **Giza:** the khamaseen becomes gusts on the open roofs; the boss arena is the last roof.
 
 ## 5. Moves
 - Run, a variable jump, coyote time and a jump buffer.
