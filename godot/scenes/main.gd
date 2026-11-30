@@ -1,7 +1,8 @@
 extends Node
-## Phase 2: Nour explores the real seeded district mazes, built by scripts/maze.gd exactly like the web.
+## Phase 3: Nour explores the real seeded district mazes (scripts/maze.gd, identical to the web) and fights
+## (scripts/combat.gd): enemies, weapons, throwables, Noor skills and the Great Afreet in Giza.
 ## Route: Downtown → (exit door picks) Islamic Cairo or Zamalek → Giza → the next, harder night.
-## There are no enemies or kiosk perks yet (Phases 3 and 4), so a "delivery" just takes you on.
+## Kiosk perks, the workshop and saves come in Phase 4; dying restarts the district with the same seed.
 ##
 ## The world is drawn into a 480×270 SubViewport and scaled ×2 (chunky pixels, like the web's low-res
 ## buffer); the HUD sits on a CanvasLayer at full 960×540 so text, and Arabic above all, stays sharp.
@@ -12,6 +13,7 @@ const VIEW_H := 540.0
 
 @onready var room: Node2D = $WorldView/Viewport/Room
 @onready var nour: Node2D = $WorldView/Viewport/Nour
+@onready var combat: Node2D = $WorldView/Viewport/Combat
 @onready var cam: Camera2D = $WorldView/Viewport/Camera
 @onready var hud: CanvasLayer = $HUD
 
@@ -25,19 +27,31 @@ var cam_tl := Vector2.ZERO   # camera top-left, like cam.x / cam.y on the web
 var shake := 0.0
 var map_open := false
 var delivering := 0.0
+var hitstop := 0.0      # freeze frames on big hits (hitStop on the web)
+var slowmo := 1.0       # brief slow motion on a perfect dodge or a boss kill
+var dying := 0.0
+var causes_ar: Dictionary = {}
 
 func _ready() -> void:
 	data = {rooms = _load_json("res://data/rooms.json"), districts = _load_json("res://data/districts.json"), sizes = _load_json("res://data/maze_sizes.json")}
 	room_names = _load_json("res://data/room_names.json")
+	causes_ar = _load_json("res://data/causes_ar.json")
 	nour.room = room
+	combat.setup(self, room, nour)
+	combat.died.connect(_on_died)
 	nour.fell.connect(func(_d): shake = 8.0)
 	nour.hurt.connect(func(_d, _c): shake = 12.0)
 	nour.landed.connect(func(hard): if hard: shake = maxf(shake, 3.0))
-	hud.setup(room, nour)
+	hud.setup(room, nour, self)
 	randomize()
 	seed_value = randi_range(1, 999999)
 	_parse_args()
 	start_district()
+	if _boss_for_shot and room.lv.boss_pending:
+		var b: Dictionary = room.lv.door.bld
+		nour.place(Vector2(b.x + 200, b.top - nour.H - 1))
+		cam_tl = _cam_target(); _apply_cam()
+		combat.spawn_boss()
 	if _show_map_for_shot:
 		room.lv.maze.seen.fill(1)   # reveal every room so the screenshot shows the whole maze
 		_open_map(false)
@@ -48,7 +62,11 @@ func _load_json(path: String):
 func start_district() -> void:
 	has_key = false
 	map_open = false
+	dying = 0.0
+	hitstop = 0.0
+	slowmo = 1.0
 	room.load_level(MazeGen.new().generate(di, loop, seed_value, data))
+	combat.reset(room.lv, loop)
 	nour.place(room.spawn_point())
 	cam_tl = _cam_target(); _apply_cam()
 	var D: Dictionary = data.districts[di]
@@ -62,12 +80,22 @@ func room_label(i: int) -> Array:
 # ---------------------------------------------------------------- the tick
 
 func _physics_process(dt: float) -> void:
+	if dying > 0:
+		dying -= dt
+		if dying <= 0:
+			_restart_after_death()
+		return
 	if map_open or delivering > 0:
 		if delivering > 0:
 			delivering -= dt
 			if delivering <= 0:
 				_advance()
 		return
+	if hitstop > 0:
+		hitstop -= dt
+		return
+	slowmo = minf(1.0, slowmo + dt * 1.5)
+	dt *= slowmo
 	nour.inp.left = Input.is_action_pressed("move_left")
 	nour.inp.right = Input.is_action_pressed("move_right") or _auto_run
 	nour.inp.down = Input.is_action_pressed("move_down")
@@ -78,7 +106,16 @@ func _physics_process(dt: float) -> void:
 		nour.on_jump_up()
 	if Input.is_action_just_pressed("dash"):
 		nour.on_dash()
+	nour.inp.attack = Input.is_action_pressed("attack")
+	if Input.is_action_just_pressed("attack"):
+		combat.on_attack()
+	if Input.is_action_just_pressed("secondary"):
+		combat.on_secondary()
+	if Input.is_action_just_pressed("skill"):
+		combat.on_skill()
 	nour.step(dt)
+	if dying > 0:
+		return
 	_upd_maze()
 	# camera: same lead and easing as the web (look ahead where Nour faces)
 	var t := _cam_target()
@@ -118,16 +155,7 @@ func _upd_maze() -> void:
 			hud.say("Locked. The key is somewhere in this district.", "مقفول. المفتاح في حتة هنا في المنطقة.", 3.0)
 	for c in lv.chests:
 		if not c.open and nour._overlap(c):
-			c.open = true
-			var n := 24 if c.big else randi_range(5, 10)   # after generation, so not seeded (same as the web)
-			nour.coins += n
-			room.refresh()
-			shake = 4.0
-			Controls.rumble(0.3, 0.4, 140)
-			if c.big:
-				hud.say("Teta's trunk: something she saved for you.", "صندوق تيتا: حاجة كانت شايلاهالك.", 3.0)
-			else:
-				hud.say("+%d coins" % n, "+%d فلوس" % n, 1.5)
+			open_chest(c)
 	for k in lv.kiosks:
 		var on: bool = nour._overlap(k)
 		if on and not k.on:
@@ -135,10 +163,40 @@ func _upd_maze() -> void:
 			room.refresh()
 			hud.say("Kiosk found. Stand at any kiosk and press ↓ to travel.", "لقيت كشك. اقف عند أي كشك ودوس ↓ عشان تتنقّل.", 4.0)
 		k.here = on
+	# the Great Afreet wakes when you reach the far roof of the exit building (spawnBoss on the web)
+	if lv.boss_pending and ci == lv.door.cell and nour.x > lv.door.bld.x + 140 and nour.y < lv.door.bld.top:
+		combat.spawn_boss()
 	for ex in lv.exits:
 		if nour._overlap(ex.zone):
-			_deliver(ex)
-			return
+			if not lv.boss_pending and (combat.boss == null or combat.boss.dead):
+				_deliver(ex)
+				return
+			elif not lv.get("lock_msg", false):
+				lv.lock_msg = true
+				hud.say("The door is sealed while the Great Afreet lives", "الباب مقفول طول ما العفريت الكبير عايش", 3.0)
+
+func open_chest(c: Dictionary) -> void:
+	c.open = true
+	var n := 24 if c.big else randi_range(5, 10)   # after generation, so not seeded (same as the web)
+	nour.coins += n
+	room.refresh()
+	shake = 4.0
+	Controls.rumble(0.3, 0.4, 140)
+	if c.big:
+		hud.say("Teta's trunk: something she saved for you.", "صندوق تيتا: حاجة كانت شايلاهالك.", 3.0)
+	else:
+		hud.say("+%d coins" % n, "+%d فلوس" % n, 1.5)
+
+## Death: for now (until the run loop of Phase 4) show what got you and replay the district, same seed.
+func _on_died(cause: String) -> void:
+	dying = 2.5
+	shake = 14.0
+	hud.say("You fell: " + cause, "وقعت: " + str(causes_ar.get(cause, cause)), 2.5)
+
+func _restart_after_death() -> void:
+	nour.hp = nour.max_hp
+	nour.trail = nour.max_hp
+	start_district()
 
 func _deliver(ex: Dictionary) -> void:
 	delivering = 1.4
@@ -186,6 +244,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		Lang.toggle()
 	elif e.is_action_pressed("respawn"):
 		nour.place(room.spawn_point())
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_B and room.lv.get("boss_pending", false):
+		combat.spawn_boss()   # testing shortcut: B wakes the Giza boss right away
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_4:
 		di = e.physical_keycode - KEY_1   # testing shortcut: 1–4 jump straight to a district
 		start_district()
@@ -231,7 +291,7 @@ func _process(_dt: float) -> void:
 	hud.update_stats(nour, room_label(room.cell_of(nour.x + 10, nour.y + 17)), has_key)
 	if _shot != "":
 		_shot_frames += 1
-		if _shot_frames == 90:
+		if _shot_frames == _shot_at:
 			get_viewport().get_texture().get_image().save_png(_shot)
 			get_tree().quit()
 
@@ -254,8 +314,8 @@ func _apply_cam() -> void:
 	cam.position = (c / 2.0).round() * 2.0
 
 # ---------------------------------------------------------------- screenshots for AIs and CI
-## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map]` saves a screenshot
-## after about 1.5 s and quits (needs a display; on Linux servers use xvfb-run). --run holds right.
+## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--frames=90]` saves a
+## screenshot after --frames rendered frames (about 1.5 s) and quits. --boss starts in Giza next to the Great Afreet (needs a display; on Linux servers use xvfb-run). --run holds right.
 var _shot := ""
 var _shot_frames := 0
 var _auto_run := false
@@ -276,5 +336,12 @@ func _parse_args() -> void:
 			_auto_run = true
 		elif a == "--map":
 			_show_map_for_shot = true
+		elif a == "--boss":
+			_boss_for_shot = true
+			di = 3
+		elif a.begins_with("--frames="):
+			_shot_at = int(a.substr(9))
 
 var _show_map_for_shot := false
+var _boss_for_shot := false
+var _shot_at := 90

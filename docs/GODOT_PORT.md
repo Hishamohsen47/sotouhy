@@ -1,6 +1,6 @@
 # Porting Sotouhy (سطوحي) to Godot 4: the plan
 
-**Status:** Phases 1 (movement) and 2 (the seeded maze) done, see the [port log](#12-port-log). Engine: **Godot 4.7.2**. Plan written 2026-11-30 against web 0.5.0; web 0.6.0 landed the same day.
+**Status:** Phases 1 (movement), 2 (the seeded maze) and 3 (combat) done, see the [port log](#12-port-log). Engine: **Godot 4.7.2**. Plan written 2026-11-30 against web 0.5.0; web 0.6.0 landed the same day.
 **Audience:** Hisham (a beginner in game dev) and any AI agent (Claude, Codex, Cursor, Gemini, others) that picks up this work later.
 **This file is self-contained.** You can paste it into a fresh AI chat together with `AI_CONTEXT.md` and continue from the [resume checklist](#11-resume-checklist-for-ai-agents-and-for-hisham).
 
@@ -369,14 +369,17 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] Route: exit doors deliver to the next district (Downtown's two doors choose the route), Giza leads to the next night (loop + 1)
 
 ### Phase 3: combat
-- [ ] Weapons and combos from `weapons.json` (stick, tray, keys, broom, pan, umbrella)
-- [ ] Charged heavy, down-slam, counters ×1.6, hit-stop
-- [ ] Throwables (shibshib, firecracker), pan reflect
-- [ ] Mana and the 3 skills
-- [ ] Enemies: smoke, lantern, shisha, ghoul, kite (with telegraphs), elites
-- [ ] Boss Al-Mansi, 2 phases
-- [ ] Damage, armor, life trail, death and respawn on falls
-- [ ] Rumble through `Settings.rumble`
+- [x] `scripts/combat.gd`: weapons and combos from `weapons.json` (stick, tray, keys, broom, pan, umbrella). You start with the stick; the others drop from crates as pickups until the workshop exists (Phase 4)
+- [x] Charged heavy (hold attack 0.42 s), down-slam (↓ + attack in the air), counters ×1.6 on a winding-up enemy, hit-stop, combo counter (+4% per hit from the 4th, up to +40%)
+- [x] Throwables (shibshib boomerang, firecracker that breaks cracked walls), pan reflects fireballs, umbrella glide
+- [x] Mana (regen, perfect-dodge and kill refills) and the 3 Noor skills (burst, swallow sparks, blue-eye ward)
+- [x] Enemies from the data `maze.gd` makes: smoke, lantern, shisha, ghoul, kite (with wind-up telegraphs), elites with traits and armour; roof dogs (boop them) and shai glasses (heal)
+- [x] Boss Al-Mansi with the web 0.6 three phases; wakes on the exit building's roof in Giza and seals the exit doors until beaten
+- [x] Damage, armour, life trail, perfect dodge, death (shows the cause in English/Masri, then replays the district with the same seed until Phase 4 adds the run loop)
+- [x] Combat HUD (`scenes/hud_bars.gd`): life and mana bars, weapon / throwable / skill slots with cooldowns, combo, boss bar, floating numbers at full resolution
+- [x] Tests: swing damage, counter, heavy, Noor burst, hurt, perfect dodge, death cause, boss spawn and defeat (52 tests in all)
+- [ ] Rumble through `Settings.rumble` (rumble works; the on/off setting comes with the settings menu in Phase 4)
+- [ ] Hit sounds (Phase 6) and sprite polish for kites, dogs and teas (vector placeholders for now, Phase 7)
 
 ### Phase 4: run loop
 - [ ] Districts, route choice by exit door, loops, daily seed
@@ -438,3 +441,4 @@ Add one line per work session, newest at the bottom: date, who (Hisham / which A
 | 2026-11-30 | Claude | **Pinned Godot 4.7.2** (newest stable). Phase 0 and Phase 1 done: `godot/` project, fonts, sprite sync, `tools/export_data.js`, RNG port with parity test, Nour's movement ported from `step()`, three room strips (roofs, interiors, underground) from the real templates, camera, HUD in English/Masri with RTL, 28 headless tests passing, `godot.yml` CI. Flat placeholder art. Decision: input actions are defined in code (`autoload/controls.gd`) rather than in project settings, to keep them readable and remappable. Decision: the web data hook may not be needed, because `export_data.js` reads table literals from the source text. | Hisham: install Godot 4.7.2, play the slice side by side with the web game and report any feel difference. Next AI: Phase 2 (port `genMaze` into `scripts/maze.gd`, export more tables, maze parity test against web seeds 1–20). |
 | 2026-11-30 | Hisham (via Claude) | **Decision changed: the web game is frozen at 0.6.0.** All new features go to Godot from now on. The web stays live as the playable demo, and its content tables (exported with `tools/export_data.js`) stay the reference for porting, but nobody adds content there. This replaces the "parity rule" in §7 and risk 5 (double maintenance). | Phase 2 waits until Hisham has connected his desktop and run the slice. |
 | 2026-11-30 | Claude | **Phase 2 done.** `scripts/maze.gd` ports `genMaze` line by line; 28 of 28 reference mazes are identical to the web. `main.gd` now plays real district mazes: key, vault lock, chests, kiosks, kiosk travel, exit doors and the route, minimap and map screen (`scenes/map_view.gd`), district intro card. Tests: 40 passing. Controls changed: Tab / View opens the map (as on the web), N / RB new night, 1–4 jump to a district, T language. | Phase 3: combat (port `WEAPONS`, `startSwing`/`updAttack`, enemies from the data `maze.gd` already makes, the boss). |
+| 2026-11-30 | Claude | **Phase 3 done.** `scripts/combat.gd` ports onAttack, updAttack, damageEnemy, killEnemy, comboHit, hurt, updEnemies, updBoss, updProj, crates, cracked walls, items, dogs and shai from web 0.6.0 with the web's numbers. New tables exported: weapons, seconds, skills, causes_ar, shouts. Combat HUD in `scenes/hud_bars.gd`. Controls added: J/X attack, K/C throw, Q/I/V skill (pad: X/□, Y/△ or LB, RB/R1 or LT). Testing helpers N, R, T, 1–4 are keyboard only now; B wakes the Giza boss. Dying replays the district (same seed) until Phase 4. Screenshot flags `--boss` and `--frames=N`. Note: `trait` is a reserved word in GDScript 4.7, so the enemy field is read with `e.get("trait")`. Tests: 52 passing. | Phase 4: the run loop (deliveries bank noor, kiosk perks, workshop, saves, settings, death screen and run log). |

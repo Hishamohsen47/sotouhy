@@ -1,0 +1,14 @@
+{
+ "slipper": {
+  "name": "Shibshib",
+  "ar": "شبشب",
+  "cd": 2,
+  "dmg": 14
+ },
+ "cracker": {
+  "name": "Firecracker",
+  "ar": "صواريخ",
+  "cd": 3.6,
+  "dmg": 32
+ }
+}

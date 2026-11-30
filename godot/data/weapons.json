@@ -1,0 +1,106 @@
+{
+ "stick": {
+  "name": "Tahtib stick",
+  "ar": "عصاية",
+  "dmg": [
+   10,
+   11,
+   18
+  ],
+  "combo": 3,
+  "reach": 50,
+  "h": 34,
+  "wind": 0.05,
+  "act": 0.09,
+  "rec": 0.16,
+  "kb": 200,
+  "col": "#c9925a"
+ },
+ "tray": {
+  "name": "Copper tray",
+  "ar": "صينية",
+  "dmg": [
+   30,
+   34
+  ],
+  "combo": 2,
+  "reach": 58,
+  "h": 50,
+  "wind": 0.17,
+  "act": 0.11,
+  "rec": 0.3,
+  "kb": 460,
+  "col": "#e09a52"
+ },
+ "broom": {
+  "name": "Broom",
+  "ar": "مقشة",
+  "dmg": [
+   9,
+   9,
+   15
+  ],
+  "combo": 3,
+  "reach": 80,
+  "h": 30,
+  "wind": 0.07,
+  "act": 0.1,
+  "rec": 0.2,
+  "kb": 260,
+  "col": "#d8b060"
+ },
+ "pan": {
+  "name": "Frying pan",
+  "ar": "طاسة",
+  "dmg": [
+   22,
+   27
+  ],
+  "combo": 2,
+  "reach": 46,
+  "h": 46,
+  "wind": 0.06,
+  "act": 0.13,
+  "rec": 0.24,
+  "kb": 340,
+  "col": "#4a4a56",
+  "reflect": true
+ },
+ "umbrella": {
+  "name": "Umbrella",
+  "ar": "شمسية",
+  "dmg": [
+   12,
+   12,
+   20
+  ],
+  "combo": 3,
+  "reach": 60,
+  "h": 40,
+  "wind": 0.06,
+  "act": 0.1,
+  "rec": 0.18,
+  "kb": 240,
+  "col": "#2a6fd6",
+  "float": true
+ },
+ "keys": {
+  "name": "Ring of keys",
+  "ar": "مفاتيح",
+  "dmg": [
+   6,
+   6,
+   6,
+   15
+  ],
+  "combo": 4,
+  "reach": 42,
+  "h": 28,
+  "wind": 0.03,
+  "act": 0.06,
+  "rec": 0.09,
+  "kb": 90,
+  "col": "#e8d070",
+  "critLast": true
+ }
+}

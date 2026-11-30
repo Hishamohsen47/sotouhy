@@ -1,0 +1,28 @@
+{
+ "nova": {
+  "name": "Noor burst",
+  "ar": "تفجيرة نور",
+  "cost": 35,
+  "cd": 0.6,
+  "dmg": 42,
+  "d": "A ring of light that blasts every afreet around you and burns away fireballs.",
+  "dA": "دايرة نور بتفجّر كل العفاريت اللي حواليك وبتطفي النار."
+ },
+ "bolts": {
+  "name": "Swallow sparks",
+  "ar": "شرار السنونو",
+  "cost": 30,
+  "cd": 0.5,
+  "dmg": 18,
+  "d": "Three homing sparks that chase the nearest afareet.",
+  "dA": "تلات شرارات بيطاردوا أقرب العفاريت لوحدهم."
+ },
+ "ward": {
+  "name": "Blue eye ward",
+  "ar": "عين زرقا",
+  "cost": 40,
+  "cd": 1,
+  "d": "A blue-eye shield that blocks hits for 4 seconds.",
+  "dA": "درع الخرزة الزرقا بيصدّ الضرب ٤ ثواني."
+ }
+}

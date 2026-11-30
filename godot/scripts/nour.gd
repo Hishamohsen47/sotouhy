@@ -59,13 +59,34 @@ var sy := 1.0
 var anim := 0.0
 var mantles := 0
 var coins := 0
+var noor := 0
+
+# combat state (Phase 3), same names as the web's P
+var combat: Node2D            # scripts/combat.gd, or null in movement-only tests
+var weapon := "stick"
+var sec := "slipper"          # web: only once the workshop unlocks it; there's no workshop yet (Phase 4)
+var sec_cd := 0.0
+var skill := "nova"
+var skill_cd := 0.0
+var mana := 60.0
+var mana_max := 100.0
+var mana_flash := 0.0
+var ward := 0.0
+var chg := -1.0               # charge time while attack is held (-1 = not charging)
+var combo := 0
+var combo_t := 0.0
+var combo_pop := 0.0
+var trail := 100.0            # the life bar's damage trail
+var hp_flash := 0.0
+var hp_hold := 0.0
+var glide := false
 var time := 0.0
 
 ## perks that change movement (all off in the slice; the kiosk sets them in Phase 4)
 var perks := {spring = 0, double = false, cat = false, dash = false}
 
 ## held inputs, set every tick by main.gd (or by tests)
-var inp := {left = false, right = false, down = false, jump = false}
+var inp := {left = false, right = false, down = false, jump = false, attack = false}
 
 @onready var sprite: Sprite2D = get_node_or_null("Sprite")
 
@@ -93,6 +114,7 @@ func on_dash() -> void:
 	dash_t = 0.3
 	roll_cd = 0.45
 	atk = null
+	chg = -1
 	vy = 0.0 if ground else minf(vy, 0.0)
 	face = -1 if inp.left else (1 if inp.right else face)
 	vx = face * 450.0
@@ -104,6 +126,28 @@ func step(dt: float) -> void:
 	time += dt
 	if roll_cd > 0:
 		roll_cd -= dt
+	if sec_cd > 0: sec_cd -= dt
+	if skill_cd > 0: skill_cd -= dt
+	if ward > 0: ward -= dt
+	mana = minf(mana_max, mana + dt * 2.5)
+	if hp_hold > 0:
+		hp_hold -= dt
+	elif trail > hp:
+		trail = maxf(hp, trail - dt * maxf(40.0, (trail - hp) * 3))
+	if trail < hp:
+		trail = hp
+	hp_flash = maxf(0.0, hp_flash - dt * 3)
+	mana_flash = maxf(0.0, mana_flash - dt * 3)
+	if combat:
+		# charged heavy attack: hold attack for CHARGE seconds, then let go
+		if chg >= 0:
+			if inp.attack and dash_t <= 0:
+				chg += dt
+			else:
+				if chg >= combat.CHARGE and dash_t <= 0:
+					combat.start_heavy()
+				chg = -1
+		combat.update(dt)
 	# horizontal
 	var want := (1 if inp.right else 0) - (1 if inp.left else 0)
 	if dash_t > 0:
@@ -152,11 +196,12 @@ func step(dt: float) -> void:
 		vy += GRAVITY * dt
 		if atk and not ground and vy > 0:
 			vy *= 0.92
+		glide = combat != null and combat.WEAPONS[weapon].get("float", false) and inp.jump and vy > 0
 		sliding = wall_t > 0 and vy > 0 and want != -wall_dir and wall_j < same_max and wall_all < WALL.total
-		var ff: bool = inp.down and vy > 0 and not sliding and not slam   # fast-fall: hold down in the air
+		var ff: bool = inp.down and vy > 0 and not sliding and not glide and not slam   # fast-fall: hold down in the air
 		if ff:
 			vy += 1100 * dt
-		var max_fall: float = WALL.slide * (0.7 if perks.cat else 1.0) if sliding else (1250.0 if ff else MAX_FALL)
+		var max_fall: float = WALL.slide * (0.7 if perks.cat else 1.0) if sliding else (150.0 if glide else (1250.0 if ff else MAX_FALL))
 		if vy > max_fall:
 			vy = max_fall
 	# move & collide
@@ -221,6 +266,9 @@ func step(dt: float) -> void:
 					vy = -560 * (1 + perks.spring * 0.12); bounced = true; o.wob = 1.0
 				else:
 					vy = 0; ground = true; on = o
+	# down-slam: bounce off whatever you land on
+	if slam and combat:
+		combat.slam_step(prev_bottom)
 	# satellite dishes launch you
 	for d in room.dishes:
 		if vy >= 0 and x + W > d.x + 6 and x < d.x + d.w - 6 and y + H >= d.y and prev_bottom <= d.y + 16:
@@ -248,15 +296,21 @@ func step(dt: float) -> void:
 		inv -= dt
 	# fall into the street (or a pit)
 	var in_pit := false
+	var pit_y := 0.0
 	for p in room.pits:
 		if _overlap(p):
 			in_pit = true
+			pit_y = p.y
 			break
 	if y > room.bounds.y1 + 100 or in_pit:
 		var fd := 20
 		hp -= fd
 		if hp <= 0:
-			hp = max_hp   # no death in the slice; the run loop comes in Phase 4
+			if combat:
+				hp = 0
+				combat.died.emit("Fell into an old cistern" if in_pit and pit_y > room.CH else "Fell into the street")
+				return
+			hp = max_hp   # movement-only tests: no death
 		x = safe.x; y = safe.y - 4; vx = 0; vy = 0; inv = 1.6
 		_rumble(0.7, 0.5, 250)
 		fell.emit(fd)
@@ -265,6 +319,8 @@ func step(dt: float) -> void:
 	for z in room.hazards:
 		if _rects(hb, z):
 			take_hit(z.x + z.w / 2.0, "Stepped on rebar", 10)
+	if combat:
+		combat.after_step(dt, prev_bottom)
 	# coins (simple pickup for the slice)
 	for c in room.coins:
 		if not c.taken and absf(c.x - (x + W / 2)) < 18 and absf(c.y - (y + H / 2)) < 24:
@@ -272,8 +328,11 @@ func step(dt: float) -> void:
 			room.refresh()
 			coin.emit()
 
-## hurt(fromX, cause, dmg) on the web, without the combat extras (ward, combo, perfect dodge) for now
+## hurt(fromX, cause, dmg) on the web: combat.gd does the full version (ward, combo, perfect dodge, death)
 func take_hit(from_x: float, cause: String, dmg: int) -> void:
+	if combat:
+		combat.hurt(from_x, cause, dmg)
+		return
 	if inv > 0 or dash_t > 0:
 		return
 	hp -= dmg
@@ -330,6 +389,8 @@ func _process(_dt: float) -> void:
 		f = 15
 	elif dash_t > 0:
 		f = 10 + mini(3, int(floor((1 - dash_t / 0.3) * 4)))
+	elif atk:
+		f = 14 if atk.ph == "wind" else 15
 	elif not ground:
 		f = 8 if vy < 0 else 9
 	elif absf(vx) > 20:
@@ -344,3 +405,6 @@ func _process(_dt: float) -> void:
 	sprite.scale = Vector2(2 * sx, 2 * sy)
 	# blink while invincible after a hit
 	sprite.visible = not (inv > 0 and dash_t <= 0 and int(time * 20) % 2 == 0)
+	# glowing while a heavy attack is fully charged
+	var charged: bool = combat != null and chg >= combat.CHARGE
+	sprite.modulate = Color(1.6, 1.4, 0.9) if charged and int(time * 18) % 2 == 0 else Color.WHITE

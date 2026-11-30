@@ -3,6 +3,8 @@ extends Node
 ## Keys match the web game: arrows/WASD move, Space/Up/W/Z jump, Shift/L roll.
 ## Pads use Godot's built-in Xbox / PlayStation mapping: bottom face button (A / ✕) jumps,
 ## right face button (B / ○) or the right trigger rolls, the d-pad or left stick moves.
+## J/X or the left face button (X / □) hits (hold to charge a heavy), K/C or Y / △ / LB throws,
+## Q/I/V or RB / R1 / the left trigger casts the Noor skill.
 
 const DEADZONE := 0.3
 
@@ -13,11 +15,14 @@ func _ready() -> void:
 	_add("move_down", [KEY_DOWN, KEY_S], [JOY_BUTTON_DPAD_DOWN], [[JOY_AXIS_LEFT_Y, 1.0]])
 	_add("jump", [KEY_SPACE, KEY_UP, KEY_W, KEY_Z], [JOY_BUTTON_A], [])
 	_add("dash", [KEY_SHIFT, KEY_L], [JOY_BUTTON_B], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]])
+	_add("attack", [KEY_J, KEY_X], [JOY_BUTTON_X], [])
+	_add("secondary", [KEY_K, KEY_C], [JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER], [])
+	_add("skill", [KEY_Q, KEY_I, KEY_V], [JOY_BUTTON_RIGHT_SHOULDER], [[JOY_AXIS_TRIGGER_LEFT, 1.0]])
 	_add("map", [KEY_TAB], [JOY_BUTTON_BACK], [])
-	# testing helpers (not in the web game)
-	_add("new_night", [KEY_N], [JOY_BUTTON_RIGHT_SHOULDER], [])
+	# testing helpers (not in the web game), keyboard only now that the pad buttons fight
+	_add("new_night", [KEY_N], [], [])
 	_add("toggle_lang", [KEY_T], [], [])
-	_add("respawn", [KEY_R], [JOY_BUTTON_Y], [])
+	_add("respawn", [KEY_R], [], [])
 
 func _add(action: String, keys: Array, buttons: Array, axes: Array) -> void:
 	if InputMap.has_action(action):

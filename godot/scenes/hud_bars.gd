@@ -1,0 +1,94 @@
+extends Control
+## Full-resolution combat HUD: the life bar (with the pale "trail" that drains behind a hit), the mana bar,
+## the weapon / throwable / Noor skill slots with their cooldowns, the combo counter, the boss bar and
+## the floating numbers and words from scripts/combat.gd. Port of the HUD parts of draw() on the web.
+## Kept left-to-right in Arabic too (it's a picture); the words on it are drawn in the current language.
+
+var main: Node
+var tex_icons: Texture2D = preload("res://sprites/icons.png")
+var font_en: Font = preload("res://fonts/ComicNeue-Bold.ttf")
+var font_ar: Font = preload("res://fonts/BalooBhaijaan2.ttf")
+var t := 0.0
+
+const ICON_W := {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella = 1}
+const ICON_SKILL := {nova = 5, bolts = 6, ward = 7}
+
+func _process(dt: float) -> void:
+	t += dt
+	queue_redraw()
+
+func _font() -> Font:
+	return font_ar if Lang.is_ar() else font_en
+
+func _text(p: Vector2, s: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
+	var f := _font()
+	draw_string_outline(f, p, s, align, w, size, 6, Color("1a1222"))
+	draw_string(f, p, s, align, w, size, col)
+
+func _draw() -> void:
+	if main == null or main.map_open:
+		return
+	var P = main.nour
+	var C = main.combat
+	# life
+	var x0 := 24.0
+	var y0 := 58.0
+	var bw := 220.0
+	draw_rect(Rect2(x0 - 3, y0 - 3, bw + 6, 20), Color(0.05, 0.03, 0.08, 0.75))
+	var f_trail: float = clampf(P.trail / P.max_hp, 0, 1)
+	var f_hp: float = clampf(float(P.hp) / P.max_hp, 0, 1)
+	draw_rect(Rect2(x0, y0, bw * f_trail, 14), Color("f3e6c8"))
+	var hp_col := Color("e8643a").lerp(Color.WHITE, clampf(P.hp_flash, 0, 1) * 0.6)
+	if f_hp < 0.3 and fmod(t, 0.6) < 0.3:
+		hp_col = Color("ff9a7a")
+	draw_rect(Rect2(x0, y0, bw * f_hp, 14), hp_col)
+	_text(Vector2(x0 + 6, y0 + 12), "%d / %d" % [P.hp, P.max_hp], 14, Color.WHITE)
+	# mana
+	var my := y0 + 22
+	draw_rect(Rect2(x0 - 3, my - 3, bw * 0.8 + 6, 12), Color(0.05, 0.03, 0.08, 0.75))
+	var mcol := Color("6fa8ff").lerp(Color("ff6f6f"), clampf(P.mana_flash, 0, 1))
+	draw_rect(Rect2(x0, my, bw * 0.8 * clampf(P.mana / P.mana_max, 0, 1), 6), mcol)
+	# slots: weapon, throwable, skill
+	var slots := [
+		[ICON_W.get(P.weapon, 0), 0.0, Lang.t("J", "J")],
+		[3 if P.sec == "slipper" else 4, P.sec_cd / maxf(0.01, C.SECONDS[P.sec].cd) if P.sec != "" else 0.0, "K"],
+		[ICON_SKILL.get(P.skill, 5), P.skill_cd / maxf(0.01, C.SKILLS[P.skill].cd) if P.skill != "" else 0.0, "Q"],
+	]
+	var pad: String = Controls.pad_kind()
+	if pad == "sony":
+		slots[0][2] = "□"; slots[1][2] = "△"; slots[2][2] = "R1"
+	elif pad == "xbox":
+		slots[0][2] = "X"; slots[1][2] = "Y"; slots[2][2] = "RB"
+	var sy := my + 16
+	for i in slots.size():
+		var sx := x0 + i * 50
+		var r := Rect2(sx, sy, 42, 42)
+		draw_rect(r, Color(0.05, 0.03, 0.08, 0.7))
+		draw_rect(r, Color("8a7aa0"), false, 2.0)
+		draw_texture_rect_region(tex_icons, Rect2(sx + 7, sy + 7, 28, 28), Rect2(slots[i][0] * 14, 0, 14, 14))
+		var cd: float = clampf(slots[i][1], 0, 1)
+		if cd > 0:
+			draw_rect(Rect2(sx, sy + 42 * (1 - cd), 42, 42 * cd), Color(0, 0, 0, 0.55))
+		if i == 2 and P.skill != "" and P.mana < C.SKILLS[P.skill].cost:
+			draw_rect(r, Color(0.2, 0.3, 0.6, 0.35))
+		_text(Vector2(sx + 2, sy + 54), slots[i][2], 12, Color("c8b8d8"))
+	# combo
+	if P.combo >= 3:
+		var pop: float = 1.0 + maxf(0.0, P.combo_pop) * 0.4
+		_text(Vector2(x0 + 160, sy + 30), Lang.t("%d hits" % P.combo, "%d ضربة" % P.combo), int(22 * pop), Color("ffd36b"))
+	# boss bar
+	var b = C.boss
+	if b != null and not b.dead:
+		var w := 420.0
+		var bx := (size.x - w) / 2
+		var by := size.y - 84
+		draw_rect(Rect2(bx - 3, by - 3, w + 6, 18), Color(0.05, 0.03, 0.08, 0.8))
+		draw_rect(Rect2(bx, by, w * clampf(b.hp / b.max, 0, 1), 12), Color("b06cff"))
+		_text(Vector2(bx, by - 8), Lang.t("The Great Afreet, Al-Mansi", "العفريت الكبير، المنسي"), 18, Color("e8d0ff"), HORIZONTAL_ALIGNMENT_CENTER, w)
+	# floating numbers and words (world → screen: the world is 960×540 units drawn over the 960×540 screen)
+	for f in C.floaters:
+		var p: Vector2 = Vector2(f.x, f.y) - main.cam_tl
+		var col: Color = f.col
+		col.a = clampf(f.t * 2, 0, 1)
+		var sz := 26 if f.big else 17
+		_text(p - Vector2(100, 0), f.txt, sz, col, HORIZONTAL_ALIGNMENT_CENTER, 200)

@@ -4,6 +4,7 @@ extends CanvasLayer
 ## Arabic uses Baloo Bhaijaan 2 / Lalezar and flips the layout right-to-left, like :root[lang=ar] on the web.
 
 const MapView = preload("res://scenes/map_view.gd")
+const Bars = preload("res://scenes/hud_bars.gd")
 
 var root: Control
 var title: Label
@@ -14,6 +15,7 @@ var msg: Label
 var map_title: Label
 var map_mini: Control
 var map_full: Control
+var bars: Control
 var _card := {}
 var _card_t := 0.0
 var _msg_t := 0.0
@@ -29,7 +31,12 @@ func _ready() -> void:
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	map_mini = _map(false)
-	top = _label(20, 18, 24, true)
+	bars = Bars.new()
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bars)
+	bars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bars.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	top = _label(20, 18, 24, true)   # offsets set in _refresh
 	hint = _label(15, 500, 24)
 	msg = _label(24, 400, 24)
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -45,7 +52,8 @@ func _ready() -> void:
 	Lang.changed.connect(_refresh)
 	_refresh()
 
-func setup(room, nour) -> void:
+func setup(room, nour, main = null) -> void:
+	bars.main = main
 	for m in [map_mini, map_full]:
 		m.room = room
 		m.nour = nour
@@ -115,6 +123,9 @@ func close_map() -> void:
 func _refresh() -> void:
 	var ar := Lang.is_ar()
 	root.layout_direction = Control.LAYOUT_DIRECTION_RTL if ar else Control.LAYOUT_DIRECTION_LTR
+	# the minimap stays top right in both languages, so the stats line keeps clear of it on whichever side it starts
+	top.offset_left = 24.0 + (254.0 if ar else 0.0)
+	top.offset_right = -24.0 - (0.0 if ar else 254.0)
 	for l in [top, hint, msg, sub]:
 		l.add_theme_font_override("font", font_ar if ar else font_en)
 	for l in [title, map_title]:
@@ -131,19 +142,19 @@ func _refresh() -> void:
 		map_title.text = Lang.t("Map", "الخريطة")
 	var pad: String = Controls.pad_kind()
 	if pad == "sony":
-		hint.text = Lang.t("✕ jump · ○ roll · Create map · ↓ at a kiosk: travel · R1 new night · △ restart", "✕ نط · ○ دحرجة · Create الخريطة · ↓ عند الكشك: تنقّل · R1 ليلة جديدة · △ من الأول")
+		hint.text = Lang.t("✕ jump · ○ roll · □ hit (hold: heavy) · △ throw · R1 Noor · Create map", "✕ نط · ○ دحرجة · □ اضرب (اضغط كتير: تقيلة) · △ ارمي · R1 نور · Create الخريطة")
 	elif pad == "xbox":
-		hint.text = Lang.t("A jump · B roll · View map · ↓ at a kiosk: travel · RB new night · Y restart", "A نط · B دحرجة · View الخريطة · ↓ عند الكشك: تنقّل · RB ليلة جديدة · Y من الأول")
+		hint.text = Lang.t("A jump · B roll · X hit (hold: heavy) · Y throw · RB Noor · View map", "A نط · B دحرجة · X اضرب (اضغط كتير: تقيلة) · Y ارمي · RB نور · View الخريطة")
 	else:
-		hint.text = Lang.t("Arrows/WASD move · Space jump · Shift roll · Tab map · ↓ at a kiosk: travel · N new night · 1–4 district · T: عربي",
-			"الأسهم/WASD تمشي · مسافة نط · Shift دحرجة · Tab الخريطة · ↓ عند الكشك: تنقّل · N ليلة جديدة · 1–4 المنطقة · T: English")
+		hint.text = Lang.t("Arrows/WASD move · Space jump · Shift roll · J hit (hold: heavy, ↓ in the air: slam) · K throw · Q Noor · Tab map · T: عربي",
+			"الأسهم/WASD تمشي · مسافة نط · Shift دحرجة · J اضرب (اضغط كتير: تقيلة، ↓ في الهوا: دبّة) · K ارمي · Q نور · Tab الخريطة · T: English")
 
 func update_stats(nour, room_name: Array, has_key: bool) -> void:
 	var key_en := " · 🔑 key" if has_key else ""
 	var key_ar := " · 🔑 المفتاح" if has_key else ""
 	var seed_txt: String = str(_card.get("seed", ""))
-	top.text = Lang.t("Life %d/%d · Coins %d%s · %s · seed %s" % [nour.hp, nour.max_hp, nour.coins, key_en, room_name[0], seed_txt],
-		"الصحة %d/%d · فلوس %d%s · %s · رقم الليلة %s" % [nour.hp, nour.max_hp, nour.coins, key_ar, room_name[1], seed_txt])
+	top.text = Lang.t("Coins %d%s · %s · seed %s" % [nour.coins, key_en, room_name[0], seed_txt],
+		"فلوس %d%s · %s · رقم الليلة %s" % [nour.coins, key_ar, room_name[1], seed_txt])
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_IN and root:

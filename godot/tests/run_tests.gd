@@ -9,6 +9,7 @@ const Rng = preload("res://autoload/rng.gd")
 const RoomScript = preload("res://scripts/room.gd")
 const NourScript = preload("res://scripts/nour.gd")
 const MazeGen = preload("res://scripts/maze.gd")
+const CombatScript = preload("res://scripts/combat.gd")
 const DT := 1.0 / 120.0
 
 var fails := 0
@@ -27,6 +28,7 @@ func _initialize() -> void:
 	test_strips_spawn()
 	test_maze_parity()
 	test_maze_play()
+	test_combat()
 	print("\n%d passed, %d failed" % [passes, fails])
 	quit(1 if fails else 0)
 
@@ -320,3 +322,95 @@ func test_maze_play() -> void:
 			var lk: Dictionary = lv.locks[0]
 			check(lv.solids.has(lk), "district %d: the vault lock blocks the way" % d)
 		room.queue_free(); nour.queue_free()
+
+# ---------------------------------------------------------------- combat (Phase 3)
+
+## a real district with Nour on the ground at the spawn and combat wired up (no main scene)
+func combat_world(d: int) -> Array:
+	var room = RoomScript.new()
+	root.add_child(room)
+	room.load_level(MazeGen.new().generate(d, 0, 4242, game_data()))
+	var nour = NourScript.new()
+	root.add_child(nour)
+	nour.room = room
+	var c = CombatScript.new()
+	root.add_child(c)
+	c.setup(null, room, nour)
+	c.reset(room.lv, 0)
+	room.lv.enemies.clear()
+	nour.place(room.spawn_point())
+	run(nour, 1.0)
+	nour.face = 1
+	return [room, nour, c]
+
+func smoke_at(nour, dx: float, state := "chase") -> Dictionary:
+	return {type = "smoke", x = nour.x + dx, y = nour.y + nour.H - 26.0, w = 18, h = 26, hp = 500.0, max = 500.0, vx = 0.0, vy = 0.0,
+		face = -1, state = state, t = 0.0, cd = 9.0, min_x = nour.x - 400, max_x = nour.x + 400, flash = 0.0, dead = false, anim = 0.0,
+		home_y = nour.y, elite = false, armor = 0, kb_t = 0.0}
+
+func test_combat() -> void:
+	print("Combat")
+	var w := combat_world(0)
+	var nour = w[1]
+	var c = w[2]
+	var W: Dictionary = c.WEAPONS.stick
+	check(nour.ground and nour.hp == 100, "combat world: Nour on the ground with full life")
+	# a plain swing
+	var e := smoke_at(nour, 30)
+	c.lv.enemies.append(e)
+	c.on_attack()
+	run(nour, 0.25)
+	check(is_equal_approx(e.max - e.hp, W.dmg[0]), "a stick swing hits a smoke afreet for %d (did %.1f)" % [W.dmg[0], e.max - e.hp])
+	# counter: hitting an afreet while it winds up does ×1.6
+	c.lv.enemies.clear(); nour.atk = null; nour.combo = 0; nour.combo_t = 0.0
+	e = smoke_at(nour, 30, "wind")
+	c.lv.enemies.append(e)
+	c.on_attack()
+	run(nour, 0.12)
+	check(is_equal_approx(e.max - e.hp, W.dmg[0] * 1.6), "a counter hit does ×1.6 (%.1f)" % (e.max - e.hp))
+	# charged heavy: hold attack past CHARGE, let go
+	run(nour, 0.6)
+	c.lv.enemies.clear(); nour.atk = null; nour.combo = 0; nour.combo_t = 0.0
+	e = smoke_at(nour, 30)
+	c.lv.enemies.append(e)
+	nour.chg = c.CHARGE + 0.01; nour.inp.attack = false
+	run(nour, 0.2)
+	check(is_equal_approx(e.max - e.hp, W.dmg.max() * 2), "a charged heavy does twice the best hit (%.1f)" % (e.max - e.hp))
+	# Noor burst: costs 35 mana and hits everything nearby
+	run(nour, 0.6)
+	c.lv.enemies.clear()
+	e = smoke_at(nour, 90)
+	c.lv.enemies.append(e)
+	nour.mana = 60.0; nour.skill = "nova"; nour.skill_cd = 0.0
+	c.on_skill()
+	check(is_equal_approx(nour.mana, 25.0) and e.max - e.hp >= 42, "Noor burst costs 35 mana and blasts a nearby afreet")
+	# getting hurt, the perfect dodge, death
+	c.lv.enemies.clear()
+	nour.inv = 0.0; nour.dash_t = 0.0; nour.ward = 0.0
+	c.hurt(nour.x + 40, "Stepped on rebar", 10)
+	check(nour.hp == 90 and nour.inv > 0, "a hit takes 10 life and gives a moment of safety")
+	nour.inv = 0.0; nour.roll_cd = 0.0; nour.mana = 0.0
+	nour.on_dash()
+	c.hurt(nour.x + 40, "Lunged at by a smoke afreet", 16)
+	check(nour.hp == 90 and nour.mana >= 12, "rolling through a hit is a perfect dodge (no damage, +12 mana)")
+	var causes := []
+	c.died.connect(func(why): causes.append(why))
+	nour.dash_t = 0.0; nour.inv = 0.0; nour.hp = 5
+	c.hurt(nour.x + 40, "Burned by a possessed lantern", 10)
+	check(nour.hp == 0 and causes == ["Burned by a possessed lantern"], "life at 0 reports the cause of death")
+	for n in w: n.queue_free()
+	# the Great Afreet in Giza
+	w = combat_world(3)
+	nour = w[1]; c = w[2]
+	check(c.lv.boss_pending, "Giza waits for the Great Afreet")
+	c.spawn_boss()
+	var b = c.boss
+	check(b != null and c.lv.enemies.has(b) and not c.lv.boss_pending, "the Great Afreet appears")
+	var minion := smoke_at(nour, 300)
+	c.lv.enemies.append(minion)
+	run(nour, 2.0)
+	check(not b.dead and b.hp == b.max, "the boss fights for 2 seconds without errors")
+	while not b.dead:
+		c.damage_enemy(b, 50, 0, false)
+	check(b.dead and minion.dead and c.lv.orbs.size() >= 25, "beating the boss clears its minions and drops noor orbs")
+	for n in w: n.queue_free()

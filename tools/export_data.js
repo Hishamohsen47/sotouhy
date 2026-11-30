@@ -23,7 +23,7 @@ function literal(name, prefix) {
   throw new Error('unbalanced literal: ' + name);
 }
 
-const TABLES = { ROOMS: 'rooms', ROOM_NAMES: 'room_names', DISTRICTS: 'districts', MAZE: 'maze_sizes' };
+const TABLES = { ROOMS: 'rooms', ROOM_NAMES: 'room_names', DISTRICTS: 'districts', MAZE: 'maze_sizes', WEAPONS: 'weapons', SECONDS: 'seconds', SKILLS: 'skills', CAUSE_AR: 'causes_ar', SHOUTS: 'shouts' };
 for (const [name, file] of Object.entries(TABLES)) {
   const val = vm.runInNewContext('(' + literal(name) + ')', {});
   // tables that later code extends with Object.assign(NAME,{...})

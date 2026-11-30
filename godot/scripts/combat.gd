@@ -1,0 +1,1128 @@
+extends Node2D
+## Combat: weapons and combos, the charged heavy attack, the down-slam, throwables, the three Noor skills,
+## every enemy (smoke afreet, possessed lantern, shisha afreet, tank ghoul, wild kite, elites) and the
+## Great Afreet boss. A port of onAttack, updAttack, damageEnemy, killEnemy, comboHit, hurt, updEnemies,
+## updBoss, updProj, breakCrate, updItems and the dog/tea parts of step() in game/index.html (web 0.6.0).
+##
+## Numbers are the web's (damage, timings, speeds), read from data/weapons.json, seconds.json and skills.json.
+## Randomness here is cosmetic or happens after level generation (the web uses Math.random there too),
+## so randf() is fine in this file. Never use it in scripts/maze.gd.
+
+signal died(cause: String)
+
+const CHARGE := 0.42
+const TS := 30
+
+var WEAPONS: Dictionary = {}
+var SECONDS: Dictionary = {}
+var SKILLS: Dictionary = {}
+var SHOUTS: Array = []
+
+var main: Node            # scenes/main.gd: shake, hitstop, slowmo, say()
+var room: Node2D
+var nour: Node2D
+var lv: Dictionary = {}
+var parts: Array = []     # particles (cosmetic)
+var floaters: Array = []  # floating numbers and words; drawn by the HUD so text stays sharp
+var boss = null
+var loop := 0
+var kills := 0
+
+var _front: Node2D
+var sheets := {}
+const SHEET := {smoke = [18, 26], lantern = [14, 20], ghoul = [26, 30], boss = [44, 56], shisha = [18, 28]}
+var tex_icons: Texture2D = preload("res://sprites/icons.png")
+
+func _init() -> void:
+	WEAPONS = _json("res://data/weapons.json")
+	SECONDS = _json("res://data/seconds.json")
+	SKILLS = _json("res://data/skills.json")
+	SHOUTS = _json("res://data/shouts.json")
+	for k in SHEET:
+		sheets[k] = load("res://sprites/%s.png" % k)
+	_front = Node2D.new()
+	_front.z_index = 5
+	add_child(_front)
+	_front.draw.connect(_draw_front)
+
+func _json(p: String):
+	return JSON.parse_string(FileAccess.get_file_as_string(p))
+
+func setup(m: Node, r: Node2D, n: Node2D) -> void:
+	main = m; room = r; nour = n
+	nour.combat = self
+
+func reset(level: Dictionary, night: int) -> void:
+	lv = level
+	loop = night
+	lv.proj = []
+	lv.fx = []
+	lv.orbs = []
+	lv.items = []
+	boss = null
+	parts.clear()
+	floaters.clear()
+
+## Lang.t through the tree, so this file also compiles in the headless tests (no autoloads there)
+func T(en: String, ar: String) -> String:
+	var l: Node = get_node_or_null("/root/Lang") if is_inside_tree() else null
+	return l.t(en, ar) if l else en
+
+func R(a: float, b: float) -> float:
+	return randf_range(a, b)
+
+func _ov(a, b) -> bool:
+	return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
+
+func _has(arr: Array, o) -> bool:
+	for x in arr:
+		if is_same(x, o):
+			return true
+	return false
+
+func shake(v: float) -> void:
+	if main:
+		main.shake = maxf(main.shake, v)
+
+func hitstop(v: float) -> void:
+	if main:
+		main.hitstop = v
+
+func rumble(a: float, b: float, ms: int) -> void:
+	nour._rumble(a, b, ms)
+
+func say(en: String, ar: String, secs := 3.0) -> void:
+	if main:
+		main.hud.say(en, ar, secs)
+
+func float_text(x: float, y: float, txt: String, col: String, big := false, t := 1.0) -> void:
+	floaters.append({x = x, y = y, txt = txt, col = Color(col), t = t, big = big})
+
+func puff(x: float, y: float, n: int, col, spd := 80.0, grav := 200.0, size := 3.0, life := 0.5) -> void:
+	var c: Color = col if col is Color else Color(col)
+	for i in n:
+		parts.append({x = x, y = y, vx = R(-spd, spd), vy = R(-spd, spd * 0.3), g = grav, life = R(life * 0.6, life), max = life, col = c, s = R(size * 0.6, size)})
+
+# ---------------------------------------------------------------- buttons
+
+## onAttack: tap to swing (taps queue the combo), hold to charge a heavy, down + attack in the air to slam
+func on_attack() -> void:
+	var P := nour
+	if P.dash_t > 0:
+		return
+	if not P.ground and P.inp.down and not P.slam:
+		P.slam = true
+		P.vy = maxf(P.vy, 760); P.vx *= 0.3; P.atk = null; P.chg = -1; P.wall_t = 0; P.sliding = false
+		rumble(0.2, 0.3, 80)
+		return
+	P.chg = 0
+	if P.atk == null:
+		start_swing(0)
+	elif not P.atk.get("heavy", false):
+		P.atk.queue = true
+
+func cur_w(a) -> Dictionary:
+	var W: Dictionary = WEAPONS[nour.weapon]
+	if a and a.get("heavy", false):
+		var h := W.duplicate()
+		h.reach = W.reach * 1.4; h.h = W.h * 1.3; h.wind = 0.08; h.act = 0.14; h.rec = 0.32; h.kb = W.kb * 2.2; h.combo = 1
+		h.dmg = [W.dmg.max() * 2]
+		return h
+	return W
+
+func start_heavy() -> void:
+	nour.atk = {i = 0, t = 0.0, ph = "wind", hit = [], queue = false, heavy = true}
+	rumble(0.3, 0.5, 120)
+
+func start_swing(i: int) -> void:
+	nour.atk = {i = i, t = 0.0, ph = "wind", hit = [], queue = false}
+
+func on_secondary() -> void:
+	var P := nour
+	if P.sec == "" or P.sec_cd > 0:
+		return
+	P.sec_cd = SECONDS[P.sec].cd
+	if P.sec == "slipper":
+		lv.proj.append({kind = "slip", x = P.x + 10 + P.face * 12, y = P.y + 14, vx = P.face * 560.0, vy = 0.0, t = 0.0, ret = false, hit = [], spin = 0.0})
+	else:
+		lv.proj.append({kind = "crack", x = P.x + 10, y = P.y + 8, vx = P.face * 320 + P.vx * 0.3, vy = -400.0, t = 0.0})
+
+func on_skill() -> void:
+	var P := nour
+	if P.skill == "" or P.skill_cd > 0:
+		return
+	var S: Dictionary = SKILLS[P.skill]
+	if P.mana < S.cost:
+		P.mana_flash = 1
+		float_text(P.x + 10, P.y - 22, T("Not enough mana", "المانا مش مكفّية"), "#8fb4ff")
+		return
+	P.mana -= S.cost
+	P.skill_cd = S.cd
+	var cx: float = P.x + 10
+	var cy: float = P.y + 16
+	if P.skill == "nova":
+		lv.fx.append({kind = "ring", x = cx, y = cy, r = 10.0, max = 160.0, t = 0.0, col = Color("bfe9ff")})
+		shake(9); hitstop(0.05); rumble(0.6, 0.8, 220)
+		puff(cx, cy, 26, "#bfe9ff", 260, 0, 4, 0.6)
+		for e in lv.enemies:
+			if e.dead:
+				continue
+			var d := Vector2(e.x + e.w / 2.0 - cx, e.y + e.h / 2.0 - cy).length()
+			if d < 160:
+				damage_enemy(e, S.dmg, signf(e.x + e.w / 2.0 - cx if e.x + e.w / 2.0 != cx else 1.0) * 380, true, "")
+		for p in lv.proj:
+			if (p.kind == "fire" or p.kind == "ring") and Vector2(p.x - cx, p.y - cy).length() < 170:
+				p.dead = true
+				puff(p.x, p.y, 8, "#bfe9ff", 100, 0, 3, 0.4)
+	elif P.skill == "bolts":
+		for k in 3:
+			lv.proj.append({kind = "bolt", x = cx, y = cy - 6, vx = P.face * R(160, 260), vy = -260.0 + k * 130, t = k * -0.06})
+		rumble(0.2, 0.5, 120)
+	elif P.skill == "ward":
+		P.ward = 4.0
+		lv.fx.append({kind = "ring", x = cx, y = cy, r = 6.0, max = 60.0, t = 0.0, col = Color(0.29, 0.66, 1.0)})
+		rumble(0.2, 0.3, 120)
+
+# ---------------------------------------------------------------- the tick (called from nour.step)
+
+func update(dt: float) -> void:
+	_upd_attack(dt)
+	_upd_enemies(dt)
+	_upd_proj(dt)
+	_upd_items()
+	_upd_parts(dt)
+	_front.queue_redraw()
+	queue_redraw()
+
+func atk_box(W: Dictionary) -> Dictionary:
+	var P := nour
+	return {x = P.x + P.W - 6 if P.face > 0 else P.x + 6 - W.reach, y = P.y + P.H / 2 - W.h / 2.0 - 4, w = W.reach, h = W.h}
+
+func _upd_attack(dt: float) -> void:
+	var P := nour
+	if P.combo_t > 0: P.combo_t -= dt
+	if P.combo_pop > 0: P.combo_pop -= dt * 4
+	var a = P.atk
+	if a == null:
+		return
+	var W := cur_w(a)
+	a.t += dt
+	if a.ph == "wind" and a.t >= W.wind:
+		a.ph = "act"; a.t = 0.0
+		if P.ground:
+			P.vx += P.face * (260 if a.get("heavy", false) else 90)
+		if a.get("heavy", false):
+			shake(5)
+			puff(P.x + 10 + P.face * 30, P.y + P.H, 8, "#dcc8aa", 90, 120, 3, 0.4)
+	if a.ph == "act":
+		var hb := atk_box(W)
+		for e in lv.enemies:
+			if e.dead or _has(a.hit, e) or not _ov(hb, e):
+				continue
+			a.hit.append(e)
+			var dmg: float = W.dmg[a.i] * combo_hit()
+			var crit := false
+			var label := ""
+			if e.state == "wind":
+				dmg *= 1.6; crit = true; label = T("COUNTER", "مرتدّة!")
+			elif a.get("heavy", false):
+				crit = true; label = T("HEAVY", "تقيلة!")
+			elif W.get("critLast", false) and a.i == W.combo - 1:
+				dmg *= 1.5; crit = true
+			damage_enemy(e, dmg, P.face * W.kb * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
+			if a.get("heavy", false):
+				hitstop(0.11); shake(9); rumble(0.7, 0.5, 180)
+		for c in lv.crates:
+			if not c.broken and _ov(hb, c):
+				break_crate(c)
+		for s in lv.solids.duplicate():
+			if s.get("crack", false) and not _has(a.hit, s) and _ov(hb, s):
+				a.hit.append(s)
+				hit_crack(s, 1)
+		for c in lv.chests:
+			if not c.open and _ov(hb, c):
+				if main:
+					main.open_chest(c)
+				else:
+					c.open = true
+		for p in lv.proj:
+			if p.kind == "ring" and not p.get("dead", false) and p.t >= 0 and _ov(hb, {x = p.x - p.r, y = p.y - p.r, w = p.r * 2, h = p.r * 2}):
+				p.dead = true
+				puff(p.x, p.y, 10, "#dcd7eb", 90, -30, 3, 0.5)
+		for p in lv.proj:
+			if p.kind == "fire" and not p.get("dead", false) and W.get("reflect", false) and _ov(hb, {x = p.x - 9, y = p.y - 9, w = 18, h = 18}):
+				p.kind = "rfire"; p.t = 0.0
+				p.vx = P.face * maxf(380, Vector2(p.vx, p.vy).length() * 1.7); p.vy = -20.0
+				float_text(p.x, p.y - 10, T("Clang!", "طاااخ!"), "#9fe8ff")
+				hitstop(0.07); rumble(0.4, 0.6, 120)
+				continue
+			if p.kind == "fire" and not p.get("dead", false) and _ov(hb, {x = p.x - 7, y = p.y - 7, w = 14, h = 14}):
+				p.dead = true
+				puff(p.x, p.y, 10, "#ffb347", 120, 0, 3, 0.4)
+				float_text(p.x, p.y - 10, T("Parried", "صدّيتها"), "#bff3ea")
+				hitstop(0.04)
+		if a.t >= W.act:
+			a.ph = "rec"; a.t = 0.0
+	if a.ph == "rec":
+		if a.get("heavy", false):
+			if a.t >= W.rec:
+				P.atk = null
+		elif a.queue and a.i + 1 < W.combo and a.t > W.rec * 0.35:
+			start_swing(a.i + 1)
+		elif a.t >= W.rec:
+			var q: bool = a.queue
+			P.atk = null
+			if q:
+				start_swing(0)
+
+## 0.6 combo: hits within 2.4 s chain; from the 4th hit each one adds 4% damage (up to +40%). Getting hurt breaks it.
+const COMBO_SHOUTS := [["Nice combo!", "كومبو حلو!"], ["On fire!", "نار يا حبيبي نار!"], ["Unstoppable!", "محدش يقدر يوقفك!"], ["Rooftop legend!", "أسطورة السطوح!"]]
+
+func combo_hit() -> float:
+	var P := nour
+	P.combo = (P.combo if P.combo_t > 0 else 0) + 1
+	P.combo_t = 2.4
+	P.combo_pop = 1.0
+	if P.combo % 10 == 0:
+		var c: Array = COMBO_SHOUTS[mini(COMBO_SHOUTS.size() - 1, P.combo / 10 - 1)]
+		float_text(P.x + 10, P.y - 40, T(c[0], c[1]), "#ff9ad0", true, 1.3)
+		P.mana = minf(P.mana_max, P.mana + 10)
+		P.mana_flash = 1
+	return 1.0 + minf(0.4, maxf(0, P.combo - 3) * 0.04)
+
+func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "") -> void:
+	if e.dead:
+		return
+	if e.get("armor", 0) > 0:
+		if crit:
+			e.armor = 0
+			float_text(e.x + e.w / 2.0, e.y - 20, T("Armour broken!", "الدرع اتكسر!"), "#9fe8ff", true, 1.2)
+		else:
+			e.armor -= 1
+			e.flash = 0.06
+			float_text(e.x + e.w / 2.0 + R(-6, 6), e.y - 6, T("Blocked", "اتصدّت"), "#9fb8c8", false, 0.8)
+			puff(e.x + e.w / 2.0, e.y + e.h / 2.0, 6, "#c8d8e8", 120, 0, 2, 0.25)
+			return
+	e.hp -= dmg
+	e.flash = 0.12
+	var armored: bool = e.type == "boss" or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
+	if not armored:
+		e.vx = kb * (0.4 if e.type == "ghoul" else 1.0)
+		e.kb_t = 0.2
+		if e.state != "lunge":
+			e.state = "hurt"; e.t = 0.0
+	float_text(e.x + e.w / 2.0 + R(-6, 6), e.y - 6, (label + " " if label != "" else "") + str(roundi(dmg)), "#ffd36b" if crit else "#ffffff", crit)
+	hitstop(0.09 if crit else 0.05)
+	shake(7 if crit else 4)
+	rumble(0.35, 0.25, 60)
+	puff(e.x + e.w / 2.0, e.y + e.h / 2.0, 12 if crit else 7, "#ffd36b" if crit else "#ffffff", 150, 200, 2.5, 0.3)
+	if e.hp <= 0:
+		kill_enemy(e, true)
+
+func kill_enemy(e: Dictionary, drops: bool) -> void:
+	e.dead = true
+	kills += 1
+	if randf() < 0.28 or e.type == "ghoul":
+		float_text(nour.x + 10, nour.y - 30, SHOUTS[randi() % SHOUTS.size()], "#ffe08a", true, 1.1)
+	puff(e.x + e.w / 2.0, e.y + e.h / 2.0, 22, "#ffb347" if e.type == "lantern" else Color(0.27, 0.16, 0.35, 0.9), 140, -40, 5, 0.8)
+	if e.get("trait", "") == "fiery":
+		for k in 6:
+			var ang := k / 6.0 * TAU
+			lv.proj.append({kind = "fire", x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = cos(ang) * 170, vy = sin(ang) * 170, t = 0.0})
+	if e.get("elite", false):
+		float_text(e.x + e.w / 2.0, e.y - 34, T("Elite down!", "المعلّم وقع!"), "#ffd36b", true, 1.4)
+		shake(9)
+		if drops:
+			lv.teas.append({x = e.x + e.w / 2.0, y = e.y + e.h - 16, taken = false})
+			for i in 4:
+				lv.coins.append({x = e.x + e.w / 2.0 + R(-20, 20), y = e.y + e.h / 2.0 - 10 - i * 8, taken = false})
+	if drops:
+		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite"] else 2)) * (3 if e.get("elite", false) else 1)
+		for i in n:
+			lv.orbs.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = R(-140, 140), vy = R(-320, -160), t = 0.0})
+		if randf() < 0.5:
+			lv.coins.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0 - 10, taken = false})
+		room.refresh()
+	if e.type == "boss":
+		if main:
+			main.slowmo = 0.3
+		shake(16); rumble(1, 1, 800)
+		for i in 25:
+			lv.orbs.append({x = e.x + 32, y = e.y + 40, vx = R(-260, 260), vy = R(-420, -160), t = 0.0})
+		for m in lv.enemies:
+			if not m.dead and not is_same(m, e):
+				m.dead = true
+				puff(m.x + 12, m.y + 20, 10, Color(0.27, 0.16, 0.35, 0.9), 100, -40, 4, 0.6)
+		puff(e.x + 32, e.y + 48, 60, Color(0.35, 0.12, 0.24, 0.9), 300, -60, 7, 1.2)
+		say("The Great Afreet is beaten. Deliver the order!", "العفريت الكبير اتهزم. وصّل الأوردر!", 4.0)
+	nour.mana = minf(nour.mana_max, nour.mana + 6)
+
+## hurt(fromX, why, dmg) on the web
+func hurt(from_x: float, why: String, dmg: int) -> void:
+	var P := nour
+	if P.dash_t > 0 and not P.dodged and why != "Stepped on rebar":
+		P.dodged = true
+		P.mana = minf(P.mana_max, P.mana + 12); P.mana_flash = 1
+		if main:
+			main.slowmo = 0.3
+		hitstop(0.04); rumble(0.2, 0.5, 90)
+		float_text(P.x + 10, P.y - 24, T("Perfect dodge!", "زوغة حلوة!"), "#7fd8ff")
+		puff(P.x + 10, P.y + 16, 12, "#7fd8ff", 120, 0, 2.5, 0.4)
+		return
+	if P.inv > 0 or P.dash_t > 0:
+		return
+	if P.ward > 0:
+		P.ward = maxf(0.0, P.ward - 1.3); P.inv = 0.45
+		hitstop(0.03)
+		puff(P.x + 10, P.y + 15, 14, "#7fd8ff", 160, 0, 3, 0.5)
+		float_text(P.x + 10, P.y - 22, T("Blocked", "اتصدّت"), "#7fd8ff")
+		return
+	if P.combo >= 5:
+		float_text(P.x + 10, P.y - 30, T("Combo broken", "الكومبو اتقطع"), "#c8b8d8")
+	P.combo = 0; P.combo_t = 0
+	var d := roundi(dmg * (1 + 0.15 * loop))
+	P.hp -= d; P.hp_flash = 1; P.hp_hold = 0.55
+	float_text(P.x + 10, P.y - 14, "-%d" % d, "#ff7a7a")
+	P.inv = 1.4; P.chg = -1
+	P.vx = (-1 if P.x < from_x else 1) * 300.0
+	P.vy = -430
+	shake(12); rumble(0.9, 0.6, 280)
+	puff(P.x + 10, P.y + 15, 12, "#ff8f8f", 120, 300, 3, 0.6)
+	P.hurt.emit(d, why)
+	if P.hp <= 0:
+		P.hp = 0
+		died.emit(why)
+
+# ---------------------------------------------------------------- slam, dogs and tea (parts of step on the web)
+
+func slam_step(_prev_bottom: float) -> void:
+	var P := nour
+	P.vy = maxf(P.vy, 900)
+	for e in lv.enemies:
+		if e.dead or not P._overlap(e):
+			continue
+		damage_enemy(e, 22, 0, true, T("SLAM", "دبّة!"))
+		P.vy = -640; P.slam = false; P.inv = maxf(P.inv, 0.3); P.can_dash = true; P.air = 0
+		shake(7)
+		puff(P.x + 10, P.y + P.H, 12, "#ffd36b", 140, 100, 3, 0.4)
+		break
+	if P.slam and P.ground:
+		P.slam = false
+		var r2 := 80.0
+		shake(6); rumble(0.5, 0.4, 140)
+		puff(P.x + 10, P.y + P.H, 16, "#dcc8aa", 160, 80, 3.5, 0.5)
+		lv.fx.append({kind = "ring", x = P.x + 10, y = P.y + P.H, r = 6.0, max = r2, t = 0.0, col = Color("ffd36b")})
+		for e in lv.enemies:
+			if e.dead:
+				continue
+			var ex: float = e.x + e.w / 2.0
+			if absf(ex - (P.x + 10)) < r2 and absf((e.y + e.h) - (P.y + P.H)) < 70:
+				damage_enemy(e, 14, signf(ex - P.x - 10 if ex != P.x + 10 else 1.0) * 260, false, "")
+
+func after_step(dt: float, prev_bottom: float) -> void:
+	var P := nour
+	# roof dogs: they chase you along their roof; land on one to boop it
+	for g in lv.dogs:
+		if absf(g.x - P.x) > 900:
+			continue
+		g.phase = g.get("phase", 0.0) + dt * (absf(g.vx) / 40.0)
+		if g.get("stun", 0.0) > 0:
+			g.stun -= dt; g.vx = 0.0
+		else:
+			var same_roof: bool = absf((g.y + g.h) - (P.y + P.H)) < 50 and P.x > g.min_x - 60 and P.x < g.max_x + 60
+			if same_roof and absf(P.x - g.x) < 240:
+				var dir := signf(P.x - g.x) if P.x != g.x else 1.0
+				g.vx = lerpf(g.vx, dir * 165, dt * 3)
+				if g.get("state", "") != "chase":
+					g.state = "chase"
+					float_text(g.x, g.y - 20, "هَو!", "#ffe0a0")
+			else:
+				g.state = "patrol"
+				if absf(g.vx) < 30:
+					g.vx = g.face * 45.0
+			g.x += g.vx * dt
+			if g.x < g.min_x:
+				g.x = g.min_x; g.vx = absf(g.vx)
+			if g.x > g.max_x:
+				g.x = g.max_x; g.vx = -absf(g.vx)
+			if absf(g.vx) > 5:
+				g.face = signf(g.vx)
+		if P._overlap(g):
+			if P.vy > 0 and prev_bottom <= g.y + 10 and g.get("stun", 0.0) <= 0:
+				P.vy = -560; P.bounced = true; g.stun = 1.8
+				float_text(g.x + 10, g.y - 16, T("boop +25", "دلّعته +25"), "#ffd27e")
+				shake(3)
+				puff(g.x + 17, g.y, 6, "#ffffff", 60, 100, 2, 0.4)
+			elif g.get("stun", 0.0) <= 0:
+				hurt(g.x + g.w / 2.0, "Chased by a roof dog", 10)
+	# shai: heals 25 (or gives coins at full life)
+	for t in lv.teas:
+		if t.taken:
+			continue
+		if Vector2(P.x + 10 - t.x, P.y + 17 - t.y).length() < 22:
+			t.taken = true
+			if P.hp < P.max_hp:
+				var a := mini(25, P.max_hp - P.hp)
+				P.hp += a
+				float_text(t.x, t.y - 14, "شاي  +%d" % a, "#ffb36b")
+			else:
+				P.coins += 5
+				float_text(t.x, t.y - 14, T("Shai  +5", "شاي  +5"), "#ffd36b")
+			puff(t.x, t.y, 8, Color(1, 1, 1, 0.7), 40, -60, 2, 0.7)
+
+# ---------------------------------------------------------------- crates, cracked walls, items
+
+func break_crate(c: Dictionary) -> void:
+	c.broken = true
+	shake(4)
+	puff(c.x + 15, c.y + 12, 16, "#b07a44", 140, 300, 4, 0.7)
+	room.queue_redraw()
+	# until the workshop exists (Phase 4), every weapon and throwable can drop
+	var w_opts: Array = WEAPONS.keys().filter(func(w): return w != nour.weapon)
+	var s_opts: Array = SECONDS.keys().filter(func(x): return x != nour.sec)
+	var k_opts: Array = SKILLS.keys().filter(func(k): return k != nour.skill)
+	var item = null
+	if k_opts.size() > 0 and randf() < 0.22:
+		item = {kind = "k", id = k_opts.pick_random()}
+	elif nour.sec == "" and s_opts.size() > 0:
+		item = {kind = "s", id = s_opts.pick_random()}
+	elif w_opts.size() > 0 and (randf() < 0.6 or s_opts.is_empty()):
+		item = {kind = "w", id = w_opts.pick_random()}
+	elif s_opts.size() > 0:
+		item = {kind = "s", id = s_opts.pick_random()}
+	if item:
+		item.x = c.x + 15; item.y = c.y + 4; item.block = false; item.gone = false
+		lv.items.append(item)
+	else:
+		for i in 8:
+			lv.orbs.append({x = c.x + 15, y = c.y + 10, vx = R(-140, 140), vy = R(-320, -160), t = 0.0})
+
+func hit_crack(s: Dictionary, n: int) -> void:
+	s.hp -= n
+	puff(s.x + 15, s.y + 15, 8, "#c9b9a0", 90, 140, 3, 0.4)
+	if s.hp <= 0:
+		lv.solids.erase(s)
+		s.gone = true
+		shake(5)
+		puff(s.x + 15, s.y + 15, 20, "#b8a58a", 160, 240, 4, 0.7)
+		var ty := roundi(s.y / TS)
+		var tx: int = roundi(s.x / TS)
+		if ty >= 0 and ty < room.tiles.size():
+			room.tiles[ty][tx] = "."
+		room.refresh_all()
+		if not lv.get("secret_msg", false):
+			lv.secret_msg = true
+			float_text(s.x + 15, s.y - 12, T("Secret!", "سرّ!"), "#bff3ea")
+
+func item_name(it: Dictionary) -> String:
+	match it.kind:
+		"w": return T(WEAPONS[it.id].name, WEAPONS[it.id].ar)
+		"s": return T(SECONDS[it.id].name, SECONDS[it.id].ar)
+		_: return T(SKILLS[it.id].name, SKILLS[it.id].ar)
+
+func _upd_items() -> void:
+	var P := nour
+	for it in lv.items:
+		if it.gone:
+			continue
+		var on: bool = P._overlap({x = it.x - 14, y = it.y - 14, w = 28, h = 28})
+		if not on:
+			it.block = false
+			continue
+		if it.block:
+			continue
+		if it.kind == "k":
+			var old: String = P.skill
+			P.skill = it.id; it.id = old
+			float_text(it.x, it.y - 24, item_name({kind = "k", id = P.skill}), "#bfe9ff")
+		elif it.kind == "w":
+			var old: String = P.weapon
+			P.weapon = it.id; it.id = old; P.atk = null
+			float_text(it.x, it.y - 24, item_name({kind = "w", id = P.weapon}), "#ffd36b")
+		else:
+			var old: String = P.sec
+			P.sec = it.id; P.sec_cd = 0
+			float_text(it.x, it.y - 24, item_name({kind = "s", id = P.sec}), "#bff3ea")
+			if old != "":
+				it.id = old
+			else:
+				it.gone = true
+		it.block = true
+
+# ---------------------------------------------------------------- enemies (updEnemies)
+
+func _ground_top(x: float, y0: float, y1: float) -> float:
+	var ty := int(floor((y0 - 10) / TS))
+	while ty <= int(floor(y1 / TS)) + 1:
+		if room.tile_at(x, ty * TS + 1) == "#":
+			return ty * TS
+		ty += 1
+	return 1e9
+
+func _upd_enemies(dt: float) -> void:
+	var P := nour
+	var pf: float = P.y + P.H
+	var pcx: float = P.x + 10
+	var i := 0
+	while i < lv.enemies.size():   # by index: the boss can add enemies while we loop (like for...of on the web)
+		var e: Dictionary = lv.enemies[i]
+		i += 1
+		if e.dead or absf(e.x - P.x) > 1150 or absf(e.y - P.y) > 620:
+			continue
+		e.t += dt; e.anim += dt
+		if e.flash > 0: e.flash -= dt
+		if e.get("kb_t", 0.0) > 0: e.kb_t -= dt
+		if e.cd > 0:
+			e.cd -= dt * ((2.0 if e.get("trait", "") == "quick" else 1.45) if e.get("elite", false) else 1.0)
+		var ecx: float = e.x + e.w / 2.0
+		var dx := pcx - ecx
+		var adx := absf(dx)
+		var dir := signf(dx) if dx != 0 else 1.0
+		match e.type:
+			"boss":
+				_upd_boss(e, dt, pcx)
+			"lantern":
+				var same: bool = absf(P.y - e.y) < 260 and adx < 520
+				if e.state == "hurt":
+					if e.t > 0.3: e.state = "idle"; e.t = 0.0
+				elif e.state == "wind":
+					e.vx *= 0.9
+					if e.t > 0.65:
+						e.state = "idle"; e.t = 0.0; e.cd = R(2, 2.8)
+						var ang := atan2(P.y + 16 - (e.y + 16), dx)
+						lv.proj.append({kind = "fire", x = ecx, y = e.y + 16, vx = cos(ang) * 250, vy = sin(ang) * 250, t = 0.0})
+				else:
+					var want := pcx - dir * 230
+					e.vx = lerpf(e.vx, clampf((want - ecx) * 1.2, -95, 95), dt * 2); e.face = dir
+					if same and e.cd <= 0:
+						e.state = "wind"; e.t = 0.0
+				if e.get("kb_t", 0.0) > 0: e.vx *= 0.92
+				e.x += e.vx * dt
+				e.y = lerpf(e.y, e.home_y + sin(e.anim * 2) * 12, dt * 3)
+			"kite":
+				var near: bool = adx < 420 and P.y > e.y - 40 and P.y - e.y < 340
+				if e.state == "hurt":
+					e.vx *= 0.9; e.vy *= 0.9
+					if e.t > 0.3: e.state = "rise"; e.t = 0.0
+				elif e.state == "wind":
+					e.vx *= 0.85; e.vy = -35.0
+					if e.t > 0.55:
+						e.state = "dive"; e.t = 0.0
+						var ang := atan2(P.y + 18 - (e.y + 15), dx)
+						e.vx = cos(ang) * 430; e.vy = sin(ang) * 430; e.face = signf(e.vx) if e.vx != 0 else 1.0
+				elif e.state == "dive":
+					if P._overlap(e): hurt(ecx, "Dived on by a wild kite", 14)
+					var wt: String = room.tile_at(ecx + e.vx * 0.04, e.y + e.h / 2.0 + e.vy * 0.04)
+					if e.t > 0.65 or wt == "#" or wt == "w":
+						e.state = "rise"; e.t = 0.0; e.vx *= 0.2; e.vy = 0.0
+				elif e.state == "rise":
+					e.vx *= 0.95; e.vy = lerpf(e.vy, -90, dt * 3)
+					if e.y <= e.home_y or e.t > 2.2:
+						e.state = "idle"; e.t = 0.0; e.cd = R(1.6, 2.4)
+				else:
+					var want := pcx - dir * 150
+					e.vx = lerpf(e.vx, clampf((want - ecx) * 1.3, -110, 110), dt * 2); e.face = dir
+					e.vy = (e.home_y + sin(e.anim * 2.4) * 14 - e.y) * 3
+					if near and e.cd <= 0:
+						e.state = "wind"; e.t = 0.0
+				if e.get("kb_t", 0.0) > 0: e.vx *= 0.92
+				e.x += e.vx * dt; e.y += e.vy * dt
+			"shisha":
+				var near: bool = absf(P.y - e.y) < 300 and adx < 470
+				if e.state == "hurt":
+					if e.t > 0.3: e.state = "idle"; e.t = 0.0
+				elif e.state == "wind":
+					e.vx *= 0.9
+					if e.t > 0.7:
+						e.state = "blow"; e.t = 0.0
+						for k in 3:
+							lv.proj.append({kind = "ring", x = ecx + dir * 12, y = e.y + 30, vx = dir * (105 + k * 30), vy = (k - 1) * 22.0, t = -k * 0.2, r = 7.0})
+				elif e.state == "blow":
+					if e.t > 0.45: e.state = "idle"; e.t = 0.0; e.cd = 3.4
+				else:
+					var want := pcx - dir * 270
+					e.vx = lerpf(e.vx, clampf((want - ecx) * 1.1, -80, 80), dt * 2); e.face = dir
+					if near and e.cd <= 0:
+						e.state = "wind"; e.t = 0.0
+				if e.get("kb_t", 0.0) > 0: e.vx *= 0.92
+				e.x += e.vx * dt
+				e.y = lerpf(e.y, e.home_y + sin(e.anim * 1.6) * 10, dt * 3)
+			_:
+				_upd_walker(e, dt, pf, pcx, ecx, adx, dir)
+
+func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, adx: float, dir: float) -> void:
+	var P := nour
+	e.vy += 1900 * dt
+	var prev_b: float = e.y + e.h
+	e.y += e.vy * dt
+	var gt := _ground_top(ecx, prev_b, e.y + e.h)
+	if e.y + e.h >= gt and prev_b <= gt + 10:
+		e.y = gt - e.h; e.vy = 0.0; e.ground = true
+	else:
+		e.ground = false
+	var in_pit := false
+	for p in room.pits:
+		if _ov(e, p):
+			in_pit = true
+	if e.y > room.bounds.y1 + 100 or in_pit:
+		e.dead = true
+		var n := 7 if e.type == "ghoul" else 2
+		nour.noor += n
+		float_text(ecx, e.y - 20, T("Off the roof! +%d noor" % n, "وقع من على السطح! +%d نور" % n), "#9fe8ff")
+		return
+	var same: bool = absf(pf - (e.y + e.h)) < 70
+	if e.get("kb_t", 0.0) <= 0 and e.get("ground", false) and e.state != "lunge":
+		var lim := jclamp(e.x, e.min_x, e.max_x)
+		if e.x != lim and e.state != "hurt":
+			e.x = lim
+	if e.type == "smoke":
+		if e.state == "hurt":
+			e.vx *= 0.88
+			if e.t > 0.3: e.state = "chase"; e.t = 0.0
+		elif e.state == "wind":
+			e.vx = 0.0
+			if e.t > 0.5: e.state = "lunge"; e.t = 0.0; e.vx = e.face * 400.0
+		elif e.state == "lunge":
+			if _ov({x = e.x - 2, y = e.y, w = e.w + 4, h = e.h}, P): hurt(ecx, "Lunged at by a smoke afreet", 16)
+			if e.t > 0.24: e.state = "rec"; e.t = 0.0
+		elif e.state == "rec":
+			e.vx *= 0.85
+			if e.t > 0.7: e.state = "chase"; e.t = 0.0; e.cd = 0.6
+		else:
+			if same and adx < 380:
+				e.face = dir; e.vx = lerpf(e.vx, dir * 75, dt * 4)
+				if adx < 85 and e.cd <= 0: e.state = "wind"; e.t = 0.0
+			else:
+				e.vx = lerpf(e.vx, (e.face if e.face != 0 else -1) * 28.0, dt * 2)
+				if e.x <= e.min_x: e.face = 1
+				if e.x >= e.max_x: e.face = -1
+	elif e.type == "ghoul":
+		if e.state == "hurt":
+			e.vx *= 0.85
+			if e.t > 0.25: e.state = "chase"; e.t = 0.0
+		elif e.state == "wind":
+			e.vx = 0.0
+			if e.t > 0.85:
+				e.state = "slam"; e.t = 0.0
+				shake(9); rumble(0.6, 0.4, 200)
+				puff(ecx + e.face * 50, e.y + e.h, 18, "#c8aa82", 200, 100, 4, 0.6)
+		elif e.state == "slam":
+			var box := {x = e.x + 10 if e.face > 0 else e.x - 100, y = e.y + e.h - 60, w = 130, h = 60}
+			if _ov(box, P): hurt(ecx, "Flattened by a tank ghoul", 26)
+			if e.t > 0.15: e.state = "rec"; e.t = 0.0
+		elif e.state == "rec":
+			if e.t > 1.0: e.state = "chase"; e.t = 0.0; e.cd = 0.8
+		else:
+			if same and adx < 340:
+				e.face = dir; e.vx = lerpf(e.vx, dir * 48, dt * 3)
+				if adx < 105 and e.cd <= 0: e.state = "wind"; e.t = 0.0
+			else:
+				e.vx = lerpf(e.vx, 0, dt * 3)
+	if e.get("kb_t", 0.0) > 0: e.vx *= 0.94
+	e.x += e.vx * dt
+	if room.tile_at(e.x + e.w if e.vx > 0 else e.x, e.y + e.h - 8) == "#":
+		e.x -= e.vx * dt; e.vx = 0.0
+
+static func jclamp(v: float, a: float, b: float) -> float:
+	return a if v < a else (b if v > b else v)
+
+# ---------------------------------------------------------------- the Great Afreet (spawnBoss, updBoss)
+
+func spawn_boss() -> void:
+	lv.boss_pending = false
+	var b: Dictionary = lv.door.bld
+	var hp := 420.0 + 160 * loop
+	boss = {type = "boss", x = b.x + b.w * 0.55, y = b.top - 300, w = 64, h = 96, hp = hp, max = hp, vx = 0.0, vy = 0.0, face = -1, state = "idle", t = 0.0,
+		cd = 2.2, min_x = b.x + 30, max_x = b.x + b.w - 290, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, home_y = b.top - 250, top = b.top, phase = 1, next = 0}
+	lv.enemies.append(boss)
+	shake(10); rumble(0.8, 0.8, 500)
+	say("The Great Afreet, Al-Mansi!", "العفريت الكبير، المنسي!", 3.0)
+
+func _upd_boss(e: Dictionary, dt: float, pcx: float) -> void:
+	var P := nour
+	var ecx: float = e.x + e.w / 2.0
+	var dir := signf(pcx - ecx) if pcx != ecx else 1.0
+	if e.phase == 1 and e.hp < e.max * 0.5:
+		e.phase = 2
+		float_text(ecx, e.y - 20, "غضبان!", "#ff5f6d"); shake(12); rumble(0.7, 0.7, 300)
+	if e.phase == 2 and e.hp < e.max * 0.25:
+		e.phase = 3; e.next = 0
+		float_text(ecx, e.y - 20, T("Remember me!", "افتكروني!"), "#ffd36b"); shake(14); rumble(0.8, 0.8, 400)
+		say("Al-Mansi throws his memories at you. Watch the shadows!", "المنسي بيرمي عليك ذكرياته. خلّي بالك من الضل!", 3.5)
+	var sp := 1.35 if e.phase >= 2 else 1.0
+	if e.state == "idle":
+		var want := jclamp(pcx - dir * 190, e.min_x, e.max_x)
+		e.vx = lerpf(e.vx, clampf((want - e.x) * 1.5, -140, 140) * sp, dt * 2); e.face = dir
+		e.y = lerpf(e.y, e.home_y + sin(e.anim * 1.6) * 16, dt * 2.5)
+		e.cd -= dt * sp
+		if e.cd <= 0:
+			var order := ["photos", "dive", "volley", "photos", "summon", "dive"] if e.phase == 3 else ["dive", "volley", "summon", "dive", "volley", "dive"]
+			var a: String = order[e.next % 6]
+			e.next += 1
+			if a == "summon" and lv.enemies.filter(func(x): return not x.dead and x.type == "smoke").size() >= 3:
+				a = "volley"
+			e.atk = a; e.state = "wind"; e.t = 0.0
+	elif e.state == "wind":
+		e.vx *= 0.9; e.face = dir
+		if e.t > (0.85 if e.atk == "dive" else 0.65) / sp:
+			if e.atk == "dive":
+				e.state = "dive"; e.t = 0.0
+				var tx: float = pcx - e.w / 2.0
+				var ty: float = e.top - e.h
+				var ang := atan2(ty - e.y, tx - e.x)
+				e.vx = cos(ang) * 560 * sp; e.vy = sin(ang) * 560 * sp
+			elif e.atk == "photos":
+				for k in 9:
+					var px := jclamp(pcx + (k - 4) * 62 + R(-14, 14), e.min_x - 40, e.max_x + 280)
+					lv.proj.append({kind = "photo", x = px, y = e.top - 470, vx = 0.0, vy = 0.0, t = -(0.75 + (k % 3) * 0.28 + R(0, 0.2)), gy = e.top, spin = R(-1, 1)})
+				e.state = "idle"; e.cd = 2.0
+			elif e.atk == "volley":
+				_boss_volley(e, pcx)
+				if e.phase >= 2 and not e.get("twice", false):
+					e.twice = true; e.t = 0.65 / sp - 0.32
+				else:
+					e.twice = false; e.state = "idle"; e.cd = 1.5
+			else:
+				for s2 in [-90, 90]:
+					var sx := jclamp(ecx + s2, e.min_x, e.max_x + 200)
+					lv.enemies.append({type = "smoke", x = sx, y = e.top - 40, w = 24, h = 40, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = -dir, state = "chase", t = 0.0, cd = 1.0,
+						min_x = e.min_x - 20, max_x = e.max_x + 220, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false})
+					puff(sx + 12, e.top - 20, 16, Color(0.27, 0.16, 0.35, 0.9), 100, -60, 5, 0.7)
+				e.state = "idle"; e.cd = 1.7
+	elif e.state == "dive":
+		e.x += e.vx * dt; e.y += e.vy * dt
+		if _ov({x = e.x + 8, y = e.y + 10, w = e.w - 16, h = e.h - 10}, P):
+			hurt(ecx, "Crushed by the Great Afreet", 30)
+		if e.y + e.h >= e.top:
+			e.y = e.top - e.h; e.vx = 0.0; e.vy = 0.0; e.state = "stunned"; e.t = 0.0
+			shake(13); rumble(0.9, 0.6, 300)
+			puff(ecx, e.top, 30, "#c8aa82", 260, 100, 5, 0.7)
+			if P.ground and absf(pcx - ecx) < 170 and absf(P.y + P.H - e.top) < 12:
+				hurt(ecx, "Knocked down by the shockwave", 22)
+		return
+	elif e.state == "stunned":
+		e.vx = 0.0
+		if e.t > 1.4: e.state = "rise"; e.t = 0.0
+	elif e.state == "rise":
+		e.y = lerpf(e.y, e.home_y, dt * 3)
+		if e.t > 0.8: e.state = "idle"; e.cd = 1.1
+	e.x = jclamp(e.x + e.vx * dt, e.min_x, e.max_x)
+
+func _boss_volley(e: Dictionary, pcx: float) -> void:
+	var n := 7 if e.phase >= 2 else 5
+	var cx: float = e.x + e.w / 2.0
+	var cy: float = e.y + 40
+	var base := atan2(nour.y + 16 - cy, pcx - cx)
+	for k in n:
+		var ang := base + (k - (n - 1) / 2.0) * 0.17
+		lv.proj.append({kind = "fire", x = cx, y = cy, vx = cos(ang) * 240, vy = sin(ang) * 240, t = 0.0})
+
+# ---------------------------------------------------------------- projectiles, rings, orbs (updProj)
+
+func _upd_proj(dt: float) -> void:
+	var P := nour
+	var hb := {x = P.x + 3, y = P.y + 4, w = P.W - 6, h = P.H - 6}
+	for p in lv.proj:
+		if p.get("dead", false):
+			continue
+		p.t += dt
+		match p.kind:
+			"fire":
+				p.x += p.vx * dt; p.y += p.vy * dt
+				if randf() < 0.5:
+					parts.append({x = p.x, y = p.y, vx = R(-20, 20), vy = R(-40, 0), g = 0.0, life = 0.3, max = 0.3, col = Color("ffb347"), s = 3.0})
+				if _ov(hb, {x = p.x - 6, y = p.y - 6, w = 12, h = 12}):
+					p.dead = true; hurt(p.x, "Burned by a possessed lantern", 14)
+				if p.t > 3.5 or _in_wall(p.x, p.y):
+					p.dead = true
+			"photo":
+				if p.t < 0:
+					continue
+				p.vy = minf(430, p.vy + 900 * dt); p.y += p.vy * dt; p.x += sin(p.t * 7 + p.spin * 3) * 40 * dt
+				if _ov(hb, {x = p.x - 9, y = p.y - 11, w = 18, h = 22}):
+					p.dead = true; hurt(p.x, "Buried under old photographs", 12)
+				if p.y >= p.gy - 8:
+					p.dead = true; puff(p.x, p.gy - 4, 6, Color(0.94, 0.9, 0.82, 0.9), 90, -40, 2.5, 0.4)
+			"ring":
+				if p.t < 0:
+					continue
+				p.x += p.vx * dt; p.y += p.vy * dt + sin(p.t * 4) * 12 * dt
+				p.vx *= pow(0.55, dt); p.vy *= pow(0.4, dt); p.r = minf(15, p.r + dt * 10)
+				if _ov(hb, {x = p.x - p.r, y = p.y - p.r, w = p.r * 2, h = p.r * 2}):
+					p.dead = true; hurt(p.x, "Choked by shisha smoke", 12)
+				if p.t > 3.4:
+					p.dead = true
+			"rfire":
+				p.x += p.vx * dt; p.y += p.vy * dt
+				for e in lv.enemies:
+					if e.dead or not _ov({x = p.x - 8, y = p.y - 8, w = 16, h = 16}, e):
+						continue
+					p.dead = true
+					damage_enemy(e, 32, signf(p.vx) * 220, true, T("RETURN TO SENDER", "رجّعتهاله!"))
+					break
+				if p.t > 2:
+					p.dead = true
+			"slip":
+				p.spin += dt * 22
+				if not p.ret:
+					p.vx -= signf(p.vx) * 1100 * dt
+					if absf(p.vx) < 40 or p.t > 0.7:
+						p.ret = true; p.hit.clear()
+					p.x += p.vx * dt
+				else:
+					var tx: float = P.x + 10
+					var ty: float = P.y + 14
+					var ang := atan2(ty - p.y, tx - p.x)
+					p.x += cos(ang) * 600 * dt; p.y += sin(ang) * 600 * dt
+					if Vector2(tx - p.x, ty - p.y).length() < 20 or p.t > 3:
+						p.dead = true
+				for e in lv.enemies:
+					if e.dead or _has(p.hit, e) or not _ov({x = p.x - 9, y = p.y - 6, w = 18, h = 12}, e):
+						continue
+					p.hit.append(e)
+					damage_enemy(e, SECONDS.slipper.dmg, signf(e.x - p.x if e.x != p.x else 1.0) * 130, false, "")
+			"crack":
+				p.vy += 1200 * dt; p.x += p.vx * dt; p.y += p.vy * dt
+				if randf() < 0.7:
+					parts.append({x = p.x, y = p.y, vx = R(-30, 30), vy = R(-30, 30), g = 0.0, life = 0.25, max = 0.25, col = Color("ffe08a"), s = 2.0})
+				var hit_e := false
+				for e in lv.enemies:
+					if not e.dead and _ov({x = p.x - 5, y = p.y - 5, w = 10, h = 10}, e):
+						hit_e = true
+				var hit_g := false
+				for s in lv.solids:
+					if p.x > s.x and p.x < s.x + s.w and p.y > s.y:
+						hit_g = true
+						break
+				if p.t > 1.1 or hit_e or hit_g:
+					p.dead = true
+					shake(9); rumble(0.5, 0.5, 180)
+					puff(p.x, p.y, 26, "#ffb347", 220, 150, 4, 0.6)
+					puff(p.x, p.y, 14, "#ff5f6d", 160, 100, 3, 0.5)
+					for s in lv.solids.duplicate():
+						if s.get("crack", false) and Vector2(s.x + 15 - p.x, s.y + 15 - p.y).length() < 90:
+							hit_crack(s, 9)
+					for e in lv.enemies:
+						if e.dead:
+							continue
+						var d := Vector2(e.x + e.w / 2.0 - p.x, e.y + e.h / 2.0 - p.y).length()
+						if d < 85:
+							damage_enemy(e, SECONDS.cracker.dmg, signf(e.x + e.w / 2.0 - p.x if e.x + e.w / 2.0 != p.x else 1.0) * 320, true, "")
+	# homing sparks (the bolts skill)
+	for p in lv.proj:
+		if p.get("dead", false) or p.kind != "bolt":
+			continue
+		p.t += dt
+		if p.t < 0:
+			continue
+		var tg = null
+		var bd := 520.0
+		for e in lv.enemies:
+			if e.dead:
+				continue
+			var d := Vector2(e.x + e.w / 2.0 - p.x, e.y + e.h / 2.0 - p.y).length()
+			if d < bd:
+				bd = d; tg = e
+		if tg and p.t > 0.12:
+			var ang := atan2(tg.y + tg.h / 2.0 - p.y, tg.x + tg.w / 2.0 - p.x)
+			var spd := minf(720, 300 + p.t * 900)
+			p.vx = lerpf(p.vx, cos(ang) * spd, dt * 7); p.vy = lerpf(p.vy, sin(ang) * spd, dt * 7)
+		else:
+			p.vy += 200 * dt
+		p.x += p.vx * dt; p.y += p.vy * dt
+		if randf() < 0.8:
+			parts.append({x = p.x, y = p.y, vx = R(-20, 20), vy = R(-20, 20), g = 0.0, life = 0.3, max = 0.3, col = Color("bfe9ff"), s = 2.5})
+		if tg and _ov({x = p.x - 6, y = p.y - 6, w = 12, h = 12}, tg):
+			p.dead = true
+			damage_enemy(tg, SKILLS.bolts.dmg, signf(p.vx if p.vx != 0 else 1.0) * 120, false, "")
+			puff(p.x, p.y, 8, "#bfe9ff", 120, 0, 3, 0.4)
+		if p.t > 2.4:
+			p.dead = true
+	lv.proj = lv.proj.filter(func(p): return not p.get("dead", false))
+	for f in lv.fx:
+		f.t += dt
+		f.r = lerpf(f.r, f.max, dt * 9)
+	lv.fx = lv.fx.filter(func(f): return f.t < 0.5)
+	# noor orbs fly to Nour
+	for o in lv.orbs:
+		o.t += dt
+		if o.t < 0.45:
+			o.vy += 700 * dt; o.x += o.vx * dt; o.y += o.vy * dt
+		else:
+			var tx: float = P.x + 10
+			var ty: float = P.y + 14
+			var ang := atan2(ty - o.y, tx - o.x)
+			var spd: float = 320 + o.t * 400
+			o.x += cos(ang) * spd * dt; o.y += sin(ang) * spd * dt
+			if Vector2(tx - o.x, ty - o.y).length() < 16:
+				o.got = true
+				P.noor += 1
+				P.mana = minf(P.mana_max, P.mana + 2)
+	lv.orbs = lv.orbs.filter(func(o): return not o.get("got", false))
+
+func _in_wall(x: float, y: float) -> bool:
+	for s in lv.solids:
+		if s.get("wall", false) and x > s.x and x < s.x + s.w and y > s.y and y < s.y + s.h:
+			return true
+	return false
+
+func _upd_parts(dt: float) -> void:
+	for p in parts:
+		p.life -= dt
+		p.vy += p.g * dt
+		p.x += p.vx * dt
+		p.y += p.vy * dt
+	parts = parts.filter(func(p): return p.life > 0)
+	for f in floaters:
+		f.t -= dt
+		f.y -= 40 * dt
+	floaters = floaters.filter(func(f): return f.t > 0)
+
+# ---------------------------------------------------------------- drawing
+
+func _sprite(sheet: String, f: int, cx: float, by: float, flip: bool, col := Color.WHITE) -> void:
+	var sz: Array = SHEET[sheet]
+	var w: float = sz[0] * 2
+	var h: float = sz[1] * 2
+	var r := Rect2(cx - w / 2, by - h, w, h)
+	var src := Rect2(f * sz[0], 0, sz[0], sz[1])
+	if flip:
+		draw_set_transform(Vector2(cx * 2, 0), 0, Vector2(-1, 1))
+		draw_texture_rect_region(sheets[sheet], r, src, col)
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	else:
+		draw_texture_rect_region(sheets[sheet], r, src, col)
+
+func _draw() -> void:
+	if lv.is_empty():
+		return
+	var t: float = nour.time if nour else 0.0
+	# dogs
+	for g in lv.dogs:
+		var c := Color("c89a6a") if g.get("stun", 0.0) <= 0 else Color("e8d0a8")
+		draw_rect(Rect2(g.x, g.y + 6, g.w, g.h - 10), c)
+		var hx: float = g.x + (g.w - 10 if g.face > 0 else 0)
+		draw_rect(Rect2(hx, g.y, 12, 12), c.darkened(0.1))
+		var leg := sin(g.get("phase", 0.0) * 6) * 3
+		draw_rect(Rect2(g.x + 4 + leg, g.y + g.h - 6, 4, 6), c.darkened(0.3))
+		draw_rect(Rect2(g.x + g.w - 8 - leg, g.y + g.h - 6, 4, 6), c.darkened(0.3))
+	# teas, items, orbs
+	for te in lv.teas:
+		if not te.taken:
+			draw_texture_rect_region(tex_icons, Rect2(te.x - 12, te.y - 12 + sin(t * 3 + te.x) * 2, 24, 24), Rect2(10 * 14, 0, 14, 14))
+	for it in lv.items:
+		if it.gone:
+			continue
+		var icon := _item_icon(it)
+		draw_circle(Vector2(it.x, it.y), 18, Color(1, 0.9, 0.5, 0.18 + 0.08 * sin(t * 5)))
+		if icon >= 0:
+			draw_texture_rect_region(tex_icons, Rect2(it.x - 14, it.y - 14 + sin(t * 3) * 2, 28, 28), Rect2(icon * 14, 0, 14, 14))
+		else:
+			draw_rect(Rect2(it.x - 10, it.y - 10, 20, 20), Color("2a6fd6"))
+	for o in lv.orbs:
+		draw_circle(Vector2(o.x, o.y), 4, Color("9fe8ff"))
+	# enemies
+	for e in lv.enemies:
+		if e.dead:
+			continue
+		var col := Color(3, 3, 3) if e.flash > 0 else (Color(1.25, 1.1, 0.7) if e.get("elite", false) else Color.WHITE)
+		var a: float = e.anim
+		var f := 0
+		match e.type:
+			"smoke":
+				f = (4 + int(t * 12) % 2) if e.state == "wind" else (6 if e.state == "lunge" else int(a * 5) % 4)
+			"lantern":
+				f = 2 if e.state == "wind" else int(t * 6) % 2
+			"shisha":
+				f = 4 if e.state == "wind" else (5 if e.state == "blow" else int(a * 4) % 4)
+			"ghoul":
+				f = 4 if e.state == "wind" else (5 if e.state == "slam" else int(a * 4) % 4)
+			"boss":
+				f = (4 if e.state == "wind" else (5 if e.state == "dive" else (6 if e.state in ["stunned", "rise"] else int(a * 3) % 4))) + (7 if e.phase >= 2 else 0)
+		if e.type == "kite":
+			_draw_kite(e, t)
+		else:
+			var by: float = e.y + e.h + (4 if e.type == "lantern" else 2)
+			_sprite(e.type, f, e.x + e.w / 2.0, by, e.type != "lantern" and e.face < 0, col)
+		if e.get("elite", false):
+			draw_arc(Vector2(e.x + e.w / 2.0, e.y - 8), 5, 0, TAU, 12, Color("ffd36b"), 2)
+		if e.type != "boss" and e.hp < e.max:
+			draw_rect(Rect2(e.x, e.y - 6, e.w, 3), Color(0, 0, 0, 0.5))
+			draw_rect(Rect2(e.x, e.y - 6, e.w * maxf(0, e.hp / e.max), 3), Color("ff5f6d"))
+
+func _draw_kite(e: Dictionary, t: float) -> void:
+	var fl: bool = e.flash > 0
+	var c1 := Color.WHITE if fl else (Color("d8a020") if e.get("elite", false) else Color("e05a4a"))
+	var c2 := Color.WHITE if fl else Color("f2c14e")
+	var tilt := (atan2(e.vy, e.vx) - PI / 2) if e.state == "dive" else (sin(t * 40) * 0.2 if e.state == "wind" else sin(e.anim * 3) * 0.25)
+	draw_set_transform(Vector2(e.x + 13, e.y + 12), tilt, Vector2.ONE)
+	draw_colored_polygon(PackedVector2Array([Vector2(0, -14), Vector2(12, 0), Vector2(0, 18), Vector2(-12, 0)]), c1)
+	draw_colored_polygon(PackedVector2Array([Vector2(0, -14), Vector2(12, 0), Vector2(0, 0)]), c2)
+	draw_colored_polygon(PackedVector2Array([Vector2(0, 18), Vector2(-12, 0), Vector2(0, 0)]), c2)
+	draw_rect(Rect2(-1, -14, 2, 32), Color("2a1a20"))
+	draw_rect(Rect2(-12, -1, 24, 2), Color("2a1a20"))
+	var eye := Color("ff3a2a") if e.state == "wind" else Color("1a1020")
+	draw_rect(Rect2(-7, -5, 4, 3), eye)
+	draw_rect(Rect2(3, -5, 4, 3), eye)
+	for i in 5:
+		draw_rect(Rect2(sin(e.anim * 5 + i * 0.9) * 5 - 2, 20 + i * 6, 4, 3), Color("f4efe6") if i % 2 else c1)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+func _item_icon(it: Dictionary) -> int:
+	match it.kind:
+		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12}.get(it.id, -1)
+		"s": return 3 if it.id == "slipper" else 4
+		_: return {nova = 5, bolts = 6, ward = 7}.get(it.id, -1)
+
+func _draw_front() -> void:
+	if lv.is_empty():
+		return
+	var P := nour
+	# the swing: an arc in the weapon's colour while the hit is active
+	if P.atk and P.atk.ph == "act":
+		var W := cur_w(P.atk)
+		var hb := atk_box(W)
+		var c := Color(W.col)
+		c.a = 0.75
+		var cx: float = P.x + 10
+		var cy: float = P.y + P.H / 2 - 4
+		var rad: float = W.reach + 6
+		var a0 := -1.1 if P.face > 0 else PI - 1.1
+		_front.draw_arc(Vector2(cx, cy), rad, a0, a0 + 2.2, 16, c, 6 if P.atk.get("heavy", false) else 4)
+		_front.draw_rect(Rect2(hb.x, hb.y, hb.w, hb.h), Color(1, 1, 1, 0.05))
+	if P.ward > 0:
+		_front.draw_arc(Vector2(P.x + 10, P.y + 17), 26, 0, TAU, 24, Color(0.29, 0.66, 1.0, 0.6), 2)
+	for p in lv.proj:
+		match p.kind:
+			"fire":
+				_front.draw_circle(Vector2(p.x, p.y), 6, Color("ffb347"))
+				_front.draw_circle(Vector2(p.x, p.y), 3, Color("fff1b0"))
+			"rfire":
+				_front.draw_circle(Vector2(p.x, p.y), 6, Color("9fe8ff"))
+			"ring":
+				if p.t >= 0:
+					_front.draw_arc(Vector2(p.x, p.y), p.r, 0, TAU, 16, Color(0.86, 0.84, 0.92, 0.8), 3)
+			"photo":
+				if p.t < 0:
+					# the shadow on the ground warns where it will land
+					_front.draw_rect(Rect2(p.x - 10, p.gy - 4, 20, 4), Color(0, 0, 0, 0.35))
+				else:
+					_front.draw_rect(Rect2(p.x - 9, p.y - 11, 18, 22), Color("f0e6d2"))
+					_front.draw_rect(Rect2(p.x - 6, p.y - 8, 12, 12), Color("8a7a6a"))
+			"slip":
+				_front.draw_set_transform(Vector2(p.x, p.y), p.spin, Vector2.ONE)
+				_front.draw_rect(Rect2(-9, -4, 18, 8), Color("2fb7a6"))
+				_front.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+			"crack":
+				_front.draw_rect(Rect2(p.x - 3, p.y - 6, 6, 12), Color("e0566b"))
+			"bolt":
+				if p.t >= 0:
+					_front.draw_circle(Vector2(p.x, p.y), 4, Color("bfe9ff"))
+	for f in lv.fx:
+		var c: Color = f.get("col", Color("bfe9ff"))
+		c.a = clampf(1.0 - f.t * 2, 0, 1)
+		_front.draw_arc(Vector2(f.x, f.y), f.r, 0, TAU, 32, c, 4)
+	for p in parts:
+		var c: Color = p.col
+		c.a *= clampf(p.life / p.max, 0, 1)
+		_front.draw_rect(Rect2(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s), c)
