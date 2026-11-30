@@ -7,6 +7,7 @@ This file is for whoever picks the project up next: another AI agent, another Cl
 - `CHANGELOG.md` lists every version, newest first. Its top entry is the latest work.
 - The live build is served by GitHub Pages from `game/` on `main`. The `tests` GitHub Action runs on every push.
 - **Godot 4 port (in progress, Godot 4.7.2):** the plan, its rules and a resume checklist are in `docs/GODOT_PORT.md`; the project is in `godot/` (see `godot/README.md`). Phase 1, a movement slice, is done. The port never edits `game/` or `src/`.
+- **The web game is frozen at 0.6.0** (the person's decision, 2026-11-30). New features go to the Godot port only. Fix web bugs only if the person asks.
 
 ## The person's preferences (keep these)
 - **Music:** the person loves the 0.4 sound. Keep the bass low, keep sections that change (intro, A, B in a new key, break, finale), and keep the lead instruments rotating. Never copy real songs. New tunes go in `THEMES` and new styles in `PRESETS`. Check new music with `tests/music.js`, which measures loudness, clipping and the bass share.

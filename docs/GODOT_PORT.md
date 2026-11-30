@@ -247,7 +247,7 @@ Each phase ends with something you can **play or hear**. Estimates assume part-t
 | **8. Export and test** | Windows, Linux, web and Android builds; `godot.yml` CI; performance pass; controller tests on real pads | Builds install and run on each target; CI is green | 2 weeks |
 | **9. Release** | itch.io page (Windows, Linux, web, Android APK); then a Steam page and demo | First external players finish runs; feedback collected | ongoing |
 
-**Parity rule:** while porting, the web game keeps getting new content. At the start of each phase, re-run `tools/export_data.js` so Godot gets the newest rooms, perks and story. After Phase 8, decide (and record in the log) whether the web becomes a frozen demo or keeps evolving.
+**Parity rule (superseded 2026-11-30: the web is frozen at 0.6.0, see the port log):** while porting, the web game keeps getting new content. At the start of each phase, re-run `tools/export_data.js` so Godot gets the newest rooms, perks and story. After Phase 8, decide (and record in the log) whether the web becomes a frozen demo or keeps evolving.
 
 ## 8. Risks and how to handle them
 
@@ -435,3 +435,4 @@ Add one line per work session, newest at the bottom: date, who (Hisham / which A
 |---|---|---|---|
 | 2026-11-30 | Claude | Wrote this plan against web 0.5.0. No Godot code yet. | Phase 0: install Godot, record the version here, do the 2D tutorial. |
 | 2026-11-30 | Claude | **Pinned Godot 4.7.2** (newest stable). Phase 0 and Phase 1 done: `godot/` project, fonts, sprite sync, `tools/export_data.js`, RNG port with parity test, Nour's movement ported from `step()`, three room strips (roofs, interiors, underground) from the real templates, camera, HUD in English/Masri with RTL, 28 headless tests passing, `godot.yml` CI. Flat placeholder art. Decision: input actions are defined in code (`autoload/controls.gd`) rather than in project settings, to keep them readable and remappable. Decision: the web data hook may not be needed, because `export_data.js` reads table literals from the source text. | Hisham: install Godot 4.7.2, play the slice side by side with the web game and report any feel difference. Next AI: Phase 2 (port `genMaze` into `scripts/maze.gd`, export more tables, maze parity test against web seeds 1–20). |
+| 2026-11-30 | Hisham (via Claude) | **Decision changed: the web game is frozen at 0.6.0.** All new features go to Godot from now on. The web stays live as the playable demo, and its content tables (exported with `tools/export_data.js`) stay the reference for porting, but nobody adds content there. This replaces the "parity rule" in §7 and risk 5 (double maintenance). | Phase 2 waits until Hisham has connected his desktop and run the slice. |
