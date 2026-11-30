@@ -21,7 +21,8 @@ func _ready() -> void:
 	_add("map", [KEY_TAB], [JOY_BUTTON_BACK], [])
 	_add("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], [])
 	# testing helpers (not in the web game), keyboard only now that the pad buttons fight
-	_add("new_night", [KEY_N], [], [])
+	_add("radio", [KEY_N], [JOY_BUTTON_LEFT_STICK], [])
+	_add("new_night", [KEY_F2], [], [])
 	_add("toggle_lang", [KEY_T], [], [])
 	_add("respawn", [KEY_R], [], [])
 

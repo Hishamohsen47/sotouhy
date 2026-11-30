@@ -75,6 +75,7 @@ func _ready() -> void:
 	nour.hurt.connect(func(_d, _c): shake = 12.0; Audio.sfx("hurt"))
 	nour.landed.connect(func(hard):
 		Audio.sfx("land", 1.0 if hard else 0.45)
+		combat.land_dust(nour.x + 10, nour.y + nour.H, hard)
 		if hard: shake = maxf(shake, 3.0))
 	nour.coin.connect(func(): Audio.sfx("coin", 0.8))
 	hud.setup(room, nour, self)
@@ -244,7 +245,7 @@ func start_district() -> void:
 	slowmo = 1.0
 	d_time = 0.0
 	state = "play"
-	Audio.song(["downtown", "islamic", "zamalek", "giza"][di])
+	Audio.district_song(di)
 	room.load_level(MazeGen.new().generate(di, loop, seed_value, data))
 	backdrop.setup(data.districts[di], seed_value)
 	combat.reset(room.lv, loop)
@@ -707,6 +708,12 @@ func _unhandled_input(e: InputEvent) -> void:
 		_open_map(true)
 	elif e.is_action_pressed("toggle_lang"):
 		Lang.toggle()
+	elif e.is_action_pressed("radio"):
+		var st: String = Audio.next_station()
+		Audio.sfx("blip")
+		var nm: Array = Audio.STATION_NAME[st]
+		var dj: Array = Audio.DJ[st]
+		hud.say("Teta's radio · %s: %s" % [nm[0], dj[0]], "راديو تيتا · %s: %s" % [nm[1], dj[1]], 4.0)
 	elif not OS.is_debug_build():
 		return   # the testing shortcuts below work only from the editor (F5), never in exported builds
 	elif e.is_action_pressed("new_night"):
@@ -764,6 +771,7 @@ func _process(dt: float) -> void:
 	zoom = lerpf(zoom, zt, minf(1.0, dt * (1.2 if hud.cine.intro_t > 0 else 2.5)))
 	_apply_cam()
 	var tl := cam.position - Vector2(VIEW_W, VIEW_H) * 0.5
+	_rim()
 	if state not in ["play", "deliver", "dying"]:
 		Audio.set_room("roof")   # menus, the kiosk and the receipt are never muffled
 	backdrop.light = Save.settings.get("light", false)
@@ -783,6 +791,24 @@ func _process(dt: float) -> void:
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(_shot)
 			get_tree().quit()
+
+## rim light on Nour and the afareet from the district's sun or moon (lit() on the web; shaders/rim.gdshader)
+var _rim_mat: ShaderMaterial
+func _rim() -> void:
+	if _rim_mat == null:
+		_rim_mat = ShaderMaterial.new()
+		_rim_mat.shader = load("res://shaders/rim.gdshader")
+		if nour.sprite:
+			nour.sprite.material = _rim_mat
+		combat.material = _rim_mat
+	var D: Dictionary = data.districts[di] if di < data.districts.size() else {}
+	var lit: bool = state in ["play", "deliver", "dying"] and not Save.settings.get("light", false) and D.has("rim")
+	_rim_mat.set_shader_parameter("str", 1.0 if lit else 0.0)
+	if lit:
+		var p: PackedStringArray = str(D.rim).split(",")
+		_rim_mat.set_shader_parameter("rim_col", Color(float(p[0]) / 255.0, float(p[1]) / 255.0, float(p[2]) / 255.0))
+		var orb_x: float = float(D.get("orb", {}).get("x", 0.5)) * 960.0
+		_rim_mat.set_shader_parameter("dir", 1.0 if orb_x > hud.cine.nour_screen().x else -1.0)
 
 func _cam_target() -> Vector2:
 	var look: float = nour.face * 70 + nour.vx * 0.15

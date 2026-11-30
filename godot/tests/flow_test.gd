@@ -125,6 +125,15 @@ func _ready() -> void:
 	P.place(Vector2(c.x + 480, c.y + 60))
 	main._upd_maze()
 	check(mv.wp == -1, "walking into the waypoint room clears it")
+	# Teta's radio: N switches from the district theme to the next station and back round to "auto"
+	Save.settings.station = "auto"
+	Audio.district_song(1)
+	var first: String = Audio._song
+	Audio.next_station()
+	var second: String = Audio._song
+	for i in Audio.STATIONS.size() - 1:
+		Audio.next_station()
+	check(first == "islamic" and second == "st_cassette" and Audio._song == "islamic" and Audio.station() == "auto", "the radio cycles through every station and back to the district theme")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	print("\n%d passed, %d failed" % [passes, fails])
 	get_tree().quit(1 if fails else 0)
