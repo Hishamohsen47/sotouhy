@@ -1,0 +1,514 @@
+extends SceneTree
+## Headless tests for the Godot port. Run from the godot/ folder:
+##   godot --headless --import            (first time, or after adding files)
+##   godot --headless --script res://tests/run_tests.gd
+## Exits with code 0 when everything passes, 1 otherwise. Numbers mirror tests/feel.js and
+## docs/TECHNICAL.md (jump height 118.85 px with 1/120 s steps, the web docs round it to about 121, wall slide at most 120 px/s, roll speed 450).
+
+const Rng = preload("res://autoload/rng.gd")
+const RoomScript = preload("res://scripts/room.gd")
+const NourScript = preload("res://scripts/nour.gd")
+const MazeGen = preload("res://scripts/maze.gd")
+const CombatScript = preload("res://scripts/combat.gd")
+const DT := 1.0 / 120.0
+
+var fails := 0
+var passes := 0
+
+func _initialize() -> void:
+	test_rng_parity()
+	test_rooms_data()
+	test_jump_height()
+	test_variable_jump()
+	test_run_speed()
+	test_roll()
+	test_wall_slide_and_jump()
+	test_mantle()
+	test_fall_respawn()
+	test_strips_spawn()
+	test_maze_parity()
+	test_maze_play()
+	test_combat()
+	test_strings()
+	test_audio_files()
+	test_backdrop()
+	test_pigeons()
+	print("\n%d passed, %d failed" % [passes, fails])
+	quit(1 if fails else 0)
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		passes += 1
+		print("  ok   ", what)
+	else:
+		fails += 1
+		print("  FAIL ", what)
+
+# ---------------------------------------------------------------- helpers
+
+func load_json(path: String):
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+## a world from template rows (32 chars × 18), plus Nour standing at the spawn point
+func make_world(rows: Array, kind := "in") -> Array:
+	var room = RoomScript.new()
+	root.add_child(room)
+	room.build([{id = "test", kind = kind, rows = rows}])
+	var nour = NourScript.new()
+	root.add_child(nour)
+	nour.room = room
+	return [room, nour]
+
+func free_world(w: Array) -> void:
+	w[0].queue_free(); w[1].queue_free()
+
+func run(nour, secs: float) -> void:
+	for i in int(round(secs / DT)):
+		nour.step(DT)
+
+func flat_rows() -> Array:
+	var r: Array = []
+	for y in 18:
+		r.append("################################" if y >= 16 else "#..............................#")
+	return r
+
+# ---------------------------------------------------------------- tests
+
+func test_rng_parity() -> void:
+	print("RNG parity with the web's mulberry")
+	var ref: Dictionary = load_json("res://data/rng_reference.json")
+	for seed_key in ref:
+		var r = Rng.new(int(seed_key))
+		var bad := -1
+		var vals: Array = ref[seed_key]
+		for i in vals.size():
+			if int(r.next() * 4294967296.0) != int(vals[i]):
+				bad = i
+				break
+		check(bad == -1, "seed %s: 1000 values identical%s" % [seed_key, "" if bad == -1 else " (first mismatch at %d)" % bad])
+
+func test_rooms_data() -> void:
+	print("Room templates")
+	var rooms: Array = load_json("res://data/rooms.json")
+	check(rooms.size() >= 33, "rooms.json has %d templates (expect 33 or more)" % rooms.size())
+	var ok := true
+	for t in rooms:
+		if t.rows.size() != 18:
+			ok = false
+		for row in t.rows:
+			if row.length() != 32:
+				ok = false
+	check(ok, "every template is 18 rows of 32 tiles")
+
+func test_jump_height() -> void:
+	print("Jump")
+	var w := make_world(flat_rows())
+	var nour = w[1]
+	nour.place(Vector2(15 * 30, 16 * 30 - 34))
+	run(nour, 0.3)
+	check(nour.ground, "Nour stands on the floor")
+	var y0: float = nour.y
+	nour.inp.jump = true
+	nour.on_jump()
+	var top: float = y0
+	for i in 120:
+		nour.step(DT)
+		top = minf(top, nour.y)
+	var h := y0 - top
+	# measured in the web game with the same 1/120 s steps: 118.854 px
+	check(absf(h - 118.854) < 0.05, "full jump height %.3f px (web: 118.854)" % h)
+	run(nour, 1.0)
+	check(nour.ground and is_equal_approx(nour.y, y0), "lands back on the floor")
+	free_world(w)
+
+func test_variable_jump() -> void:
+	var w := make_world(flat_rows())
+	var nour = w[1]
+	nour.place(Vector2(15 * 30, 16 * 30 - 34))
+	run(nour, 0.3)
+	var y0: float = nour.y
+	nour.on_jump()
+	nour.step(DT)
+	run(nour, 0.08)
+	nour.on_jump_up()
+	var top: float = y0
+	for i in 120:
+		nour.step(DT)
+		top = minf(top, nour.y)
+	check(y0 - top < 80, "letting go early gives a short hop (%.1f px)" % (y0 - top))
+	free_world(w)
+
+func test_run_speed() -> void:
+	print("Run and roll")
+	var w := make_world(flat_rows())
+	var nour = w[1]
+	nour.place(Vector2(5 * 30, 16 * 30 - 34))
+	run(nour, 0.2)
+	nour.inp.right = true
+	run(nour, 0.5)
+	check(is_equal_approx(nour.vx, 270.0), "top run speed 270 px/s (got %.1f)" % nour.vx)
+	nour.inp.right = false
+	run(nour, 0.3)
+	check(nour.vx == 0.0, "stops when you let go")
+	free_world(w)
+
+func test_roll() -> void:
+	var w := make_world(flat_rows())
+	var nour = w[1]
+	nour.place(Vector2(5 * 30, 16 * 30 - 34))
+	run(nour, 0.2)
+	nour.on_dash()
+	check(is_equal_approx(nour.vx, 450.0) and nour.dash_t > 0, "roll bursts to 450 px/s")
+	run(nour, 0.35)
+	check(nour.dash_t <= 0 and nour.vx < 250, "roll ends and slows down")
+	nour.on_jump(); nour.step(DT); run(nour, 0.1)
+	nour.on_dash()
+	check(nour.dash_t <= 0, "no roll in the air without the Tuk-tuk perk")
+	free_world(w)
+
+func test_wall_slide_and_jump() -> void:
+	print("Wall slide and wall jump (same check as tests/feel.js)")
+	var rows := flat_rows()
+	for y in range(2, 16):   # a tall wall at column 20
+		rows[y] = rows[y].substr(0, 20) + "#" + rows[y].substr(21)
+	var w := make_world(rows)
+	var nour = w[1]
+	nour.place(Vector2(20 * 30 - 21, 6 * 30))
+	nour.vx = 100; nour.vy = 300
+	nour.inp.right = true
+	run(nour, 0.15)
+	check(nour.sliding, "pushing into the wall while falling starts a slide")
+	check(nour.vy <= 170, "slide speed is capped (vy %.0f)" % nour.vy)
+	nour.on_jump()
+	run(nour, 0.03)
+	check(nour.vx < 0 and nour.vy < 0, "wall jump kicks away and up (vx %.0f, vy %.0f)" % [nour.vx, nour.vy])
+	check(nour.wall_j == 1, "counts one wall jump")
+	free_world(w)
+	# cross jump: holding away from the wall kicks hard to the other side
+	w = make_world(rows)
+	nour = w[1]
+	nour.place(Vector2(20 * 30 - 21, 6 * 30))
+	nour.vx = 100; nour.vy = 300
+	nour.inp.right = true
+	run(nour, 0.15)
+	nour.inp.right = false; nour.inp.left = true
+	nour.on_jump()
+	nour.step(DT)
+	check(nour.vx <= -400, "cross jump kicks at about 430 px/s (vx %.0f)" % nour.vx)
+	free_world(w)
+
+func test_mantle() -> void:
+	print("Ledge mantle")
+	var rows := flat_rows()
+	for y in range(12, 16):   # a 4-tile-high block (120 px) from column 18 to the right wall
+		rows[y] = rows[y].substr(0, 18) + "#############" + rows[y].substr(31)
+	var w := make_world(rows)
+	var nour = w[1]
+	nour.place(Vector2(16 * 30, 16 * 30 - 34))
+	run(nour, 0.2)
+	nour.inp.right = true
+	nour.on_jump()
+	run(nour, 1.0)
+	check(nour.mantles >= 1, "a jump into a 120 px ledge mantles up onto it")
+	check(nour.y + nour.H <= 12 * 30 + 0.5 and nour.ground, "Nour ends up standing on top")
+	free_world(w)
+
+func test_fall_respawn() -> void:
+	print("Falling")
+	var rows := flat_rows()
+	rows[16] = "#############pppp###############"
+	rows[17] = "#############....###############"
+	var w := make_world(rows)
+	var nour = w[1]
+	nour.place(Vector2(5 * 30, 16 * 30 - 34))
+	run(nour, 0.5)
+	var safe: Vector2 = nour.safe
+	nour.inp.right = true
+	var fell := false
+	for i in 400:
+		nour.step(DT)
+		if nour.hp < 100:
+			fell = true
+			break
+	check(fell and nour.hp == 80, "falling in a pit costs 20 life (hp %d)" % nour.hp)
+	check(nour.x < 13 * 30, "and puts Nour back on a safe spot")
+	free_world(w)
+
+func test_strips_spawn() -> void:
+	print("Every room strip builds and Nour can stand at the start")
+	var rooms: Array = load_json("res://data/rooms.json")
+	for kind in ["roof", "in", "under"]:
+		var room = RoomScript.new()
+		root.add_child(room)
+		room.build(rooms.filter(func(r): return r.kind == kind))
+		var nour = NourScript.new()
+		root.add_child(nour)
+		nour.room = room
+		nour.place(room.spawn_point())
+		run(nour, 1.0)
+		check(nour.ground and nour.hp == 100, "%s strip (%d rooms): standing at the start" % [kind, room.cells.size()])
+		room.queue_free(); nour.queue_free()
+
+func game_data() -> Dictionary:
+	return {rooms = load_json("res://data/rooms.json"), districts = load_json("res://data/districts.json"), sizes = load_json("res://data/maze_sizes.json")}
+
+## compares two values loosely (numbers within 0.002, arrays item by item); returns "" or where they differ
+func diff_of(a, b, where: String) -> String:
+	if (a is float or a is int) and (b is float or b is int):
+		return "" if absf(float(a) - float(b)) < 0.002 else "%s: web %s, godot %s" % [where, a, b]
+	if a is Array and b is Array:
+		if a.size() != b.size():
+			return "%s: web has %d, godot %d" % [where, a.size(), b.size()]
+		for i in a.size():
+			var d := diff_of(a[i], b[i], "%s[%d]" % [where, i])
+			if d != "":
+				return d
+		return ""
+	if a == null and b == null:
+		return ""
+	return "" if str(a) == str(b) else "%s: web %s, godot %s" % [where, a, b]
+
+func r3(v) -> float:
+	return roundf(float(v) * 1000.0) / 1000.0
+
+func test_maze_parity() -> void:
+	print("Maze parity: the same seeds build the same mazes as the web (data/maze_reference.json)")
+	var data := game_data()
+	var refs: Array = load_json("res://data/maze_reference.json")
+	var ok_count := 0
+	for ref in refs:
+		var lv: Dictionary = MazeGen.new().generate(int(ref.di), int(ref.loop), int(ref.seed), data)
+		var m: Dictionary = lv.maze
+		var mine := {
+			cells = m.cells.map(func(c): return [c.tpl, 1 if c.flip else 0, c.col]),
+			exits = m.exits.map(func(e): return [e.cell, e.to]), vault = m.vault, key = m.key_cell, kiosks = m.kiosk_cells,
+			tiles = m.tiles.map(func(row): return "".join(row)),
+			doors = lv.exits.map(func(d): return [r3(d.x), r3(d.y)]),
+			kioskSpots = lv.kiosks.map(func(k): return [r3(k.x), r3(k.y), k.cell]),
+			chests = lv.chests.map(func(c): return [r3(c.x), r3(c.y), 1 if c.big else 0, c.cell]),
+			keySpot = [r3(lv.key.x), r3(lv.key.y)] if lv.key else null,
+			locks = lv.locks.map(func(l): return [r3(l.x), r3(l.y), r3(l.w), r3(l.h)]),
+			enemies = lv.enemies.map(func(e): return [e.type, r3(e.x), r3(e.y), 1 if e.get("elite", false) else 0, e.get("trait", ""), r3(e.anim)]),
+			dogs = lv.dogs.map(func(d): return [r3(d.x), r3(d.y), r3(d.vx)]),
+			crates = lv.crates.map(func(c): return [r3(c.x), r3(c.y)]),
+			birds = lv.birds.map(func(b): return [r3(b.x), r3(b.y), r3(b.vx)]),
+			lamps = lv.lamps.size(), coins = lv.coins.size(),
+			spawn = [r3(lv.spawn.x), r3(lv.spawn.y)], solids = lv.solids.size(),
+		}
+		var problem := ""
+		for k in mine:
+			problem = diff_of(ref[k], mine[k], k)
+			if problem != "":
+				break
+		if problem == "":
+			ok_count += 1
+		else:
+			check(false, "district %d loop %d seed %d: %s" % [ref.di, ref.loop, ref.seed, problem])
+	check(ok_count == refs.size(), "%d of %d mazes identical to the web" % [ok_count, refs.size()])
+
+func test_maze_play() -> void:
+	print("Playing the mazes")
+	var data := game_data()
+	for d in 4:
+		var room = RoomScript.new()
+		root.add_child(room)
+		room.load_level(MazeGen.new().generate(d, 0, 4242, data))
+		var nour = NourScript.new()
+		root.add_child(nour)
+		nour.room = room
+		nour.place(room.spawn_point())
+		run(nour, 1.0)
+		var lv: Dictionary = room.lv
+		check(nour.ground and nour.hp == 100, "district %d: Nour stands at the spawn point" % d)
+		check(lv.kiosks.size() >= 1 and lv.kiosks[0].on and lv.exits.size() >= 1, "district %d: has a starting kiosk and %d exit(s)" % [d, lv.exits.size()])
+		# opening the vault: a lock is a solid until it opens
+		if lv.locks.size() > 0:
+			var lk: Dictionary = lv.locks[0]
+			check(lv.solids.has(lk), "district %d: the vault lock blocks the way" % d)
+		room.queue_free(); nour.queue_free()
+
+# ---------------------------------------------------------------- combat (Phase 3)
+
+## a real district with Nour on the ground at the spawn and combat wired up (no main scene)
+func combat_world(d: int) -> Array:
+	var room = RoomScript.new()
+	root.add_child(room)
+	room.load_level(MazeGen.new().generate(d, 0, 4242, game_data()))
+	var nour = NourScript.new()
+	root.add_child(nour)
+	nour.room = room
+	var c = CombatScript.new()
+	root.add_child(c)
+	c.setup(null, room, nour)
+	c.reset(room.lv, 0)
+	room.lv.enemies.clear()
+	nour.place(room.spawn_point())
+	run(nour, 1.0)
+	nour.face = 1
+	return [room, nour, c]
+
+func smoke_at(nour, dx: float, state := "chase") -> Dictionary:
+	return {type = "smoke", x = nour.x + dx, y = nour.y + nour.H - 26.0, w = 18, h = 26, hp = 500.0, max = 500.0, vx = 0.0, vy = 0.0,
+		face = -1, state = state, t = 0.0, cd = 9.0, min_x = nour.x - 400, max_x = nour.x + 400, flash = 0.0, dead = false, anim = 0.0,
+		home_y = nour.y, elite = false, armor = 0, kb_t = 0.0}
+
+func test_combat() -> void:
+	print("Combat")
+	var w := combat_world(0)
+	var nour = w[1]
+	var c = w[2]
+	var W: Dictionary = c.WEAPONS.stick
+	check(nour.ground and nour.hp == 100, "combat world: Nour on the ground with full life")
+	# a plain swing
+	var e := smoke_at(nour, 30)
+	c.lv.enemies.append(e)
+	c.on_attack()
+	run(nour, 0.25)
+	check(is_equal_approx(e.max - e.hp, W.dmg[0]), "a stick swing hits a smoke afreet for %d (did %.1f)" % [W.dmg[0], e.max - e.hp])
+	# counter: hitting an afreet while it winds up does ×1.6
+	c.lv.enemies.clear(); nour.atk = null; nour.combo = 0; nour.combo_t = 0.0
+	e = smoke_at(nour, 30, "wind")
+	c.lv.enemies.append(e)
+	c.on_attack()
+	run(nour, 0.12)
+	check(is_equal_approx(e.max - e.hp, W.dmg[0] * 1.6), "a counter hit does ×1.6 (%.1f)" % (e.max - e.hp))
+	# charged heavy: hold attack past CHARGE, let go
+	run(nour, 0.6)
+	c.lv.enemies.clear(); nour.atk = null; nour.combo = 0; nour.combo_t = 0.0
+	e = smoke_at(nour, 30)
+	c.lv.enemies.append(e)
+	nour.chg = c.CHARGE + 0.01; nour.inp.attack = false
+	run(nour, 0.2)
+	check(is_equal_approx(e.max - e.hp, W.dmg.max() * 2), "a charged heavy does twice the best hit (%.1f)" % (e.max - e.hp))
+	# Noor burst: costs 35 mana and hits everything nearby
+	run(nour, 0.6)
+	c.lv.enemies.clear()
+	e = smoke_at(nour, 90)
+	c.lv.enemies.append(e)
+	nour.mana = 60.0; nour.skill = "nova"; nour.skill_cd = 0.0
+	c.on_skill()
+	check(is_equal_approx(nour.mana, 25.0) and e.max - e.hp >= 42, "Noor burst costs 35 mana and blasts a nearby afreet")
+	# getting hurt, the perfect dodge, death
+	c.lv.enemies.clear()
+	nour.inv = 0.0; nour.dash_t = 0.0; nour.ward = 0.0
+	c.hurt(nour.x + 40, "Stepped on rebar", 10)
+	check(nour.hp == 90 and nour.inv > 0, "a hit takes 10 life and gives a moment of safety")
+	nour.inv = 0.0; nour.roll_cd = 0.0; nour.mana = 0.0
+	nour.on_dash()
+	c.hurt(nour.x + 40, "Lunged at by a smoke afreet", 16)
+	check(nour.hp == 90 and nour.mana >= 12, "rolling through a hit is a perfect dodge (no damage, +12 mana)")
+	var causes := []
+	c.died.connect(func(why): causes.append(why))
+	nour.dash_t = 0.0; nour.inv = 0.0; nour.hp = 5
+	c.hurt(nour.x + 40, "Burned by a possessed lantern", 10)
+	check(nour.hp == 0 and causes == ["Burned by a possessed lantern"], "life at 0 reports the cause of death")
+	for n in w: n.queue_free()
+	# the Great Afreet in Giza
+	w = combat_world(3)
+	nour = w[1]; c = w[2]
+	check(c.lv.boss_pending, "Giza waits for the Great Afreet")
+	c.spawn_boss()
+	var b = c.boss
+	check(b != null and c.lv.enemies.has(b) and not c.lv.boss_pending, "the Great Afreet appears")
+	var minion := smoke_at(nour, 300)
+	c.lv.enemies.append(minion)
+	run(nour, 2.0)
+	check(not b.dead and b.hp == b.max, "the boss fights for 2 seconds without errors")
+	while not b.dead:
+		c.damage_enemy(b, 50, 0, false)
+	check(b.dead and minion.dead and c.lv.orbs.size() >= 25, "beating the boss clears its minions and drops noor orbs")
+	for n in w: n.queue_free()
+
+# ---------------------------------------------------------------- every player-facing string in both languages (Phase 5)
+
+func test_strings() -> void:
+	print("Strings")
+	var missing := []
+	var pairs := {perks = [["name", "an"], ["d", "dA"], ["tag", "tA"]], shop = [["name", "an"], ["d", "dA"]], meta_def = [["name", "an"], ["d", "dA"]],
+		pages = [["n", "nA"], ["t", "tA"], ["h", "hA"]], routes = [["t", "tA"], ["txt", "txtA"]]}
+	for file in pairs:
+		for o in load_json("res://data/%s.json" % file):
+			for pr in pairs[file]:
+				if str(o.get(pr[0], "")) == "" or str(o.get(pr[1], "")) == "":
+					missing.append("%s %s %s" % [file, o.get("id", "?"), pr[1]])
+	var story: Dictionary = load_json("res://data/story.json")
+	var cards := []
+	for k in story:
+		var v = story[k]
+		if v is Array and v.size() > 0 and v[0] is String:
+			cards.append(v)   # a single line like kioskFirst
+		elif v is Array:
+			for c in v:
+				if c is Array and c.size() > 0 and c[0] is Array:
+					cards.append_array(c)
+				elif c is Array:
+					cards.append(c)
+	for c in cards:
+		var en: String = c[1] if c.size() > 2 else c[0]
+		var ar: String = c[2] if c.size() > 2 else c[1]
+		if en == "" or ar == "":
+			missing.append("story " + str(c))
+	check(cards.size() > 60 and missing.is_empty(), "%d story lines and every table entry have English and Masri text%s" % [cards.size(), "" if missing.is_empty() else ": missing " + ", ".join(missing)])
+
+# ---------------------------------------------------------------- audio (Phase 6)
+
+## every music track and every sound the code asks for has a file (made by tools/render_audio.js)
+func test_audio_files() -> void:
+	print("Audio")
+	var missing := []
+	for t in ["downtown", "downtown_fight", "islamic", "islamic_fight", "zamalek", "zamalek_fight", "giza", "giza_fight", "boss", "title", "kiosk"]:
+		if not FileAccess.file_exists("res://audio/music/%s.ogg" % t):
+			missing.append("music/" + t)
+	var used := {}
+	var re := RegEx.create_from_string("sfx\\(\"([a-z]+)\"")
+	for f in ["res://scripts/combat.gd", "res://scripts/nour.gd", "res://scenes/main.gd", "res://scenes/menus.gd"]:
+		for m in re.search_all(FileAccess.get_file_as_string(f)):
+			used[m.get_string(1)] = true
+	for n in used:
+		if not FileAccess.file_exists("res://audio/sfx/%s.ogg" % n):
+			missing.append("sfx/" + n)
+	check(used.size() >= 15 and missing.is_empty(), "%d sounds and 11 music tracks have files%s" % [used.size(), "" if missing.is_empty() else ": missing " + ", ".join(missing)])
+
+# ---------------------------------------------------------------- art (Phase 7)
+
+## every district builds its parallax layers, the colour strings parse, and the same seed gives the same city
+func test_backdrop() -> void:
+	print("Backdrop")
+	var Backdrop = load("res://scripts/backdrop.gd")
+	var c: Color = Backdrop.css("rgba(255,140,90,.16)")
+	check(is_equal_approx(c.r, 1.0) and is_equal_approx(c.a, 0.16) and Backdrop.css("#ffcf6e") == Color("ffcf6e"), "web colour strings parse")
+	var ok := true
+	var sizes := []
+	for D in load_json("res://data/districts.json"):
+		var b = Backdrop.new()
+		b.setup(D, 7)
+		sizes.append(b._lists.far.size())
+		ok = ok and b._lists.far.size() > 20 and b._lists.mid.size() > 20 and b._lists.fore.size() > 3 and b._lists.fog.size() == 70 and b._sky.texture != null
+		var again = Backdrop.new()
+		again.setup(D, 7)
+		ok = ok and again._lists.far.size() == b._lists.far.size() and again._lists.mid[5][1] == b._lists.mid[5][1]
+		b.free(); again.free()
+	check(ok, "all 4 districts build sky, far, mid, fog and near layers, the same for the same seed (far: %s)" % str(sizes))
+
+## a pigeon flock hurts for 8 and scatters; rolling through scatters it without a hit; perched pigeons fly off
+func test_pigeons() -> void:
+	print("Pigeons")
+	var w := combat_world(0)
+	var nour = w[1]
+	var c = w[2]
+	c.lv.enemies.clear()
+	var by: float = nour.y + 10
+	c.lv.birds = [{x = nour.x + 60, y = by, base_y = by, w = 18, h = 12, vx = -80.0, phase = 0.0}]
+	nour.inv = 0.0
+	run(nour, 1.2)
+	check(nour.hp == 92 and c.lv.birds[0].get("scat", 0.0) > 0, "a flock flying into Nour hurts for 8 and scatters (hp %d)" % nour.hp)
+	nour.hp = 100; nour.inv = 0.0
+	nour.place(w[0].spawn_point()); run(nour, 1.0); nour.face = 1; nour.roll_cd = 0.0
+	by = nour.y + 10
+	c.lv.birds = [{x = nour.x + 40, y = by, base_y = by, w = 18, h = 12, vx = -80.0, phase = 0.0}]
+	nour.on_dash()
+	run(nour, 0.2)
+	check(nour.hp == 100 and c.lv.birds[0].get("scat", 0.0) > 0, "rolling through a flock scatters it with no damage (hp %d, dash %.2f, bird x %.0f vs %.0f)" % [nour.hp, nour.dash_t, c.lv.birds[0].x, nour.x])
+	c.lv.perch = [{x = nour.x + 50, y = nour.y, t = 0.0}]
+	run(nour, 0.5)
+	check(c.lv.perch.is_empty() or c.lv.perch[0].get("st", 0) == 1, "a pigeon on a hut takes off when Nour comes close")

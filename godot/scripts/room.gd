@@ -1,0 +1,287 @@
+extends Node2D
+## The level on screen: holds a level dictionary from scripts/maze.gd (a whole district maze, or a
+## strip of rooms for tests), answers Nour's collision questions, and draws it.
+##
+## Tile legend (same as the web, see docs/TECHNICAL.md §3.12):
+##   # wall  . air  = platform (hold down to drop)  ~ springy clothesline  ^ rebar  p pit
+##   P pulley-plank track  w cracked wall  b dish  T water tank  h stair hut  c coin  x crate
+## Enemies, dogs and pigeons are placed in the data already but only appear in Phase 3.
+
+const MazeGen = preload("res://scripts/maze.gd")
+const TS := 30
+const TCOL := 32
+const TROW := 18
+const CW := TS * TCOL
+const CH := TS * TROW
+
+var lv: Dictionary = {}
+var tiles: Array = []
+var cells: Array = []
+var solids: Array = []
+var oneway: Array = []
+var hazards: Array = []
+var pits: Array = []
+var dishes: Array = []
+var coins: Array = []
+var lines: Array = []
+var bounds := {x0 = 0.0, y0 = -260.0, x1 = 0.0, y1 = 0.0}
+var maze := true             # the web's L.maze: turns on the mantle and tile-based safe points
+var district: Dictionary = {}
+
+var _dyn: Node2D
+var tex_tank: Texture2D = preload("res://sprites/tank.png")
+var tex_crate: Texture2D = preload("res://sprites/crate.png")
+var tex_icons: Texture2D = preload("res://sprites/icons.png")
+
+func _init() -> void:
+	_dyn = Node2D.new()
+	_dyn.name = "Moving"
+	add_child(_dyn)
+	_dyn.draw.connect(_draw_dynamic)
+
+## Phase 1 strip of rooms (still used by the tests)
+func build(templates: Array) -> void:
+	load_level(MazeGen.new().strip(templates))
+
+func load_level(level: Dictionary) -> void:
+	lv = level
+	tiles = lv.maze.tiles
+	cells = lv.maze.cells
+	solids = lv.solids
+	oneway = lv.oneway
+	hazards = lv.hazards
+	pits = lv.pits
+	dishes = lv.dishes
+	coins = lv.coins
+	lines = lv.lines
+	bounds = lv.bounds
+	district = lv.get("D", {})
+	_build_cells()
+	queue_redraw()
+	_dyn.queue_redraw()
+
+## tileAt(x, y) on the web: the tile under a world position
+func tile_at(x: float, y: float) -> String:
+	var ty := int(floor(y / TS))
+	var tx := int(floor(x / TS))
+	if ty < 0:
+		return "."
+	if ty >= tiles.size():
+		return "#"
+	if tx < 0 or tx >= tiles[ty].size():
+		return "#"
+	return tiles[ty][tx]
+
+## cellOf(x, y) on the web: which room a world position is in
+func cell_of(x: float, y: float) -> int:
+	var cols: int = lv.maze.cols
+	var c := clampi(int(floor(x / CW)), 0, cols - 1)
+	var r := clampi(int(floor(y / CH)), 0, lv.maze.rows - 1)
+	return r * cols + c
+
+func cell_at(x: float, y: float = 270.0) -> Dictionary:
+	return cells[cell_of(x, y)]
+
+func spawn_point() -> Vector2:
+	return Vector2(lv.spawn.x, lv.spawn.y)
+
+## pulley planks slide back and forth; Nour rides along if standing on one
+func update_movers(dt: float, nour) -> void:
+	var moved := false
+	for o in oneway:
+		if not o.has("mover"):
+			continue
+		var m: Dictionary = o.mover
+		var nx: float = o.x
+		if m.wait > 0:
+			m.wait -= dt
+		else:
+			nx = clampf(o.x + m.dir * m.sp * dt, m.x0, m.x1)
+			if nx == m.x0 or nx == m.x1:
+				m.dir *= -1
+				m.wait = 0.7
+		var dx: float = nx - o.x
+		o.x = nx
+		if is_same(nour.on, o):
+			nour.x += dx
+		moved = true
+	for o in oneway:
+		if o.get("springy", false) and o.wob > 0:
+			o.wob = maxf(0.0, o.wob - dt * 3)
+			moved = true
+	for d in dishes:
+		if d.glint > 0:
+			d.glint = maxf(0.0, d.glint - dt * 2)
+			moved = true
+	if moved:
+		_dyn.queue_redraw()
+
+func refresh() -> void:
+	_dyn.queue_redraw()
+
+## a solid was removed (an opened lock): redraw the static layer too
+func refresh_all() -> void:
+	queue_redraw()
+	_dyn.queue_redraw()
+
+# ---------------------------------------------------------------- drawing
+# The rooms themselves (walls, windows, platforms, set pieces) are painted by one scripts/cell_art.gd node
+# per room, so only the rooms on screen are drawn. This node draws the props on top: rebar, tanks, huts,
+# locks, crates and doors (static), and below in _draw_dynamic the things that move or change.
+
+const CellArt = preload("res://scripts/cell_art.gd")
+const C_REBAR := Color("b9a48c")
+const C_HUT := Color("6b5a52")
+const C_DISH := Color("e8f4ff")
+const C_LINE := Color(235 / 255.0, 230 / 255.0, 220 / 255.0, 0.8)
+const C_PLAT := Color("a0703c")
+var tex_win: Texture2D = preload("res://sprites/windows.png")
+var _cells_node: Node2D
+var t := 0.0
+
+func _build_cells() -> void:
+	if _cells_node:
+		_cells_node.free()
+	_cells_node = Node2D.new()
+	_cells_node.name = "Cells"
+	_cells_node.show_behind_parent = true
+	add_child(_cells_node)
+	move_child(_cells_node, 0)
+	for c in cells:
+		var n := CellArt.new()
+		_cells_node.add_child(n)
+		n.setup(c, lv.maze, district, tex_win)
+
+func _process(dt: float) -> void:
+	t += dt
+	_dyn.queue_redraw()
+
+func _draw() -> void:
+	if tiles.is_empty():
+		return
+	for z in hazards:
+		for k in z.n:
+			var bx: float = z.x + k * 10 + 5
+			draw_line(Vector2(bx, z.y + z.h), Vector2(bx + 1, z.y), C_REBAR, 2)
+	for s in solids:
+		if s.get("tank", false):
+			draw_texture_rect(tex_tank, Rect2(s.x - 2, s.y - 2, 48, 60), false)
+		elif s.get("hut", false):
+			draw_rect(Rect2(s.x, s.y, s.w, s.h), C_HUT)
+			draw_rect(Rect2(s.x, s.y, s.w, 4), C_HUT.lightened(0.2))
+			draw_rect(Rect2(s.x + 28, s.y + 18, 22, s.h - 18), Color("ffcf6e") if s.get("lit", false) else C_HUT.darkened(0.4))
+		elif s.get("lock", false):
+			# a locked steel shutter (or a floor hatch) with a brass padlock, like drawChests() on the web
+			var X: float = s.x
+			var Y: float = s.y
+			draw_rect(Rect2(X, Y, s.w, s.h), Color("5a5e66"))
+			if s.get("hatch", false):
+				var k := 8
+				while k < s.w:
+					draw_rect(Rect2(X + k, Y, 2, s.h), Color(0, 0, 0, 0.35)); k += 10
+				draw_rect(Rect2(X + s.w / 2 - 7, Y + 8, 14, 12), Color("c9a24a"))
+			else:
+				var k := 6
+				while k < s.h:
+					draw_rect(Rect2(X, Y + k, s.w, 2), Color(0, 0, 0, 0.35)); k += 8
+				draw_rect(Rect2(X, Y, 2, s.h), Color(1, 1, 1, 0.18))
+				draw_rect(Rect2(X + 8, Y + s.h - 44, 14, 12), Color("c9a24a"))
+				draw_rect(Rect2(X + 11, Y + s.h - 52, 8, 8), Color("c9a24a"), false, 2)
+				draw_rect(Rect2(X + 14, Y + s.h - 40, 2, 4), Color("3a2a10"))
+	for c in lv.get("crates", []):
+		draw_texture_rect(tex_crate, Rect2(c.x - 1, c.y - 2, 32, 28), false)
+
+func _icon(id: int, center: Vector2, size: float = 28.0) -> void:
+	_dyn.draw_texture_rect_region(tex_icons, Rect2(center - Vector2(size, size) / 2, Vector2(size, size)), Rect2(id * 14, 0, 14, 14))
+
+func _r(x: float, y: float, w: float, h: float, c) -> void:
+	_dyn.draw_rect(Rect2(x, y, w, h), c if c is Color else Color(c))
+
+func _draw_dynamic() -> void:
+	for l in lines:   # clotheslines sag a little
+		var pts := PackedVector2Array()
+		for i in 9:
+			var k := i / 8.0
+			pts.append(Vector2(lerpf(l.x0, l.x1, k), l.y + 4 * l.get("sag", 8.0) * k * (1 - k)))
+		_dyn.draw_polyline(pts, C_LINE, 1.5)
+	for o in oneway:
+		if o.get("springy", false):
+			var sag: float = 4.0 + o.wob * 6.0
+			_dyn.draw_line(Vector2(o.x, o.y), Vector2(o.x + o.w * 0.5, o.y + sag), C_LINE, 2)
+			_dyn.draw_line(Vector2(o.x + o.w * 0.5, o.y + sag), Vector2(o.x + o.w, o.y), C_LINE, 2)
+		elif o.get("plank", false):
+			_r(o.x, o.y, o.w, o.h, C_PLAT.lightened(0.15))
+			_r(o.x, o.y, o.w, 2, C_PLAT.lightened(0.4))
+	for d in dishes:
+		_r(d.x + 4, d.y, d.w - 8, d.h, C_DISH.lerp(Color.WHITE, d.glint))
+		_r(d.x + d.w * 0.5 - 2, d.y + d.h, 4, 6, C_REBAR)
+	# cracked walls (secrets): drawn live because they break
+	for s in solids:
+		if not s.get("crack", false):
+			continue
+		var c: Dictionary = cells[cell_of(s.x + 15, s.y + 15)]
+		var base := Color(c.col)
+		var col := base if c.kind == "roof" or c.kind == "arena" else base.darkened(0.48) if c.kind == "under" else base.darkened(0.3)
+		var X: float = s.x
+		var Y: float = s.y
+		var k := Color(0, 0, 0, 0.45)
+		_r(X, Y, TS, TS, col)
+		_r(X + 6, Y + 4, 2, 10, k); _r(X + 8, Y + 12, 8, 2, k); _r(X + 16, Y + 14, 2, 10, k); _r(X + 18, Y + 22, 6, 2, k)
+		if s.hp < 2:
+			_r(X + 20, Y + 2, 2, 8, k); _r(X + 4, Y + 20, 8, 2, k)
+		_r(X, Y, TS, 2, Color(1, 240 / 255.0, 200 / 255.0, 0.12))
+	for l in lv.get("lamps", []):
+		_r(l.x, l.y - 8, 2, 8, Color(30 / 255.0, 24 / 255.0, 30 / 255.0, 0.9)); _r(l.x - 3, l.y, 6, 6, "ffe0a0")
+	# exits: a warm beam up into the sky, a glowing door and a bobbing arrow (drawDoor on the web)
+	var pulse := 0.6 + 0.4 * sin(t * 4)
+	for d in lv.get("exits", []):
+		var X: float = d.x
+		var Y: float = d.y
+		var beam := Color(1, 210 / 255.0, 130 / 255.0, 0)
+		_dyn.draw_polygon(PackedVector2Array([Vector2(X + 4, Y + d.h), Vector2(X - 26, Y - 520), Vector2(X + d.w + 26, Y - 520), Vector2(X + d.w - 4, Y + d.h)]),
+			PackedColorArray([Color(beam, 0.16 * pulse), beam, beam, Color(beam, 0.16 * pulse)]))
+		_r(X, Y, d.w, d.h, "ffd88a"); _r(X + 4, Y + 4, d.w - 8, d.h - 4, "5a3a2a"); _r(X + d.w - 12, Y + 36, 4, 4, "ffd88a")
+		var b := sin(t * 5) * 3
+		_dyn.draw_colored_polygon(PackedVector2Array([Vector2(X + 21, Y - 14 + b), Vector2(X + 14, Y - 24 + b), Vector2(X + 28, Y - 24 + b)]), Color("ffd88a"))
+	# Am Sayed's kiosks: striped awning, lit shelves when found (drawKiosks on the web)
+	for k in lv.get("kiosks", []):
+		var X: float = k.x
+		var Y: float = k.y
+		_r(X, Y + 14, 60, 56, "2f6e5a")
+		for i in 6:
+			_r(X - 4 + i * 12, Y + 6, 12, 10, "e8d6a8" if i % 2 else "c0463c")
+		_r(X + 6, Y + 20, 48, 30, "ffd88a" if k.on else "1a1420")
+		if k.on:
+			_r(X + 10, Y + 24, 6, 10, "c0463c"); _r(X + 20, Y + 24, 6, 10, "2fb7a6"); _r(X + 30, Y + 26, 8, 8, "f2a541"); _r(X + 42, Y + 24, 6, 10, "7d9aff")
+			var wh := Color(1, 1, 1, 0.75)
+			_r(X + 12, Y + 38, 4, 10, wh); _r(X + 24, Y + 40, 4, 8, wh); _r(X + 36, Y + 38, 4, 10, wh)
+		else:
+			for i in 5:
+				_r(X + 6, Y + 22 + i * 6, 48, 2, Color(120 / 255.0, 120 / 255.0, 130 / 255.0, 0.6))
+		_r(X, Y + 50, 60, 20, "22503f"); _r(X, Y + 50, 60, 2, Color(1, 1, 1, 0.2))
+		_r(X + 28, Y + 16, 4, 4, "fff2c0" if k.on else "555555")
+	# chests: wood or (big) blue with brass bands; a glint now and then
+	for c in lv.get("chests", []):
+		var X: float = c.x
+		var Y: float = c.y
+		var body := Color("2f5f9a") if c.big else Color("7a4a2a")
+		var band := Color("e8c46a") if c.big else Color("c9a24a")
+		_r(X + 2, Y + c.h, c.w, 4, Color(0, 0, 0, 0.3))
+		_r(X, Y + 8, c.w, c.h - 8, body); _r(X, Y + 8, c.w, 2, band); _r(X + 6, Y + 8, 2, c.h - 8, band); _r(X + c.w - 8, Y + 8, 2, c.h - 8, band)
+		if c.open:
+			_r(X, Y - 6, c.w, 8, body.darkened(0.3)); _r(X + 4, Y + 4, c.w - 8, 4, Color(1, 210 / 255.0, 120 / 255.0, 0.5))
+		else:
+			_r(X, Y, c.w, 10, body.lightened(0.12)); _r(X + c.w / 2 - 3, Y + 6, 6, 6, band)
+			if c.big:
+				_r(X + 10, Y + 14, 2, 2, "f6ead8"); _r(X + 20, Y + 16, 2, 2, "f6ead8"); _r(X + 15, Y + 20, 2, 2, "f6ead8")
+			if sin(t * 3 + c.x) > 0.92:
+				_r(X + c.w - 6, Y + 2, 2, 2, Color.WHITE)
+	var key = lv.get("key")
+	if key and not key.got:
+		var X: float = key.x
+		var Y: float = key.y + roundf(sin(t * 3) * 3)
+		_r(X - 8, Y - 6, 10, 10, "ffd36b"); _r(X - 5, Y - 3, 4, 4, "7a5a1a")
+		_r(X + 2, Y - 2, 12, 3, "ffd36b"); _r(X + 10, Y, 2, 5, "ffd36b"); _r(X + 6, Y, 2, 4, "ffd36b")
+	for c in coins:
+		if not c.taken:
+			_icon(8, Vector2(c.x, c.y), 20)

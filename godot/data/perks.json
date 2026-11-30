@@ -1,0 +1,182 @@
+[
+ {
+  "id": "double",
+  "an": "كوتشي السطوح",
+  "dA": "نط مرة تانية وانت في الهوا.",
+  "tA": "حركة",
+  "g": "⇈",
+  "name": "Rooftop sneakers",
+  "d": "Jump a second time in mid-air.",
+  "tag": "Movement"
+ },
+ {
+  "id": "dash",
+  "an": "زقّة التوكتوك",
+  "dA": "التدحرج بيشتغل في الهوا كمان، مرة في كل نطة.",
+  "tA": "حركة",
+  "g": "⟳",
+  "name": "Tuk-tuk burst",
+  "d": "Your dodge roll works in mid-air too, once per jump.",
+  "tag": "Movement"
+ },
+ {
+  "id": "dmg",
+  "an": "معلّم تحطيب",
+  "dA": "+25% ضرر على كل ضربة. بتتجمع.",
+  "tA": "قتال",
+  "g": "⚔",
+  "name": "Tahtib master",
+  "d": "+25% damage on every hit. Stacks.",
+  "tag": "Combat"
+ },
+ {
+  "id": "cd",
+  "an": "إيد خفيفة",
+  "dA": "السلاح اللي بترميه بيرجع أسرع بـ 35%.",
+  "tA": "قتال",
+  "g": "✦",
+  "name": "Quick hands",
+  "d": "Your throwable recharges 35% faster.",
+  "tag": "Combat"
+ },
+ {
+  "id": "feast",
+  "an": "فول مدمس",
+  "dA": "كل 10 عفاريت بيرجّعولك 20 صحة.",
+  "tA": "قتال",
+  "g": "☾",
+  "name": "Ful medames",
+  "d": "Every 10 kills restores 20 life.",
+  "tag": "Combat"
+ },
+ {
+  "id": "heart",
+  "an": "بريك كشري",
+  "dA": "+25 صحة قصوى وبتتعالج على الآخر.",
+  "tA": "نجاة",
+  "g": "♥",
+  "name": "Koshary break",
+  "d": "+25 max life and fully healed.",
+  "tag": "Survival"
+ },
+ {
+  "id": "glide",
+  "an": "طيران الجلابية",
+  "dA": "دوس نط وانت نازل عشان تنزل بالراحة.",
+  "tA": "حركة",
+  "g": "≈",
+  "name": "Galabeya glide",
+  "d": "Hold jump while falling to float down slowly.",
+  "tag": "Movement"
+ },
+ {
+  "id": "magnet",
+  "an": "الفكّة مظبوطة",
+  "dA": "الفلوس بتيجي لحد عندك من مسافة قريبة.",
+  "tA": "فلوس",
+  "g": "£",
+  "name": "Exact change",
+  "d": "Coins drift toward you from a short distance.",
+  "tag": "Coins"
+ },
+ {
+  "id": "spring",
+  "an": "ظبط الدش",
+  "dA": "كل النطات والدشات أعلى بـ 12%. بتتجمع.",
+  "tA": "حركة",
+  "g": "⌒",
+  "name": "Dish tuning",
+  "d": "All jumps and dish launches are 12% higher. Stacks.",
+  "tag": "Movement"
+ },
+ {
+  "id": "charm",
+  "an": "خرزة زرقا",
+  "dA": "أول ضربة كانت هتموّتك هتسيبك على 1 صحة.",
+  "tA": "نجاة",
+  "g": "◉",
+  "name": "Blue eye charm",
+  "d": "The next hit that would end your run leaves you on 1 life instead.",
+  "tag": "Survival"
+ },
+ {
+  "id": "regen",
+  "an": "كركديه",
+  "dA": "المانا بتتملي أسرع مرتين.",
+  "tA": "مانا",
+  "g": "≋",
+  "name": "Karkade",
+  "d": "Mana refills twice as fast.",
+  "tag": "Mana"
+ },
+ {
+  "id": "mana",
+  "an": "عصير قصب",
+  "dA": "+30 مانا قصوى وبتتملي على الآخر.",
+  "tA": "مانا",
+  "g": "◈",
+  "name": "Sugarcane juice",
+  "d": "+30 max mana and a full refill.",
+  "tag": "Mana"
+ },
+ {
+  "id": "pogo",
+  "an": "رجل حديد",
+  "dA": "الدبّة من فوق (تحت + ضرب في الهوا) ضررها الضعف وموجتها أوسع.",
+  "tA": "قتال",
+  "g": "⤓",
+  "name": "Iron heel",
+  "d": "Your down-slam (down + attack in the air) hits twice as hard with a wider shockwave.",
+  "tag": "Combat"
+ },
+ {
+  "id": "cat",
+  "an": "قطة السطوح",
+  "dA": "نطّة زيادة على كل حيطة، والتزحلق أبطأ.",
+  "tA": "حركة",
+  "g": "⇅",
+  "name": "Rooftop cat",
+  "d": "One extra jump on every wall, and a slower wall slide.",
+  "tag": "Movement"
+ },
+ {
+  "id": "second",
+  "an": "كوباية تانية",
+  "dA": "كل كشك بيعالجك على الآخر بدل +25.",
+  "tA": "نجاة",
+  "g": "☕",
+  "name": "Second glass",
+  "d": "Every kiosk heals you fully instead of +25.",
+  "tag": "Survival"
+ },
+ {
+  "id": "lock",
+  "an": "صنايعي كوالين",
+  "dA": "الخزن والكبائن المقفولة بتتفتح من غير مفتاح.",
+  "tA": "فلوس",
+  "g": "⚿",
+  "name": "Locksmith",
+  "d": "Vault shutters and hatches open without the key.",
+  "tag": "Coins"
+ },
+ {
+  "id": "shatta",
+  "an": "شطة",
+  "dA": "لما حد يضربك، العفاريت اللي جنبك بتاخد 20 ضرر.",
+  "tA": "قتال",
+  "g": "♨",
+  "name": "Hot sauce",
+  "d": "When you get hit, afareet right next to you take 20 damage.",
+  "tag": "Combat"
+ },
+ {
+  "id": "tip",
+  "an": "علبة البقشيش",
+  "dA": "كل جنيه بيتحسب باتنين من دلوقتي.",
+  "tA": "فلوس",
+  "g": "×2",
+  "name": "Tip jar",
+  "d": "Every coin counts double from now on.",
+  "tag": "Coins"
+ }
+]

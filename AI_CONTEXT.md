@@ -142,8 +142,9 @@ Done since the old roadmap: the ledge mantle (0.3), the down-slam (v9), volume s
 5. **More stall items** (`SHOP`) and a workshop upgrade that discounts the stall.
 6. **A native Masri review** of all lines.
 7. **Packaging** for itch.io (zip of `game/`) or a desktop wrapper. Keep the single-file core.
+8. **Godot 4 port (planned):** see `docs/GODOT_PORT.md` for the full plan, the rules for work in `godot/`, and a phase checklist to resume from. The web game stays live and keeps its own rules; port work never edits `game/` or `src/`.
 
 ## Files in the package
-`README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `docs/STORY.md`, `docs/HANDOFF.md` (how to pick up this project and release a version), `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).
+`README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `docs/STORY.md`, `docs/HANDOFF.md` (how to pick up this project and release a version), `docs/GODOT_PORT.md` (Godot 4 port plan and resume checklist), `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).
 
 Acknowledge that you understood the rules in 3 lines, then wait for my first request.

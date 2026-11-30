@@ -1,0 +1,117 @@
+extends Node
+## Phase 4 test: plays the run loop through the real main scene, with the autoloads (Lang, Controls, Save).
+## Run from godot/:  godot --headless res://tests/flow_test.tscn
+## It uses user://test_save.json, never your real save. Exits 0 when everything passes, 1 otherwise.
+
+var fails := 0
+var passes := 0
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		passes += 1
+		print("  ok   ", what)
+	else:
+		fails += 1
+		print("  FAIL ", what)
+
+func steps(main: Node, secs: float) -> void:
+	for i in int(secs * 120):
+		main._physics_process(1.0 / 120)
+
+func _ready() -> void:
+	Save.PATH = "user://test_save.json"
+	Save.SET_PATH = "user://test_settings.cfg"
+	Save.meta = {noor = 0, lv = {}}
+	print("Run loop")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	check(main.state == "title" and main.menus.page == "title", "the game opens on the title screen")
+	# workshop
+	Save.meta.noor = 100
+	var soles: Dictionary = main.META_DEF.filter(func(m): return m.id == "soles")[0]
+	var slip: Dictionary = main.META_DEF.filter(func(m): return m.id == "slipper")[0]
+	check(Save.buy(soles) and Save.buy(slip) and Save.meta.noor == 40 and Save.ml("soles") == 1, "the workshop spends banked noor (40 + 20)")
+	check(not Save.buy(main.META_DEF.filter(func(m): return m.id == "network")[0]), "you can't buy what you can't afford")
+	# a run: the very first one starts with the prologue cards
+	main.start_run(false)
+	check(main.menus.page == "story" and main.state == "cut", "the first run starts with the story")
+	main.menus._story_end()
+	var P = main.nour
+	check(Save.meta.story.has("city"), "and unlocks the first notebook page")
+	check(main.state == "play" and main.menus.page == "" and P.max_hp == 125 and P.sec == "slipper", "a run starts with the workshop upgrades (125 life, shibshib)")
+	# touch controls: the on-screen jump button presses the same "jump" action as the keyboard
+	var pad = main.hud.pad
+	pad.force = true
+	await get_tree().process_frame
+	var acts := []
+	for b in pad._buttons:
+		acts.append(b.action)
+	var jb: TouchScreenButton = pad._buttons[acts.find("jump")]
+	var at: Vector2 = get_viewport().get_final_transform() * (jb.get_global_transform_with_canvas() * Vector2(32, 32))
+	var tch := InputEventScreenTouch.new()
+	tch.index = 0; tch.position = at; tch.pressed = true
+	Input.parse_input_event(tch)
+	await get_tree().process_frame
+	var held := Input.is_action_pressed("jump")
+	tch = tch.duplicate(); tch.pressed = false
+	Input.parse_input_event(tch)
+	await get_tree().process_frame
+	check(acts.size() == 10 and ["move_left", "move_right", "jump", "attack", "dash", "secondary", "skill", "pause"].all(func(a): return acts.has(a)) and held and not Input.is_action_pressed("jump"),
+		"touch buttons cover every action, and tapping ▲ presses jump")
+	pad.force = false
+	steps(main, 0.5)
+	P.noor = 17; P.coins = 80
+	main._deliver(main.room.lv.exits[0])
+	check(main.state == "deliver" and Save.meta.noor == 57 and P.noor == 0, "delivering banks the run's noor")
+	check(Save.meta.story.has("downtown"), "delivering in Downtown unlocks its notebook page")
+	steps(main, 2.6)
+	check(main.state == "kiosk" and main.menus.page == "kiosk" and main.menus.perk_opts.size() == 3, "then Am Sayed's kiosk offers 3 perks")
+	# the stall
+	P.hp = 60
+	var shai: Dictionary = main.SHOP.filter(func(i): return i.id == "shai")[0]
+	main.menus._buy(shai)
+	check(P.coins == 80 - 12 and P.hp == 95, "a glass of shai costs 12 gineih and heals 35")
+	check(main.menus.money(250) == "2 big bareezas + 50 gineih" or Lang.is_ar(), "money reads in gineih and big bareezas")
+	# perks
+	var dbl: Dictionary = main.PERKS.filter(func(p): return p.id == "double")[0]
+	main.pick_perk(dbl)
+	var routed: bool = main.run.route[1] >= 0
+	if not routed:
+		check(main.menus.page == "routes", "with no route picked yet, the kiosk asks where to go next")
+		main.pick_route(2)
+	if main.menus.page == "story":   # the first visit to a district has its own cards
+		check(main.state == "cut", "a new district plays its story first")
+		main.menus._story_end()
+	check(P.perks.double and main.state == "play" and main.di == main.run.route[1], "the perk applies and the next district starts")
+	check(not main.perk_ok(dbl), "a perk you own isn't offered again")
+	# death and the receipt
+	var runs_before: int = Save.meta.get("log", []).size()
+	P.inv = 0; P.dash_t = 0; P.hp = 3; P.noor = 9
+	main.combat.hurt(P.x + 40, "Burned by a possessed lantern", 10)
+	check(main.state == "dying", "life at 0 starts the death beat")
+	steps(main, 1.4)
+	check(main.state == "over" and main.menus.page == "over", "then the receipt shows")
+	var log: Array = Save.meta.log
+	check(log.size() == runs_before + 1 and log[-1].result == "Burned by a possessed lantern" and log[-1].delivered == 1, "the run is logged with its cause of death")
+	check(main.run.lost == 9, "noor you were carrying is lost")
+	check(main.score() >= 500 + (68 + 12) * 10, "the score counts the delivery and the money")
+	# finishing the night: the ending cards, then the receipt with "Next night"
+	main.start_run(false)
+	main.run.stage = 2; main.run.route = [0, 1, 3]; main.di = 3
+	main.start_district()
+	main._deliver(main.room.lv.exits[0])
+	steps(main, 2.6)
+	check(main.menus.page == "story" and main.menus._story.cards.size() == main.STORY.ending.size(), "the first finished night plays the ending")
+	main.menus._story_end()
+	check(main.state == "over" and int(Save.meta.wins) == 1, "then the receipt, and the win is saved")
+	main.next_night()
+	check(main.loop == 1 and main.di == 0 and main.state == "play" and Save.meta.story.has("repeat"), "Next night starts night 2 in Downtown")
+	# charm
+	main.start_run(false)
+	P.perks.charm = true; P.inv = 0; P.hp = 3
+	main.combat.hurt(P.x + 40, "Stepped on rebar", 10)
+	check(P.hp == 1 and main.state == "play" and not P.perks.charm, "the blue eye charm saves you once")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
+	print("\n%d passed, %d failed" % [passes, fails])
+	get_tree().quit(1 if fails else 0)

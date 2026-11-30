@@ -1,0 +1,48 @@
+[
+ {
+  "id": "shai",
+  "g": "☕",
+  "name": "Glass of shai",
+  "an": "كوباية شاي",
+  "d": "Heal 35 life.",
+  "dA": "بتعالج ٣٥ صحة.",
+  "cost": 12
+ },
+ {
+  "id": "koshary",
+  "g": "♨",
+  "name": "Plate of koshary",
+  "an": "طبق كشري",
+  "d": "+15 max life and a full heal.",
+  "dA": "+١٥ صحة قصوى وبتتعالج على الآخر.",
+  "cost": 45
+ },
+ {
+  "id": "weapon",
+  "g": "⚔",
+  "name": "From under the counter",
+  "an": "حاجة من تحت الترابيزة",
+  "d": "Swap your weapon for another one you have unlocked.",
+  "dA": "بدّل سلاحك بسلاح تاني من اللي فاتحهم.",
+  "cost": 35
+ },
+ {
+  "id": "reroll",
+  "g": "↻",
+  "name": "Show me something else",
+  "an": "وريني حاجة تانية",
+  "d": "New perk choices. Costs more every time.",
+  "dA": "اختيارات جديدة. بيغلى كل مرة.",
+  "cost": 15,
+  "step": 10
+ },
+ {
+  "id": "extra",
+  "g": "✚",
+  "name": "One more favour",
+  "an": "خدمة كمان",
+  "d": "A random perk now, on top of your free pick.",
+  "dA": "ميزة عشوائية دلوقتي، غير اللي هتختارها ببلاش.",
+  "cost": 70
+ }
+]

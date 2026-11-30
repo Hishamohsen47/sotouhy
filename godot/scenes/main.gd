@@ -1,0 +1,796 @@
+extends Node
+## The game: title → a run of three deliveries → the receipt. Port of newRun, startDistrict, deliver, die,
+## showKiosk, advance, showOver and logRun in game/index.html (web 0.6.0).
+## Nour explores the seeded district mazes (scripts/maze.gd, identical to the web) and fights (scripts/combat.gd).
+## Route: Downtown → (exit door or kiosk choice) Islamic Cairo or Zamalek → Giza → "next night" (loop + 1).
+## Between deliveries Am Sayed's kiosk sells things for coins and gives one free perk; delivering banks the
+## run's noor for the workshop (Save.meta). Menus are in scenes/menus.gd.
+##
+## The world is drawn into a 480×270 SubViewport and scaled ×2 (chunky pixels, like the web's low-res
+## buffer); the HUD sits on a CanvasLayer at full 960×540 so text, and Arabic above all, stays sharp.
+
+const MazeGen = preload("res://scripts/maze.gd")
+const Menus = preload("res://scenes/menus.gd")
+const VIEW_W := 960.0
+const VIEW_H := 540.0
+
+@onready var room: Node2D = $WorldView/Viewport/Room
+@onready var nour: Node2D = $WorldView/Viewport/Nour
+@onready var combat: Node2D = $WorldView/Viewport/Combat
+@onready var cam: Camera2D = $WorldView/Viewport/Camera
+@onready var backdrop: CanvasLayer = $WorldView/Viewport/Backdrop
+@onready var lights: Node2D = $WorldView/Viewport/Lights
+@onready var hud: CanvasLayer = $HUD
+@onready var menus: CanvasLayer = $Menus
+
+var META_DEF: Array = []
+var PERKS: Array = []
+var SHOP: Array = []
+var SAY: Dictionary = {}
+var ROUTES: Array = []
+var STORY: Dictionary = {}
+var WHO: Dictionary = {}
+var PAGES: Array = []
+var _call_t := 0.0      # Mona's radio call a moment after each district starts
+var _boops_seen := 0
+var state := "title"    # title, play, paused, deliver, kiosk, dying, over (state on the web)
+var run: Dictionary = {}
+var d_time := 0.0       # seconds in this district (dTime)
+
+var data: Dictionary = {}
+var room_names: Dictionary = {}
+var seed_value := 1
+var di := 0
+var loop := 0
+var has_key := false
+var cam_tl := Vector2.ZERO   # camera top-left, like cam.x / cam.y on the web
+var shake := 0.0
+var map_open := false
+var delivering := 0.0
+var _door = null        # the exit being delivered to (the camera pans to it)
+var zoom := 1.0         # cam.z on the web: a gentle push-in for the intro, deliveries, rolls and death
+var hitstop := 0.0      # freeze frames on big hits (hitStop on the web)
+var slowmo := 1.0       # brief slow motion on a perfect dodge or a boss kill
+var dying := 0.0
+var causes_ar: Dictionary = {}
+
+func _ready() -> void:
+	data = {rooms = _load_json("res://data/rooms.json"), districts = _load_json("res://data/districts.json"), sizes = _load_json("res://data/maze_sizes.json")}
+	room_names = _load_json("res://data/room_names.json")
+	causes_ar = _load_json("res://data/causes_ar.json")
+	META_DEF = _load_json("res://data/meta_def.json")
+	PERKS = _load_json("res://data/perks.json")
+	SHOP = _load_json("res://data/shop.json")
+	SAY = _load_json("res://data/shop_say.json")
+	ROUTES = _load_json("res://data/routes.json")
+	STORY = _load_json("res://data/story.json")
+	WHO = _load_json("res://data/story_who.json")
+	PAGES = _load_json("res://data/pages.json")
+	menus.main = self
+	nour.room = room
+	combat.setup(self, room, nour)
+	lights.setup(self, room, nour, combat, backdrop)
+	combat.died.connect(_on_died)
+	nour.fell.connect(func(_d): shake = 8.0; Audio.sfx("hurt"))
+	nour.hurt.connect(func(_d, _c): shake = 12.0; Audio.sfx("hurt"))
+	nour.landed.connect(func(hard):
+		Audio.sfx("land", 1.0 if hard else 0.45)
+		if hard: shake = maxf(shake, 3.0))
+	nour.coin.connect(func(): Audio.sfx("coin", 0.8))
+	hud.setup(room, nour, self)
+	randomize()
+	seed_value = randi_range(1, 999999)
+	_parse_args()
+	if _shot == "" or _menu_for_shot == "title":
+		# the title screen, with a district playing behind it
+		new_run(seed_value, false)
+		start_district()
+		state = "title"
+		Audio.song("title")
+		menus.show_title()
+		return
+	var want_di := di
+	new_run(seed_value, false)
+	di = want_di   # new_run() starts at Downtown; screenshots can ask for another district
+	run.stage = 0 if di == 0 else (2 if di == 3 else 1)
+	if di != 0:
+		run.route[1] = 1 if di != 2 else 2
+	start_district()
+	match _menu_for_shot:
+		"kiosk": _show_kiosk()
+		"over": combat.died.emit("Burned by a possessed lantern"); _show_over(false)
+		"workshop": state = "title"; Save.meta.noor = maxi(Save.meta.noor, 120); menus.show_workshop()
+		"notebook": state = "title"; menus.show_notebook()
+		"story": state = "title"; menus.play_story(STORY.prologue, to_title)
+		"deliver":
+			var ex: Dictionary = room.lv.exits[0]
+			nour.place(Vector2(ex.x + 10, ex.y + ex.h - nour.H - 1))
+			cam_tl = _cam_target(); _apply_cam()
+			_deliver(ex)
+	if _boss_for_shot:
+		Save.meta.bossSeen = 1
+	if _boss_for_shot and room.lv.boss_pending:
+		var b: Dictionary = room.lv.door.bld
+		nour.place(Vector2(b.x + 200, b.top - nour.H - 1))
+		cam_tl = _cam_target(); _apply_cam()
+		combat.spawn_boss()
+	if _room_for_shot != "":
+		for c in room.cells:
+			if c.kind == _room_for_shot and c.i != 0:
+				nour.place(Vector2(c.x + 480, c.y + 60))
+				cam_tl = _cam_target(); _apply_cam()
+				break
+	if _show_map_for_shot:
+		room.lv.maze.seen.fill(1)   # reveal every room so the screenshot shows the whole maze
+		_open_map(false)
+
+func _load_json(path: String):
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+# ---------------------------------------------------------------- the run (newRun, startDistrict, deliver, die)
+
+func ml(id: String) -> int:
+	return Save.ml(id)
+
+## newRun(seed, daily) on the web
+func new_run(seed: int, daily: bool) -> void:
+	seed_value = seed
+	nour.reset_perks()
+	nour.combo = 0; nour.combo_t = 0.0
+	run = {coins = 0, boops = 0, delivered = 0, time = 0.0, district_times = [], seed = seed, daily = daily, banked = 0,
+		route = [0, -1, 3], stage = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
+	nour.max_hp = 100 + 25 * ml("soles"); nour.hp = nour.max_hp; nour.trail = nour.max_hp
+	nour.mana_max = 100.0 + 20 * ml("well"); nour.mana = roundf(nour.mana_max * 0.6)
+	nour.skill = "nova"; nour.skill_cd = 0.0; nour.ward = 0.0
+	nour.weapon = "stick"; nour.sec = "slipper" if ml("slipper") else ""; nour.sec_cd = 0.0
+	nour.atk = null; nour.roll_cd = 0.0
+	nour.coins = 0; nour.noor = 0
+	_boops_seen = 0
+	combat.kills = 0; combat.elites = 0; combat.offroof = 0; combat.boops = 0; combat.boss_kills = 0
+	di = 0; loop = 0
+
+## the button on the title or receipt screens
+func start_run(daily: bool) -> void:
+	menus.close()
+	var go := func():
+		new_run(_daily_seed() if daily else randi_range(1, 999999999), daily)
+		unlock_page("city")
+		start_district()
+	if not Save.meta.get("intro", 0):
+		Save.meta.intro = 1
+		Save.save_meta()
+		state = "cut"
+		menus.play_story(STORY.prologue, go)
+	else:
+		go.call()
+
+## unlockPage(id): a notebook page, once ever; the last page ("His name") comes when the other 11 are found
+func unlock_page(id: String) -> void:
+	if not Save.meta.has("story"):
+		Save.meta.story = []
+	if Save.meta.story.has(id):
+		return
+	Save.meta.story.append(id)
+	Audio.sfx("pick")
+	if not run.is_empty():
+		run.new_pages.append(id)
+	Save.save_meta()
+	var pg: Dictionary = PAGES.filter(func(p): return p.id == id)[0]
+	hud.say("New notebook page: " + pg.n, "صفحة جديدة في الكشكول: " + pg.nA, 3.0)
+	if id != "name" and PAGES.all(func(p): return p.id == "name" or Save.meta.story.has(p.id)):
+		get_tree().create_timer(2.6).timeout.connect(func(): unlock_page("name"))
+
+func replay() -> void:
+	menus.close()
+	new_run(run.seed, run.daily)
+	start_district()
+
+func next_night() -> void:
+	menus.close()
+	loop += 1
+	run.new_pages = []
+	unlock_page("repeat")
+	di = 0
+	run.stage = 0
+	run.route = [0, -1, 3]
+	nour.hp = mini(nour.max_hp, nour.hp + 25); nour.trail = nour.hp
+	start_district()
+
+func to_title() -> void:
+	get_tree().paused = false
+	state = "title"
+	Audio.song("title")
+	menus.show_title()
+
+func resume() -> void:
+	menus.close()
+	get_tree().paused = false
+	state = "play"
+
+func give_up() -> void:
+	get_tree().paused = false
+	menus.close()
+	run.cause = ""
+	_show_over(false)
+
+static func _today() -> String:
+	var d := Time.get_date_dict_from_system()
+	return "%04d-%02d-%02d" % [d.year, d.month, d.day]
+
+func _daily_seed() -> int:
+	return int(_today().replace("-", ""))
+
+func start_district() -> void:
+	has_key = false
+	map_open = false
+	dying = 0.0
+	delivering = 0.0
+	hitstop = 0.0
+	slowmo = 1.0
+	d_time = 0.0
+	state = "play"
+	Audio.song(["downtown", "islamic", "zamalek", "giza"][di])
+	room.load_level(MazeGen.new().generate(di, loop, seed_value, data))
+	backdrop.setup(data.districts[di], seed_value)
+	combat.reset(room.lv, loop)
+	if ml("network"):   # "Am Sayed's network": every kiosk found from the start
+		for k in room.lv.kiosks:
+			k.on = true
+	if ml("thermos"):
+		nour.hp = mini(nour.max_hp, nour.hp + 15 * ml("thermos")); nour.trail = nour.hp
+	if data.districts[di].get("storm", false):
+		unlock_page("khamaseen")
+	_call_t = 3.0
+	nour.atk = null; nour.inv = 0.0; nour.sec_cd = 0.0
+	nour.place(room.spawn_point())
+	cam_tl = _cam_target(); zoom = 1.22; _apply_cam()
+	var D: Dictionary = data.districts[di]
+	hud.district_card(D, loop, seed_value)
+	hud.close_map()
+
+func room_label(i: int) -> Array:
+	var c: Dictionary = room.cells[i]
+	return room_names.get(c.tpl, [c.tpl, c.tpl])
+
+# ---------------------------------------------------------------- the tick
+
+func _physics_process(dt: float) -> void:
+	if state == "dying":
+		dying -= dt
+		if dying <= 0:
+			_show_over(false)
+		return
+	if state == "deliver":
+		delivering -= dt
+		# the camera drifts to the door while the card shows (deliver state in frame() on the web)
+		if _door:
+			cam_tl.x = _clamp_x(lerpf(cam_tl.x, _door.x - VIEW_W * 0.5, dt * 2))
+		if delivering <= 0:
+			_after_deliver()
+		return
+	if state != "play" or map_open:
+		return
+	if hitstop > 0:
+		hitstop -= dt
+		return
+	slowmo = minf(1.0, slowmo + dt * 1.5)
+	dt *= slowmo * Save.speed_mul()
+	run.time += dt
+	d_time += dt
+	_music_combat()
+	if _call_t > 0:
+		_call_t -= dt
+		if _call_t <= 0 and di < STORY.calls.size():
+			var c: Array = STORY.calls[di]
+			hud.say("Mona: " + c[0], "منى: " + c[1], 4.5)
+	nour.inp.left = Input.is_action_pressed("move_left")
+	nour.inp.right = Input.is_action_pressed("move_right") or _auto_run
+	nour.inp.down = Input.is_action_pressed("move_down")
+	nour.inp.jump = Input.is_action_pressed("jump")
+	if Input.is_action_just_pressed("jump"):
+		nour.on_jump()
+	if Input.is_action_just_released("jump"):
+		nour.on_jump_up()
+	if Input.is_action_just_pressed("dash"):
+		nour.on_dash()
+	nour.inp.attack = Input.is_action_pressed("attack")
+	if Input.is_action_just_pressed("attack"):
+		combat.on_attack()
+	if Input.is_action_just_pressed("secondary"):
+		combat.on_secondary()
+	if Input.is_action_just_pressed("skill"):
+		combat.on_skill()
+	nour.step(dt)
+	if state != "play":
+		return
+	_upd_maze()
+	# camera: same lead and easing as the web (look ahead where Nour faces)
+	var t := _cam_target()
+	cam_tl.x = _clamp_x(lerpf(cam_tl.x, t.x, dt * 4))
+	cam_tl.y = _clamp_y(lerpf(cam_tl.y, t.y, dt * 3))
+	shake = maxf(0.0, shake - dt * 30)
+
+## updMaze on the web: rooms seen, the key, locks, chests, kiosks, and the exit doors
+func _upd_maze() -> void:
+	var lv: Dictionary = room.lv
+	var m: Dictionary = lv.maze
+	var ci: int = room.cell_of(nour.x + 10, nour.y + 17)
+	if not m.seen[ci]:
+		m.seen[ci] = 1
+		run.rooms += 1
+	var key = lv.key
+	if key and not key.got and Vector2(nour.x + 10 - key.x, nour.y + 17 - key.y).length() < 28:
+		key.got = true
+		has_key = true
+		Audio.sfx("pick")
+		room.refresh()
+		Controls.rumble(0.3, 0.5, 160)
+		hud.say("Teta's roof key! It opens a locked shutter somewhere in this district.", "مفتاح سطوح تيتا! بيفتح باب صاج مقفول في حتة هنا.", 4.0)
+	for lk in lv.locks:
+		if lk.get("open", false):
+			continue
+		var near: bool = nour.x + nour.W > lk.x - 26 and nour.x < lk.x + lk.w + 26 and nour.y + nour.H > lk.y - 40 and nour.y < lk.y + lk.h + 40
+		if not near:
+			continue
+		if has_key or nour.perks.lock:
+			lk.open = true
+			lv.solids.erase(lk)
+			Audio.sfx("deliver", 0.6)
+			room.refresh_all()
+			shake = 5.0
+			Controls.rumble(0.4, 0.6, 200)
+			hud.say("Unlocked", "اتفتح", 2.0)
+		elif not lk.get("msg", false):
+			lk.msg = true
+			hud.say("Locked. The key is somewhere in this district.", "مقفول. المفتاح في حتة هنا في المنطقة.", 3.0)
+	for c in lv.chests:
+		if not c.open and nour._overlap(c):
+			open_chest(c)
+	for k in lv.kiosks:
+		var on: bool = nour._overlap(k)
+		if on and not k.on:
+			k.on = true
+			Audio.sfx("pick")
+			room.refresh()
+			hud.say("Kiosk found. Stand at any kiosk and press ↓ to travel.", "لقيت كشك. اقف عند أي كشك ودوس ↓ عشان تتنقّل.", 4.0)
+		k.here = on
+	# the Great Afreet wakes when you reach the far roof of the exit building (spawnBoss on the web)
+	if lv.boss_pending and ci == lv.door.cell and nour.x > lv.door.bld.x + 140 and nour.y < lv.door.bld.top:
+		combat.spawn_boss()
+		Audio.song("boss")
+		if not Save.meta.get("bossSeen", 0):   # the first time: the boss's story cards
+			Save.meta.bossSeen = 1
+			Save.save_meta()
+			state = "cut"
+			menus.play_story(STORY.boss, func(): state = "play")
+			return
+	if combat.boops > _boops_seen:   # roof dogs booped, counted over every run for the "Roof dogs" page
+		Save.meta.boops = int(Save.meta.get("boops", 0)) + combat.boops - _boops_seen
+		_boops_seen = combat.boops
+		if Save.meta.boops >= 15:
+			unlock_page("dogs")
+	if combat.boss_kills > 0:
+		unlock_page("mansi")
+	for ex in lv.exits:
+		if nour._overlap(ex.zone):
+			if not lv.boss_pending and (combat.boss == null or combat.boss.dead) and state == "play":
+				_deliver(ex)
+				return
+			elif not lv.get("lock_msg", false):
+				lv.lock_msg = true
+				hud.say("The door is sealed while the Great Afreet lives", "الباب مقفول طول ما العفريت الكبير عايش", 3.0)
+
+func open_chest(c: Dictionary) -> void:
+	c.open = true
+	Audio.sfx("coin")
+	var n: int = (24 if c.big else randi_range(5, 10)) * nour.perks.mult   # after generation, so not seeded (same as the web)
+	nour.coins += n
+	run.chests += 1
+	room.refresh()
+	shake = 4.0
+	Controls.rumble(0.3, 0.4, 140)
+	if c.big:
+		hud.say("Teta's trunk: something she saved for you.", "صندوق تيتا: حاجة كانت شايلاهالك.", 3.0)
+	else:
+		hud.say("+" + Menus.money(n), "+" + Menus.money(n), 1.5)
+
+## die(why) on the web: a beat of slow motion, then the receipt
+func _on_died(cause: String) -> void:
+	if state != "play":
+		return
+	Save.meta.deaths = int(Save.meta.get("deaths", 0)) + 1
+	Save.save_meta()
+	if Save.meta.deaths >= 3:
+		unlock_page("sayed")
+	state = "dying"
+	dying = 1.3
+	shake = 14.0
+	run.cause = cause
+	Audio.set_combat(0)
+	Controls.rumble(1, 1, 600)
+	hud.say(cause, str(causes_ar.get(cause, cause)), 1.3)
+
+## deliver(ex) on the web: bank the noor, add the speed bonus, then the kiosk (or the end of the night)
+func _deliver(ex: Dictionary) -> void:
+	state = "deliver"
+	_door = ex
+	delivering = 2.5
+	Audio.sfx("deliver")
+	Audio.set_combat(0)
+	shake = 3.0
+	if run.stage == 0 and ex.get("to", null) != null:
+		run.route[1] = int(ex.to)
+	run.delivered += 1
+	run.district_times.append(d_time)
+	var bonus := maxi(0, roundi((room.lv.len / 270.0 * 1.6 - d_time) * 5))
+	run.time_bonus += bonus
+	var nb: int = nour.noor
+	Save.meta.noor = int(Save.meta.noor) + nb
+	Save.meta.noorAll = int(Save.meta.get("noorAll", 0)) + nb
+	run.banked += nb
+	nour.noor = 0
+	Save.save_meta()
+	if di <= 2:
+		unlock_page(["downtown", "lanterns", "river"][di])
+	if Save.meta.noorAll >= 150:
+		unlock_page("noor")
+	Controls.rumble(0.3, 0.7, 320)
+	hud.deliver_card(d_time, bonus, nb)
+
+func _after_deliver() -> void:
+	if run.stage < run.route.size() - 1:
+		_show_kiosk()
+	else:
+		# the end of the night: the ending the first time, an epilogue line after that, and the true ending
+		# once Teta's last page ("His name") is in the notebook
+		var first: bool = not Save.meta.get("wins", 0)
+		Save.meta.wins = int(Save.meta.get("wins", 0)) + 1
+		if run.daily:
+			unlock_page("daily")
+		var has_name: bool = Save.meta.get("story", []).has("name")
+		var cards: Array = STORY.ending.duplicate() if first else [STORY.epilogue.pick_random()]
+		if has_name and (first or not Save.meta.get("trueSeen", 0)):
+			cards += STORY.truend
+			Save.meta.trueSeen = 1
+		Save.save_meta()
+		state = "cut"
+		menus.play_story(cards, func(): _show_over(true))
+
+## showKiosk: heal, refill mana, open Am Sayed's stall
+func _show_kiosk() -> void:
+	state = "kiosk"
+	Audio.song("kiosk")
+	nour.hp = nour.max_hp if nour.perks.second else mini(nour.max_hp, nour.hp + 25)
+	nour.trail = nour.hp
+	nour.mana = nour.mana_max
+	menus.show_kiosk(true)
+
+func pick_say(kind: String) -> Array:
+	return SAY[kind].pick_random()
+
+## renderPerks: 3 (or 4 with "Kiosk regular") random perks that still make sense
+func roll_perks() -> Array:
+	var opts := PERKS.filter(func(p): return perk_ok(p))
+	opts.shuffle()
+	return opts.slice(0, 3 + ml("regular"))
+
+## the ok() test of each perk on the web
+func perk_ok(p: Dictionary) -> bool:
+	var k: Dictionary = nour.perks
+	match p.id:
+		"dmg": return k.dmg < 3
+		"cd": return k.cdMul == 1.0 and nour.sec != ""
+		"heart": return nour.max_hp < 200
+		"spring": return k.spring < 3
+		"regen": return not k.regen
+		"mana": return nour.mana_max < 180
+		"tip": return k.mult < 2
+	return not k.get(p.id, false)
+
+## the apply() of each perk on the web
+func apply_perk(p: Dictionary) -> void:
+	var k: Dictionary = nour.perks
+	match p.id:
+		"dmg": k.dmg += 1
+		"cd": k.cdMul = 0.65
+		"heart": nour.max_hp += 25; nour.hp = nour.max_hp; nour.trail = nour.hp
+		"spring": k.spring += 1
+		"regen": k.regen = 1
+		"mana": nour.mana_max += 30; nour.mana = nour.mana_max
+		"tip": k.mult = 2
+		_: k[p.id] = true
+
+func pick_perk(p: Dictionary) -> void:
+	apply_perk(p)
+	Audio.sfx("pick")
+	if run.stage == 0 and run.route[1] < 0:
+		menus.show_routes()
+	else:
+		_advance()
+
+func pick_route(d: int) -> void:
+	run.route[1] = d
+	_advance()
+
+## the stall (SHOP): can you buy it, and what it does
+func shop_ok(it: Dictionary) -> bool:
+	match it.id:
+		"shai": return nour.hp < nour.max_hp
+		"koshary": return nour.max_hp < 220
+		"weapon": return Save.pool("w").size() > 1
+		"extra": return PERKS.any(func(p): return perk_ok(p))
+	return true
+
+func shop_buy(it: Dictionary) -> String:
+	run.bought += 1
+	match it.id:
+		"shai":
+			nour.hp = mini(nour.max_hp, nour.hp + 35); nour.trail = nour.hp
+		"koshary":
+			nour.max_hp += 15; nour.hp = nour.max_hp; nour.trail = nour.hp
+		"weapon":
+			var o: Array = Save.pool("w").filter(func(w): return w != nour.weapon)
+			nour.weapon = o.pick_random()
+			var W: Dictionary = combat.WEAPONS[nour.weapon]
+			return Lang.t(W.name, W.ar)
+		"reroll":
+			menus.perk_opts = roll_perks()
+		"extra":
+			var p: Dictionary = PERKS.filter(func(q): return perk_ok(q)).pick_random()
+			apply_perk(p)
+			menus.perk_opts = roll_perks()
+			return Lang.t(p.name, p.an)
+	return ""
+
+## advance(): on to the next district on the route
+func _advance() -> void:
+	menus.close()
+	run.stage += 1
+	di = run.route[run.stage]
+	# the first visit to a district plays its story cards
+	var seen: Array = Save.meta.get("seenD", [])
+	if STORY.dist[di] != null and not seen.has(di):
+		seen.append(di)
+		Save.meta.seenD = seen
+		Save.save_meta()
+		state = "cut"
+		menus.play_story(STORY.dist[di], start_district)
+	else:
+		start_district()
+
+## Music.combat on the web: the fight stem comes in when afareet are close (the boss counts 4, elites 2)
+func _music_combat() -> void:
+	var n := 0
+	for e in room.lv.enemies:
+		if not e.dead and absf(e.x - nour.x) < 460 and absf(e.y - nour.y) < 240:
+			n += 4 if e.type == "boss" else (2 if e.get("elite", false) else 1)
+	Audio.set_combat(minf(1.0, 0.35 + n * 0.22) if n else 0.0)
+
+## score() on the web
+func score() -> int:
+	return combat.boss_kills * 1500 + (nour.coins + run.spent) * 10 + run.delivered * 500 + combat.boops * 25 + combat.kills * 30 \
+		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150
+
+## showOver(won) + logRun: the receipt, the best score and one row in the run log
+func _show_over(won: bool) -> void:
+	state = "over"
+	Audio.song("title")
+	run.lost = nour.noor
+	nour.noor = 0
+	var sc := score()
+	var key := "daily" if run.daily else "best"
+	var best: int
+	if run.daily:
+		var dd: Dictionary = Save.meta.get("daily", {})
+		best = int(dd.get(_today(), 0))
+		if sc > best:
+			dd[_today()] = sc
+			Save.meta.daily = dd
+	else:
+		best = int(Save.meta.get("best", 0))
+		if sc > best:
+			Save.meta.best = sc
+	var is_best := sc > best
+	var D := func(i): return Lang.t(data.districts[i].name, data.districts[i].ar)
+	var receipt := [
+		[Lang.t("SOTOUHY COURIERS", "سطوحي للتوصيل"), (Lang.t("Daily ", "يومي ") + _today()) if run.daily else (Lang.t("City #", "مدينة #") + str(run.seed))], [],
+		[Lang.t("Rooms explored", "الأوض اللي اكتشفتها"), str(run.rooms)]]
+	for i in run.district_times.size():
+		receipt.append([D.call(run.route[i]), "%.1f%s" % [run.district_times[i], Lang.t(" s", " ث")]])
+	if not won:
+		receipt.append([D.call(di), Lang.t("not delivered", "موصلش")])
+	receipt.append([])
+	receipt.append([Lang.t("Money earned × 10", "الفلوس اللي جمعتها × 10"), str((nour.coins + run.spent) * 10)])
+	receipt.append([Lang.t("Deliveries × 500", "التوصيلات × 500"), str(run.delivered * 500)])
+	receipt.append([Lang.t("Speed bonus", "بونص السرعة"), str(run.time_bonus)])
+	receipt.append([Lang.t("Afareet × 30", "العفاريت × 30"), str(combat.kills * 30)])
+	if combat.boss_kills:
+		receipt.append([Lang.t("Great Afreet × 1500", "العفريت الكبير × 1500"), str(combat.boss_kills * 1500)])
+	receipt.append([Lang.t("Off the roof × 20", "وقّعتهم من السطح × 20"), str(combat.offroof * 20)])
+	if run.chests:
+		receipt.append([Lang.t("Chests × 40", "الصناديق × 40"), str(run.chests * 40)])
+	if combat.elites:
+		receipt.append([Lang.t("Elites × 150", "المعلّمين × 150"), str(combat.elites * 150)])
+	receipt.append([Lang.t("Dog boops × 25", "دلّعت الكلاب × 25"), str(combat.boops * 25)])
+	if loop:
+		receipt.append([Lang.t("Night bonus", "بونص الليلة"), str(loop * 1000)])
+	receipt.append([])
+	receipt.append([Lang.t("TOTAL", "الإجمالي"), str(sc)])
+	var names := []
+	for i in run.route.slice(0, maxi(1, run.delivered + (0 if won else 1))):
+		if i >= 0:
+			names.append(data.districts[i].name)
+	var t := Time.get_datetime_dict_from_system()
+	Save.log_run({date = "%04d-%02d-%02d %02d:%02d" % [t.year, t.month, t.day, t.hour, t.minute], seed = run.seed, daily = 1 if run.daily else 0,
+		night = loop + 1, route = " > ".join(names), delivered = run.delivered, kills = combat.kills, banked = run.banked, coins = nour.coins,
+		score = sc, time = roundi(run.time), rooms = run.rooms, chests = run.chests, secrets = run.secrets, elites = combat.elites,
+		result = "won" if won else (run.cause if run.cause != "" else "quit"), diedIn = "" if won else data.districts[di].name})
+	menus.show_over({won = won, cause = run.cause, lost = run.lost, score = sc, delivered = run.delivered, route_len = run.route.size(),
+		kills = combat.kills, banked = run.banked, best = maxi(best, sc), is_best = is_best, daily = run.daily, receipt = receipt,
+		radio = [] if won else STORY.death.pick_random(),
+		pages = run.new_pages.map(func(id):
+			var pg: Dictionary = PAGES.filter(func(q): return q.id == id)[0]
+			return Lang.t(pg.n, pg.nA))})
+
+# ---------------------------------------------------------------- buttons
+
+## Android's back button (or gesture) acts like the pause key instead of closing the game
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		var ev := InputEventAction.new()
+		ev.action = "pause"
+		ev.pressed = true
+		Input.parse_input_event(ev)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if state != "play":
+		return
+	if e.is_action_pressed("pause") and not map_open:
+		state = "paused"
+		get_tree().paused = true
+		menus.show_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if map_open:
+		if e.is_action_pressed("map") or e.is_action_pressed("ui_cancel") or e.is_action_pressed("dash"):
+			_close_map()
+		elif hud.map_full.travel and e.is_action_pressed("move_left"):
+			_move_sel(-1)
+		elif hud.map_full.travel and e.is_action_pressed("move_right"):
+			_move_sel(1)
+		elif hud.map_full.travel and e.is_action_pressed("jump"):
+			_travel()
+		return
+	if e.is_action_pressed("map"):
+		_open_map(false)
+	elif e.is_action_pressed("move_down") and _can_travel():
+		_open_map(true)
+	elif e.is_action_pressed("new_night"):
+		start_run(false)   # testing shortcut: a fresh run on a new seed
+	elif e.is_action_pressed("toggle_lang"):
+		Lang.toggle()
+	elif e.is_action_pressed("respawn"):
+		nour.place(room.spawn_point())
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_B and room.lv.get("boss_pending", false):
+		combat.spawn_boss()   # testing shortcut: B wakes the Giza boss right away
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_4:
+		di = e.physical_keycode - KEY_1   # testing shortcut: 1–4 jump straight to a district
+		run.stage = 0 if di == 0 else (2 if di == 3 else 1)
+		if di != 0:
+			run.route[1] = 2 if di == 2 else 1
+		start_district()
+
+func _can_travel() -> bool:
+	if not nour.ground:
+		return false
+	for k in room.lv.kiosks:
+		if k.get("here", false) and k.on:
+			return true
+	return false
+
+func _open_map(travel: bool) -> void:
+	map_open = true
+	hud.open_map(travel)
+
+func _close_map() -> void:
+	map_open = false
+	hud.close_map()
+
+func _move_sel(d: int) -> void:
+	var ks: Array = hud.map_full.kiosk_list()
+	if ks.size() > 0:
+		hud.map_full.sel = posmod(hud.map_full.sel + d, ks.size())
+
+func _travel() -> void:
+	var ks: Array = hud.map_full.kiosk_list()
+	_close_map()
+	if ks.is_empty():
+		return
+	var k: Dictionary = ks[hud.map_full.sel]
+	if k.get("here", false):
+		return
+	nour.place(Vector2(k.x + 20, k.y + k.h - nour.H))
+	nour.inv = 0.6
+	Audio.sfx("dash")
+	cam_tl = _cam_target()
+	Controls.rumble(0.3, 0.3, 120)
+
+# ---------------------------------------------------------------- camera
+
+func _process(dt: float) -> void:
+	var zt := 1.16 if state == "deliver" else 1.3 if state == "dying" else 1.04 if (state == "play" and nour.dash_t > 0) else 1.0
+	zoom = lerpf(zoom, zt, minf(1.0, dt * (1.2 if hud.cine.intro_t > 0 else 2.5)))
+	_apply_cam()
+	var tl := cam.position - Vector2(VIEW_W, VIEW_H) * 0.5
+	backdrop.light = Save.settings.get("light", false)
+	lights.light_gfx = backdrop.light
+	backdrop.follow(tl, dt, room.maze and tl.y + VIEW_H * 0.5 > 540.0)
+	lights.update(tl, dt)
+	hud.update_stats(nour, room_label(room.cell_of(nour.x + 10, nour.y + 17)), has_key)
+	if _shot != "":
+		_shot_frames += 1
+		if _shot_frames == _shot_at:
+			get_viewport().get_texture().get_image().save_png(_shot)
+			get_tree().quit()
+
+func _cam_target() -> Vector2:
+	var look: float = nour.face * 70 + nour.vx * 0.15
+	return Vector2(_clamp_x(nour.x - VIEW_W * 0.38 + look), _clamp_y(nour.y - VIEW_H * 0.58))
+
+func _clamp_x(v: float) -> float:
+	return clampf(v, room.bounds.x0, maxf(room.bounds.x0, room.bounds.x1 - VIEW_W))
+
+func _clamp_y(v: float) -> float:
+	return clampf(v, room.bounds.y0, room.bounds.y1 - VIEW_H)
+
+func _apply_cam() -> void:
+	var s := Vector2.ZERO
+	var sh := shake * Save.shake_mul()
+	if sh > 0:
+		s = Vector2(randf_range(-sh, sh), randf_range(-sh, sh))   # cosmetic, so randf is fine
+	# Camera2D looks at its centre; snap to 2 world px (one screen pixel), like SN() on the web
+	var c := cam_tl + Vector2(VIEW_W, VIEW_H) * 0.5 + s
+	cam.position = (c / 2.0).round() * 2.0
+	cam.zoom = Vector2(0.5, 0.5) * zoom
+
+# ---------------------------------------------------------------- screenshots for AIs and CI
+## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--frames=90]` saves a
+## screenshot after --frames rendered frames (about 1.5 s) and quits. --boss starts in Giza next to the Great Afreet (needs a display; on Linux servers use xvfb-run). --run holds right.
+var _shot := ""
+var _shot_frames := 0
+var _auto_run := false
+
+func _parse_args() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot="):
+			_shot = a.substr(7)
+		elif a.begins_with("--district="):
+			di = clampi(int(a.substr(11)), 0, 3)
+		elif a.begins_with("--seed="):
+			seed_value = int(a.substr(7))
+		elif a == "--lang=ar" and not Lang.is_ar():
+			Lang.toggle()
+		elif a == "--lang=en" and Lang.is_ar():
+			Lang.toggle()
+		elif a == "--run":
+			_auto_run = true
+		elif a == "--map":
+			_show_map_for_shot = true
+		elif a == "--boss":
+			_boss_for_shot = true
+			di = 3
+		elif a.begins_with("--menu="):
+			_menu_for_shot = a.substr(7)
+		elif a == "--touch":   # show the on-screen buttons even without a touch screen
+			hud.pad.force = true
+			hud._refresh()
+		elif a.begins_with("--room="):
+			_room_for_shot = a.substr(7)
+		elif a.begins_with("--frames="):
+			_shot_at = int(a.substr(9))
+
+var _show_map_for_shot := false
+var _boss_for_shot := false
+var _menu_for_shot := ""
+var _room_for_shot := ""   # --room=in|under|roof: start in the first room of that kind
+var _shot_at := 90

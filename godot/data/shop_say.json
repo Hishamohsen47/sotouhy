@@ -1,0 +1,60 @@
+{
+ "hello": [
+  [
+   "Am Sayed: \"The shai is free. Everything else, we can talk about.\"",
+   "عم سيد: «الشاي ببلاش. الباقي نتكلم فيه.»"
+  ],
+  [
+   "Am Sayed: \"Got some fadda on you? Let's see.\"",
+   "عم سيد: «معاك فضة؟ وريني.»"
+  ],
+  [
+   "Am Sayed: \"Fresh koshary, hot shai, and things I don't ask about.\"",
+   "عم سيد: «كشري سخن، شاي تقيل، وحاجات مابسألش عليها.»"
+  ]
+ ],
+ "bought": [
+  [
+   "Am Sayed: \"Bil hana wel shifa.\"",
+   "عم سيد: «بالهنا والشفا.»"
+  ],
+  [
+   "Am Sayed: \"Mabrook! Come back soon.\"",
+   "عم سيد: «مبروك عليك! تعالى تاني.»"
+  ],
+  [
+   "Am Sayed: \"A pleasure doing business, ya basha.\"",
+   "عم سيد: «اتشرفنا يا باشا.»"
+  ]
+ ],
+ "broke": [
+  [
+   "Am Sayed: \"Your pocket says no, ya basha. Come back with more fadda.\"",
+   "عم سيد: «جيبك بيقول لأ يا باشا. تعالى ومعاك فضة أكتر.»"
+  ],
+  [
+   "Am Sayed: \"That's not enough silver. Not even close.\"",
+   "عم سيد: «الصلادي دي مش مكفية. ولا قريبة حتى.»"
+  ]
+ ],
+ "haggleWin": [
+  [
+   "Am Sayed: \"Fine, fine! Twenty percent off, just for you. Don't tell Mona.\"",
+   "عم سيد: «خلاص خلاص! خصم عشرين في المية عشان خاطرك. ماتقولش لمنى.»"
+  ],
+  [
+   "Am Sayed: \"You haggle like your Teta. Take the discount and go.\"",
+   "عم سيد: «بتفاصل زي تيتك بالظبط. خد الخصم وامشي.»"
+  ]
+ ],
+ "haggleLose": [
+  [
+   "Am Sayed: \"Haggle? With me? The price is the price, ya habibi.\"",
+   "عم سيد: «تفاصل؟ معايا أنا؟ السعر سعره يا حبيبي.»"
+  ],
+  [
+   "Am Sayed: \"That's already the neighbour price. Any lower and I'm paying you.\"",
+   "عم سيد: «ده أنا مديك سعر الجيران. لو نزلت أكتر هدفعلك أنا.»"
+  ]
+ ]
+}

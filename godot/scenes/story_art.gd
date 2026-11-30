@@ -1,0 +1,419 @@
+extends Control
+## The sketched cutscene art above each story card: a port of SCENES, sketch() and skDraw() in
+## game/index.html. Ink lines on old paper, drawn in stroke by stroke over about a second, then the
+## lines gently "boil" (re-jitter three times a second) like a hand-drawn cartoon.
+##
+## Scenes record strokes (point lists in a 360×150 space) and washes (soft filled shapes) once;
+## _draw() scales that space to fit the control. Light graphics: drawn at once, no boil.
+
+var scene := "skyline"
+var light := false
+
+var _st: Array = []    # strokes: [PackedVector2Array, width]
+var _wa: Array = []    # washes: [PackedVector2Array, Color]
+var _t := 0.0
+var _built := ""
+var _s := 1
+var _paper: Control
+
+func _ready() -> void:
+	var sv := get_node_or_null("/root/Save")
+	light = sv != null and sv.settings.get("light", false)
+	_paper = Control.new()
+	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_paper.show_behind_parent = true
+	add_child(_paper)
+	_paper.draw.connect(_draw_paper)
+	_paper.size = size
+	resized.connect(func(): _paper.size = size; _paper.queue_redraw())
+
+func _process(dt: float) -> void:
+	_t += dt
+	if not light or _t < 0.1:
+		queue_redraw()
+
+# ---------------------------------------------------------------- the seeded scribble RNG (skR)
+
+static func sk_r(s: int) -> Callable:
+	var st := [s]
+	return func() -> float:
+		st[0] = (st[0] * 16807) % 2147483647
+		return st[0] / 2147483647.0
+
+func r() -> float:
+	_s = (_s * 16807) % 2147483647
+	return _s / 2147483647.0
+
+static func css(s: String) -> Color:
+	var p := s.substr(s.find("(") + 1).trim_suffix(")").split(",")
+	return Color(float(p[0]) / 255.0, float(p[1]) / 255.0, float(p[2]) / 255.0, float(p[3]) if p.size() > 3 else 1.0)
+
+# ---------------------------------------------------------------- recorders (skL, skP, skE, skB, skH, skW...)
+
+func L(a: float, b: float, c: float, d: float, w := 1.0) -> void:
+	var n := maxi(2, ceili(Vector2(c - a, d - b).length() / 9))
+	var p := PackedVector2Array()
+	for i in n + 1:
+		p.append(Vector2(a + (c - a) * i / n, b + (d - b) * i / n))
+	_st.append([p, w])
+
+func P(pts: Array, w := 1.0, close := false) -> void:
+	var q := pts.duplicate()
+	if close:
+		q.append(pts[0])
+	var p := PackedVector2Array()
+	for i in q.size() - 1:
+		var A := Vector2(q[i][0], q[i][1])
+		var B2 := Vector2(q[i + 1][0], q[i + 1][1])
+		var n := maxi(1, ceili((B2 - A).length() / 9))
+		for k in n:
+			p.append(A.lerp(B2, float(k) / n))
+	p.append(Vector2(q[-1][0], q[-1][1]))
+	_st.append([p, w])
+
+func E(cx: float, cy: float, rx: float, ry: float, w := 1.0, a0 := 0.0, a1 := TAU) -> void:
+	var n := maxi(8, ceili((rx + ry) * (a1 - a0) / 10))
+	var p := PackedVector2Array()
+	for i in n + 1:
+		var a := a0 + (a1 - a0) * i / n
+		p.append(Vector2(cx + cos(a) * rx, cy + sin(a) * ry))
+	_st.append([p, w])
+
+func B(x: float, y: float, w: float, h: float, lw := 1.0) -> void:
+	P([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], lw, true)
+
+func H(x: float, y: float, w: float, h: float, sp := 4.0) -> void:
+	var i := -h
+	while i < w:
+		var t0 := maxf(0, -i / h)
+		var t1 := minf(1, (w - i) / h)
+		L(x + i + h * t0, y + h - h * t0, x + i + h * t1, y + h - h * t1, 0.5)
+		i += sp
+
+func W(pts: Array, col: String) -> void:
+	var p := PackedVector2Array()
+	for q in pts:
+		p.append(Vector2(q[0], q[1]))
+	_wa.append([p, css(col)])
+
+func WB(x: float, y: float, w: float, h: float, col: String) -> void:
+	W([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], col)
+
+func WE(cx: float, cy: float, rr: float, col: String) -> void:
+	var p := []
+	for i in 16:
+		var a := i / 16.0 * TAU
+		p.append([cx + cos(a) * rr, cy + sin(a) * rr])
+	W(p, col)
+
+func fig(x: float, y: float, s := 1.0, box := true, face := 1) -> void:
+	E(x, y - 38 * s, 5 * s, 5.5 * s, 1.3); L(x, y - 32 * s, x, y - 14 * s, 1.4); L(x, y - 14 * s, x - 5 * s, y, 1.3); L(x, y - 14 * s, x + 6 * s, y - 1, 1.3)
+	L(x, y - 27 * s, x + 8 * s * face, y - 19 * s, 1.2); L(x, y - 27 * s, x - 6 * s * face, y - 18 * s, 1.2)
+	E(x, y - 40 * s, 6 * s, 4 * s, 1, PI, TAU)
+	if box:
+		B(x - 15 * s * face - (-4 * s if face < 0 else 0.0), y - 34 * s, 11 * s, 14 * s, 1.2); L(x - 12 * s * face, y - 30 * s, x - 6 * s * face, y - 30 * s, 0.6)
+
+func roofs(y0: float, n: float, col: String) -> void:
+	var x := -5.0
+	while x < 365:
+		var w := 22 + r() * 40
+		var h := 18 + r() * n
+		B(x, y0 - h, w, h + 30, 1); WB(x, y0 - h, w, h + 30, col)
+		var wy := y0 - h + 6
+		while wy < y0 + 10:
+			var wx := x + 5
+			while wx < x + w - 6:
+				if r() < 0.35:
+					B(wx, wy, 4, 5, 0.5)
+				wx += 9
+			wy += 10
+		var k := r()
+		if k < 0.3:
+			B(x + w * 0.3, y0 - h - 9, 10, 9, 0.8); E(x + w * 0.3 + 5, y0 - h - 9, 5, 2, 0.8)
+		elif k < 0.55:
+			E(x + w * 0.6, y0 - h - 5, 5, 3, 0.8, PI * 0.9, PI * 2.1); L(x + w * 0.6, y0 - h - 5, x + w * 0.6, y0 - h, 0.7)
+		elif k < 0.7:
+			P([[x + 2, y0 - h - 8], [x + w * 0.5, y0 - h - 4], [x + w - 2, y0 - h - 8]], 0.6)
+			for i in 3:
+				B(x + 6 + i * 7, y0 - h - 7, 4, 5, 0.5)
+		x += w + r() * 4
+
+# ---------------------------------------------------------------- the scenes (SCENES on the web)
+
+func _build() -> void:
+	_st.clear(); _wa.clear()
+	_s = scene.length() * 7919 + scene.unicode_at(0) * 31
+	B(4, 4, 352, 142, 1.2)
+	match scene:
+		"phone": _phone()
+		"box": _box()
+		"nour": _nour()
+		"sayed": _sayed()
+		"clock": _clock()
+		"downtown": _downtown()
+		"islamic": _islamic()
+		"zamalek": _zamalek()
+		"giza": _giza()
+		"mansi": _mansi()
+		"radio": _radio()
+		"lights": _lights()
+		"tea": _tea()
+		"notebook": _notebook()
+		_: _skyline()
+	_built = scene
+
+func _skyline() -> void:
+	WE(270, 52, 22, "rgba(240,140,60,.45)"); E(270, 52, 20, 20, 1); WB(0, 0, 360, 95, "rgba(250,170,110,.18)")
+	P([[60, 110], [60, 40], [57, 36], [63, 30], [69, 36], [66, 40], [66, 110]], 1.2); E(63, 28, 2, 2, 1); L(58, 62, 68, 62, 0.8)
+	roofs(112, 40, "rgba(70,50,90,.22)")
+	for i in 5:
+		var bx := 110 + i * 40 + r() * 20
+		var by := 30 + r() * 25
+		P([[bx - 4, by + 2], [bx, by], [bx + 4, by + 2]], 0.8)
+
+func _phone() -> void:
+	roofs(140, 25, "rgba(60,60,90,.12)"); WB(140, 18, 80, 120, "rgba(40,40,60,.25)")
+	P([[140, 24], [146, 18], [214, 18], [220, 24], [220, 132], [214, 138], [146, 138], [140, 132]], 1.6, true); B(148, 30, 64, 94, 1)
+	WB(148, 30, 64, 94, "rgba(255,215,90,.35)"); P([[155, 110], [170, 90], [185, 96], [205, 50]], 1); E(205, 44, 6, 6, 1.2); L(205, 50, 205, 56, 1); E(155, 110, 3, 3, 1)
+	for i in 4:
+		L(152, 36 + i * 4, 170 - i * 3, 36 + i * 4, 0.5)
+	P([[110, 150], [128, 118], [142, 108], [150, 112], [138, 130], [134, 150]], 1.2); P([[250, 40], [262, 34], [270, 40]], 0.8); P([[256, 52], [268, 46], [276, 52]], 0.8)
+
+func _box() -> void:
+	WB(0, 0, 360, 150, "rgba(240,160,90,.12)")
+	var gx := 70.0
+	P([[gx, 140], [gx + 10, 40], [gx + 50, 40], [gx + 60, 140]], 1.3); P([[gx + 4, 44], [gx + 30, 22], [gx + 56, 44]], 1.2)
+	for i in 8:
+		L(gx + 2 + i * 7, 140, gx + 12 + i * 5, 44, 0.5); L(gx + 60 - i * 7, 140, gx + 50 - i * 5, 44, 0.5)
+	for i in 5:
+		L(gx + 3 + i * 1.5, 130 - i * 20, gx + 57 - i * 1.5, 130 - i * 20, 0.6)
+	for i in 4:
+		var px := 200 + r() * 120
+		var py := 20 + r() * 40
+		P([[px - 6, py], [px, py - 4], [px + 6, py]], 0.9); E(px, py + 1, 2, 1.5, 0.6)
+	B(170, 98, 90, 46, 1.4); P([[170, 98], [185, 84], [275, 84], [260, 98]], 1.2); L(260, 98, 275, 84, 1.2); L(275, 84, 275, 130, 1.2); L(275, 130, 260, 144, 1.2); WB(170, 98, 90, 46, "rgba(180,130,70,.35)")
+	B(188, 62, 54, 34, 1.3); WB(188, 62, 54, 34, "rgba(150,90,40,.45)"); E(203, 79, 9, 9, 1); E(203, 79, 4, 4, 0.6)
+	for i in 4:
+		L(218, 68 + i * 6, 236, 68 + i * 6, 0.7)
+	L(196, 62, 206, 48, 0.8)
+	P([[180, 118], [200, 114], [222, 120], [246, 114]], 0.7)
+
+func _nour() -> void:
+	roofs(138, 20, "rgba(60,60,90,.12)"); WE(300, 30, 14, "rgba(255,240,200,.6)"); E(300, 30, 13, 13, 1); WE(306, 26, 12, "rgba(239,229,207,1)")
+	var x := 170.0
+	var y := 128.0
+	var s := 2.2
+	WE(x, y - 84, 13, "rgba(90,60,40,.25)"); fig(x, y, s, true, 1); P([[x - 10, y - 92], [x, y - 102], [x + 12, y - 94]], 1.2)
+	WB(x - 37, y - 75, 24, 31, "rgba(230,120,60,.45)"); L(x + 14, y - 70, x + 24, y - 74, 0.8); L(x + 16, y - 64, x + 26, y - 64, 0.8)
+
+func _sayed() -> void:
+	WB(0, 0, 360, 150, "rgba(255,190,120,.1)"); B(90, 62, 150, 80, 1.4); WB(90, 62, 150, 80, "rgba(70,110,90,.25)")
+	P([[80, 62], [250, 62], [240, 44], [90, 44]], 1.3, true)
+	for i in 9:
+		L(92 + i * 18, 44, 86 + i * 19, 62, 0.7)
+	WB(86, 44, 160, 18, "rgba(210,70,60,.35)")
+	B(98, 92, 134, 8, 1)
+	for i in 5:
+		B(104 + i * 10, 74, 6, 18, 0.6)
+	fig(180, 120, 1.4, false, -1); L(172, 61, 188, 61, 1.4); P([[170, 64], [180, 67], [190, 64]], 1)
+	P([[205, 92], [203, 80], [213, 80], [211, 92]], 1.1, true); WB(204, 82, 8, 10, "rgba(170,60,30,.55)")
+	for i in 3:
+		P([[206 + i * 3, 76], [204 + i * 3, 70], [207 + i * 3, 64]], 0.6)
+	E(270, 120, 12, 4, 0.8); L(262, 118, 264, 108, 0.8); L(278, 118, 276, 108, 0.8)
+
+func _clock() -> void:
+	WB(0, 0, 360, 150, "rgba(40,50,100,.28)"); roofs(140, 24, "rgba(20,20,50,.25)"); E(180, 62, 40, 40, 1.6); WE(180, 62, 38, "rgba(255,240,190,.55)")
+	for i in 12:
+		var a := i / 12.0 * TAU
+		L(180 + cos(a) * 33, 62 + sin(a) * 33, 180 + cos(a) * 37, 62 + sin(a) * 37, 1)
+	var am := (40 / 60.0) * TAU - PI / 2
+	var ah := ((6 + 40 / 60.0) / 12.0) * TAU - PI / 2
+	L(180, 62, 180 + cos(am) * 30, 62 + sin(am) * 30, 1.3); L(180, 62, 180 + cos(ah) * 20, 62 + sin(ah) * 20, 1.8)
+	E(180, 62, 52, 52, 0.8, -0.6, 4.6); P([[217, 24], [221, 28], [214, 30]], 0.9)
+	for i in 14:
+		var sx := r() * 360
+		var sy := r() * 50
+		L(sx - 2, sy, sx + 2, sy, 0.6); L(sx, sy - 2, sx, sy + 2, 0.6)
+
+func _downtown() -> void:
+	WB(0, 0, 360, 150, "rgba(250,160,110,.2)")
+	for i in 4:
+		var bx := 20.0 + i * 85
+		var bw := 70.0
+		var bh := 60 + r() * 30
+		B(bx, 140 - bh, bw, bh + 20, 1.2); WB(bx, 140 - bh, bw, bh + 20, "rgba(200,150,110,.25)")
+		for f in 4:
+			var fy := 140 - bh + 10 + f * 16
+			if fy > 135:
+				break
+			for k in 3:
+				B(bx + 8 + k * 21, fy, 10, 10, 0.7); L(bx + 5 + k * 21, fy + 10, bx + 21 + k * 21, fy + 10, 0.9)
+	P([[300, 140], [306, 20], [312, 140]], 1.1); P([[300, 22], [312, 22], [309, 14], [303, 14]], 1, true); L(306, 14, 306, 4, 1)
+	for i in 6:
+		L(301 + i * 0.4, 120 - i * 18, 311 - i * 0.4, 110 - i * 18, 0.5)
+
+func _islamic() -> void:
+	WB(0, 0, 360, 150, "rgba(230,160,80,.2)")
+	for i in 3:
+		var cx := 70.0 + i * 110
+		var rr := 24 + r() * 10
+		E(cx, 96, rr, rr * 1.1, 1.3, PI, TAU); B(cx - rr, 96, rr * 2, 50, 1.2); WB(cx - rr, 72, rr * 2, 74, "rgba(200,140,80,.22)")
+		L(cx, 96 - rr * 1.1, cx, 96 - rr * 1.1 - 12, 1); E(cx, 96 - rr * 1.1 - 14, 2, 3, 0.8)
+	for mx in [20.0, 128.0, 240.0, 338.0]:
+		var h := 90 + r() * 20
+		P([[mx - 4, 146], [mx - 3, 146 - h], [mx, 146 - h - 12], [mx + 3, 146 - h], [mx + 4, 146]], 1.1)
+		L(mx - 6, 146 - h * 0.6, mx + 6, 146 - h * 0.6, 0.9); L(mx - 5, 146 - h * 0.85, mx + 5, 146 - h * 0.85, 0.8)
+	for i in 5:
+		var lx := 40 + i * 70 + r() * 20
+		var ly := 30 + r() * 30
+		L(lx, ly - 10, lx, ly - 4, 0.6); P([[lx - 5, ly], [lx, ly - 5], [lx + 5, ly], [lx + 4, ly + 9], [lx - 4, ly + 9]], 1, true); WE(lx, ly + 4, 6, "rgba(255,170,40,.5)")
+
+func _zamalek() -> void:
+	WB(0, 0, 360, 95, "rgba(60,70,120,.25)"); WB(0, 95, 360, 55, "rgba(40,80,130,.35)")
+	for i in 9:
+		var y := 100.0 + i * 5
+		var x0 := r() * 300
+		L(x0, y, r() * 60 + 60 + r() * 300, y, 0.5)
+	P([[0, 72], [60, 62], [120, 72], [180, 62], [240, 72], [300, 62], [360, 72]], 1.3)
+	for x in range(0, 361, 60):
+		L(x, 72, x, 96, 1.1)
+	B(20, 20, 60, 52, 1.2); B(250, 10, 70, 62, 1.2); WB(20, 20, 60, 52, "rgba(30,30,60,.25)"); WB(250, 10, 70, 62, "rgba(30,30,60,.25)")
+	L(80, 30, 250, 22, 0.9); L(80, 34, 250, 26, 0.9); B(150, 22, 24, 6, 1); E(80, 32, 3, 3, 0.8); E(250, 24, 3, 3, 0.8)
+	P([[150, 124], [200, 124], [194, 132], [156, 132]], 1.1, true); P([[172, 124], [172, 96], [198, 121]], 1.1, true); WB(172, 100, 20, 22, "rgba(245,240,225,.6)")
+
+func _giza() -> void:
+	WB(0, 0, 360, 150, "rgba(230,180,110,.3)"); P([[120, 120], [190, 30], [260, 120]], 1.5); L(190, 30, 210, 120, 0.9); P([[230, 120], [280, 62], [330, 120]], 1.3); P([[30, 120], [60, 90], [90, 120]], 1)
+	WB(120, 30, 140, 90, "rgba(200,150,80,.25)")
+	for i in 8:
+		L(150 + i * 10, 120, 175 + i * 4, 40 + i * 4, 0.4)
+	roofs(146, 10, "rgba(150,110,70,.2)")
+	for i in 6:
+		var sx := r() * 360
+		var sy := 20 + r() * 80
+		E(sx, sy, 14 + r() * 10, 4, 0.6, 0, PI * 1.6)
+
+func _mansi() -> void:
+	WB(0, 0, 360, 150, "rgba(60,40,90,.3)"); WE(180, 64, 60, "rgba(120,80,200,.18)")
+	P([[130, 140], [140, 80], [160, 50], [180, 40], [200, 50], [220, 80], [230, 140]], 1.6)
+	E(166, 70, 6, 4, 1.2); E(194, 70, 6, 4, 1.2); WE(166, 70, 4, "rgba(255,200,80,.8)"); WE(194, 70, 4, "rgba(255,200,80,.8)"); P([[168, 97], [180, 92], [192, 97]], 1)
+	L(160, 50, 150, 18, 1); L(150, 18, 140, 22, 0.8); L(150, 18, 158, 12, 0.8); L(200, 50, 214, 14, 1); L(214, 14, 206, 10, 0.8); L(214, 14, 222, 20, 0.8); L(214, 24, 226, 22, 0.6)
+	B(142, 104, 16, 14, 0.9)
+	for i in 4:
+		L(144 + i * 4, 104, 144 + i * 4, 118, 0.5)
+	E(150, 104, 8, 4, 0.8, PI, TAU); B(196, 110, 22, 16, 0.9); WB(196, 110, 22, 16, "rgba(230,220,190,.6)"); B(199, 113, 16, 10, 0.5)
+	for i in 7:
+		var px := 60 + r() * 240
+		var py := 10 + r() * 60
+		B(px, py, 10, 8, 0.6); WB(px, py, 10, 8, "rgba(240,230,200,.5)")
+	fig(70, 140, 0.9, true, 1); P([[0, 140], [360, 140]], 1.2)
+
+func _radio() -> void:
+	WB(0, 0, 360, 150, "rgba(250,190,110,.15)"); P([[110, 128], [110, 52], [130, 36], [230, 36], [250, 52], [250, 128]], 1.6, true); WB(110, 36, 140, 92, "rgba(150,90,40,.45)"); E(150, 86, 24, 24, 1.2)
+	for i in range(-2, 3):
+		L(130, 86 + i * 8, 170, 86 + i * 8, 0.5)
+	B(188, 62, 48, 18, 1); WB(188, 62, 48, 18, "rgba(255,220,130,.6)")
+	for i in 6:
+		L(192 + i * 8, 62, 192 + i * 8, 68, 0.5)
+	L(205, 60, 205, 82, 1.1); E(198, 106, 7, 7, 1); E(226, 106, 7, 7, 1); L(118, 128, 114, 140, 1.2); L(242, 128, 246, 140, 1.2)
+	for k in 3:
+		E(250, 70, 20 + k * 14, 24 + k * 14, 0.8, -0.7, 0.7); E(110, 70, 20 + k * 14, 24 + k * 14, 0.8, PI - 0.7, PI + 0.7)
+	for i in 3:
+		var nx := 290.0 + i * 18
+		var ny := 36.0 + i * 12
+		E(nx, ny + 12, 3, 2.2, 1); L(nx + 3, ny + 12, nx + 3, ny, 0.9); L(nx + 3, ny, nx + 8, ny + 3, 0.9)
+
+func _lights() -> void:
+	WB(0, 0, 360, 150, "rgba(30,40,90,.3)")
+	var x := 0.0
+	while x < 360:
+		var w := 26 + r() * 30
+		var h := 40 + r() * 70
+		B(x, 150 - h, w, h, 1)
+		var wy := 150 - h + 8
+		while wy < 146:
+			var wx := x + 5
+			while wx < x + w - 6:
+				B(wx, wy, 5, 6, 0.5)
+				if r() < 0.55:
+					WB(wx, wy, 5, 6, "rgba(255,200,80,.8)")
+				wx += 9
+			wy += 12
+		x += w + 2
+	for i in 20:
+		var sx := r() * 360
+		var sy := r() * 40
+		L(sx - 1.5, sy, sx + 1.5, sy, 0.5)
+
+func _tea() -> void:
+	WB(0, 0, 360, 150, "rgba(255,170,120,.25)"); WE(180, 120, 40, "rgba(255,200,120,.4)"); E(180, 120, 38, 38, 1, PI, TAU); L(0, 120, 360, 120, 1.4); B(0, 120, 360, 30, 0.8); H(0, 122, 360, 26, 8)
+	for tx in [130.0, 215.0]:
+		P([[tx, 116], [tx - 3, 92], [tx + 15, 92], [tx + 12, 116]], 1.3, true); WB(tx - 2, 98, 16, 18, "rgba(170,60,30,.5)"); E(tx + 6, 117, 10, 2.5, 0.8)
+		for i in 3:
+			P([[tx + 2 + i * 5, 88], [tx + i * 5, 80], [tx + 3 + i * 5, 72], [tx + 1 + i * 5, 64]], 0.6)
+	for i in 3:
+		var px := 60 + i * 110 + r() * 30
+		var py := 30 + r() * 20
+		P([[px - 6, py], [px, py - 4], [px + 6, py]], 0.9)
+
+func _notebook() -> void:
+	WB(0, 0, 360, 150, "rgba(200,160,110,.15)"); P([[70, 40], [180, 30], [180, 140], [70, 146]], 1.4, true); P([[180, 30], [290, 40], [290, 146], [180, 140]], 1.4, true); WB(70, 30, 220, 116, "rgba(250,245,225,.55)")
+	for i in 7:
+		P([[80, 58 + i * 12], [120 + r() * 40, 57 + i * 12], [170, 56 + i * 12]], 0.6); P([[190, 56 + i * 12], [240 + r() * 30, 57 + i * 12], [280, 58 + i * 12]], 0.6)
+	P([[300, 120], [318, 60], [324, 40], [316, 62], [306, 118]], 1)
+	for i in 6:
+		L(312 - i * 1.5, 70 + i * 8, 320 - i * 1, 64 + i * 8, 0.5)
+	P([[230, 128], [250, 124], [268, 130]], 0.9); E(250, 134, 5, 3, 0.8)
+
+# ---------------------------------------------------------------- drawing (skPaper, skDraw)
+
+func _fit() -> Transform2D:
+	var k := minf(size.x / 360.0, size.y / 150.0)
+	return Transform2D(0, Vector2(k, k), 0, (size - Vector2(360, 150) * k) / 2)
+
+func _draw_paper() -> void:
+	var tf := _fit()
+	_paper.draw_set_transform_matrix(tf)
+	_paper.draw_rect(Rect2(0, 0, 360, 150), Color("efe5cf"))
+	var rr := sk_r(99)
+	for i in 1400:
+		var c := Color(120 / 255.0, 96 / 255.0, 60 / 255.0) if rr.call() < 0.5 else Color(1, 1, 240 / 255.0)
+		c.a = rr.call() * 0.12
+		var px: float = rr.call() * 360
+		var py: float = rr.call() * 150
+		var sz: float = (1 + rr.call() * 2) / 2.0
+		_paper.draw_rect(Rect2(px, py, sz, (1 + rr.call() * 2) / 2.0), c)
+	var y := 17.0
+	while y < 150:
+		_paper.draw_rect(Rect2(0, y, 360, 0.5), Color(90 / 255.0, 120 / 255.0, 170 / 255.0, 0.07)); y += 13
+	# darker, warmer edges (the web's radial gradient)
+	var edge := Color(80 / 255.0, 50 / 255.0, 20 / 255.0, 0.28)
+	var clear := Color(edge, 0)
+	var e := [edge, edge, clear, clear]
+	var e2 := [edge, clear, clear, edge]
+	_paper.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(360, 0), Vector2(320, 30), Vector2(40, 30)]), PackedColorArray(e))
+	_paper.draw_polygon(PackedVector2Array([Vector2(0, 150), Vector2(40, 120), Vector2(320, 120), Vector2(360, 150)]), PackedColorArray(e2))
+	_paper.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(40, 30), Vector2(40, 120), Vector2(0, 150)]), PackedColorArray(e2))
+	_paper.draw_polygon(PackedVector2Array([Vector2(360, 0), Vector2(360, 150), Vector2(320, 120), Vector2(320, 30)]), PackedColorArray(e))
+
+func _draw() -> void:
+	if _built != scene:
+		_build()
+		_t = 0.0
+	draw_set_transform_matrix(_fit())
+	var p := 1.0 if light else minf(1.0, _t / 1.1)
+	var boil := 0 if light else int(floor(_t / 0.16)) % 3
+	for w in _wa:
+		var c: Color = w[1]
+		c.a *= minf(1.0, p * 1.5)
+		if w[0].size() >= 3:
+			draw_colored_polygon(w[0], c)
+	var n := ceili(_st.size() * p)
+	for i in n:
+		var s: Array = _st[i]
+		var rr := sk_r(i * 131 + boil * 977 + 1)
+		for pass_i in 2:
+			var pts := PackedVector2Array()
+			for q in s[0]:
+				pts.append(q + Vector2((rr.call() - 0.5) * 1.1, (rr.call() - 0.5) * 1.1))
+			var col := Color(42 / 255.0, 34 / 255.0, 48 / 255.0, 0.35 if pass_i else 0.9)
+			draw_polyline(pts, col, s[1] * (0.7 if pass_i else 0.9), true)

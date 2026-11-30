@@ -1,0 +1,110 @@
+[
+ {
+  "id": "city",
+  "n": "The second city",
+  "nA": "المدينة التانية",
+  "h": "Start your first shift",
+  "hA": "ابدأ أول وردية",
+  "t": "Cairo has two cities. The one in the street, which shouts, and the one on the roofs, which remembers. I've lived in the second one my whole life. — Z.",
+  "tA": "القاهرة فيها مدينتين: واحدة في الشارع وبتزعّق، وواحدة فوق السطوح وبتفتكر. أنا عشت عمري كله في التانية. — ز."
+ },
+ {
+  "id": "downtown",
+  "n": "Downtown, 1974",
+  "nA": "وسط البلد، ١٩٧٤",
+  "h": "Deliver in Downtown",
+  "hA": "وصّل في وسط البلد",
+  "t": "I met him on a roof above Emad El-Din Street. A tall shadow with a voice like an old record. He told stories to the pigeons, and the pigeons stayed to listen.",
+  "tA": "قابلته على سطح فوق شارع عماد الدين. ضل طويل وصوته زي الأسطوانة القديمة. كان بيحكي حواديت للحمام، والحمام كان بيقعد يسمع."
+ },
+ {
+  "id": "lanterns",
+  "n": "The lanterns",
+  "nA": "الفوانيس",
+  "h": "Deliver in Islamic Cairo",
+  "hA": "وصّل في القاهرة الإسلامية",
+  "t": "The fanous lanterns aren't wicked. They're the ones nobody lit again after Ramadan, left on roofs for years. Of course they burn. Wouldn't you?",
+  "tA": "الفوانيس مش وحشة. دي اللي محدش ولّعها تاني بعد رمضان، واتسابت على السطوح سنين. طبيعي تولّع. لو كنت مكانها مكنتش هتعمل كده؟"
+ },
+ {
+  "id": "river",
+  "n": "The river",
+  "nA": "النيل",
+  "h": "Deliver in Zamalek",
+  "hA": "وصّل في الزمالك",
+  "t": "The bawabs of Zamalek built those pulley planks to pass trays of food between buildings. The Nile carries away what the city drops, and at night it brings a little of it back.",
+  "tA": "بوابين الزمالك عملوا ألواح البكر دي عشان يعدّوا صواني الأكل بين العماير. والنيل بياخد اللي البلد بتوقّعه، وبالليل بيرجّع شوية منه."
+ },
+ {
+  "id": "khamaseen",
+  "n": "Khamaseen",
+  "nA": "الخماسين",
+  "h": "Reach Giza",
+  "hA": "اوصل الجيزة",
+  "t": "The khamaseen is the desert reaching into the city for what it lost. Don't fight the sand. Outrun it.",
+  "tA": "الخماسين دي الصحرا بتمد إيدها جوّه البلد تدوّر على اللي ضاع منها. ماتحاربش الرملة. اسبقها."
+ },
+ {
+  "id": "mansi",
+  "n": "Al-Mansi",
+  "nA": "المنسي",
+  "h": "Beat the Great Afreet",
+  "hA": "اغلب العفريت الكبير",
+  "t": "They call him Al-Mansi now, the Forgotten One. He was never a monster. He was a voice, and the city stopped listening.",
+  "tA": "بقوا يسمّوه المنسي. عمره ما كان وحش. كان صوت، والبلد بطّلت تسمع."
+ },
+ {
+  "id": "sayed",
+  "n": "Am Sayed",
+  "nA": "عم سيد",
+  "h": "Fall 3 times",
+  "hA": "اقع ٣ مرات",
+  "t": "Sayed has poured tea on these roofs since before I was born, and he hasn't aged a day. I stopped asking. Some kindness doesn't want questions.",
+  "tA": "سيد بيصبّ شاي على السطوح دي من قبل ما أتولد، ومكبرش ولا يوم. بطّلت أسأل. فيه طيبة مش عايزة أسئلة."
+ },
+ {
+  "id": "noor",
+  "n": "Noor",
+  "nA": "النور",
+  "h": "Bank 150 noor in total",
+  "hA": "شيل ١٥٠ نور على بعض",
+  "t": "Every light the afareet drop is a memory someone lost: a first song, a mother's laugh, a phone number. Keep them safe. That's the whole job.",
+  "tA": "كل نور العفاريت بتوقّعه ده ذكرى حد ضاعت منه: أول أغنية، ضحكة أم، نمرة تليفون. خلّي بالك منهم. هي دي الشغلانة كلها."
+ },
+ {
+  "id": "repeat",
+  "n": "The night repeats",
+  "nA": "الليلة بتتعاد",
+  "h": "Reach Night 2",
+  "hA": "اوصل لليلة التانية",
+  "t": "Did you notice? The night starts again every time someone falls. It will keep starting again until the radio is delivered. And then the city forgets, and it starts again anyway.",
+  "tA": "خدت بالك؟ الليلة بتبتدي من الأول كل ما حد يقع. وهتفضل تبتدي لحد ما الراديو يوصل. وبعدين البلد بتنسى، وبتبتدي تاني برضه."
+ },
+ {
+  "id": "dogs",
+  "n": "Roof dogs",
+  "nA": "كلاب السطوح",
+  "h": "Boop 15 roof dogs in total",
+  "hA": "دلّع ١٥ كلب سطح على بعض",
+  "t": "Every roof dog in Cairo knows me. They bark at the afareet, at the postman and at me, but only out of love.",
+  "tA": "كل كلب سطح في القاهرة يعرفني. بيهوهو على العفاريت، وعلى البوسطجي، وعليّا، بس من الحب."
+ },
+ {
+  "id": "daily",
+  "n": "Same city, different night",
+  "nA": "نفس المدينة، ليلة تانية",
+  "h": "Finish a Daily city",
+  "hA": "خلّص مدينة النهارده",
+  "t": "Everyone in Cairo walks the same roofs tonight, and nobody walks them the same way.",
+  "tA": "كل الناس في القاهرة ماشيين على نفس السطوح الليلة، ومحدش ماشي عليها بنفس الطريقة."
+ },
+ {
+  "id": "name",
+  "n": "His name",
+  "nA": "اسمه",
+  "h": "Find the other 11 pages",
+  "hA": "لاقي الـ١١ صفحة التانيين",
+  "t": "If the radio finds you, read this to him: your name is not Al-Mansi. Your name is Hakawati, and I never forgot you. — Zeinab",
+  "tA": "لو الراديو لقاك، اقراله الكلام ده: اسمك مش المنسي. اسمك حكواتي، وأنا عمري ما نسيتك. — زينب"
+ }
+]

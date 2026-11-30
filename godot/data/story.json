@@ -1,0 +1,376 @@
+{
+ "prologue": [
+  [
+   "",
+   "Cairo, 6:40 PM. Twenty million people, and above them a second city nobody looks at: the roofs.",
+   "القاهرة، الساعة ٦:٤٠ المغرب. عشرين مليون بني آدم، وفوقهم مدينة تانية محدش بيبصّلها: السطوح.",
+   "skyline"
+  ],
+  [
+   "mona",
+   "Nour, you there? One order. No sender, no tip. Pickup: your grandmother's roof. Drop-off: \"the last roof in Giza\". Before dawn.",
+   "نور، معايا؟ عندك أوردر واحد: من غير راسل ومن غير بقشيش. الاستلام: من على سطح تيتك. التسليم: «آخر سطح في الجيزة». قبل الفجر.",
+   "phone"
+  ],
+  [
+   "",
+   "On Teta Zeinab's roof, under the pigeon tower, a box is waiting. Inside: her old wooden radio. On the lid, in her handwriting: \"Don't let the night forget.\"",
+   "على سطح تيتا زينب، تحت الغيّة، فيه كرتونة مستنية. جوّاها الراديو الخشب القديم بتاعها. وعلى الغطا، بخط إيدها: «ماتسيبش الليل ينسى».",
+   "box"
+  ],
+  [
+   "nour",
+   "Teta's been gone two years. Who sent this?",
+   "تيتا ماتت من سنتين. مين اللي باعت ده؟",
+   "nour"
+  ],
+  [
+   "sayed",
+   "The roofs did, ya Nour. Tonight the afareet are out: everything this city ever forgot, back and hungry. Carry that radio across the roofs. And don't stop.",
+   "السطوح هي اللي باعتاه يا نور. الليلة دي العفاريت طالعة: كل حاجة البلد دي نسيتها رجعت جعانة. شيل الراديو ده وعدّي بيه السطوح. وماتقفش.",
+   "sayed"
+  ],
+  [
+   "",
+   "If you fall, the night starts again. It always starts again.",
+   "ولو وقعت، الليلة هتبتدي من الأول. هي دايماً بتبتدي من الأول.",
+   "clock"
+  ]
+ ],
+ "ending": [
+  [
+   "",
+   "The Great Afreet falls to its knees on the last roof in Giza. Up close it is made of old things: broken antennas, unsent letters, birdcages, a thousand faded photographs.",
+   "العفريت الكبير وقع على ركبه على آخر سطح في الجيزة. من قريب، باين إنه معمول من حاجات قديمة: إريالات مكسورة، وجوابات عمرها ما اتبعتت، وأقفاص عصافير، وألف صورة باهتة.",
+   "mansi"
+  ],
+  [
+   "mansi",
+   "...Nobody... talks to me anymore.",
+   "...محدش... بيكلّمني خلاص.",
+   "mansi"
+  ],
+  [
+   "",
+   "Nour opens the box and turns on the radio. Teta's voice crackles out, telling a story: the same one she told every night on the roof.",
+   "نور فتح الكرتونة وشغّل الراديو. صوت تيتا طلع مشوّش، بتحكي حدوتة: نفس الحدوتة اللي كانت بتحكيها كل ليلة على السطح.",
+   "radio"
+  ],
+  [
+   "mansi",
+   "I remember. I was the one who told the stories, before the roofs went quiet.",
+   "أنا فاكر. أنا كنت اللي بيحكي الحواديت، قبل ما السطوح تسكت.",
+   "radio"
+  ],
+  [
+   "",
+   "Below, Cairo's lights come back, one window at a time.",
+   "تحت، أنوار القاهرة بترجع، شبّاك ورا شبّاك.",
+   "lights"
+  ],
+  [
+   "nour",
+   "Am Sayed... you sent the box, didn't you?",
+   "عم سيد... إنت اللي بعت الكرتونة، صح؟",
+   "tea"
+  ],
+  [
+   "sayed",
+   "Your Teta left it with me twenty years ago. She said: \"When Nour is ready, the roofs will ask for it.\" Tonight they asked.",
+   "تيتك سابتهالي من عشرين سنة. قالتلي: «لما نور يبقى جاهز، السطوح هتطلبها». والليلة طلبوها.",
+   "sayed"
+  ],
+  [
+   "sayed",
+   "Order delivered. But the city forgets, ya Nour. Tomorrow night it'll forget again. Somebody has to keep carrying the radio.",
+   "الأوردر وصل. بس البلد بتنسى يا نور. بكره بالليل هتنسى تاني. ولازم حد يفضل شايل الراديو.",
+   "tea"
+  ],
+  [
+   "nour",
+   "Then I'll take the night shift.",
+   "يبقى أنا هاخد وردية الليل.",
+   "nour"
+  ],
+  [
+   "",
+   "And that's how Nour became the sotouhy: the one whose home is the roofs.",
+   "وكده نور بقى السطوحي: اللي بيته السطوح.",
+   "skyline"
+  ]
+ ],
+ "truend": [
+  [
+   "",
+   "This time, Nour reads Teta's last notebook page aloud.",
+   "المرة دي، نور قرا آخر صفحة في كشكول تيتا بصوت عالي.",
+   "notebook"
+  ],
+  [
+   "teta",
+   "If you're reading this, the radio found you. Al-Mansi was my friend, the storyteller of the roofs. When people stopped listening, he forgot his own name. Tell him his name is Hakawati.",
+   "لو بتقرا ده، يبقى الراديو لقاك. المنسي كان صاحبي، حكواتي السطوح. لما الناس بطّلت تسمع، نسي اسمه. قوله: اسمك حكواتي.",
+   "notebook"
+  ],
+  [
+   "hak",
+   "...Hakawati. Yes. Sit down, Nour. It's a long night, and I have a story for you.",
+   "...حكواتي. أيوه. اقعد يا نور. الليل طويل، وعندي ليك حدوتة.",
+   "radio"
+  ]
+ ],
+ "dist": [
+  null,
+  [
+   [
+    "",
+    "The old city. A thousand minarets, and on every roof a lantern somebody forgot after Ramadan.",
+    "البلد القديمة. ألف مدنة، وعلى كل سطح فانوس حد نسيه بعد رمضان.",
+    "islamic"
+   ],
+   [
+    "nour",
+    "Teta used to bring me here for fiteer. She knew every roof between the mosques by name.",
+    "تيتا كانت بتجيبني هنا ناكل فطير. كانت عارفة كل سطح بين الجوامع باسمه.",
+    "nour"
+   ],
+   [
+    "teta",
+    "(the radio crackles) ...the lanterns only burn because nobody lit them with love...",
+    "(الراديو بيخرفش) ...الفوانيس بتولّع بس عشان محدش ولّعها بحب...",
+    "radio"
+   ]
+  ],
+  [
+   [
+    "",
+    "Zamalek. The Nile turns black at night, and the doormen's pulley planks still creak between the buildings.",
+    "الزمالك. النيل بيسوَدّ بالليل، وألواح البكر بتاعة البوابين لسه بتزيّق بين العماير.",
+    "zamalek"
+   ],
+   [
+    "mona",
+    "Your heart rate is up. Also, the river is... singing? Don't listen to the river, Nour.",
+    "نبضك عالي. وكمان النيل... بيغني؟ ماتسمعش كلام النيل يا نور.",
+    "phone"
+   ],
+   [
+    "teta",
+    "(the radio crackles) ...he sang to the river once, and the river sang back...",
+    "(الراديو بيخرفش) ...هو غنّى للنيل مرة، والنيل غنّاله...",
+    "radio"
+   ]
+  ],
+  [
+   [
+    "",
+    "Giza. The desert breathes on the last roofs, and the pyramids watch like old men outside a café.",
+    "الجيزة. الصحرا بتتنفس على آخر السطوح، والهرم قاعد يتفرج زي العواجيز قدام القهوة.",
+    "giza"
+   ],
+   [
+    "sayed",
+    "He's waiting at the end, Nour. Don't fight him like a monster. Listen like a grandson.",
+    "هو مستنيك في الآخر يا نور. ماتحاربهوش كأنه وحش. اسمعه كأنك حفيده.",
+    "sayed"
+   ],
+   [
+    "nour",
+    "Listen to what?",
+    "أسمع إيه؟",
+    "nour"
+   ],
+   [
+    "",
+    "Somewhere ahead, under the wind, a voice like an old record starts to hum.",
+    "في حتة قدّام، تحت صوت الهوا، صوت زي الأسطوانة القديمة بيبتدي يدندن.",
+    "mansi"
+   ]
+  ]
+ ],
+ "boss": [
+  [
+   "",
+   "The roof shakes. Antennas bend, birdcages rattle, and a thousand photographs lift off like startled pigeons.",
+   "السطح بيترج. الإريالات بتتني، والأقفاص بتخبّط، وألف صورة بتطير زي الحمام لما يتخض.",
+   "mansi"
+  ],
+  [
+   "mansi",
+   "Another... courier. Another box. Nobody sends me anything... but the dark.",
+   "دليفري... تاني. كرتونة تانية. محدش بيبعتلي حاجة... غير الضلمة.",
+   "mansi"
+  ],
+  [
+   "nour",
+   "This one's from Zeinab.",
+   "دي من زينب.",
+   "box"
+  ],
+  [
+   "mansi",
+   "...Zeinab? NO. Everyone who remembered me is GONE!",
+   "...زينب؟ لأ! كل اللي كانوا فاكرينّي مشيوا!",
+   "mansi"
+  ]
+ ],
+ "epilogue": [
+  [
+   "mona",
+   "Another night, another impossible order. Same address. Still no tip.",
+   "ليلة كمان وأوردر مستحيل كمان. نفس العنوان. ولسه مفيش بقشيش."
+  ],
+  [
+   "mansi",
+   "Come back tomorrow. Bring the radio. I like the part about the pigeons.",
+   "تعالى بكره. وهات الراديو. أنا بحب الحتة بتاعة الحمام."
+  ],
+  [
+   "sayed",
+   "Shai's ready. It's always ready. Same time tomorrow, ya sotouhy?",
+   "الشاي جاهز. هو دايماً جاهز. بكره نفس المعاد يا سطوحي؟"
+  ]
+ ],
+ "calls": [
+  [
+   "Box picked up. Downtown roofs first. Don't drop Teta's radio.",
+   "الكرتونة اتشالت. سطوح وسط البلد الأول. ماتوقّعش راديو تيتا."
+  ],
+  [
+   "Old city. Mind the lanterns, and the shisha ones blow smoke rings.",
+   "البلد القديمة. خلّي بالك من الفوانيس، والشيشة بتنفخ حلقات دخان."
+  ],
+  [
+   "Zamalek. Quiet roofs, loud river. Ride the planks.",
+   "الزمالك. سطوح هادية ونيل عالي. اركب ألواح البكر."
+  ],
+  [
+   "Giza. The khamaseen is blowing over the open roofs. Lean into the wind, Nour.",
+   "الجيزة. الخماسين بتهبّ على السطوح المكشوفة. ميّل على الهوا يا نور."
+  ]
+ ],
+ "kioskFirst": [
+  "sayed",
+  "Shai? Sit. Yes, it's me again. Every kiosk on every roof is mine tonight. Don't ask how.",
+  "شاي؟ اقعد. أيوه أنا تاني. كل كشك على كل سطح الليلة دي بتاعي. ماتسألش إزاي."
+ ],
+ "kiosk": [
+  [
+   "sayed",
+   "The afareet aren't evil. They're forgotten. That's worse.",
+   "العفاريت مش أشرار. دول منسيين. ودي أوحش."
+  ],
+  [
+   "sayed",
+   "Your Teta used to sit right here, feeding the pigeons with one hand and writing with the other.",
+   "تيتك كانت بتقعد هنا بالظبط، بإيد بتأكّل الحمام وبالإيد التانية بتكتب."
+  ],
+  [
+   "sayed",
+   "Every light you pick up is somebody's memory. Bank it before you lose it.",
+   "كل نور بتلمّه ده ذكرى حد. شيله قبل ما يضيع منك."
+  ],
+  [
+   "sayed",
+   "Sugar? You look like a two-spoons kind of night.",
+   "سكر؟ شكلها ليلة معلقتين."
+  ],
+  [
+   "sayed",
+   "Twenty years I've poured tea up here. You're the first courier who keeps coming back.",
+   "عشرين سنة بصبّ شاي هنا. إنت أول دليفري يفضل يرجع."
+  ],
+  [
+   "sayed",
+   "Mind the dogs. They bark, but they're on our side.",
+   "خلّي بالك من الكلاب. بتهوهو، بس هما في صفّنا."
+  ],
+  [
+   "sayed",
+   "That radio catches stations that went off the air before you were born. The roofs still remember them.",
+   "الراديو ده بيلقط إذاعات قفلت من قبل ما تتولد. السطوح لسه فاكراها."
+  ],
+  [
+   "sayed",
+   "Kites again tonight? In my day we flew them. Now they fly at us.",
+   "طيارات ورق تاني الليلة؟ زمان كنا إحنا اللي بنطيّرها. دلوقتي هي اللي بتطير علينا."
+  ],
+  [
+   "sayed",
+   "Hit them while they're winding up. A counter tastes better than sugar.",
+   "اضربهم وهما بيتجهزوا. المرتدّة أحلى من السكر."
+  ],
+  [
+   "sayed",
+   "Keep the hits coming and don't let them touch you. That's a combo. That's also life.",
+   "خلّي الضرب ورا بعضه وماتخليهمش يلمسوك. ده اسمه كومبو. وده برضه اسمه الحياة."
+  ],
+  [
+   "sayed",
+   "The ones with a blue shine wear armour. A heavy swing or a counter cracks it open.",
+   "اللي عليهم لمعة زرقا لابسين درع. ضربة تقيلة أو مرتدّة بتكسره."
+  ],
+  [
+   "sayed",
+   "Those red-gold elites burst into fire when they go down. Step back after the last hit.",
+   "المعلّمين اللي لونهم أحمر في دهبي بيفرقعوا نار لما يقعوا. ارجع لورا بعد آخر ضربة."
+  ],
+  [
+   "sayed",
+   "The pigeons fly off when you run by. Don't take it personally. They do that to me too.",
+   "الحمام بيطير لما تعدّي جنبه. ماتزعلش. بيعمل كده معايا أنا كمان."
+  ]
+ ],
+ "monaRoute": [
+  "mona",
+  "Two ways to Giza. The old city, tight and full of lanterns, or along the Nile through Zamalek. The app says both are \"fine\". The app lies.",
+  "فيه طريقين للجيزة: البلد القديمة، ضيقة ومليانة فوانيس، أو على النيل من الزمالك. الأبلكيشن بيقول الاتنين «تمام». الأبلكيشن بيكدب."
+ ],
+ "monaGiza": [
+  "mona",
+  "GPS just died. Last ping says Giza, a roof facing the pyramids. The khamaseen is on the radar, gusting across the open roofs. Go through the buildings when you can.",
+  "الـGPS فصل. آخر إشارة بتقول الجيزة، سطح قصاد الهرم. الخماسين على الرادار، بتهبّ على السطوح المكشوفة. ادخل من جوّه العماير على قد ما تقدر."
+ ],
+ "sayedGiza": [
+  "sayed",
+  "Khamaseen in Giza tonight. On the open roofs it'll shove you around. Time your jumps with the gusts.",
+  "فيه خماسين في الجيزة الليلة. على السطوح المكشوفة هتزقّك. ظبّط نطّك مع الهبّات."
+ ],
+ "death": [
+  [
+   "sayed",
+   "6:40 again. Drink your tea, the night's waiting.",
+   "الساعة ٦:٤٠ تاني. اشرب الشاي، الليل مستنيك."
+  ],
+  [
+   "sayed",
+   "Fell? Everyone falls. Your Teta fell a hundred times.",
+   "وقعت؟ كله بيقع. تيتك وقعت ميت مرة."
+  ],
+  [
+   "sayed",
+   "The radio's still warm. Go again.",
+   "الراديو لسه دافي. يلا تاني."
+  ],
+  [
+   "mona",
+   "Order cancelled... and reopened. The night isn't done with you.",
+   "الأوردر اتلغى... واتفتح تاني. الليل لسه مخلصش معاك."
+  ],
+  [
+   "mona",
+   "The app gave you one star for \"lying down on the job\". I gave you five. Go.",
+   "الأبلكيشن اداك نجمة واحدة عشان «نايم في الشغل». أنا اديتك خمسة. يلا."
+  ],
+  [
+   "sayed",
+   "Sit, catch your breath. The roofs will still be there in a minute.",
+   "اقعد خد نفسك. السطوح مش هتطير في دقيقة."
+  ],
+  [
+   "sayed",
+   "Your Teta used to say: whoever falls and gets up has learned the roof.",
+   "تيتك كانت بتقول: اللي يقع ويقوم يبقى اتعلّم السطح."
+  ]
+ ]
+}

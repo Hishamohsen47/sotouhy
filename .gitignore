@@ -1,2 +1,4 @@
 node_modules/
 tests/out/
+# Godot exports (godot/export_presets.cfg writes them here)
+build/
