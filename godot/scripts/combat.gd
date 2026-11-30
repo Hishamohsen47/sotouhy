@@ -87,6 +87,12 @@ func pool(kind: String) -> Array:
 		return sv.pool(kind)
 	return WEAPONS.keys() if kind == "w" else SECONDS.keys()
 
+## a sound through the Audio autoload (silent in the headless tests)
+func sfx(name: String, vol := 1.0) -> void:
+	var au: Node = get_node_or_null("/root/Audio") if is_inside_tree() else null
+	if au:
+		au.sfx(name, vol)
+
 func R(a: float, b: float) -> float:
 	return randf_range(a, b)
 
@@ -132,6 +138,7 @@ func on_attack() -> void:
 	if not P.ground and P.inp.down and not P.slam:
 		P.slam = true
 		P.vy = maxf(P.vy, 760); P.vx *= 0.3; P.atk = null; P.chg = -1; P.wall_t = 0; P.sliding = false
+		sfx("dash")
 		rumble(0.2, 0.3, 80)
 		return
 	P.chg = 0
@@ -150,10 +157,12 @@ func cur_w(a) -> Dictionary:
 	return W
 
 func start_heavy() -> void:
+	sfx("swing", 1.3)
 	nour.atk = {i = 0, t = 0.0, ph = "wind", hit = [], queue = false, heavy = true}
 	rumble(0.3, 0.5, 120)
 
 func start_swing(i: int) -> void:
+	sfx("swing")
 	nour.atk = {i = i, t = 0.0, ph = "wind", hit = [], queue = false}
 
 func on_secondary() -> void:
@@ -161,6 +170,7 @@ func on_secondary() -> void:
 	if P.sec == "" or P.sec_cd > 0:
 		return
 	P.sec_cd = SECONDS[P.sec].cd * P.perks.cdMul
+	sfx("throw")
 	if P.sec == "slipper":
 		lv.proj.append({kind = "slip", x = P.x + 10 + P.face * 12, y = P.y + 14, vx = P.face * 560.0, vy = 0.0, t = 0.0, ret = false, hit = [], spin = 0.0})
 	else:
@@ -182,6 +192,7 @@ func on_skill() -> void:
 	if P.skill == "nova":
 		lv.fx.append({kind = "ring", x = cx, y = cy, r = 10.0, max = 160.0, t = 0.0, col = Color("bfe9ff")})
 		shake(9); hitstop(0.05); rumble(0.6, 0.8, 220)
+		sfx("boom")
 		puff(cx, cy, 26, "#bfe9ff", 260, 0, 4, 0.6)
 		for e in lv.enemies:
 			if e.dead:
@@ -324,6 +335,7 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 			return
 	e.hp -= dmg
 	e.flash = 0.12
+	sfx("hit", 1.2 if crit else 1.0)
 	var armored: bool = e.type == "boss" or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
 	if not armored:
 		e.vx = kb * (0.4 if e.type == "ghoul" else 1.0)
@@ -341,6 +353,7 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 func kill_enemy(e: Dictionary, drops: bool) -> void:
 	e.dead = true
 	kills += 1
+	sfx("kill")
 	if e.get("elite", false):
 		elites += 1
 	if e.type == "boss":
@@ -488,6 +501,7 @@ func after_step(dt: float, prev_bottom: float) -> void:
 			if P.vy > 0 and prev_bottom <= g.y + 10 and g.get("stun", 0.0) <= 0:
 				P.vy = -560; P.bounced = true; g.stun = 1.8
 				boops += 1
+				sfx("boop")
 				float_text(g.x + 10, g.y - 16, T("boop +25", "دلّعته +25"), "#ffd27e")
 				shake(3)
 				puff(g.x + 17, g.y, 6, "#ffffff", 60, 100, 2, 0.4)
@@ -512,6 +526,7 @@ func after_step(dt: float, prev_bottom: float) -> void:
 
 func break_crate(c: Dictionary) -> void:
 	c.broken = true
+	sfx("crate")
 	shake(4)
 	puff(c.x + 15, c.y + 12, 16, "#b07a44", 140, 300, 4, 0.7)
 	room.queue_redraw()
@@ -607,86 +622,99 @@ func _upd_enemies(dt: float) -> void:
 		i += 1
 		if e.dead or absf(e.x - P.x) > 1150 or absf(e.y - P.y) > 620:
 			continue
-		e.t += dt; e.anim += dt
-		if e.flash > 0: e.flash -= dt
-		if e.get("kb_t", 0.0) > 0: e.kb_t -= dt
-		if e.cd > 0:
-			e.cd -= dt * ((2.0 if e.get("trait", "") == "quick" else 1.45) if e.get("elite", false) else 1.0)
-		var ecx: float = e.x + e.w / 2.0
-		var dx := pcx - ecx
-		var adx := absf(dx)
-		var dir := signf(dx) if dx != 0 else 1.0
-		match e.type:
-			"boss":
-				_upd_boss(e, dt, pcx)
-			"lantern":
-				var same: bool = absf(P.y - e.y) < 260 and adx < 520
-				if e.state == "hurt":
-					if e.t > 0.3: e.state = "idle"; e.t = 0.0
-				elif e.state == "wind":
-					e.vx *= 0.9
-					if e.t > 0.65:
-						e.state = "idle"; e.t = 0.0; e.cd = R(2, 2.8)
-						var ang := atan2(P.y + 16 - (e.y + 16), dx)
-						lv.proj.append({kind = "fire", x = ecx, y = e.y + 16, vx = cos(ang) * 250, vy = sin(ang) * 250, t = 0.0})
-				else:
-					var want := pcx - dir * 230
-					e.vx = lerpf(e.vx, clampf((want - ecx) * 1.2, -95, 95), dt * 2); e.face = dir
-					if same and e.cd <= 0:
-						e.state = "wind"; e.t = 0.0
-				if e.get("kb_t", 0.0) > 0: e.vx *= 0.92
-				e.x += e.vx * dt
-				e.y = lerpf(e.y, e.home_y + sin(e.anim * 2) * 12, dt * 3)
-			"kite":
-				var near: bool = adx < 420 and P.y > e.y - 40 and P.y - e.y < 340
-				if e.state == "hurt":
-					e.vx *= 0.9; e.vy *= 0.9
-					if e.t > 0.3: e.state = "rise"; e.t = 0.0
-				elif e.state == "wind":
-					e.vx *= 0.85; e.vy = -35.0
-					if e.t > 0.55:
-						e.state = "dive"; e.t = 0.0
-						var ang := atan2(P.y + 18 - (e.y + 15), dx)
-						e.vx = cos(ang) * 430; e.vy = sin(ang) * 430; e.face = signf(e.vx) if e.vx != 0 else 1.0
-				elif e.state == "dive":
-					if P._overlap(e): hurt(ecx, "Dived on by a wild kite", 14)
-					var wt: String = room.tile_at(ecx + e.vx * 0.04, e.y + e.h / 2.0 + e.vy * 0.04)
-					if e.t > 0.65 or wt == "#" or wt == "w":
-						e.state = "rise"; e.t = 0.0; e.vx *= 0.2; e.vy = 0.0
-				elif e.state == "rise":
-					e.vx *= 0.95; e.vy = lerpf(e.vy, -90, dt * 3)
-					if e.y <= e.home_y or e.t > 2.2:
-						e.state = "idle"; e.t = 0.0; e.cd = R(1.6, 2.4)
-				else:
-					var want := pcx - dir * 150
-					e.vx = lerpf(e.vx, clampf((want - ecx) * 1.3, -110, 110), dt * 2); e.face = dir
-					e.vy = (e.home_y + sin(e.anim * 2.4) * 14 - e.y) * 3
-					if near and e.cd <= 0:
-						e.state = "wind"; e.t = 0.0
-				if e.get("kb_t", 0.0) > 0: e.vx *= 0.92
-				e.x += e.vx * dt; e.y += e.vy * dt
-			"shisha":
-				var near: bool = absf(P.y - e.y) < 300 and adx < 470
-				if e.state == "hurt":
-					if e.t > 0.3: e.state = "idle"; e.t = 0.0
-				elif e.state == "wind":
-					e.vx *= 0.9
-					if e.t > 0.7:
-						e.state = "blow"; e.t = 0.0
-						for k in 3:
-							lv.proj.append({kind = "ring", x = ecx + dir * 12, y = e.y + 30, vx = dir * (105 + k * 30), vy = (k - 1) * 22.0, t = -k * 0.2, r = 7.0})
-				elif e.state == "blow":
-					if e.t > 0.45: e.state = "idle"; e.t = 0.0; e.cd = 3.4
-				else:
-					var want := pcx - dir * 270
-					e.vx = lerpf(e.vx, clampf((want - ecx) * 1.1, -80, 80), dt * 2); e.face = dir
-					if near and e.cd <= 0:
-						e.state = "wind"; e.t = 0.0
-				if e.get("kb_t", 0.0) > 0: e.vx *= 0.92
-				e.x += e.vx * dt
-				e.y = lerpf(e.y, e.home_y + sin(e.anim * 1.6) * 10, dt * 3)
-			_:
-				_upd_walker(e, dt, pf, pcx, ecx, adx, dir)
+		var was: String = e.state
+		var nproj: int = lv.proj.size()
+		_upd_enemy(e, dt, P, pf, pcx)
+		# sounds from what the enemy just started: a wind-up "tell", a lunge, a fireball
+		if e.state != was:
+			if e.state == "wind": sfx("tell")
+			elif e.state == "lunge" or e.state == "dive": sfx("dash", 0.7)
+		for k in range(nproj, lv.proj.size()):
+			if lv.proj[k].kind == "fire":
+				sfx("fire")
+				break
+
+func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
+	e.t += dt; e.anim += dt
+	if e.flash > 0: e.flash -= dt
+	if e.get("kb_t", 0.0) > 0: e.kb_t -= dt
+	if e.cd > 0:
+		e.cd -= dt * ((2.0 if e.get("trait", "") == "quick" else 1.45) if e.get("elite", false) else 1.0)
+	var ecx: float = e.x + e.w / 2.0
+	var dx := pcx - ecx
+	var adx := absf(dx)
+	var dir := signf(dx) if dx != 0 else 1.0
+	match e.type:
+		"boss":
+			_upd_boss(e, dt, pcx)
+		"lantern":
+			var same: bool = absf(P.y - e.y) < 260 and adx < 520
+			if e.state == "hurt":
+				if e.t > 0.3: e.state = "idle"; e.t = 0.0
+			elif e.state == "wind":
+				e.vx *= 0.9
+				if e.t > 0.65:
+					e.state = "idle"; e.t = 0.0; e.cd = R(2, 2.8)
+					var ang := atan2(P.y + 16 - (e.y + 16), dx)
+					lv.proj.append({kind = "fire", x = ecx, y = e.y + 16, vx = cos(ang) * 250, vy = sin(ang) * 250, t = 0.0})
+			else:
+				var want := pcx - dir * 230
+				e.vx = lerpf(e.vx, clampf((want - ecx) * 1.2, -95, 95), dt * 2); e.face = dir
+				if same and e.cd <= 0:
+					e.state = "wind"; e.t = 0.0
+			if e.get("kb_t", 0.0) > 0: e.vx *= 0.92
+			e.x += e.vx * dt
+			e.y = lerpf(e.y, e.home_y + sin(e.anim * 2) * 12, dt * 3)
+		"kite":
+			var near: bool = adx < 420 and P.y > e.y - 40 and P.y - e.y < 340
+			if e.state == "hurt":
+				e.vx *= 0.9; e.vy *= 0.9
+				if e.t > 0.3: e.state = "rise"; e.t = 0.0
+			elif e.state == "wind":
+				e.vx *= 0.85; e.vy = -35.0
+				if e.t > 0.55:
+					e.state = "dive"; e.t = 0.0
+					var ang := atan2(P.y + 18 - (e.y + 15), dx)
+					e.vx = cos(ang) * 430; e.vy = sin(ang) * 430; e.face = signf(e.vx) if e.vx != 0 else 1.0
+			elif e.state == "dive":
+				if P._overlap(e): hurt(ecx, "Dived on by a wild kite", 14)
+				var wt: String = room.tile_at(ecx + e.vx * 0.04, e.y + e.h / 2.0 + e.vy * 0.04)
+				if e.t > 0.65 or wt == "#" or wt == "w":
+					e.state = "rise"; e.t = 0.0; e.vx *= 0.2; e.vy = 0.0
+			elif e.state == "rise":
+				e.vx *= 0.95; e.vy = lerpf(e.vy, -90, dt * 3)
+				if e.y <= e.home_y or e.t > 2.2:
+					e.state = "idle"; e.t = 0.0; e.cd = R(1.6, 2.4)
+			else:
+				var want := pcx - dir * 150
+				e.vx = lerpf(e.vx, clampf((want - ecx) * 1.3, -110, 110), dt * 2); e.face = dir
+				e.vy = (e.home_y + sin(e.anim * 2.4) * 14 - e.y) * 3
+				if near and e.cd <= 0:
+					e.state = "wind"; e.t = 0.0
+			if e.get("kb_t", 0.0) > 0: e.vx *= 0.92
+			e.x += e.vx * dt; e.y += e.vy * dt
+		"shisha":
+			var near: bool = absf(P.y - e.y) < 300 and adx < 470
+			if e.state == "hurt":
+				if e.t > 0.3: e.state = "idle"; e.t = 0.0
+			elif e.state == "wind":
+				e.vx *= 0.9
+				if e.t > 0.7:
+					e.state = "blow"; e.t = 0.0
+					for k in 3:
+						lv.proj.append({kind = "ring", x = ecx + dir * 12, y = e.y + 30, vx = dir * (105 + k * 30), vy = (k - 1) * 22.0, t = -k * 0.2, r = 7.0})
+			elif e.state == "blow":
+				if e.t > 0.45: e.state = "idle"; e.t = 0.0; e.cd = 3.4
+			else:
+				var want := pcx - dir * 270
+				e.vx = lerpf(e.vx, clampf((want - ecx) * 1.1, -80, 80), dt * 2); e.face = dir
+				if near and e.cd <= 0:
+					e.state = "wind"; e.t = 0.0
+			if e.get("kb_t", 0.0) > 0: e.vx *= 0.92
+			e.x += e.vx * dt
+			e.y = lerpf(e.y, e.home_y + sin(e.anim * 1.6) * 10, dt * 3)
+		_:
+			_upd_walker(e, dt, pf, pcx, ecx, adx, dir)
 
 func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, adx: float, dir: float) -> void:
 	var P := nour
@@ -743,6 +771,7 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 			e.vx = 0.0
 			if e.t > 0.85:
 				e.state = "slam"; e.t = 0.0
+				sfx("boom")
 				shake(9); rumble(0.6, 0.4, 200)
 				puff(ecx + e.face * 50, e.y + e.h, 18, "#c8aa82", 200, 100, 4, 0.6)
 		elif e.state == "slam":
@@ -775,6 +804,7 @@ func spawn_boss() -> void:
 		cd = 2.2, min_x = b.x + 30, max_x = b.x + b.w - 290, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, home_y = b.top - 250, top = b.top, phase = 1, next = 0}
 	lv.enemies.append(boss)
 	shake(10); rumble(0.8, 0.8, 500)
+	sfx("boom")
 	say("The Great Afreet, Al-Mansi!", "العفريت الكبير، المنسي!", 3.0)
 
 func _upd_boss(e: Dictionary, dt: float, pcx: float) -> void:
@@ -783,9 +813,11 @@ func _upd_boss(e: Dictionary, dt: float, pcx: float) -> void:
 	var dir := signf(pcx - ecx) if pcx != ecx else 1.0
 	if e.phase == 1 and e.hp < e.max * 0.5:
 		e.phase = 2
+		sfx("boom")
 		float_text(ecx, e.y - 20, "غضبان!", "#ff5f6d"); shake(12); rumble(0.7, 0.7, 300)
 	if e.phase == 2 and e.hp < e.max * 0.25:
 		e.phase = 3; e.next = 0
+		sfx("boom")
 		float_text(ecx, e.y - 20, T("Remember me!", "افتكروني!"), "#ffd36b"); shake(14); rumble(0.8, 0.8, 400)
 		say("Al-Mansi throws his memories at you. Watch the shadows!", "المنسي بيرمي عليك ذكرياته. خلّي بالك من الضل!", 3.5)
 	var sp := 1.35 if e.phase >= 2 else 1.0
@@ -834,6 +866,7 @@ func _upd_boss(e: Dictionary, dt: float, pcx: float) -> void:
 			hurt(ecx, "Crushed by the Great Afreet", 30)
 		if e.y + e.h >= e.top:
 			e.y = e.top - e.h; e.vx = 0.0; e.vy = 0.0; e.state = "stunned"; e.t = 0.0
+			sfx("boom")
 			shake(13); rumble(0.9, 0.6, 300)
 			puff(ecx, e.top, 30, "#c8aa82", 260, 100, 5, 0.7)
 			if P.ground and absf(pcx - ecx) < 170 and absf(P.y + P.H - e.top) < 12:
@@ -936,6 +969,7 @@ func _upd_proj(dt: float) -> void:
 				if p.t > 1.1 or hit_e or hit_g:
 					p.dead = true
 					shake(9); rumble(0.5, 0.5, 180)
+					sfx("boom")
 					puff(p.x, p.y, 26, "#ffb347", 220, 150, 4, 0.6)
 					puff(p.x, p.y, 14, "#ff5f6d", 160, 100, 3, 0.5)
 					for s in lv.solids.duplicate():
@@ -996,6 +1030,7 @@ func _upd_proj(dt: float) -> void:
 			if Vector2(tx - o.x, ty - o.y).length() < 16:
 				o.got = true
 				P.noor += 1
+				sfx("orb", 0.6)
 				P.mana = minf(P.mana_max, P.mana + 2)
 	lv.orbs = lv.orbs.filter(func(o): return not o.get("got", false))
 

@@ -119,6 +119,7 @@ func on_dash() -> void:
 	if not ground:
 		can_dash = false
 	dodged = false
+	_sfx("dash")
 	dash_t = 0.3
 	roll_cd = 0.45
 	atk = null
@@ -187,6 +188,7 @@ func step(dt: float) -> void:
 		if coyote > 0:
 			vy = jv; coyote = 0; buffer = 0; air = 1 if perks.double else 0; bounced = false
 			sx = 0.8; sy = 1.25
+			_sfx("jump")
 			jumped.emit()
 		elif wall_t > 0 and wall_j < same_max and wall_all < WALL.total:
 			var cross := want == -wall_dir
@@ -196,9 +198,11 @@ func step(dt: float) -> void:
 				vy = jv; vx = -wall_dir * WALL.climb_vx; wall_lock = 0.07
 			face = -wall_dir; wall_t = 0; wall_j += 1; wall_all += 1; buffer = 0; bounced = false; sliding = false
 			sx = 0.8; sy = 1.2
+			_sfx("jump")
 			jumped.emit()
 		elif air > 0:
 			vy = jv * 0.9; air -= 1; buffer = 0; bounced = false
+			_sfx("djump")
 			jumped.emit()
 	if dash_t <= 0:
 		vy += GRAVITY * dt
@@ -272,6 +276,7 @@ func step(dt: float) -> void:
 				y = o.y - H
 				if o.get("springy", false):
 					vy = -560 * (1 + perks.spring * 0.12); bounced = true; o.wob = 1.0
+					_sfx("bounce", 0.7)
 				else:
 					vy = 0; ground = true; on = o
 	# down-slam: bounce off whatever you land on
@@ -281,6 +286,7 @@ func step(dt: float) -> void:
 	for d in room.dishes:
 		if vy >= 0 and x + W > d.x + 6 and x < d.x + d.w - 6 and y + H >= d.y and prev_bottom <= d.y + 16:
 			y = d.y - H; vy = -1120 * (1 + perks.spring * 0.12); bounced = true; ground = false; air = 1 if perks.double else 0
+			_sfx("bounce")
 			d.glint = 1.0
 			_rumble(0.5, 0.3, 140)
 	if ground:
@@ -369,6 +375,11 @@ func take_hit(from_x: float, cause: String, dmg: int) -> void:
 	hurt.emit(dmg, cause)
 
 # ---------------------------------------------------------------- helpers
+
+func _sfx(name: String, vol := 1.0) -> void:
+	var au: Node = get_node_or_null("/root/Audio") if is_inside_tree() else null
+	if au:
+		au.sfx(name, vol)
 
 func _rumble(weak: float, strong: float, ms: int) -> void:
 	if not is_inside_tree():

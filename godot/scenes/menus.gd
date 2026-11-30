@@ -246,6 +246,7 @@ func show_workshop(focus_id := "") -> void:
 		var def: Dictionary = m
 		var b := _card(g, m.g, tag, nm(m), dsc(m), cost_t, maxed or Save.meta.noor < cost, func():
 			if Save.buy(def):
+				Audio.sfx("pick")
 				show_workshop(def.id))
 		if m.id == focus_id:
 			focus_btn = b
@@ -264,8 +265,8 @@ func show_settings(back: Callable, focus_k := "") -> void:
 	var S: Dictionary = Save.settings
 	var on := func(v): return T("On", "شغّال") if v else T("Off", "مقفول")
 	var items := [
-		["music", T("Music volume", "صوت المزيكا"), "%d%%" % S.music, T("How loud the radio plays (music arrives in a later phase).", "الراديو عالي قد إيه (المزيكا جاية في مرحلة جاية)."), func(): S.music = (S.music + 25) % 125],
-		["sfx", T("Sound effects", "صوت المؤثرات"), "%d%%" % S.sfx, T("Hits, jumps and pickups (sounds arrive in a later phase).", "الضرب والنط والحاجات اللي بتلمّها (الأصوات جاية في مرحلة جاية)."), func(): S.sfx = (S.sfx + 25) % 125],
+		["music", T("Music volume", "صوت المزيكا"), "%d%%" % S.music, T("How loud the radio plays.", "الراديو عالي قد إيه."), func(): S.music = (S.music + 25) % 125],
+		["sfx", T("Sound effects", "صوت المؤثرات"), "%d%%" % S.sfx, T("Hits, jumps and pickups.", "الضرب والنط والحاجات اللي بتلمّها."), func(): S.sfx = (S.sfx + 25) % 125],
 		["shake", T("Screen shake", "هزّة الشاشة"), "%d%%" % S.shake, T("Lower it if the camera makes you dizzy.", "قلّلها لو الكاميرا بتدوّخك."), func(): S.shake = 50 if S.shake == 100 else (0 if S.shake == 50 else 100)],
 		["flash", T("Reduced flashing", "تقليل الوميض"), on.call(S.flash), T("Softer hit flashes and no blinking.", "وميض أهدى في الضرب ومفيش رمش."), func(): S.flash = not S.flash],
 		["rumble", T("Controller rumble", "اهتزاز الدراع"), on.call(S.rumble), T("Vibration on Xbox and PlayStation pads.", "الاهتزاز في دراعات Xbox وPlayStation."), func():
@@ -390,11 +391,13 @@ func _buy(it: Dictionary) -> void:
 	if not main.shop_ok(it):
 		return
 	if main.nour.coins < pr:
+		Audio.sfx("boop")
 		stall.msg = main.pick_say("broke")
 		show_kiosk()
 		return
 	main.nour.coins -= pr
 	main.run.spent += pr
+	Audio.sfx("coin")
 	if it.id == "reroll":
 		stall.rerolls += 1
 	var got: String = main.shop_buy(it)
@@ -514,6 +517,7 @@ func _show_card() -> void:
 	_button(row, T("Skip", "تخطّي"), _story_end)
 	var last: bool = _story.i >= _story.cards.size() - 1
 	var nb := _button(row, T("Yalla", "يلا") if last else T("Next", "اللي بعده"), _story_next)
+	Audio.sfx("blip", 0.7)
 	await get_tree().process_frame
 	nb.grab_focus()
 

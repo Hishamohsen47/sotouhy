@@ -66,9 +66,12 @@ func _ready() -> void:
 	nour.room = room
 	combat.setup(self, room, nour)
 	combat.died.connect(_on_died)
-	nour.fell.connect(func(_d): shake = 8.0)
-	nour.hurt.connect(func(_d, _c): shake = 12.0)
-	nour.landed.connect(func(hard): if hard: shake = maxf(shake, 3.0))
+	nour.fell.connect(func(_d): shake = 8.0; Audio.sfx("hurt"))
+	nour.hurt.connect(func(_d, _c): shake = 12.0; Audio.sfx("hurt"))
+	nour.landed.connect(func(hard):
+		Audio.sfx("land", 1.0 if hard else 0.45)
+		if hard: shake = maxf(shake, 3.0))
+	nour.coin.connect(func(): Audio.sfx("coin", 0.8))
 	hud.setup(room, nour, self)
 	randomize()
 	seed_value = randi_range(1, 999999)
@@ -78,6 +81,7 @@ func _ready() -> void:
 		new_run(seed_value, false)
 		start_district()
 		state = "title"
+		Audio.song("title")
 		menus.show_title()
 		return
 	new_run(seed_value, false)
@@ -149,6 +153,7 @@ func unlock_page(id: String) -> void:
 	if Save.meta.story.has(id):
 		return
 	Save.meta.story.append(id)
+	Audio.sfx("pick")
 	if not run.is_empty():
 		run.new_pages.append(id)
 	Save.save_meta()
@@ -176,6 +181,7 @@ func next_night() -> void:
 func to_title() -> void:
 	get_tree().paused = false
 	state = "title"
+	Audio.song("title")
 	menus.show_title()
 
 func resume() -> void:
@@ -205,6 +211,7 @@ func start_district() -> void:
 	slowmo = 1.0
 	d_time = 0.0
 	state = "play"
+	Audio.song(["downtown", "islamic", "zamalek", "giza"][di])
 	room.load_level(MazeGen.new().generate(di, loop, seed_value, data))
 	combat.reset(room.lv, loop)
 	if ml("network"):   # "Am Sayed's network": every kiosk found from the start
@@ -248,6 +255,7 @@ func _physics_process(dt: float) -> void:
 	dt *= slowmo * Save.speed_mul()
 	run.time += dt
 	d_time += dt
+	_music_combat()
 	if _call_t > 0:
 		_call_t -= dt
 		if _call_t <= 0 and di < STORY.calls.size():
@@ -292,6 +300,7 @@ func _upd_maze() -> void:
 	if key and not key.got and Vector2(nour.x + 10 - key.x, nour.y + 17 - key.y).length() < 28:
 		key.got = true
 		has_key = true
+		Audio.sfx("pick")
 		room.refresh()
 		Controls.rumble(0.3, 0.5, 160)
 		hud.say("Teta's roof key! It opens a locked shutter somewhere in this district.", "مفتاح سطوح تيتا! بيفتح باب صاج مقفول في حتة هنا.", 4.0)
@@ -304,6 +313,7 @@ func _upd_maze() -> void:
 		if has_key or nour.perks.lock:
 			lk.open = true
 			lv.solids.erase(lk)
+			Audio.sfx("deliver", 0.6)
 			room.refresh_all()
 			shake = 5.0
 			Controls.rumble(0.4, 0.6, 200)
@@ -318,12 +328,14 @@ func _upd_maze() -> void:
 		var on: bool = nour._overlap(k)
 		if on and not k.on:
 			k.on = true
+			Audio.sfx("pick")
 			room.refresh()
 			hud.say("Kiosk found. Stand at any kiosk and press ↓ to travel.", "لقيت كشك. اقف عند أي كشك ودوس ↓ عشان تتنقّل.", 4.0)
 		k.here = on
 	# the Great Afreet wakes when you reach the far roof of the exit building (spawnBoss on the web)
 	if lv.boss_pending and ci == lv.door.cell and nour.x > lv.door.bld.x + 140 and nour.y < lv.door.bld.top:
 		combat.spawn_boss()
+		Audio.song("boss")
 		if not Save.meta.get("bossSeen", 0):   # the first time: the boss's story cards
 			Save.meta.bossSeen = 1
 			Save.save_meta()
@@ -348,6 +360,7 @@ func _upd_maze() -> void:
 
 func open_chest(c: Dictionary) -> void:
 	c.open = true
+	Audio.sfx("coin")
 	var n: int = (24 if c.big else randi_range(5, 10)) * nour.perks.mult   # after generation, so not seeded (same as the web)
 	nour.coins += n
 	run.chests += 1
@@ -371,6 +384,7 @@ func _on_died(cause: String) -> void:
 	dying = 1.3
 	shake = 14.0
 	run.cause = cause
+	Audio.set_combat(0)
 	Controls.rumble(1, 1, 600)
 	hud.say(cause, str(causes_ar.get(cause, cause)), 1.3)
 
@@ -378,6 +392,8 @@ func _on_died(cause: String) -> void:
 func _deliver(ex: Dictionary) -> void:
 	state = "deliver"
 	delivering = 2.5
+	Audio.sfx("deliver")
+	Audio.set_combat(0)
 	shake = 3.0
 	if run.stage == 0 and ex.get("to", null) != null:
 		run.route[1] = int(ex.to)
@@ -421,6 +437,7 @@ func _after_deliver() -> void:
 ## showKiosk: heal, refill mana, open Am Sayed's stall
 func _show_kiosk() -> void:
 	state = "kiosk"
+	Audio.song("kiosk")
 	nour.hp = nour.max_hp if nour.perks.second else mini(nour.max_hp, nour.hp + 25)
 	nour.trail = nour.hp
 	nour.mana = nour.mana_max
@@ -463,6 +480,7 @@ func apply_perk(p: Dictionary) -> void:
 
 func pick_perk(p: Dictionary) -> void:
 	apply_perk(p)
+	Audio.sfx("pick")
 	if run.stage == 0 and run.route[1] < 0:
 		menus.show_routes()
 	else:
@@ -518,6 +536,14 @@ func _advance() -> void:
 	else:
 		start_district()
 
+## Music.combat on the web: the fight stem comes in when afareet are close (the boss counts 4, elites 2)
+func _music_combat() -> void:
+	var n := 0
+	for e in room.lv.enemies:
+		if not e.dead and absf(e.x - nour.x) < 460 and absf(e.y - nour.y) < 240:
+			n += 4 if e.type == "boss" else (2 if e.get("elite", false) else 1)
+	Audio.set_combat(minf(1.0, 0.35 + n * 0.22) if n else 0.0)
+
 ## score() on the web
 func score() -> int:
 	return combat.boss_kills * 1500 + (nour.coins + run.spent) * 10 + run.delivered * 500 + combat.boops * 25 + combat.kills * 30 \
@@ -526,6 +552,7 @@ func score() -> int:
 ## showOver(won) + logRun: the receipt, the best score and one row in the run log
 func _show_over(won: bool) -> void:
 	state = "over"
+	Audio.song("title")
 	run.lost = nour.noor
 	nour.noor = 0
 	var sc := score()
@@ -654,6 +681,7 @@ func _travel() -> void:
 		return
 	nour.place(Vector2(k.x + 20, k.y + k.h - nour.H))
 	nour.inv = 0.6
+	Audio.sfx("dash")
 	cam_tl = _cam_target()
 	Controls.rumble(0.3, 0.3, 120)
 

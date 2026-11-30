@@ -30,6 +30,7 @@ func _initialize() -> void:
 	test_maze_play()
 	test_combat()
 	test_strings()
+	test_audio_files()
 	print("\n%d passed, %d failed" % [passes, fails])
 	quit(1 if fails else 0)
 
@@ -446,3 +447,22 @@ func test_strings() -> void:
 		if en == "" or ar == "":
 			missing.append("story " + str(c))
 	check(cards.size() > 60 and missing.is_empty(), "%d story lines and every table entry have English and Masri text%s" % [cards.size(), "" if missing.is_empty() else ": missing " + ", ".join(missing)])
+
+# ---------------------------------------------------------------- audio (Phase 6)
+
+## every music track and every sound the code asks for has a file (made by tools/render_audio.js)
+func test_audio_files() -> void:
+	print("Audio")
+	var missing := []
+	for t in ["downtown", "downtown_fight", "islamic", "islamic_fight", "zamalek", "zamalek_fight", "giza", "giza_fight", "boss", "title", "kiosk"]:
+		if not FileAccess.file_exists("res://audio/music/%s.ogg" % t):
+			missing.append("music/" + t)
+	var used := {}
+	var re := RegEx.create_from_string("sfx\\(\"([a-z]+)\"")
+	for f in ["res://scripts/combat.gd", "res://scripts/nour.gd", "res://scenes/main.gd", "res://scenes/menus.gd"]:
+		for m in re.search_all(FileAccess.get_file_as_string(f)):
+			used[m.get_string(1)] = true
+	for n in used:
+		if not FileAccess.file_exists("res://audio/sfx/%s.ogg" % n):
+			missing.append("sfx/" + n)
+	check(used.size() >= 15 and missing.is_empty(), "%d sounds and 11 music tracks have files%s" % [used.size(), "" if missing.is_empty() else ": missing " + ", ".join(missing)])
