@@ -140,8 +140,9 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 6. **Accessibility and options:** a volume slider, remappable controls, reduced flashing, colour-blind HUD.
 7. **Stats:** the run log and CSV export are done (v9). Still to do: an in-game stats page with charts.
 8. **Steam or itch.io packaging** (a later step, e.g. wrap with Electron or Tauri; keep the single-file core).
+9. **Godot 4 port (planned):** see `docs/GODOT_PORT.md` for the full plan, the rules for work in `godot/`, and a phase checklist to resume from. The web game stays live and keeps its own rules; port work never edits `game/` or `src/`.
 
 ## Files in the package
-`README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).
+`README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `docs/GODOT_PORT.md` (Godot 4 port plan and resume checklist), `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).
 
 Acknowledge that you understood the rules in 3 lines, then wait for my first request.
