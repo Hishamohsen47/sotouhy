@@ -1,0 +1,5 @@
+# Godot's cache and generated import files (Godot rebuilds them when you open the project)
+.godot/
+# exported builds
+build/
+*.tmp

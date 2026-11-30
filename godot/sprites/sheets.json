@@ -1,0 +1,55 @@
+{
+ "note": "Frame size (w x h) and frame count of each sheet. The game reads sizes from SPR_DEF in index.html; keep them the same when you edit.",
+ "sheets": {
+  "courier": {
+   "w": 18,
+   "h": 24,
+   "frames": 16
+  },
+  "smoke": {
+   "w": 18,
+   "h": 26,
+   "frames": 7
+  },
+  "shisha": {
+   "w": 18,
+   "h": 28,
+   "frames": 6
+  },
+  "lantern": {
+   "w": 14,
+   "h": 20,
+   "frames": 3
+  },
+  "ghoul": {
+   "w": 26,
+   "h": 30,
+   "frames": 6
+  },
+  "boss": {
+   "w": 44,
+   "h": 56,
+   "frames": 14
+  },
+  "icons": {
+   "w": 14,
+   "h": 14,
+   "frames": 13
+  },
+  "crate": {
+   "w": 16,
+   "h": 14,
+   "frames": 1
+  },
+  "tank": {
+   "w": 24,
+   "h": 30,
+   "frames": 1
+  },
+  "windows": {
+   "w": 8,
+   "h": 11,
+   "frames": 4
+  }
+ }
+}

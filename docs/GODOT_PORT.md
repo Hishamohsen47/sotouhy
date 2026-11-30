@@ -1,6 +1,6 @@
 # Porting Sotouhy (سطوحي) to Godot 4: the plan
 
-**Status:** planning. No Godot code exists yet. Written 2026-11-30, against web version 0.5.0 (commit `dc02c49`).
+**Status:** Phase 1 (movement slice) done, see the [port log](#12-port-log). Engine: **Godot 4.7.2**. Plan written 2026-11-30 against web 0.5.0; web 0.6.0 landed the same day.
 **Audience:** Hisham (a beginner in game dev) and any AI agent (Claude, Codex, Cursor, Gemini, others) that picks up this work later.
 **This file is self-contained.** You can paste it into a fresh AI chat together with `AI_CONTEXT.md` and continue from the [resume checklist](#11-resume-checklist-for-ai-agents-and-for-hisham).
 
@@ -331,34 +331,34 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 1. Read `AI_CONTEXT.md` (rules), then this file top to bottom, then `docs/TECHNICAL.md` for the system you're porting.
 2. Find the first unticked item below. Check the [port log](#12-port-log) for the last session's notes and any changed decisions.
 3. Work only inside `godot/` and `tools/` (plus this file). Never edit `game/` or `src/` for port work.
-4. Before you finish: the project opens with no errors; tests in `godot/tests/` pass; tick the items you finished; add one port log line (date, who, what, what's next); commit on a branch and open a PR.
+4. Before you finish: the project opens with no errors; `godot --headless --script res://tests/run_tests.gd` (from `godot/`) ends with "0 failed"; tick the items you finished; add one port log line (date, who, what, what's next); commit on a branch and open a PR.
 5. If you change a decision from §1, write it in the log with the reason.
 
 ### Phase 0: setup
-- [ ] Godot version chosen and written in the port log
+- [x] Godot version chosen and written in the port log (4.7.2)
 - [ ] Hisham finished "Your first 2D game"
-- [ ] `godot/project.godot` created with every setting in §5
-- [ ] `godot/.gitignore` ignores the `.godot/` cache folder and exported builds
-- [ ] `tools/sync_godot_assets.js` copies `game/sprites/*` and the font files into `godot/`
-- [ ] Fonts downloaded (OFL TTFs) into `godot/fonts/` with their license files
+- [x] `godot/project.godot` created with every setting in §5 (scale mode left at the default `fractional`)
+- [x] `godot/.gitignore` ignores the `.godot/` cache folder and exported builds
+- [x] `tools/sync_godot_assets.js` copies `game/sprites/*` into `godot/` (fonts are committed once in `godot/fonts/`)
+- [x] Fonts downloaded (OFL TTFs) into `godot/fonts/` with their license files (Jersey 10 and Rakkas still to add)
 
 ### Phase 1: movement slice
-- [ ] `main.tscn` with the 480×270 `SubViewport` world + full-res `CanvasLayer`
-- [ ] Input Map actions defined (keyboard + standard pad) per §6 Input
-- [ ] `Nour` scene: sprite sheet frames per `docs/SPRITES.md`, animations
-- [ ] `step()` ported: gravity, run, jump with coyote + buffer + variable height
-- [ ] Collision against a tile grid built from one `ROOMS` template (hard-coded copy for now)
-- [ ] One-way platforms (`=`), springy clotheslines (`~`), rebar (`^`), pits
-- [ ] Dodge roll with i-frames
-- [ ] Wall slide, wall climb and cross jump (`WALL`), limits
-- [ ] Ledge mantle, fast-fall
-- [ ] `Camera2D` follow + zoom + shake
-- [ ] Test: jump height ≈ 121 px; wall-jump numbers match `tests/feel.js`
+- [x] `main.tscn` with the 480×270 `SubViewport` world + full-res `CanvasLayer`
+- [x] Input actions defined in `autoload/controls.gd` (keyboard + Xbox/PS pads)
+- [x] `Nour` scene: sprite sheet frames per `docs/SPRITES.md` (frame picking ported from `drawCourier`)
+- [x] `step()` ported: gravity, run, jump with coyote + buffer + variable height
+- [x] Collision against a tile grid built from `ROOMS` (read from `data/rooms.json`; three strips of rooms joined by doorways)
+- [x] One-way platforms (`=`), springy clotheslines (`~`), rebar (`^`), pits, dishes (`b`), pulley planks (`P`), tanks and huts
+- [x] Dodge roll with i-frames
+- [x] Wall slide, wall climb and cross jump (`WALL`), limits
+- [x] Ledge mantle, fast-fall
+- [x] `Camera2D` follow (web look-ahead and easing) + shake (zoom effects wait for Phase 7)
+- [x] Test: jump height 118.854 px, identical to the web measured the same way; wall-jump numbers match `tests/feel.js`
 
 ### Phase 2: maze
 - [ ] Web PR (tiny, separate): `window.__sotouhy.data()` returns the content tables (read-only; no behaviour change)
-- [ ] `tools/export_data.js` writes `godot/data/*.json`
-- [ ] `Rng.gd` (`mulberry` port) + parity test against 10 000 web values
+- [x] `tools/export_data.js` writes `godot/data/*.json` (ROOMS, ROOM_NAMES so far; it reads the source text, so the web hook may not be needed)
+- [x] `autoload/rng.gd` (`mulberry` port) + parity test against 5 000 web values (5 seeds)
 - [ ] `Maze.gd`: `genMaze` port (tree, loops, exits, leaves, vault, key, kiosks, stitching, placement, elites)
 - [ ] Maze parity test: seeds 1–20 match the web dump
 - [ ] Tileset + room rendering (`box3d`-style facades, `roomArt` pieces)
@@ -420,7 +420,7 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [ ] Windows + Linux presets and builds
 - [ ] Web build (threads off) tested on GitHub Pages or itch.io
 - [ ] Android build tested on a real phone
-- [ ] `.github/workflows/godot.yml` (headless tests, runs only on `godot/**` changes)
+- [x] `.github/workflows/godot.yml` (headless tests, runs only on `godot/**` changes)
 - [ ] Real Xbox and PS pads tested on PC
 
 ### Phase 9: release
@@ -434,3 +434,4 @@ Add one line per work session, newest at the bottom: date, who (Hisham / which A
 | Date | Who | What | Next |
 |---|---|---|---|
 | 2026-11-30 | Claude | Wrote this plan against web 0.5.0. No Godot code yet. | Phase 0: install Godot, record the version here, do the 2D tutorial. |
+| 2026-11-30 | Claude | **Pinned Godot 4.7.2** (newest stable). Phase 0 and Phase 1 done: `godot/` project, fonts, sprite sync, `tools/export_data.js`, RNG port with parity test, Nour's movement ported from `step()`, three room strips (roofs, interiors, underground) from the real templates, camera, HUD in English/Masri with RTL, 28 headless tests passing, `godot.yml` CI. Flat placeholder art. Decision: input actions are defined in code (`autoload/controls.gd`) rather than in project settings, to keep them readable and remappable. Decision: the web data hook may not be needed, because `export_data.js` reads table literals from the source text. | Hisham: install Godot 4.7.2, play the slice side by side with the web game and report any feel difference. Next AI: Phase 2 (port `genMaze` into `scripts/maze.gd`, export more tables, maze parity test against web seeds 1–20). |

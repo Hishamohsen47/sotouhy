@@ -1,0 +1,102 @@
+{
+ "r_dishes": [
+  "Dish roof",
+  "سطح الدش"
+ ],
+ "r_tanks": [
+  "Water-tank roof",
+  "سطح الخزانات"
+ ],
+ "r_laundry": [
+  "Laundry roof",
+  "سطح الغسيل"
+ ],
+ "r_pigeons": [
+  "Pigeon roof",
+  "سطح الحمام"
+ ],
+ "r_hut": [
+  "Rooftop room",
+  "أوضة السطوح"
+ ],
+ "r_river": [
+  "Nile roof",
+  "سطح على النيل"
+ ],
+ "i_flat": [
+  "Old flat",
+  "شقة قديمة"
+ ],
+ "i_stairs": [
+  "Stairwell",
+  "بير السلم"
+ ],
+ "i_workshop": [
+  "Workshop",
+  "الورشة"
+ ],
+ "i_secret": [
+  "Storeroom",
+  "الكرار"
+ ],
+ "i_kiosk": [
+  "Corner shop",
+  "الدكان"
+ ],
+ "u_cistern": [
+  "Old cistern",
+  "الصهريج القديم"
+ ],
+ "u_pipes": [
+  "Pipe room",
+  "أوضة المواسير"
+ ],
+ "u_vault": [
+  "Basement vault",
+  "خزنة البدروم"
+ ],
+ "u_market": [
+  "Basement market",
+  "سوق البدروم"
+ ],
+ "r_billboard": [
+  "Billboard roof",
+  "سطح الإعلان"
+ ],
+ "r_minaret": [
+  "Minaret roof",
+  "سطح المادنة"
+ ],
+ "r_bridge": [
+  "Nile bridge",
+  "كوبري النيل"
+ ],
+ "r_scaffold": [
+  "Scaffold roof",
+  "سطح السقالة"
+ ],
+ "i_cinema": [
+  "Old cinema",
+  "السينما القديمة"
+ ],
+ "i_courtyard": [
+  "Mashrabiya court",
+  "حوش المشربية"
+ ],
+ "i_villa": [
+  "Zamalek villa",
+  "فيلا الزمالك"
+ ],
+ "u_metro": [
+  "Old metro tunnel",
+  "نفق المترو القديم"
+ ],
+ "u_hammam": [
+  "Old hammam",
+  "الحمّام القديم"
+ ],
+ "arena": [
+  "The last roof",
+  "آخر سطح"
+ ]
+}

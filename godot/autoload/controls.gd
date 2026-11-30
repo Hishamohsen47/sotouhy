@@ -1,0 +1,55 @@
+extends Node
+## Input actions, set up in code so they're easy to read (and to make remappable later).
+## Keys match the web game: arrows/WASD move, Space/Up/W/Z jump, Shift/L roll.
+## Pads use Godot's built-in Xbox / PlayStation mapping: bottom face button (A / ✕) jumps,
+## right face button (B / ○) or the right trigger rolls, the d-pad or left stick moves.
+
+const DEADZONE := 0.3
+
+func _ready() -> void:
+	_add("move_left", [KEY_LEFT, KEY_A], [JOY_BUTTON_DPAD_LEFT], [[JOY_AXIS_LEFT_X, -1.0]])
+	_add("move_right", [KEY_RIGHT, KEY_D], [JOY_BUTTON_DPAD_RIGHT], [[JOY_AXIS_LEFT_X, 1.0]])
+	_add("move_up", [], [JOY_BUTTON_DPAD_UP], [[JOY_AXIS_LEFT_Y, -1.0]])
+	_add("move_down", [KEY_DOWN, KEY_S], [JOY_BUTTON_DPAD_DOWN], [[JOY_AXIS_LEFT_Y, 1.0]])
+	_add("jump", [KEY_SPACE, KEY_UP, KEY_W, KEY_Z], [JOY_BUTTON_A], [])
+	_add("dash", [KEY_SHIFT, KEY_L], [JOY_BUTTON_B], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]])
+	# slice-only helpers (not in the web game)
+	_add("next_strip", [KEY_N], [JOY_BUTTON_RIGHT_SHOULDER], [])
+	_add("toggle_lang", [KEY_T], [JOY_BUTTON_BACK], [])
+	_add("respawn", [KEY_R], [JOY_BUTTON_Y], [])
+
+func _add(action: String, keys: Array, buttons: Array, axes: Array) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action, DEADZONE)
+	for k in keys:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		InputMap.action_add_event(action, e)
+	for b in buttons:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		InputMap.action_add_event(action, e)
+	for ax in axes:
+		var e := InputEventJoypadMotion.new()
+		e.axis = ax[0]
+		e.axis_value = ax[1]
+		InputMap.action_add_event(action, e)
+
+## "sony", "xbox" or "" (no pad). Same rule as isSony() on the web: Xbox ids are checked first,
+## so "Xbox Wireless Controller" is never labelled PlayStation.
+func pad_kind() -> String:
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		return ""
+	var n := Input.get_joy_name(pads[0]).to_lower()
+	if n.contains("xbox") or n.contains("xinput") or n.contains("045e"):
+		return "xbox"
+	if n.contains("playstation") or n.contains("dualshock") or n.contains("dualsense") or n.contains("sony") or n.contains("ps4") or n.contains("ps5") or n.contains("054c"):
+		return "sony"
+	return "xbox"
+
+## rumble(weak, strong, ms) like the web helper
+func rumble(weak: float, strong: float, ms: int) -> void:
+	for p in Input.get_connected_joypads():
+		Input.start_joy_vibration(p, weak, strong, ms / 1000.0)

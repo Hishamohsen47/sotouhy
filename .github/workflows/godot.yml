@@ -1,0 +1,26 @@
+name: godot
+# Tests for the Godot port (godot/). Runs only when the port changes, so the web game's CI is untouched.
+on:
+  push:
+    paths: ['godot/**', 'tools/export_data.js', '.github/workflows/godot.yml']
+  pull_request:
+    paths: ['godot/**', 'tools/export_data.js', '.github/workflows/godot.yml']
+env:
+  GODOT_VERSION: 4.7.2
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Content data is up to date with the web game
+        run: node tools/export_data.js && git diff --exit-code godot/data
+      - name: Install Godot
+        run: |
+          curl -sSL -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+      - name: Import the project
+        working-directory: godot
+        run: godot --headless --import || true
+      - name: Run the tests
+        working-directory: godot
+        run: godot --headless --script res://tests/run_tests.gd

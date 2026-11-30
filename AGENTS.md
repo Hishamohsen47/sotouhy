@@ -17,6 +17,7 @@ This file is for any AI agent working in this repo: Codex, Cursor, Copilot, Gemi
 | `game/sprites/*.png` | Pixel-art sheets, one row of frames each. Sizes must match `SPR_DEF` in the code |
 | `src/sotouhy.artifact.html` | A generated copy without the HTML wrapper. Never edit it by hand: run `npm run sync` |
 | `tests/*.js` | Playwright tests that drive the game through `window.__sotouhy` |
+| `godot/` | The Godot 4 port (work in progress). Read `docs/GODOT_PORT.md` and `godot/README.md` first. Never edit `game/` for port work |
 | `tools/make_sprites.py` | Regenerates the default sprites. It overwrites edited PNGs, so don't run it unless asked |
 | `docs/` | GUIDE (for beginners), TECHNICAL, DESIGN, SPRITES, GODOT_PORT (the Godot 4 port plan) |
 
