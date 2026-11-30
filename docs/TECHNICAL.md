@@ -117,24 +117,18 @@ Every enemy is a plain object `{type,x,y,w,h,hp,max,vx,vy,face,state,t,cd,minX,m
 - **Workshop** (`META_DEF`) is the permanent upgrade shop. You buy upgrades with banked noor on the title screen, and they are saved in `localStorage['sotouhy.meta']` as `{noor, lv:{id:level}}`. Read a level with `ml(id)`.
 - Score: `boss*1500 + coins*10 + delivered*500 + boops*25 + kills*30 + offroof*20 + timeBonus + loop*1000`.
 
-### 3.7 Music (the procedural "radio")
-- The `Music` object holds `{style,bpm,scale,intensity,motifs,...}`. `schedule()` runs on a timer and looks ahead about 0.1 s, queuing notes on the AudioContext clock.
-- `setSong(D,boss)` picks the style, chosen by the **radio station**:
-  - `auto` lets each district choose (`D.style`): Downtown is *cassette* (Radio Zahma), Islamic Cairo is *mawwal*, Zamalek is *tarab* and Giza is *mahraganat*.
-  - Any other station forces one style everywhere. `STATIONS` lists them, `STATION_EN`/`STATION_AR` name them, and `DJ` holds each station's DJ line, shown when you switch.
-  - The boss always gets mahraganat in maqam hijaz at 136 bpm.
-- Styles:
-  - **takht:** maqsum rhythm (doum/tak with ghost notes), oud melody built from `makeMotif()` phrases in the district's maqam, ney answers, and a drone.
-  - **sha'bi:** accordion (detuned squares through a filter) playing maqam riffs, tabla rolls, organ stabs, saw bass, and "hey!" shouts on the pickup.
-  - **mahraganat:** 808 kick, claps, hats, a sub bass and `tuneLead` (a lead that steps between pitches like auto-tune).
-  - **cassette** (`schedCassette`): 70s–80s taxi-tape sha'bi. A baladi rhythm, `orgLead` (an electric org with vibrato and tape wow), an accordion shadow and looping tape hiss (`Music.hiss`).
-  - **mawwal** (`schedMawwal`): a 16-bar cycle. For 4 bars, `voiceSyn` (a wordless formant singer) sings free, with ornaments over the drone. Then a maqsum groove where the voice and the accordion answer each other.
-  - **pop90** (`schedPop90`): 80s–90s jeel pop. A malfuf drum machine, `snare`, synth bass, `pad` chords and `synLead`.
-  - **tarab** (`schedTarab`): slow late-night tarab at 74 bpm. `strings` (a detuned section in unison and octave), `qanun` tremolo answers and a soft wahda rhythm.
-  - To add a station: write a `schedX(t,st,bar,I,spb)` (16 steps per bar), register it in the `SCH` map inside `schedule()`, add its bpm in `setSong`, and add entries to `STATIONS`, `STATION_EN`, `STATION_AR` and `DJ`.
-- `Music.intensity` rises during fights and with the storm, adding layers.
-- All melodies are generated, so no real song is copied. **Keep it that way:** never transcribe existing songs.
-- Station is saved in `sotouhy.station`. Change it with key N, gamepad L3 or the `#radioBtn`. Mute with M or View/Create.
+### 3.7 Music (0.4.0 rewrite: the composed "radio")
+- **The mix** (`makeGraph(ctx)`, applied with `useGraph`): every instrument plays into `MB`, the current bus. The buses are `drums`, `riq`, `bass`, `pad`, `lead`, `lead2` and `counter`, each with its own gain and stereo pan. They feed `trim` (the style's gain), then `musicBus` (volume × `SET.music`), a low shelf at 180 Hz (−7 dB), a 45 Hz high-pass, a presence lift at 2.8 kHz and the `room` low-pass (muffled indoors and underground). From there it goes through a glue compressor and a limiter. A generated reverb (2.2 s impulse) takes sends from the music and sfx buses. `sfxBus` goes straight into the compressor.
+- **Themes** (`THEMES`): hand-written original melodies for `downtown`, `islamic`, `zamalek`, `giza` and `boss`. Each has an `A` and a `B` phrase, written as `[scale degree | null, length in 16ths]` (each phrase sums to 64 sixteenths, which is 4 bars), an 8-note `bass` line, and `mod` (the maqam and shift for the B section). `THEME_OF` maps a district index to its theme.
+- **Presets** (`PRESETS`): a style is `{gain, bpm, leads[3], rh[2], kit, pad, hey?, hiss?}`. The styles are `takht`, `shaabi`, `mahraganat`, `cassette`, `mawwal`, `pop90`, `tarab` and `boss`. `RHY` holds the 16-step rhythm strings: `D` doum, `T` tek, `k` ka, `K` kick, `C` clap, `H` hat, `S` snare.
+- **Arrangement** (`section(bar)`): a 32-bar cycle. Bars 0–3 are the intro, 4–11 are A (the counter-melody and bass come in at bar 8), 12–19 are B (modulated, with lead 2 and the second rhythm), 20–23 are a darbuka break, and 24–31 are the finale, with the lead doubled an octave up. The three leads rotate every cycle, so the same instrument never carries the tune twice in a row. Every 4th bar ends with a drum fill, and styles with `hey` shout on every 8th.
+- **Reactive layers** (`scoreStep`): `Music.intensity` below 0.25 is calm (no drums or bass) and below 0.12 is quiet. `Music.combat` is set in `step()` from nearby enemies (boss 4, elite 2, others 1). It brings in full drums, and above 0.6 the mizmar doubles the lead. `Music.room` (from `updMaze`) sets the room filter.
+- **Levels:** `LV` sets each lead instrument's level. They are balanced so each lead alone measures about −30 dB RMS, and each style's `gain` brings every style to about −21 dB. `tests/music.js` checks every style for NaN, clipping, loudness and a low-band share under 32%.
+- **Station choice:** `auto` uses `AUTO_STYLE` by district (sha'bi, takht, tarab, mahraganat). Any other station forces its style. `STATIONS`, `STATION_EN`/`STATION_AR` and `DJ` work as before, and the boss always uses the `boss` preset.
+- **Tools:** `renderTrack(style, theme, secs, opts)` renders offline to an AudioBuffer, and `auditionLead(name, secs)` renders one instrument alone. Both are on the test hook.
+- To add a style: add a `PRESETS` entry (and a `RHY` pattern if it needs one), then add it to `STATIONS`, `STATION_EN`, `STATION_AR` and `DJ`. To add a theme: write `A`, `B`, `bass` and `mod`, keeping each phrase at 64 sixteenths.
+- All melodies are original. **Keep it that way:** never transcribe existing songs.
+- The station is saved in `sotouhy.station`. Change it with N, gamepad L3 or the `#radioBtn`. Mute with M or View/Create.
 
 ### 3.8 Input
 - **Keyboard:** the `K[code]` map plus edge-triggered handlers on keydown.
@@ -167,6 +161,8 @@ Every enemy is a plain object `{type,x,y,w,h,hp,max,vx,vy,face,state,t,cd,minX,m
   - The prologue plays on the very first shift (`meta.intro`).
   - The ending plays after the final delivery. The first win gets the full ending; later wins get one epilogue card.
   - The true ending is added once the `name` page is unlocked.
+  - 0.4.0: `STORY.dist[di]` plays the first time you reach Islamic Cairo, Zamalek or Giza (`meta.seenD`, in `advance`). `STORY.boss` plays the first time the boss spawns (`meta.bossSeen`), with `state='cut'` so the game waits.
+- **Sketched art (0.4.0):** each card may have a 4th field, a scene id from `SCENES`. Without one, the speaker picks a scene (`SC_OF`). `sketch(id)` records strokes (`skL`, `skP`, `skE`, `skB`, `skH`) and watercolour washes (`skW`, `skWB`, `skWE`) in a 360×150 space. `skDraw` draws them on `#stArt` over a paper texture, stroke by stroke over about 1.1 s, with a small line "boil". Light graphics draws the scene at once with no animation. To add a scene, add a function to `SCENES` and name it in a card.
 - **Unlocks:** `unlockPage(id)` saves the page in `meta.story`.
   - Hooks live in `deliver`, `die`, the dog boop, `killEnemy` (boss), `startDistrict` (storm) and the loop button.
   - Lifetime counters are `meta.deaths`, `meta.boops`, `meta.noorAll` and `meta.wins`.

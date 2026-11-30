@@ -104,7 +104,7 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
 .radio>div.sayed{border-inline-start-color:var(--brass)}.radio>div.sayed b{color:var(--brass)}
 :root[lang=ar] .radio b{font-size:20px}:root[lang=ar] .radio span{font-size:20px}
 #story{background:linear-gradient(180deg,#000 0 13%,rgba(10,7,16,.92) 13% 87%,#000 87%);display:flex;align-items:center}
-#story .sheet{width:100%;max-width:760px}
+#story .sheet{width:100%;max-width:760px}#stArt{display:block;width:100%;max-height:38vh;object-fit:contain;margin:0 auto 14px;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.5);transform:rotate(-.6deg)}
 #stWho{font:400 24px var(--display);letter-spacing:.04em;text-transform:none}
 #stText{margin:0;font-size:24px;line-height:1.55;min-height:3em}#stText.narr{color:#e6d6bb;font-style:italic}
 :root[lang=ar] #stText{font-size:30px;line-height:1.6}:root[lang=ar] #stText.narr{font-style:normal}:root[lang=ar] #stWho{font-size:28px}
@@ -235,6 +235,7 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
 
 <section id="story" class="overlay" hidden>
   <div class="sheet">
+    <canvas id="stArt" width="720" height="300" aria-hidden="true"></canvas>
     <p class="eyebrow" id="stWho"></p>
     <p id="stText"></p>
     <div class="row"><button class="btn" id="stNext" type="button">Next</button><button class="btn ghost" id="stSkip" type="button" data-ar="فوّت">Skip</button><span class="fine" id="stCount"></span></div>
@@ -350,14 +351,8 @@ const pluckCache=new Map();
 function audioInit(){
   if(AC){if(AC.state==='suspended')AC.resume();return}
   try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
-  master=AC.createGain();master.gain.value=muted?0:0.9;master.connect(AC.destination);
-  const comp=AC.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;comp.connect(master);
-  musicBus=AC.createGain();musicBus.gain.value=0.55*SET.music/100;musicBus.connect(comp);
-  sfxBus=AC.createGain();sfxBus.gain.value=0.7*SET.sfx/100;sfxBus.connect(comp);
-  // simple room: feedback delay for that courtyard echo
-  const dl=AC.createDelay(1);dl.delayTime.value=0.27;const fb=AC.createGain();fb.gain.value=0.28;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200;
-  musicBus.connect(dl);dl.connect(lp);lp.connect(fb);fb.connect(dl);lp.connect(comp);
-  Music.next=AC.currentTime+0.1;
+  useGraph(makeGraph(AC));
+  Music.next=AC.currentTime+0.1;if(songSrc)setSong(songSrc.d,songSrc.boss);
   Music.timer=setInterval(schedule,25);
 }
 function setMute(m){muted=m;store.set('sotouhy.muted',m?'1':'0');$('muteBtn').textContent=tr('Music: ','المزيكا: ')+(m?tr('off','مقفولة'):tr('on','شغالة'));if(master)master.gain.setTargetAtTime(m?0:0.9,AC.currentTime,0.05)}
@@ -374,14 +369,14 @@ function oud(semi,t,vol,dur=1.1){
   const s=AC.createBufferSource();s.buffer=pluckBuf(hz(semi),dur);
   const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=2600;
   const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  s.connect(f).connect(g).connect(musicBus);s.start(t);s.stop(t+dur);
+  s.connect(f).connect(g).connect(MB);s.start(t);s.stop(t+dur);
 }
 function ney(semi,t,dur,vol){
   const o=AC.createOscillator();o.type='sine';o.frequency.value=hz(semi);
   const lfo=AC.createOscillator();lfo.frequency.value=5.2;const lg=AC.createGain();lg.gain.value=hz(semi)*0.012;lfo.connect(lg).connect(o.frequency);
   const g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+0.12);g.gain.setValueAtTime(vol,t+dur-0.2);g.gain.linearRampToValueAtTime(0.0001,t+dur);
   const o2=AC.createOscillator();o2.type='triangle';o2.frequency.value=hz(semi)*2;const g2=AC.createGain();g2.gain.value=0.18;o2.connect(g2).connect(g);
-  o.connect(g).connect(musicBus);[o,o2,lfo].forEach(x=>{x.start(t);x.stop(t+dur+0.05)});
+  o.connect(g).connect(MB);[o,o2,lfo].forEach(x=>{x.start(t);x.stop(t+dur+0.05)});
 }
 let noiseBuf=null;
 function ensureNoise(){if(!noiseBuf){const n=AC.sampleRate;noiseBuf=AC.createBuffer(1,n,n);const d=noiseBuf.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1}}
@@ -389,17 +384,12 @@ function noise(t,dur,type,freq,q,vol,bus){
   ensureNoise();
   const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;
   const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  s.connect(f).connect(g).connect(bus||musicBus);s.start(t,Math.random()*0.5);s.stop(t+dur+0.02);
+  s.connect(f).connect(g).connect(bus||MB);s.start(t,Math.random()*0.5);s.stop(t+dur+0.02);
 }
 function doum(t,vol){const o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(52,t+0.25);
-  const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.35);o.connect(g).connect(musicBus);o.start(t);o.stop(t+0.4);
+  const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.35);o.connect(g).connect(MB);o.start(t);o.stop(t+0.4);
   noise(t,0.05,'lowpass',400,0.7,vol*0.4)}
 function tak(t,vol){noise(t,0.07,'bandpass',3200,1.2,vol);noise(t,0.03,'highpass',6000,0.7,vol*0.5)}
-function makeMotif(){ // 8 eighth notes, a random walk on the maqam, with rests
-  const m=[];let deg=RI(0,4);for(let i=0;i<8;i++){if(Math.random()<0.22&&i>0){m.push(null);continue}deg=clamp(deg+pick([-2,-1,-1,1,1,2,0]),0,8);m.push(deg)}
-  m[7]=Math.random()<.5?null:m[7];return m;
-}
-function newSong(){Music.motifs=[makeMotif(),makeMotif(),makeMotif()];}
 const STATIONS=['auto','cassette','mawwal','pop90','tarab','shaabi','mahraganat','takht'];
 const STATION_EN={auto:'Auto',cassette:'Radio Zahma',mawwal:'Mawwal FM',pop90:'Nostalgia 90',tarab:'Sahrat Tarab',shaabi:"Sha'bi",mahraganat:'Mahraganat',takht:'Takht'};
 const STATION_AR={auto:'أوتوماتيك',cassette:'إذاعة الزحمة',mawwal:'موّال إف إم',pop90:'نوستالجيا ٩٠',tarab:'سهرة طرب',shaabi:'شعبي',mahraganat:'مهرجانات',takht:'تخت'};
@@ -416,22 +406,7 @@ const stName=k=>lang==='ar'?STATION_AR[k]:STATION_EN[k];
 let GFX=store.get('sotouhy.gfx')==='light'?'light':'full';
 let station=store.get('sotouhy.station')||'auto';if(!STATIONS.includes(station))station='auto';
 let songSrc=null;
-function setSong(d,boss){songSrc={d,boss};
-  const st=boss?'mahraganat':(station==='auto'?(d.style||'takht'):station);Music.style=st;
-  Music.bpm=boss?136:st==='shaabi'?118:st==='mahraganat'?(d.style==='mahraganat'?128:124):({cassette:106,mawwal:96,pop90:124,tarab:74})[st]||d.bpm;Music.cycle=Music.step;
-  Music.scale=MAQAM[boss?'hijaz':d.maqam];newSong();Music.lastLead=null;if(AC)droneTo()}
 function nextStation(){station=STATIONS[(STATIONS.indexOf(station)+1)%STATIONS.length];store.set('sotouhy.station',station);$('radioBtn').textContent=tr('Radio: ','الراديو: ')+stName(station);if(songSrc)setSong(songSrc.d,songSrc.boss);floatScreen(tr('Teta\'s radio · ','راديو تيتا · ')+stName(station)+' — '+tr(DJ[station][0],DJ[station][1]));screenMsg.life=4;sfx('blip')}
-function droneTo(){
-  if(!AC)return;
-  if(!Music.drone){const g=AC.createGain();g.gain.value=0;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=520;lp.connect(g).connect(musicBus);
-    const a=AC.createOscillator(),b=AC.createOscillator();a.type='sawtooth';b.type='sawtooth';a.detune.value=-6;b.detune.value=5;a.connect(lp);b.connect(lp);a.start();b.start();Music.drone={g,a,b}}
-  Music.drone.a.frequency.setTargetAtTime(ROOT/2,AC.currentTime,0.3);Music.drone.b.frequency.setTargetAtTime(ROOT/2*1.5,AC.currentTime,0.3);
-  Music.drone.g.gain.setTargetAtTime(({takht:0.05,mawwal:0.06,tarab:0.04})[Music.style]||0.015,AC.currentTime,1.5);
-  if(!Music.hiss){ensureNoise();const s2=AC.createBufferSource();s2.buffer=noiseBuf;s2.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=4200;bp.Q.value=0.6;const g=AC.createGain();g.gain.value=0;s2.connect(bp).connect(g).connect(musicBus);s2.start();Music.hiss=g}
-  Music.hiss.gain.setTargetAtTime(Music.style==='cassette'?0.022:0,AC.currentTime,0.4);
-}
-// maqsum rhythm in 16 steps: D . T . . . T . D . . . T . . .
-const DRUM={0:'D',2:'T',6:'T',8:'D',12:'T'};const GHOST=[3,5,10,11,14,15];
 /* ---- sha'bi & mahraganat instruments (original synthesis, no samples) ---- */
 function accordion(semi,t,dur,vol){
   const f=hz(semi),g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+0.02);g.gain.setValueAtTime(vol,t+Math.max(0.03,dur-0.05));g.gain.linearRampToValueAtTime(0.0001,t+dur);
@@ -439,15 +414,15 @@ function accordion(semi,t,dur,vol){
   const trem=AC.createOscillator();trem.frequency.value=6.2;const tg=AC.createGain();tg.gain.value=vol*0.22;trem.connect(tg).connect(g.gain);
   for(const dt of [-9,9]){const o=AC.createOscillator();o.type='square';o.frequency.value=f;o.detune.value=dt;o.connect(lp);o.start(t);o.stop(t+dur+0.05)}
   const o3=AC.createOscillator();o3.type='sawtooth';o3.frequency.value=f*2;const g3=AC.createGain();g3.gain.value=0.28;o3.connect(g3).connect(lp);o3.start(t);o3.stop(t+dur+0.05);
-  lp.connect(g).connect(musicBus);trem.start(t);trem.stop(t+dur+0.05);
+  lp.connect(g).connect(MB);trem.start(t);trem.stop(t+dur+0.05);
 }
-function orgStab(semis,t,vol){for(const sm of semis){const o=AC.createOscillator();o.type='square';o.frequency.value=hz(sm);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1700;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.11);o.connect(lp).connect(g).connect(musicBus);o.start(t);o.stop(t+0.13)}}
-function bassSaw(semi,t,dur,vol){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=hz(semi);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=380;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(lp).connect(g).connect(musicBus);o.start(t);o.stop(t+dur+0.02)}
-function kick808(t,vol,semi){const o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(hz(semi),t+0.09);const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.55);o.connect(g).connect(musicBus);o.start(t);o.stop(t+0.6)}
+function orgStab(semis,t,vol){for(const sm of semis){const o=AC.createOscillator();o.type='square';o.frequency.value=hz(sm);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1700;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.11);o.connect(lp).connect(g).connect(MB);o.start(t);o.stop(t+0.13)}}
+function bassSaw(semi,t,dur,vol){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=hz(semi);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=380;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(lp).connect(g).connect(MB);o.start(t);o.stop(t+dur+0.02)}
+function kick808(t,vol,semi){const o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(hz(semi),t+0.09);const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.55);o.connect(g).connect(MB);o.start(t);o.stop(t+0.6)}
 function clap(t,vol){for(let k=0;k<3;k++)noise(t+k*0.011,0.05+k*0.03,'bandpass',1500,0.9,vol*(k===2?1:0.6))}
 function hat(t,vol){noise(t,0.03,'highpass',8500,0.7,vol)}
 function hey(t,vol){ // a short shouted crowd "hey!" made from noise + a voiced buzz
-  noise(t,0.14,'bandpass',950,2.2,vol);const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(230,t);o.frequency.linearRampToValueAtTime(180,t+0.14);const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=800;bp.Q.value=3;const g=AC.createGain();g.gain.setValueAtTime(vol*0.5,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.16);o.connect(bp).connect(g).connect(musicBus);o.start(t);o.stop(t+0.18)}
+  noise(t,0.14,'bandpass',950,2.2,vol);const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(230,t);o.frequency.linearRampToValueAtTime(180,t+0.14);const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=800;bp.Q.value=3;const g=AC.createGain();g.gain.setValueAtTime(vol*0.5,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.16);o.connect(bp).connect(g).connect(MB);o.start(t);o.stop(t+0.18)}
 function tuneLead(semi,t,dur,vol){ // stepped "auto-tune" glide through the maqam between notes
   const S=Music.scale,from=Music.lastLead==null?semi:Music.lastLead,pool=[];for(const o of [-12,0,12,24])for(const x of S)pool.push(x+o);
   const lo=Math.min(from,semi),hi=Math.max(from,semi);let path=pool.filter(x=>x>lo&&x<hi).sort((a,b)=>a-b);if(semi<from)path.reverse();path=path.slice(0,5);path.push(semi);
@@ -455,45 +430,14 @@ function tuneLead(semi,t,dur,vol){ // stepped "auto-tune" glide through the maqa
   const bp=AC.createBiquadFilter();bp.type='peaking';bp.frequency.value=1300;bp.gain.value=9;bp.Q.value=2;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3400;
   const vib=AC.createOscillator();vib.frequency.value=5.5;const vg=AC.createGain();vg.gain.value=hz(semi)*0.01;vib.connect(vg);
   for(const [type,det,lv] of [['sawtooth',-6,1],['square',7,0.5]]){const o=AC.createOscillator();o.type=type;o.detune.value=det;o.frequency.setValueAtTime(hz(from),t);path.forEach((p2,k)=>o.frequency.setValueAtTime(hz(p2),t+0.018*(k+1)));vg.connect(o.frequency);const og=AC.createGain();og.gain.value=lv;o.connect(og).connect(bp);o.start(t);o.stop(t+dur+0.05)}
-  bp.connect(lp).connect(g).connect(musicBus);vib.start(t);vib.stop(t+dur+0.05);Music.lastLead=semi;
-}
-const noteLen=(motif,i)=>{let n=1;while(i+n<8&&motif[i+n]==null&&n<3)n++;return n};
-function schedShaabi(t,st,bar,I,spb){
-  const S=Music.scale;
-  if(I>0.4){
-    if(st===0||st===8||(st===10&&bar%2))doum(t,0.6);
-    else if(st===3||st===6||st===11||st===14)tak(t,0.34);
-    else tak(t,0.05+Math.random()*0.06); // tabla rolls
-    hat(t,st%4===0?0.06:0.03); // riq
-    if(st%4===2)orgStab([S[0]+12,S[2]+12,S[4]+12],t,0.035);
-    if(st===0)bassSaw(S[0]-12,t,spb*5,0.22);if(st===8)bassSaw(S[bar%2?4:0]-12,t,spb*4,0.2);if(st===14)bassSaw(S[4]-12,t,spb*2,0.15);
-    if(bar%4===3&&st===12)hey(t,0.35);
-    if(bar%8===7&&st>=12)tak(t,0.3);
-  }
-  if(st%2===0&&!(bar%4===3&&st>=12)){
-    const phr=[0,0,1,0,2,2,1,0][bar%8],m=Music.motifs[phr]||[],i=st/2,deg=m[i];
-    if(deg!=null&&I>0.1){const len=noteLen(m,i)*spb*2;if(Math.random()<0.25)accordion(S[Math.min(deg+1,9)]+12,t,0.045,I>0.4?0.07:0.05);accordion(S[deg]+12,t+(Math.random()<0.25?0.045:0),len*0.95,I>0.4?0.085:0.06)}
-  }
-}
-function schedMahra(t,st,bar,I,spb){
-  const S=Music.scale,kicks=bar%2?[0,7,10]:[0,6,8,11];
-  if(I>0.4){
-    if(kicks.includes(st))kick808(t,0.85,S[st>=8&&bar%4===3?4:0]-24);
-    if(st===4||st===12)clap(t,0.45);
-    if(bar%4===3&&st>=8)hat(t,0.05);else if(st%2===0)hat(t,st%4===2?0.06:0.035);
-    if(st===3||st===14)tak(t,0.25);if(st===9&&bar%2)tak(t,0.18);
-    if(bar%4===3&&st===14)hey(t,0.4);
-    if(st===0)orgStab([S[0],S[2],S[4]],t,0.03);
-  }
-  if(st%2===0){const phr=[0,1,0,2][bar%4],m=Music.motifs[phr]||[],i=st/2,deg=m[i];
-    if(deg!=null&&I>0.1)tuneLead(S[deg]+12,t,noteLen(m,i)*spb*2*0.92,I>0.4?0.06:0.04)}
+  bp.connect(lp).connect(g).connect(MB);vib.start(t);vib.stop(t+dur+0.05);Music.lastLead=semi;
 }
 /* ---- Teta's radio: era stations (original synthesis and melodies) ---- */
 function env(g,t,a,dur,vol,rel){g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+a);g.gain.setValueAtTime(vol,t+Math.max(a+0.01,dur-rel));g.gain.linearRampToValueAtTime(0.0001,t+dur)}
 function voiceSyn(semi,t,dur,vol,orn){ // a wordless "aah" singer: buzz through two vowel formants, vibrato that blooms
   const f=hz(semi),g=AC.createGain();env(g,t,0.08,dur,vol,0.18);
   const f1=AC.createBiquadFilter();f1.type='bandpass';f1.frequency.value=760;f1.Q.value=5;const f2=AC.createBiquadFilter();f2.type='bandpass';f2.frequency.value=1180;f2.Q.value=6;
-  const mix=AC.createGain();mix.gain.value=2.2;f1.connect(mix);f2.connect(mix);mix.connect(g).connect(musicBus);
+  const mix=AC.createGain();mix.gain.value=2.2;f1.connect(mix);f2.connect(mix);mix.connect(g).connect(MB);
   const vib=AC.createOscillator();vib.frequency.value=5.4;const vg=AC.createGain();vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(f*0.016,t+Math.min(0.5,dur*0.6));vib.connect(vg);
   for(const [type,det] of [['sawtooth',0],['sawtooth',7]]){const o=AC.createOscillator();o.type=type;o.detune.value=det;
     if(orn!=null){o.frequency.setValueAtTime(hz(orn),t);o.frequency.setValueAtTime(f,t+0.07);o.frequency.setValueAtTime(hz(orn),t+0.11);o.frequency.setValueAtTime(f,t+0.16)}else o.frequency.setValueAtTime(f,t);
@@ -506,112 +450,195 @@ function orgLead(semi,t,dur,vol,orn){ // 70s electric org with a fast vibrato an
   for(const [type,m,lv] of [['square',1,1],['sawtooth',2,0.35]]){const o=AC.createOscillator();o.type=type;
     if(orn!=null){o.frequency.setValueAtTime(hz(orn)*m,t);o.frequency.setValueAtTime(f*m,t+0.05)}else o.frequency.setValueAtTime(f*m,t);
     vg.connect(o.frequency);wg.connect(o.frequency);const og=AC.createGain();og.gain.value=lv;o.connect(og).connect(lp);o.start(t);o.stop(t+dur+0.05)}
-  lp.connect(g).connect(musicBus);vib.start(t);vib.stop(t+dur+0.05);wow.start(t);wow.stop(t+dur+0.05)}
+  lp.connect(g).connect(MB);vib.start(t);vib.stop(t+dur+0.05);wow.start(t);wow.stop(t+dur+0.05)}
 function strings(semis,t,dur,vol){ // a small string section: detuned saws, slow bow
-  const g=AC.createGain();env(g,t,Math.min(0.3,dur*0.3),dur,vol,Math.min(0.35,dur*0.4));const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1900;lp.connect(g).connect(musicBus);
+  const g=AC.createGain();env(g,t,Math.min(0.3,dur*0.3),dur,vol,Math.min(0.35,dur*0.4));const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1900;lp.connect(g).connect(MB);
   for(const sm of semis)for(const det of [-11,0,12]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=hz(sm);o.detune.value=det;
     const vib=AC.createOscillator();vib.frequency.value=5+Math.random();const vg=AC.createGain();vg.gain.value=hz(sm)*0.006;vib.connect(vg).connect(o.frequency);o.connect(lp);o.start(t);o.stop(t+dur+0.05);vib.start(t);vib.stop(t+dur+0.05)}}
 function qanun(semi,t,vol,n){ // bright plucked zither, n quick repeats for a tremolo
   for(let k=0;k<(n||1);k++){const tt=t+k*0.045,s2=AC.createBufferSource();s2.buffer=pluckBuf(hz(semi),0.7);const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=280;
-    const g=AC.createGain();g.gain.setValueAtTime(vol*(k?0.6:1),tt);g.gain.exponentialRampToValueAtTime(0.001,tt+0.7);s2.connect(hp).connect(g).connect(musicBus);s2.start(tt);s2.stop(tt+0.7)}}
+    const g=AC.createGain();g.gain.setValueAtTime(vol*(k?0.6:1),tt);g.gain.exponentialRampToValueAtTime(0.001,tt+0.7);s2.connect(hp).connect(g).connect(MB);s2.start(tt);s2.stop(tt+0.7)}}
 function synLead(semi,t,dur,vol){ // 90s pop synth: two detuned saws, filter that closes
   const f=hz(semi),g=AC.createGain();env(g,t,0.01,dur,vol,0.06);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(3600,t);lp.frequency.exponentialRampToValueAtTime(1100,t+Math.max(0.1,dur));lp.Q.value=3;
   for(const det of [-14,14]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;o.detune.value=det;o.connect(lp);o.start(t);o.stop(t+dur+0.05)}
-  const o2=AC.createOscillator();o2.type='square';o2.frequency.value=f*2;const g2=AC.createGain();g2.gain.value=0.15;o2.connect(g2).connect(lp);o2.start(t);o2.stop(t+dur+0.05);lp.connect(g).connect(musicBus)}
-function pad(semis,t,dur,vol){const g=AC.createGain();env(g,t,0.25,dur,vol,0.3);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1300;lp.connect(g).connect(musicBus);
+  const o2=AC.createOscillator();o2.type='square';o2.frequency.value=f*2;const g2=AC.createGain();g2.gain.value=0.15;o2.connect(g2).connect(lp);o2.start(t);o2.stop(t+dur+0.05);lp.connect(g).connect(MB)}
+function pad(semis,t,dur,vol){const g=AC.createGain();env(g,t,0.25,dur,vol,0.3);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1300;lp.connect(g).connect(MB);
   for(const sm of semis)for(const det of [-8,8]){const o=AC.createOscillator();o.type='triangle';o.frequency.value=hz(sm);o.detune.value=det;o.connect(lp);o.start(t);o.stop(t+dur+0.05)}}
-function snare(t,vol){noise(t,0.14,'bandpass',1900,0.8,vol);const o=AC.createOscillator();o.type='triangle';o.frequency.setValueAtTime(200,t);o.frequency.exponentialRampToValueAtTime(120,t+0.08);const g=AC.createGain();g.gain.setValueAtTime(vol*0.5,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.1);o.connect(g).connect(musicBus);o.start(t);o.stop(t+0.12)}
-const upper=(S,deg)=>S[Math.min(deg+1,S.length-1)]+12;
-function melody(bar,st,order){const phr=(order||[0,0,1,0,2,2,1,0])[bar%8],m=Music.motifs[phr]||[],i=st/2;return {m,i,deg:m[i]}}
-function schedCassette(t,st,bar,I,spb){ // 70s-80s taxi-cassette sha'bi: baladi rhythm, org lead, accordion shadow
-  const S=Music.scale;
-  if(I>0.4){
-    if(st===0||st===2||st===8)doum(t,st===2?0.45:0.6);else if(st===6||st===12)tak(t,0.34);else if(st%2===1)tak(t,0.04+Math.random()*0.05);
-    if(st%2===0)hat(t,st%4===0?0.05:0.025);
-    if(st===4||st===12)orgStab([S[0]+12,S[2]+12,S[4]+12],t,0.03);
-    if(st===0)bassSaw(S[0]-12,t,spb*3,0.2);if(st===8)bassSaw(S[bar%2?3:0]-12,t,spb*3,0.18);
-    if(bar%8===7&&st>=10)tak(t,0.28);if(bar%8===3&&st===14)hey(t,0.3);
-  }
-  if(st%2===0){const {m,i,deg}=melody(bar,st);if(deg!=null&&I>0.1){const len=noteLen(m,i)*spb*2,orn=len>spb*3&&Math.random()<0.6?upper(S,deg):null;
-    orgLead(S[deg]+12,t,len*0.95,I>0.4?0.05:0.035,orn);accordion(S[deg],t,len*0.9,0.025)}}
-}
-function schedMawwal(t,st,bar,I,spb){ // free mawwal for 4 bars, then a maqsum groove with call and answer
-  const S=Music.scale,b=(bar-Math.floor((Music.cycle||0)/16))%16;
-  if(b<4){ // rubato: long sung notes over the drone, no drums
-    if(st===0||(st===8&&Math.random()<0.6)){Music.mw=clamp((Music.mw==null?4:Music.mw)+pick2([-2,-1,-1,1,1,2]),0,8);const len=spb*(st===0?(b===3?16:8):8);
-      voiceSyn(S[Music.mw]+12,t+Math.random()*0.08,len*0.98,0.055,Math.random()<0.7?upper(S,Music.mw):null);if(st===0)oud(S[0],t,0.18,2)}
-    return}
-  if(I>0.4){if(DRUM[st]==='D')doum(t,0.55);else if(DRUM[st]==='T')tak(t,0.3);else if(GHOST.includes(st))tak(t,0.06+Math.random()*0.04);if(st%2===0)hat(t,0.03);
-    if(st===0)oud(S[0]-12+12,t,0.3,1.4);if(b===15&&st>=12)tak(t,0.26)}
-  if(st%2===0){const {m,i,deg}=melody(bar,st,[0,1,0,2]);if(deg!=null&&I>0.1){const len=noteLen(m,i)*spb*2;
-    if(bar%2===0)voiceSyn(S[deg]+12,t,len*0.95,0.05,len>spb*3?upper(S,deg):null);else accordion(S[deg]+12,t,len*0.9,0.055)}}
-}
-function schedPop90(t,st,bar,I,spb){ // 80s-90s jeel pop: malfuf drum machine, synth bass, pads, bright lead
-  const S=Music.scale;
-  if(I>0.4){
-    if(st===0||st===8)kick808(t,0.7,S[0]-24);if(st===3||st===11)tak(t,0.22);if(st===6||st===14)snare(t,0.32);
-    if(st%2===0)hat(t,st%4===2?0.05:0.03);if(st===15)noise(t,0.12,'highpass',7000,0.5,0.04);
-    if(st%2===0)bassSaw(S[st%4===0?0:0]-12+(st%4===2?12:0)+(bar%4===2?S[3]:0),t,spb*1.6,0.16);
-    if(bar%8===7&&st>=12)snare(t,0.25);if(bar%4===3&&st===12)clap(t,0.3);
-  }
-  if(st===0){const r=[0,3,4,0][bar%4];pad([S[r],S[r+2]||S[r]+7,S[r]+12],t,spb*16,0.025)}
-  if(st%2===0){const {m,i,deg}=melody(bar,st,[0,1,0,2,0,1,2,2]);if(deg!=null&&I>0.1)synLead(S[deg]+12,t,noteLen(m,i)*spb*2*0.9,I>0.4?0.045:0.03)}
-}
-function schedTarab(t,st,bar,I,spb){ // slow late-night tarab: string section in unison, qanun answering, soft wahda
-  const S=Music.scale;
-  if(I>0.4){if(st===0)doum(t,0.45);if(st===8)tak(t,0.18);if(st===4||st===12)hat(t,0.03);if(st===6&&bar%2)tak(t,0.08)}
-  if(st%4===0){const m=Music.motifs[[0,1,0,2][(bar>>1)%4]]||[],i=(bar%2)*4+st/4,deg=m[i];
-    if(deg!=null&&I>0.1){let n=1;while(n<3&&i+n<8&&m[i+n]==null)n++;const len=n*spb*4;strings([S[deg]+12,S[deg]],t,len*0.97,0.012);qanun(S[deg]+24,t+spb*2,0.12,Math.random()<0.5?3:1)}}
-  if(st===0&&bar%2===0)strings([S[0]-12],t,spb*32,0.01);
-}
-function schedule(){
-  if(!AC)return;
-  const spb=60/Music.bpm/4;
-  while(Music.next<AC.currentTime+0.12){
-    const t=Music.next,st=Music.step%16,bar=Math.floor(Music.step/16),I=Music.intensity;
-    const SCH={shaabi:schedShaabi,mahraganat:schedMahra,cassette:schedCassette,mawwal:schedMawwal,pop90:schedPop90,tarab:schedTarab}[Music.style];
-    if(SCH){SCH(t,st,bar,I,spb);Music.step++;Music.next+=spb;if(Music.step%(Music.style==='tarab'?256:128)===0)newSong();continue}
-    if(I>0.4){
-      if(DRUM[st]==='D')doum(t,0.55);else if(DRUM[st]==='T')tak(t,0.32);
-      else if(GHOST.includes(st))tak(t,0.07+Math.random()*0.05);
-      if(st%2===0)noise(t,0.04,'highpass',8000,0.5,0.05); // riq jingle
-      if(bar%8===7&&st>=12)tak(t,0.25); // fill into the next phrase
-    }
-    if(st%2===0){
-      const S=Music.scale,phr=[0,0,1,0,2,2,1,0][bar%8],motif=Music.motifs[phr]||[];
-      const deg=motif[st/2];
-      if(deg!=null&&I>0.1){const shift=(bar%8===3||bar%8===7)&&st/2===0?0:0;oud(S[deg]+12+shift,t,I>0.4?0.42:0.3)}
-      if(st===0)oud(S[0]+(bar%4===2?7:0),t,0.35,1.6); // bass on the doum
-      if(st===8&&I>0.4)oud(S[bar%2?4:0],t,0.25,1.2);
-    }
-    if(st===0&&bar%8===4&&I>0.4)ney(Music.scale[pick([2,4,5])]+12,t,spb*14,0.07);
-    Music.step++;Music.next+=spb;
-    if(Music.step%128===0)newSong(); // new melody every 8 bars
-  }
-}
+function snare(t,vol){noise(t,0.14,'bandpass',1900,0.8,vol);const o=AC.createOscillator();o.type='triangle';o.frequency.setValueAtTime(200,t);o.frequency.exponentialRampToValueAtTime(120,t+0.08);const g=AC.createGain();g.gain.setValueAtTime(vol*0.5,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.1);o.connect(g).connect(MB);o.start(t);o.stop(t+0.12)}
+/* ---- 0.4 score engine: hand-written themes, arranged in evolving sections, on a real mix ---- */
+// THEMES: A and B melodies as [scale degree or null for a rest, length in 16th notes], 4 bars each (64 steps).
+// bass: one scale degree per bar (A bars, then B bars). mod: B moves to another maqam on another tonic (the key change).
+const THEMES={
+ downtown:{A:[[4,2],[3,1],[2,1],[3,2],[4,2],[5,4],[4,2],[3,2], [3,2],[2,2],[1,2],[2,2],[3,4],[null,2],[2,2], [4,2],[3,1],[2,1],[3,2],[4,2],[5,2],[6,2],[7,2],[6,2], [5,2],[4,2],[3,2],[2,2],[1,2],[2,2],[0,4]],
+  B:[[7,4],[6,2],[5,2],[6,4],[5,2],[4,2], [5,2],[4,2],[3,2],[4,2],[5,6],[null,2], [4,2],[5,2],[6,2],[5,2],[4,2],[3,2],[2,2],[3,2], [2,2],[1,2],[2,2],[1,1],[0,1],[0,8]],
+  bass:[0,0,3,0,3,4,3,0],mod:{maqam:'hijaz',shift:5}},
+ islamic:{A:[[0,4],[1,2],[2,2],[3,4],[2,2],[1,2], [2,2],[3,2],[4,4],[3,2],[2,2],[1,4], [4,4],[5,2],[4,2],[3,2],[4,2],[2,4], [3,2],[2,2],[1,2],[2,2],[0,8]],
+  B:[[4,2],[5,2],[6,2],[7,6],[6,2],[5,2], [6,2],[5,2],[4,4],[5,2],[4,2],[3,4], [4,2],[3,2],[2,2],[3,2],[4,2],[3,1],[2,1],[1,4], [2,4],[1,2],[0,10]],
+  bass:[0,0,3,0,4,3,1,0],mod:{maqam:'nahawand',shift:5}},
+ zamalek:{A:[[2,6],[1,2],[2,4],[3,4], [4,4],[3,2],[2,2],[1,8], [2,2],[3,2],[4,2],[5,2],[4,4],[3,4], [2,4],[1,2],[0,10]],
+  B:[[5,4],[4,2],[5,2],[6,4],[5,4], [4,2],[3,2],[4,4],[2,8], [3,2],[4,2],[5,2],[4,2],[3,2],[2,2],[1,4], [2,6],[1,2],[0,8]],
+  bass:[0,0,2,0,3,2,1,0],mod:{maqam:'hijaz',shift:5}},
+ giza:{A:[[0,2],[0,1],[2,1],[3,2],[4,2],[3,2],[2,2],[0,2],[2,2], [3,2],[3,1],[4,1],[3,2],[2,2],[1,4],[null,4], [4,2],[4,1],[5,1],[6,2],[7,2],[6,2],[5,2],[4,4], [3,2],[2,2],[3,2],[1,2],[0,8]],
+  B:[[7,2],[null,2],[7,2],[6,2],[5,2],[6,2],[7,4], [5,2],[null,2],[5,2],[4,2],[3,2],[4,2],[5,4], [4,2],[5,2],[4,2],[3,2],[2,2],[3,2],[1,4], [2,2],[1,2],[0,4],[null,8]],
+  bass:[0,0,5,4,5,3,4,0],mod:{maqam:'hijaz',shift:7}},
+ boss:{A:[[7,2],[6,1],[5,1],[4,2],[5,2],[4,2],[3,2],[4,4], [3,2],[2,2],[1,2],[2,2],[0,4],[1,2],[2,2], [4,2],[4,2],[5,2],[6,2],[7,2],[6,2],[5,2],[4,2], [5,2],[4,2],[3,2],[2,2],[1,4],[0,4]],
+  B:[[0,1],[1,1],[2,1],[3,1],[4,4],[3,1],[4,1],[5,1],[6,1],[7,4], [6,2],[7,2],[6,2],[5,2],[4,8], [5,2],[4,2],[3,2],[4,2],[3,2],[2,2],[1,2],[2,2], [1,2],[0,2],[1,2],[0,10]],
+  bass:[0,0,3,0,0,4,3,0],mod:{maqam:'nahawand',shift:5}}};
+const THEME_OF=['downtown','islamic','zamalek','giza'];
+for(const k in THEMES){const th=THEMES[k];for(const p of ['A','B']){const ev=new Array(64);let s=0;for(const [d,n] of th[p]){if(d!=null)ev[s]={deg:d,dur:n};s+=n}th[p+'ev']=ev}}
+// styles: which instruments lead (they rotate every loop), which rhythms, which drum kit
+const PRESETS={
+ takht:{gain:2.65,bpm:100,leads:['oud','ney','qanun'],rh:['maqsum','baladi'],kit:'darbuka',pad:'strings'},
+ shaabi:{gain:2.05,bpm:112,leads:['accordion','oud','mizmar'],rh:['baladi','maqsum'],kit:'darbuka',pad:null,hey:1},
+ mahraganat:{gain:2.0,bpm:124,leads:['tune','synth','mizmar'],rh:['mahra','mahra2'],kit:'808',pad:'pad',hey:1},
+ cassette:{gain:2.1,bpm:106,leads:['org','accordion','oud'],rh:['baladi','maqsum'],kit:'darbuka',hiss:1},
+ mawwal:{gain:1.9,bpm:94,leads:['voice','oud','ney'],rh:['wahda','maqsum'],kit:'darbuka',pad:'strings'},
+ pop90:{gain:1.9,bpm:118,leads:['synth','strings','org'],rh:['pop','malfuf'],kit:'machine',pad:'pad'},
+ tarab:{gain:2.0,bpm:80,leads:['strings','ney','qanun'],rh:['wahda','maqsum'],kit:'darbuka',pad:'strings'},
+ boss:{gain:1.95,bpm:138,leads:['mizmar','tune','accordion'],rh:['saidi','mahra'],kit:'both',pad:'strings',hey:1}};
+const AUTO_STYLE=['shaabi','takht','tarab','mahraganat'];
+// 16-step rhythms. Darbuka: D doum, T tek, k ka. Kits: K kick, C clap, S snare, H hat.
+const RHY={maqsum:'D.T...T.D...T...',baladi:'D.D...T.D...T...',saidi:'D.T..D..D...T...',malfuf:'D.....T.....T...',wahda:'D.......k...T...',
+ mahra:'K.H.C.HKK.H.C.H.',mahra2:'K..HC.K.K.H.C.HH',pop:'K.H.S.H.K.KHS.H.'};
+// lead instruments, each at a matched loudness
+const LV={oud:0.36,ney:0.075,qanun:0.34,accordion:0.035,tune:0.05,synth:0.065,org:0.045,voice:0.12,strings:0.05,mizmar:0.15};
+let MB=null; // the bus the next note goes to
+function playLead(name,semi,t,dur,amp,orn){const v=(LV[name]||0.05)*amp;
+  switch(name){case 'oud':oud(semi,t,v,Math.max(0.7,dur+0.4));if(orn!=null&&dur>0.3)oud(orn,t+dur*0.5,v*0.5,0.5);break;
+   case 'qanun':qanun(semi+12,t,v,dur>0.4?3:1);break;case 'ney':ney(semi,t,Math.max(0.15,dur),v);break;
+   case 'accordion':accordion(semi,t,dur*0.95,v);break;case 'tune':tuneLead(semi,t,dur*0.92,v);break;case 'synth':synLead(semi,t,dur*0.9,v);break;
+   case 'org':orgLead(semi,t,dur*0.95,v,orn);break;case 'voice':voiceSyn(semi,t,dur*0.98,v,orn);break;case 'strings':strings([semi],t,Math.max(0.2,dur*0.98),v*1.6);break;
+   case 'mizmar':mizmar(semi,t,dur*0.95,v);break}}
+function mizmar(semi,t,dur,vol){ // nasal double-reed: buzzy saws through a narrow band, vibrato that blooms, a little scoop into the note
+  const f=hz(semi),g=AC.createGain();env(g,t,0.03,dur,vol,0.05);const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=Math.min(2600,f*3);bp.Q.value=1.4;
+  const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=380;const vib=AC.createOscillator();vib.frequency.value=6.4;const vg=AC.createGain();vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(f*0.017,t+Math.min(0.3,dur));vib.connect(vg);
+  for(const [type,det,lv] of [['sawtooth',0,1],['square',-9,0.5],['sawtooth',11,0.3]]){const o=AC.createOscillator();o.type=type;o.detune.value=det;o.frequency.setValueAtTime(f*0.96,t);o.frequency.linearRampToValueAtTime(f,t+0.05);vg.connect(o.frequency);const og=AC.createGain();og.gain.value=lv;o.connect(og).connect(bp);o.start(t);o.stop(t+dur+0.05)}
+  bp.connect(hp).connect(g).connect(MB);vib.start(t);vib.stop(t+dur+0.05)}
+/* ---- darbuka, riq and kits ---- */
+function dDoum(t,vol){const o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(84,t+0.14);
+  const g=AC.createGain();g.gain.setValueAtTime(vol*0.75,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.24);o.connect(g).connect(MB);o.start(t);o.stop(t+0.26);
+  const b=AC.createOscillator();b.type='triangle';b.frequency.setValueAtTime(230,t);b.frequency.exponentialRampToValueAtTime(170,t+0.08);const bg=AC.createGain();bg.gain.setValueAtTime(vol*0.35,t);bg.gain.exponentialRampToValueAtTime(0.001,t+0.1);b.connect(bg).connect(MB);b.start(t);b.stop(t+0.12);
+  noise(t,0.03,'bandpass',900,0.9,vol*0.4,MB)}
+function dTek(t,vol){noise(t,0.06,'bandpass',3600,1.3,vol*1.9,MB);const o=AC.createOscillator();o.type='triangle';o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(690,t+0.04);
+  const g=AC.createGain();g.gain.setValueAtTime(vol*0.7,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.05);o.connect(g).connect(MB);o.start(t);o.stop(t+0.06)}
+function dKa(t,vol){noise(t,0.035,'bandpass',2700,1.1,vol,MB)}
+function riq(t,vol,open){noise(t,open?0.14:0.045,'highpass',7200,0.7,vol*2.2,MB);noise(t,open?0.1:0.035,'bandpass',5300,7,vol*1.6,MB)}
+function bassOud(semi,t,dur,vol){const s=AC.createBufferSource();s.buffer=pluckBuf(hz(semi),Math.min(1.4,dur+0.3));const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=95;
+  const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+Math.min(1.4,dur+0.3));s.connect(hp).connect(lp).connect(g).connect(MB);s.start(t);s.stop(t+1.5)}
+/* ---- the mix: buses with their own place in the stereo field, a reverb send, EQ that keeps the low end tidy, a limiter ---- */
+function makeGraph(ctx){const G={};G.master=ctx.createGain();G.master.gain.value=muted?0:0.9;G.master.connect(ctx.destination);
+  const lim=ctx.createDynamicsCompressor();lim.threshold.value=-5;lim.knee.value=2;lim.ratio.value=14;lim.attack.value=0.003;lim.release.value=0.2;lim.connect(G.master);
+  const comp=ctx.createDynamicsCompressor();comp.threshold.value=-18;comp.knee.value=8;comp.ratio.value=2.6;comp.attack.value=0.01;comp.release.value=0.25;comp.connect(lim);
+  G.musicBus=ctx.createGain();G.musicBus.gain.value=0.55*SET.music/100;
+  const low=ctx.createBiquadFilter();low.type='lowshelf';low.frequency.value=180;low.gain.value=-7;const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=45;
+  const pres=ctx.createBiquadFilter();pres.type='peaking';pres.frequency.value=2800;pres.Q.value=0.8;pres.gain.value=1.5;
+  G.room=ctx.createBiquadFilter();G.room.type='lowpass';G.room.frequency.value=18000;G.room.Q.value=0.5;
+  G.musicBus.connect(low).connect(hp).connect(pres).connect(G.room).connect(comp);
+  G.sfxBus=ctx.createGain();G.sfxBus.gain.value=0.7*SET.sfx/100;G.sfxBus.connect(comp);
+  // reverb: a generated hall (decaying stereo noise)
+  const sr=ctx.sampleRate,len=Math.floor(sr*2.2),ir=ctx.createBuffer(2,len,sr);let sd=1234567;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647*2-1};
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++){const x=i/len;d[i]=rnd()*Math.pow(1-x,3.2)*(i<sr*0.012?0.3:1)}}
+  const conv=ctx.createConvolver();conv.buffer=ir;const rvIn=ctx.createGain();rvIn.gain.value=0.2;const rvLP=ctx.createBiquadFilter();rvLP.type='lowpass';rvLP.frequency.value=4800;const rvHP=ctx.createBiquadFilter();rvHP.type='highpass';rvHP.frequency.value=220;
+  G.musicBus.connect(rvIn);const sfxRv=ctx.createGain();sfxRv.gain.value=0.07;G.sfxBus.connect(sfxRv).connect(rvIn);rvIn.connect(rvHP).connect(conv).connect(rvLP).connect(G.room);
+  G.trim=ctx.createGain();G.trim.connect(G.musicBus);
+  const bus=(gain,pan)=>{const g=ctx.createGain();g.gain.value=gain;if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(G.trim)}else g.connect(G.trim);return g};
+  G.drums=bus(0.85,0.05);G.riq=bus(0.6,0.35);G.bass=bus(0.55,0);G.pad=bus(0.7,0);G.lead=bus(1,-0.12);G.lead2=bus(0.8,0.22);G.counter=bus(0.75,0.4);G.layers={drums:G.drums,bass:G.bass,pad:G.pad,lead2:G.lead2};
+  return G}
+let AG=null; // the live graph
+function useGraph(G){AG=G;master=G.master;musicBus=G.musicBus;sfxBus=G.sfxBus;MB=G.lead}
+/* ---- arrangement: a 32-bar journey that loops, a little different each time ---- */
+// intro (4) → A with the first lead (8) → B in the new key with the second lead, full drums (8) → darbuka break (4) → everyone on A (8)
+function section(b){if(b<4)return {n:'intro',p:'A',s:0,dr:1,lead:0,amp:0.65,pad:1};if(b<12)return {n:'a',p:'A',s:4,dr:b<8?1:2,lead:0,amp:1,counter:b>=8,bass:b>=8,pad:1};
+  if(b<20)return {n:'b',p:'B',s:12,dr:2,lead:1,amp:1,mod:1,bass:1,pad:1,rh:1};if(b<24)return {n:'break',p:'A',s:20,dr:3,lead:2,amp:0.8,stab:1};
+  return {n:'final',p:'A',s:24,dr:2,lead:0,amp:1,dbl:1,counter:1,bass:1,pad:1}}
+function setSong(d,boss){songSrc={d,boss};
+  const st=boss?'boss':(station==='auto'?AUTO_STYLE[Math.max(0,DISTRICTS.indexOf(d))]||'takht':station);Music.style=st;Music.pre=PRESETS[st]||PRESETS.takht;
+  Music.theme=THEMES[boss?'boss':THEME_OF[Math.max(0,DISTRICTS.indexOf(d))]]||THEMES.downtown;Music.bpm=Music.pre.bpm;Music.maqam=boss?'hijaz':d.maqam;Music.scale=MAQAM[Music.maqam];
+  Music.step=0;Music.lastLead=null;if(AC){droneTo();if(AG)AG.trim.gain.setTargetAtTime(Music.pre.gain||1,AC.currentTime,0.3)}}
+function droneTo(){if(!AC)return;
+  if(!Music.hiss){ensureNoise();const s2=AC.createBufferSource();s2.buffer=noiseBuf;s2.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=4200;bp.Q.value=0.6;const g=AC.createGain();g.gain.value=0;s2.connect(bp).connect(g).connect(musicBus);s2.start();Music.hiss=g}
+  Music.hiss.gain.setTargetAtTime(Music.pre&&Music.pre.hiss?0.02:0,AC.currentTime,0.4)}
+const hum=(a,b)=>((a*7919+b*104729)%97)/97; // deterministic "human" variation
+function scoreStep(t,stp,spb){const pre=Music.pre||PRESETS.takht,th=Music.theme||THEMES.downtown,I=Music.intensity,C=Music.combat||0,G=AG;
+  const st=stp%16,barAll=Math.floor(stp/16),cyc=Math.floor(barAll/32),b=barAll%32,sec=section(b),pb=(b-sec.s)%4,k=pb*16+st;
+  const calm=I<0.25,quiet=I<0.12;
+  // the key change: B moves to another maqam on another tonic
+  const mod=sec.mod&&th.mod,S=mod?MAQAM[th.mod.maqam].map(x=>x+th.mod.shift):Music.scale;
+  const L3=pre.leads,lead=calm?(pre===PRESETS.boss?'qanun':['qanun','ney','oud'][cyc%3]):L3[(sec.lead+cyc)%L3.length],lead2=L3[(sec.lead+cyc+1)%L3.length];
+  let dr=quiet?0:calm?0:sec.dr;if(sec.dr!==3){if(C>0.55)dr=2;else if(C>0.2)dr=Math.max(dr,1)}if(I<0.45&&dr>1)dr=1;
+  const rh=RHY[pre.rh[((sec.rh||0)+cyc)%pre.rh.length]]||RHY.maqsum,ch=rh[st],kit=pre.kit;
+  // drums
+  if(dr>0){MB=G.drums;
+    if(dr===3){ // the break: a darbuka solo that answers itself
+      const pat=['D.TkT.k.D.TkTkTk','D..kD.T.TkTkD.T.','DkTkD.T.kTkTDDTk','T.T.TkTkTkTkTkTk'][pb];const c2=pat[st];if(c2==='D')dDoum(t,0.62);else if(c2==='T')dTek(t,0.36);else if(c2==='k')dKa(t,0.18);
+      if(pb===3){dTek(t+spb/2,0.14+0.03*st/4)}}
+    else if(kit==='808'||kit==='machine'){if(ch==='K')kick808(t,0.24,S[0]-12);if(ch==='C')clap(t,0.34);if(ch==='S')snare(t,0.28);if(ch==='H'&&dr>1)hat(t,0.035);
+      if(dr>1&&(st===3||st===11))dTek(t,0.2);if(dr===1&&ch!=='K'&&st%4===2)hat(t,0.03)}
+    else{const full=dr>1;if(ch==='D')dDoum(t,full?0.58:0.42);else if(ch==='T'&&full)dTek(t,0.32);else if(ch==='T')dKa(t,0.2);else if(ch==='k')dKa(t,0.16);
+      else if(full&&hum(stp,cyc)<0.45)dKa(t,0.06+hum(stp,3)*0.08);
+      if(kit==='both'&&(st===0||st===8))kick808(t,0.15,S[0]-12)}
+    MB=G.riq;if(st%2===0)riq(t,dr>1?(st%4===0?0.07:0.045):0.035,st===14&&dr>1);
+    // fills at the end of every 4 bars, a bigger one every 8
+    if(dr===2&&pb===3&&st>=12){MB=G.drums;dTek(t,0.2+0.04*(st-12));dTek(t+spb/2,0.14+0.04*(st-12));if(b%8===7&&st===12&&pre.hey){MB=G.lead2;hey(t,0.26)}}}
+  // bass: plucked, light, only when the section wants it
+  if(sec.bass&&!calm&&(ch==='D'||ch==='K'||st===14)){MB=G.bass;const bd=th.bass[(sec.p==='A'?0:4)+pb];const semi=S[st===14?Math.min(bd+1,7):bd]-12;bassOud(semi,t,spb*(st===14?2:4),0.11)}
+  // pad: a quiet bed under the long sections
+  if(sec.pad&&pre.pad&&st===0&&!quiet){MB=G.pad;const bd=th.bass[(sec.p==='A'?0:4)+pb];const ch3=[S[bd],S[Math.min(bd+2,9)],S[Math.min(bd+4,9)]].map(x=>x+12);
+    if(pre.pad==='strings')strings(ch3,t,spb*16,0.006*(calm?1.3:1));else pad(ch3,t,spb*16,0.016)}
+  // melody
+  const ev=(sec.p==='A'?th.Aev:th.Bev)[k];
+  if(ev&&I>0.05){const semi=S[ev.deg]+12,dur=ev.dur*spb,jit=(hum(stp,cyc)-0.5)*0.012,acc=st%4===0?1:0.85,orn=ev.dur>=4&&hum(stp,7)<0.5?S[Math.min(ev.deg+1,9)]+12:null;
+    if(sec.stab){if(st%8===0){MB=G.lead;playLead(lead,semi,t,spb*1.5,0.8)}}
+    else{MB=G.lead;playLead(lead,semi,t+jit,dur,sec.amp*acc*(calm?0.75:1),orn);
+      if(sec.dbl||C>0.6){MB=G.lead2;playLead(C>0.6&&!sec.dbl?'mizmar':lead2,semi+(sec.dbl?12:0),t+jit,dur,0.55)}
+      if(sec.counter&&ev.dur>=4&&!calm){MB=G.counter;qanun(S[Math.min(ev.deg+2,9)]+12,t+dur*0.5,0.075,3)}}}
+  MB=G.lead}
+function schedule(){if(!AC||!AG)return;
+  const spb=60/Music.bpm/4,G=AG,now=AC.currentTime;
+  // layers and room tone follow the game
+  if(Music.roomT!==Music.room){Music.roomT=Music.room;G.room.frequency.setTargetAtTime(Music.room==='under'?950:Music.room==='in'?3200:18000,now,0.35)}
+  while(Music.next<now+0.12){scoreStep(Music.next,Music.step,spb);Music.step++;Music.next+=spb}}
+// play one instrument alone offline (tests use it to keep the instruments at matched loudness)
+function auditionLead(name,secs){const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;const ctx=new OAC(2,Math.ceil(44100*secs),44100);const keep={AC,AG,master,musicBus,sfxBus,MB};
+  AC=ctx;useGraph(makeGraph(ctx));AG.musicBus.gain.value=0.55;const S=MAQAM.bayati;for(let k=0;k<8;k++){MB=AG.lead;if(name==='doum')dDoum(0.1+k*0.25,0.58);else if(name==='tek')dTek(0.1+k*0.25,0.32);else if(name==='riq')riq(0.1+k*0.25,0.07);else if(name==='bass')bassOud(S[k%5]-12,0.1+k*0.25,0.5,0.11);else playLead(name,S[k%7]+12,0.1+k*0.25,0.22,1)}
+  const done=ctx.startRendering();AC=keep.AC;AG=keep.AG;master=keep.master;musicBus=keep.musicBus;sfxBus=keep.sfxBus;MB=keep.MB;return done}
+// render a track offline (used by tests and to make preview clips); returns a Promise of an AudioBuffer
+function renderTrack(style,themeKey,secs,opts){opts=opts||{};const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;const ctx=new OAC(2,Math.ceil(44100*secs),44100);
+  const keep={AC,AG,master,musicBus,sfxBus,MB},mk2=Object.assign({},Music);
+  AC=ctx;useGraph(makeGraph(ctx));AG.musicBus.gain.value=0.55;AG.master.gain.value=0.9;
+  Music.pre=PRESETS[style]||PRESETS.takht;Music.style=style;Music.theme=THEMES[themeKey]||THEMES.downtown;Music.bpm=Music.pre.bpm;Music.maqam=opts.maqam||'bayati';Music.scale=MAQAM[Music.maqam];
+  AG.trim.gain.value=Music.pre.gain||1;Music.intensity=opts.intensity==null?1:opts.intensity;Music.combat=opts.combat||0;Music.step=opts.startBar?opts.startBar*16:0;const spb=60/Music.bpm/4;
+  for(let tt=0.05;tt<secs-0.3;tt+=spb){if(opts.combatAt!=null)Music.combat=tt>opts.combatAt?1:0;scoreStep(tt,Music.step,spb);Music.step++}
+  const done=ctx.startRendering();AC=keep.AC;AG=keep.AG;master=keep.master;musicBus=keep.musicBus;sfxBus=keep.sfxBus;MB=keep.MB;Object.assign(Music,mk2);return done}
+
 function sfx(name){
-  if(!AC||muted)return;const t=AC.currentTime;
-  const tone=(f1,f2,dur,type,vol)=>{const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(g).connect(sfxBus);o.start(t);o.stop(t+dur+0.02)};
-  if(name==='blip'){for(let i=0;i<4;i++){const o=AC.createOscillator(),g=AC.createGain(),st=t+i*0.055,f=240+Math.random()*280;o.type='square';o.frequency.setValueAtTime(f,st);g.gain.setValueAtTime(0.0001,st);g.gain.linearRampToValueAtTime(0.045,st+0.01);g.gain.exponentialRampToValueAtTime(0.001,st+0.05);o.connect(g).connect(sfxBus);o.start(st);o.stop(st+0.06)}}
-  if(name==='jump')tone(320,620,0.12,'square',0.06);
-  if(name==='djump')tone(480,900,0.12,'square',0.06);
-  if(name==='land')noise(t,0.08,'lowpass',500,0.7,0.25,sfxBus);
-  if(name==='coin'){tone(1320,1320,0.06,'sine',0.12);setTimeout(()=>AC&&tone(1760,1760,0.1,'sine',0.1),60)}
-  if(name==='bounce')tone(200,900,0.25,'triangle',0.2);
-  if(name==='hurt'){tone(400,90,0.3,'sawtooth',0.15);noise(t,0.2,'bandpass',900,1,0.3,sfxBus)}
-  if(name==='dash')noise(t,0.18,'bandpass',1800,0.6,0.35,sfxBus);
-  if(name==='boop')tone(700,300,0.15,'sine',0.18);
-  if(name==='deliver'){const S=Music.scale;[0,2,4,7].forEach((d,i)=>oud(S[d]+12,t+i*0.09,0.5))}
-  if(name==='pick')tone(600,1200,0.2,'triangle',0.15);
-  if(name==='swing')noise(t,0.09,'bandpass',1400,0.8,0.18,sfxBus);
-  if(name==='hit'){noise(t,0.08,'lowpass',900,0.8,0.5,sfxBus);tone(200,70,0.1,'square',0.12)}
-  if(name==='kill'){tone(700,60,0.35,'sawtooth',0.1);noise(t,0.3,'bandpass',500,0.7,0.3,sfxBus)}
-  if(name==='tell')tone(520,980,0.12,'square',0.05);
-  if(name==='fire')noise(t,0.25,'bandpass',700,1,0.3,sfxBus);
-  if(name==='boom'){noise(t,0.5,'lowpass',320,0.7,0.9,sfxBus);tone(90,35,0.4,'sine',0.4)}
-  if(name==='throw')noise(t,0.12,'highpass',2500,0.7,0.2,sfxBus);
-  if(name==='orb')tone(1700+Math.random()*400,1900,0.05,'sine',0.04);
-  if(name==='crate'){noise(t,0.15,'bandpass',600,1,0.6,sfxBus);tone(300,120,0.1,'triangle',0.15)}
+  if(!AC||muted)return;const t=AC.currentTime,rp=()=>0.92+Math.random()*0.16; // small pitch spread so repeats don't sound copied
+  const tone=(f1,f2,dur,type,vol,at=0,lp=0)=>{const s=t+at,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f1,s);o.frequency.exponentialRampToValueAtTime(f2,s+dur);const g=AC.createGain();g.gain.setValueAtTime(0.0001,s);g.gain.linearRampToValueAtTime(vol,s+0.004);g.gain.exponentialRampToValueAtTime(0.001,s+dur);
+    let n=o;if(lp){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;n=o.connect(f)}n.connect(g).connect(sfxBus);o.start(s);o.stop(s+dur+0.02)};
+  const bell=(f,dur,vol,at=0)=>{tone(f,f,dur,'sine',vol,at);tone(f*2.76,f*2.7,dur*0.5,'sine',vol*0.35,at);tone(f*5.4,f*5.3,dur*0.25,'sine',vol*0.12,at)};
+  const whoosh=(dur,f1,f2,vol)=>{const len=Math.ceil(AC.sampleRate*dur),b=AC.createBuffer(1,len,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+    const src=AC.createBufferSource();src.buffer=b;const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=1.2;f.frequency.setValueAtTime(f1,t);f.frequency.exponentialRampToValueAtTime(f2,t+dur);
+    const g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+dur*0.3);g.gain.exponentialRampToValueAtTime(0.001,t+dur);src.connect(f).connect(g).connect(sfxBus);src.start(t);src.stop(t+dur+0.02)};
+  if(name==='blip'){for(let i=0;i<4;i++){const o=AC.createOscillator(),g=AC.createGain(),st=t+i*0.055,f=240+Math.random()*280;o.type='square';o.frequency.setValueAtTime(f,st);g.gain.setValueAtTime(0.0001,st);g.gain.linearRampToValueAtTime(0.04,st+0.01);g.gain.exponentialRampToValueAtTime(0.001,st+0.05);o.connect(g).connect(sfxBus);o.start(st);o.stop(st+0.06)}}
+  if(name==='jump'){const r=rp();tone(300*r,560*r,0.11,'triangle',0.09);whoosh(0.14,700,2200,0.12)}
+  if(name==='djump'){const r=rp();tone(460*r,880*r,0.1,'triangle',0.08);tone(690*r,1320*r,0.08,'sine',0.04,0.03);whoosh(0.16,1200,3600,0.12)}
+  if(name==='land'){noise(t,0.07,'lowpass',420,0.7,0.22,sfxBus);tone(120,60,0.08,'sine',0.14)}
+  if(name==='coin'){const r=rp();bell(1320*r,0.22,0.08);bell(1760*r,0.3,0.07,0.06)}
+  if(name==='bounce'){tone(180,880,0.22,'triangle',0.16);tone(90,440,0.2,'sine',0.1)}
+  if(name==='hurt'){tone(380,85,0.28,'sawtooth',0.12,0,1400);noise(t,0.18,'bandpass',800,1,0.28,sfxBus);tone(70,45,0.2,'sine',0.2)}
+  if(name==='dash')whoosh(0.2,600,2600,0.32);
+  if(name==='boop')tone(700,300,0.15,'sine',0.16);
+  if(name==='deliver'){const S=Music.scale,mb=MB;MB=sfxBus;[0,2,4,7].forEach((d,i)=>oud(S[d]+12,t+i*0.09,0.5));MB=mb;bell(hz(S[0]+24),0.9,0.05,0.4)}
+  if(name==='pick'){tone(600,1200,0.18,'triangle',0.12);bell(1600,0.25,0.05,0.08)}
+  if(name==='swing'){const r=rp();whoosh(0.12,900*r,2600*r,0.2)}
+  if(name==='hit'){const r=rp();noise(t,0.07,'lowpass',1100*r,0.8,0.45,sfxBus);tone(210*r,70,0.09,'square',0.08,0,900);tone(95*r,50,0.1,'sine',0.22);noise(t,0.025,'highpass',3500,0.7,0.18,sfxBus)}
+  if(name==='kill'){tone(640,60,0.32,'sawtooth',0.08,0,1600);noise(t,0.28,'bandpass',480,0.7,0.28,sfxBus);bell(880*rp(),0.35,0.035,0.08)}
+  if(name==='tell'){tone(520,980,0.1,'square',0.035,0,2400);tone(1040,1960,0.08,'sine',0.03,0.02)}
+  if(name==='fire'){noise(t,0.22,'bandpass',700,1,0.26,sfxBus);tone(160,70,0.18,'sawtooth',0.06,0,600)}
+  if(name==='boom'){noise(t,0.55,'lowpass',300,0.7,0.85,sfxBus);tone(90,32,0.45,'sine',0.42);noise(t+0.02,0.35,'bandpass',1500,0.6,0.12,sfxBus)}
+  if(name==='throw')whoosh(0.13,1800,4200,0.16);
+  if(name==='orb')bell(1700+Math.random()*400,0.08,0.03);
+  if(name==='crate'){noise(t,0.14,'bandpass',600,1,0.55,sfxBus);tone(300,120,0.1,'triangle',0.14);noise(t+0.03,0.08,'bandpass',2200,2,0.15,sfxBus)}
 }
 
 /* ============ background layers ============ */
@@ -1439,25 +1466,43 @@ const SKILLS={
 const WHO={mona:['Mona · Tayyara dispatch','منى · تشغيل طيّارة'],sayed:['Am Sayed','عم سيد'],nour:['Nour','نور'],mansi:['Al-Mansi','المنسي'],teta:['Teta Zeinab','تيتا زينب'],hak:['Hakawati','الحكواتي']};
 const STORY={
  prologue:[
-  ['','Cairo, 6:40 PM. Twenty million people, and above them a second city nobody looks at: the roofs.','القاهرة، الساعة ٦:٤٠ المغرب. عشرين مليون بني آدم، وفوقهم مدينة تانية محدش بيبصّلها: السطوح.'],
-  ['mona','Nour, you there? One order. No sender, no tip. Pickup: your grandmother\'s roof. Drop-off: "the last roof in Giza". Before dawn.','نور، معايا؟ عندك أوردر واحد: من غير راسل ومن غير بقشيش. الاستلام: من على سطح تيتك. التسليم: «آخر سطح في الجيزة». قبل الفجر.'],
-  ['','On Teta Zeinab\'s roof, under the pigeon tower, a box is waiting. Inside: her old wooden radio. On the lid, in her handwriting: "Don\'t let the night forget."','على سطح تيتا زينب، تحت الغيّة، فيه كرتونة مستنية. جوّاها الراديو الخشب القديم بتاعها. وعلى الغطا، بخط إيدها: «ماتسيبش الليل ينسى».'],
-  ['nour','Teta\'s been gone two years. Who sent this?','تيتا ماتت من سنتين. مين اللي باعت ده؟'],
-  ['sayed','The roofs did, ya Nour. Tonight the afareet are out: everything this city ever forgot, back and hungry. Carry that radio across the roofs. And don\'t stop.','السطوح هي اللي باعتاه يا نور. الليلة دي العفاريت طالعة: كل حاجة البلد دي نسيتها رجعت جعانة. شيل الراديو ده وعدّي بيه السطوح. وماتقفش.'],
-  ['','If you fall, the night starts again. It always starts again.','ولو وقعت، الليلة هتبتدي من الأول. هي دايماً بتبتدي من الأول.']],
+  ['','Cairo, 6:40 PM. Twenty million people, and above them a second city nobody looks at: the roofs.','القاهرة، الساعة ٦:٤٠ المغرب. عشرين مليون بني آدم، وفوقهم مدينة تانية محدش بيبصّلها: السطوح.','skyline'],
+  ['mona','Nour, you there? One order. No sender, no tip. Pickup: your grandmother\'s roof. Drop-off: "the last roof in Giza". Before dawn.','نور، معايا؟ عندك أوردر واحد: من غير راسل ومن غير بقشيش. الاستلام: من على سطح تيتك. التسليم: «آخر سطح في الجيزة». قبل الفجر.','phone'],
+  ['','On Teta Zeinab\'s roof, under the pigeon tower, a box is waiting. Inside: her old wooden radio. On the lid, in her handwriting: "Don\'t let the night forget."','على سطح تيتا زينب، تحت الغيّة، فيه كرتونة مستنية. جوّاها الراديو الخشب القديم بتاعها. وعلى الغطا، بخط إيدها: «ماتسيبش الليل ينسى».','box'],
+  ['nour','Teta\'s been gone two years. Who sent this?','تيتا ماتت من سنتين. مين اللي باعت ده؟','nour'],
+  ['sayed','The roofs did, ya Nour. Tonight the afareet are out: everything this city ever forgot, back and hungry. Carry that radio across the roofs. And don\'t stop.','السطوح هي اللي باعتاه يا نور. الليلة دي العفاريت طالعة: كل حاجة البلد دي نسيتها رجعت جعانة. شيل الراديو ده وعدّي بيه السطوح. وماتقفش.','sayed'],
+  ['','If you fall, the night starts again. It always starts again.','ولو وقعت، الليلة هتبتدي من الأول. هي دايماً بتبتدي من الأول.','clock']],
  ending:[
-  ['','The Great Afreet falls to its knees on the last roof in Giza. Up close it is made of old things: broken antennas, unsent letters, birdcages, a thousand faded photographs.','العفريت الكبير وقع على ركبه على آخر سطح في الجيزة. من قريب، باين إنه معمول من حاجات قديمة: إريالات مكسورة، وجوابات عمرها ما اتبعتت، وأقفاص عصافير، وألف صورة باهتة.'],
-  ['mansi','...Nobody... talks to me anymore.','...محدش... بيكلّمني خلاص.'],
-  ['','Nour opens the box and turns on the radio. Teta\'s voice crackles out, telling a story: the same one she told every night on the roof.','نور فتح الكرتونة وشغّل الراديو. صوت تيتا طلع مشوّش، بتحكي حدوتة: نفس الحدوتة اللي كانت بتحكيها كل ليلة على السطح.'],
-  ['mansi','I remember. I was the one who told the stories, before the roofs went quiet.','أنا فاكر. أنا كنت اللي بيحكي الحواديت، قبل ما السطوح تسكت.'],
-  ['','Below, Cairo\'s lights come back, one window at a time.','تحت، أنوار القاهرة بترجع، شبّاك ورا شبّاك.'],
-  ['sayed','Order delivered. But the city forgets, ya Nour. Tomorrow night it\'ll forget again. Somebody has to keep carrying the radio.','الأوردر وصل. بس البلد بتنسى يا نور. بكره بالليل هتنسى تاني. ولازم حد يفضل شايل الراديو.'],
-  ['nour','Then I\'ll take the night shift.','يبقى أنا هاخد وردية الليل.'],
-  ['','And that\'s how Nour became the sotouhy: the one whose home is the roofs.','وكده نور بقى السطوحي: اللي بيته السطوح.']],
+  ['','The Great Afreet falls to its knees on the last roof in Giza. Up close it is made of old things: broken antennas, unsent letters, birdcages, a thousand faded photographs.','العفريت الكبير وقع على ركبه على آخر سطح في الجيزة. من قريب، باين إنه معمول من حاجات قديمة: إريالات مكسورة، وجوابات عمرها ما اتبعتت، وأقفاص عصافير، وألف صورة باهتة.','mansi'],
+  ['mansi','...Nobody... talks to me anymore.','...محدش... بيكلّمني خلاص.','mansi'],
+  ['','Nour opens the box and turns on the radio. Teta\'s voice crackles out, telling a story: the same one she told every night on the roof.','نور فتح الكرتونة وشغّل الراديو. صوت تيتا طلع مشوّش، بتحكي حدوتة: نفس الحدوتة اللي كانت بتحكيها كل ليلة على السطح.','radio'],
+  ['mansi','I remember. I was the one who told the stories, before the roofs went quiet.','أنا فاكر. أنا كنت اللي بيحكي الحواديت، قبل ما السطوح تسكت.','radio'],
+  ['','Below, Cairo\'s lights come back, one window at a time.','تحت، أنوار القاهرة بترجع، شبّاك ورا شبّاك.','lights'],
+  ['nour','Am Sayed... you sent the box, didn\'t you?','عم سيد... إنت اللي بعت الكرتونة، صح؟','tea'],
+  ['sayed','Your Teta left it with me twenty years ago. She said: "When Nour is ready, the roofs will ask for it." Tonight they asked.','تيتك سابتهالي من عشرين سنة. قالتلي: «لما نور يبقى جاهز، السطوح هتطلبها». والليلة طلبوها.','sayed'],
+  ['sayed','Order delivered. But the city forgets, ya Nour. Tomorrow night it\'ll forget again. Somebody has to keep carrying the radio.','الأوردر وصل. بس البلد بتنسى يا نور. بكره بالليل هتنسى تاني. ولازم حد يفضل شايل الراديو.','tea'],
+  ['nour','Then I\'ll take the night shift.','يبقى أنا هاخد وردية الليل.','nour'],
+  ['','And that\'s how Nour became the sotouhy: the one whose home is the roofs.','وكده نور بقى السطوحي: اللي بيته السطوح.','skyline']],
  truend:[
-  ['','This time, Nour reads Teta\'s last notebook page aloud.','المرة دي، نور قرا آخر صفحة في كشكول تيتا بصوت عالي.'],
-  ['teta','If you\'re reading this, the radio found you. Al-Mansi was my friend, the storyteller of the roofs. When people stopped listening, he forgot his own name. Tell him his name is Hakawati.','لو بتقرا ده، يبقى الراديو لقاك. المنسي كان صاحبي، حكواتي السطوح. لما الناس بطّلت تسمع، نسي اسمه. قوله: اسمك حكواتي.'],
-  ['hak','...Hakawati. Yes. Sit down, Nour. It\'s a long night, and I have a story for you.','...حكواتي. أيوه. اقعد يا نور. الليل طويل، وعندي ليك حدوتة.']],
+  ['','This time, Nour reads Teta\'s last notebook page aloud.','المرة دي، نور قرا آخر صفحة في كشكول تيتا بصوت عالي.','notebook'],
+  ['teta','If you\'re reading this, the radio found you. Al-Mansi was my friend, the storyteller of the roofs. When people stopped listening, he forgot his own name. Tell him his name is Hakawati.','لو بتقرا ده، يبقى الراديو لقاك. المنسي كان صاحبي، حكواتي السطوح. لما الناس بطّلت تسمع، نسي اسمه. قوله: اسمك حكواتي.','notebook'],
+  ['hak','...Hakawati. Yes. Sit down, Nour. It\'s a long night, and I have a story for you.','...حكواتي. أيوه. اقعد يا نور. الليل طويل، وعندي ليك حدوتة.','radio']],
+ dist:[null,[
+  ['','The old city. A thousand minarets, and on every roof a lantern somebody forgot after Ramadan.','البلد القديمة. ألف مدنة، وعلى كل سطح فانوس حد نسيه بعد رمضان.','islamic'],
+  ['nour','Teta used to bring me here for fiteer. She knew every roof between the mosques by name.','تيتا كانت بتجيبني هنا ناكل فطير. كانت عارفة كل سطح بين الجوامع باسمه.','nour'],
+  ['teta','(the radio crackles) ...the lanterns only burn because nobody lit them with love...','(الراديو بيخرفش) ...الفوانيس بتولّع بس عشان محدش ولّعها بحب...','radio']],[
+  ['','Zamalek. The Nile turns black at night, and the doormen\'s pulley planks still creak between the buildings.','الزمالك. النيل بيسوَدّ بالليل، وألواح البكر بتاعة البوابين لسه بتزيّق بين العماير.','zamalek'],
+  ['mona','Your heart rate is up. Also, the river is... singing? Don\'t listen to the river, Nour.','نبضك عالي. وكمان النيل... بيغني؟ ماتسمعش كلام النيل يا نور.','phone'],
+  ['teta','(the radio crackles) ...he sang to the river once, and the river sang back...','(الراديو بيخرفش) ...هو غنّى للنيل مرة، والنيل غنّاله...','radio']],[
+  ['','Giza. The desert breathes on the last roofs, and the pyramids watch like old men outside a café.','الجيزة. الصحرا بتتنفس على آخر السطوح، والهرم قاعد يتفرج زي العواجيز قدام القهوة.','giza'],
+  ['sayed','He\'s waiting at the end, Nour. Don\'t fight him like a monster. Listen like a grandson.','هو مستنيك في الآخر يا نور. ماتحاربهوش كأنه وحش. اسمعه كأنك حفيده.','sayed'],
+  ['nour','Listen to what?','أسمع إيه؟','nour'],
+  ['','Somewhere ahead, under the wind, a voice like an old record starts to hum.','في حتة قدّام، تحت صوت الهوا، صوت زي الأسطوانة القديمة بيبتدي يدندن.','mansi']]],
+ boss:[
+  ['','The roof shakes. Antennas bend, birdcages rattle, and a thousand photographs lift off like startled pigeons.','السطح بيترج. الإريالات بتتني، والأقفاص بتخبّط، وألف صورة بتطير زي الحمام لما يتخض.','mansi'],
+  ['mansi','Another... courier. Another box. Nobody sends me anything... but the dark.','دليفري... تاني. كرتونة تانية. محدش بيبعتلي حاجة... غير الضلمة.','mansi'],
+  ['nour','This one\'s from Zeinab.','دي من زينب.','box'],
+  ['mansi','...Zeinab? NO. Everyone who remembered me is GONE!','...زينب؟ لأ! كل اللي كانوا فاكرينّي مشيوا!','mansi']],
  epilogue:[
   ['mona','Another night, another impossible order. Same address. Still no tip.','ليلة كمان وأوردر مستحيل كمان. نفس العنوان. ولسه مفيش بقشيش.'],
   ['mansi','Come back tomorrow. Bring the radio. I like the part about the pigeons.','تعالى بكره. وهات الراديو. أنا بحب الحتة بتاعة الحمام.'],
@@ -1507,11 +1552,94 @@ function unlockPage(id){if(!meta.story)meta.story=[];if(meta.story.includes(id))
   if(id!=='name'&&PAGES.every(p=>p.id==='name'||meta.story.includes(p.id)))setTimeout(()=>unlockPage('name'),2600)}
 let storyQ=null;
 function playStory(cards,done){storyQ={cards,i:0,done};$('story').hidden=false;showCard()}
-function showCard(){const c=storyQ.cards[storyQ.i],w=WHO[c[0]];$('stWho').hidden=!w;if(w)$('stWho').textContent=tr(w[0],w[1]);
+function showCard(){const c=storyQ.cards[storyQ.i],w=WHO[c[0]];sketch(c[3]||SC_OF[c[0]]||'skyline');$('stWho').hidden=!w;if(w)$('stWho').textContent=tr(w[0],w[1]);
   const t=$('stText');t.textContent=tr(c[1],c[2]);t.className=w?'':'narr';$('stCount').textContent=(storyQ.i+1)+' / '+storyQ.cards.length;
   $('stNext').textContent=storyQ.i<storyQ.cards.length-1?tr('Next','اللي بعده'):tr('Yalla','يلا');sfx('blip');setTimeout(()=>$('stNext').focus(),20)}
+/* ---- sketched cutscene art: ink lines on paper, drawn in stroke by stroke, lines gently "boil" like a hand-drawn cartoon ---- */
+const SC_OF={mona:'phone',sayed:'sayed',nour:'nour',mansi:'mansi',teta:'notebook',hak:'radio'};
+const SK={st:[],wa:[],t0:0,raf:0,paper:null};
+function skR(s){return ()=>{s=(s*16807)%2147483647;return s/2147483647}}
+function skPaper(){if(SK.paper)return SK.paper;const c=mk(720,300),x=c.getContext('2d'),r=skR(99);x.fillStyle='#efe5cf';x.fillRect(0,0,720,300);
+  for(let i=0;i<1400;i++){x.fillStyle=`rgba(${r()<.5?'120,96,60':'255,255,240'},${(r()*0.12).toFixed(3)})`;x.fillRect(r()*720,r()*300,1+r()*2,1+r()*2)}
+  for(let y=34;y<300;y+=26){x.fillStyle='rgba(90,120,170,.07)';x.fillRect(0,y,720,1)}
+  const g=x.createRadialGradient(360,150,90,360,150,420);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(80,50,20,.28)');x.fillStyle=g;x.fillRect(0,0,720,300);return SK.paper=c}
+// recorders: scenes push strokes (point lists in a 360x150 space) and washes (filled shapes)
+const skL=(a,b,c,d,w=1)=>{const n=Math.max(2,Math.ceil(Math.hypot(c-a,d-b)/9)),p=[];for(let i=0;i<=n;i++)p.push([a+(c-a)*i/n,b+(d-b)*i/n]);SK.st.push({p,w})};
+const skP=(pts,w=1,close)=>{const p=[];const q=close?pts.concat([pts[0]]):pts;for(let i=0;i<q.length-1;i++){const [a,b]=q[i],[c,d]=q[i+1],n=Math.max(1,Math.ceil(Math.hypot(c-a,d-b)/9));for(let k=0;k<n;k++)p.push([a+(c-a)*k/n,b+(d-b)*k/n])}p.push(q[q.length-1]);SK.st.push({p,w})};
+const skE=(cx,cy,rx,ry,w=1,a0=0,a1=Math.PI*2)=>{const p=[],n=Math.max(8,Math.ceil((rx+ry)*(a1-a0)/10));for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;p.push([cx+Math.cos(a)*rx,cy+Math.sin(a)*ry])}SK.st.push({p,w})};
+const skB=(x,y,w,h,lw=1)=>skP([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],lw,true);
+const skH=(x,y,w,h,sp=4)=>{for(let i=-h;i<w;i+=sp){const t0=Math.max(0,-i/h),t1=Math.min(1,(w-i)/h);skL(x+i+h*t0,y+h-h*t0,x+i+h*t1,y+h-h*t1,0.5)}};
+const skW=(pts,col)=>SK.wa.push({pts,col});
+const skWB=(x,y,w,h,col)=>skW([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],col);
+const skWE=(cx,cy,r,col)=>{const p=[];for(let i=0;i<16;i++){const a=i/16*Math.PI*2;p.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r])}skW(p,col)};
+function skFig(x,y,s=1,box=true,face=1){skE(x,y-38*s,5*s,5.5*s,1.3);skL(x,y-32*s,x,y-14*s,1.4);skL(x,y-14*s,x-5*s,y,1.3);skL(x,y-14*s,x+6*s,y-1,1.3);skL(x,y-27*s,x+8*s*face,y-19*s,1.2);skL(x,y-27*s,x-6*s*face,y-18*s,1.2);
+  skE(x,y-40*s,6*s,4*s,1,Math.PI,Math.PI*2);if(box){skB(x-15*s*face-(face<0?-4*s:0),y-34*s,11*s,14*s,1.2);skL(x-12*s*face,y-30*s,x-6*s*face,y-30*s,0.6)}}
+function skRoofs(r,y0,n,col){let x=-5;while(x<365){const w=22+r()*40,h=18+r()*n;skB(x,y0-h,w,h+30,1);skWB(x,y0-h,w,h+30,col);
+  for(let wy=y0-h+6;wy<y0+10;wy+=10)for(let wx=x+5;wx<x+w-6;wx+=9)if(r()<0.35)skB(wx,wy,4,5,0.5);
+  const k=r();if(k<0.3){skB(x+w*0.3,y0-h-9,10,9,0.8);skE(x+w*0.3+5,y0-h-9,5,2,0.8)}else if(k<0.55){skE(x+w*0.6,y0-h-5,5,3,0.8,Math.PI*0.9,Math.PI*2.1);skL(x+w*0.6,y0-h-5,x+w*0.6,y0-h,0.7)}else if(k<0.7){skP([[x+2,y0-h-8],[x+w*0.5,y0-h-4],[x+w-2,y0-h-8]],0.6);for(let i=0;i<3;i++)skB(x+6+i*7,y0-h-7,4,5,0.5)}
+  x+=w+r()*4}}
+const SCENES={
+ skyline(r){skWE(270,52,22,'rgba(240,140,60,.45)');skE(270,52,20,20,1);skWB(0,0,360,95,'rgba(250,170,110,.18)');
+  skP([[60,110],[60,40],[57,36],[63,30],[69,36],[66,40],[66,110]],1.2);skE(63,28,2,2,1);skL(58,62,68,62,0.8);skRoofs(r,112,40,'rgba(70,50,90,.22)');
+  for(let i=0;i<5;i++){const bx=110+i*40+r()*20,by=30+r()*25;skP([[bx-4,by+2],[bx,by],[bx+4,by+2]],0.8)}},
+ phone(r){skRoofs(r,140,25,'rgba(60,60,90,.12)');skWB(140,18,80,120,'rgba(40,40,60,.25)');skP([[140,24],[146,18],[214,18],[220,24],[220,132],[214,138],[146,138],[140,132]],1.6,true);skB(148,30,64,94,1);
+  skWB(148,30,64,94,'rgba(255,215,90,.35)');skP([[155,110],[170,90],[185,96],[205,50]],1);skE(205,44,6,6,1.2);skL(205,50,205,56,1);skE(155,110,3,3,1);for(let i=0;i<4;i++)skL(152,36+i*4,170-i*3,36+i*4,0.5);
+  skP([[110,150],[128,118],[142,108],[150,112],[138,130],[134,150]],1.2);skP([[250,40],[262,34],[270,40]],0.8);skP([[256,52],[268,46],[276,52]],0.8)},
+ box(r){skWB(0,0,360,150,'rgba(240,160,90,.12)');const gx=70;skP([[gx,140],[gx+10,40],[gx+50,40],[gx+60,140]],1.3);skP([[gx+4,44],[gx+30,22],[gx+56,44]],1.2);
+  for(let i=0;i<8;i++){skL(gx+2+i*7,140,gx+12+i*5,44,0.5);skL(gx+60-i*7,140,gx+50-i*5,44,0.5)}for(let i=0;i<5;i++)skL(gx+3+i*1.5,130-i*20,gx+57-i*1.5,130-i*20,0.6);
+  for(let i=0;i<4;i++){const px=200+r()*120,py=20+r()*40;skP([[px-6,py],[px,py-4],[px+6,py]],0.9);skE(px,py+1,2,1.5,0.6)}
+  skB(170,98,90,46,1.4);skP([[170,98],[185,84],[275,84],[260,98]],1.2);skL(260,98,275,84,1.2);skL(275,84,275,130,1.2);skL(275,130,260,144,1.2);skWB(170,98,90,46,'rgba(180,130,70,.35)');
+  skB(188,62,54,34,1.3);skWB(188,62,54,34,'rgba(150,90,40,.45)');skE(203,79,9,9,1);skE(203,79,4,4,0.6);for(let i=0;i<4;i++)skL(218,68+i*6,236,68+i*6,0.7);skL(196,62,206,48,0.8);
+  skP([[180,118],[200,114],[222,120],[246,114]],0.7)},
+ nour(r){skRoofs(r,138,20,'rgba(60,60,90,.12)');skWE(300,30,14,'rgba(255,240,200,.6)');skE(300,30,13,13,1);skWE(306,26,12,'rgba(239,229,207,1)');
+  const x=170,y=128,s=2.2;skWE(x,y-84,13,'rgba(90,60,40,.25)');skFig(x,y,s,true,1);skP([[x-10,y-92],[x,y-102],[x+12,y-94]],1.2);skWB(x-37,y-75,24,31,'rgba(230,120,60,.45)');skL(x+14,y-70,x+24,y-74,0.8);skL(x+16,y-64,x+26,y-64,0.8)},
+ sayed(r){skWB(0,0,360,150,'rgba(255,190,120,.1)');skB(90,62,150,80,1.4);skWB(90,62,150,80,'rgba(70,110,90,.25)');skP([[80,62],[250,62],[240,44],[90,44]],1.3,true);for(let i=0;i<9;i++)skL(92+i*18,44,86+i*19,62,0.7);skWB(86,44,160,18,'rgba(210,70,60,.35)');
+  skB(98,92,134,8,1);for(let i=0;i<5;i++){skB(104+i*10,74,6,18,0.6)}skFig(180,120,1.4,false,-1);skL(172,61,188,61,1.4);skP([[170,64],[180,67],[190,64]],1);
+  skP([[205,92],[203,80],[213,80],[211,92]],1.1,true);skWB(204,82,8,10,'rgba(170,60,30,.55)');for(let i=0;i<3;i++)skP([[206+i*3,76],[204+i*3,70],[207+i*3,64]],0.6);skE(270,120,12,4,0.8);skL(262,118,264,108,0.8);skL(278,118,276,108,0.8)},
+ clock(r){skWB(0,0,360,150,'rgba(40,50,100,.28)');skRoofs(r,140,24,'rgba(20,20,50,.25)');skE(180,62,40,40,1.6);skWE(180,62,38,'rgba(255,240,190,.55)');for(let i=0;i<12;i++){const a=i/12*Math.PI*2;skL(180+Math.cos(a)*33,62+Math.sin(a)*33,180+Math.cos(a)*37,62+Math.sin(a)*37,1)}
+  const am=(40/60)*Math.PI*2-Math.PI/2,ah=((6+40/60)/12)*Math.PI*2-Math.PI/2;skL(180,62,180+Math.cos(am)*30,62+Math.sin(am)*30,1.3);skL(180,62,180+Math.cos(ah)*20,62+Math.sin(ah)*20,1.8);
+  skE(180,62,52,52,0.8,-0.6,4.6);skP([[217,24],[221,28],[214,30]],0.9);for(let i=0;i<14;i++){const sx=r()*360,sy=r()*50;skL(sx-2,sy,sx+2,sy,0.6);skL(sx,sy-2,sx,sy+2,0.6)}},
+ downtown(r){skWB(0,0,360,150,'rgba(250,160,110,.2)');for(let i=0;i<4;i++){const bx=20+i*85,bw=70,bh=60+r()*30;skB(bx,140-bh,bw,bh+20,1.2);skWB(bx,140-bh,bw,bh+20,'rgba(200,150,110,.25)');
+  for(let f=0;f<4;f++){const fy=140-bh+10+f*16;if(fy>135)break;for(let k=0;k<3;k++){skB(bx+8+k*21,fy,10,10,0.7);skL(bx+5+k*21,fy+10,bx+21+k*21,fy+10,0.9)}}}
+  skP([[300,140],[306,20],[312,140]],1.1);skP([[300,22],[312,22],[309,14],[303,14]],1,true);skL(306,14,306,4,1);for(let i=0;i<6;i++)skL(301+i*0.4,120-i*18,311-i*0.4,110-i*18,0.5)},
+ islamic(r){skWB(0,0,360,150,'rgba(230,160,80,.2)');for(let i=0;i<3;i++){const cx=70+i*110,rr=24+r()*10;skE(cx,96,rr,rr*1.1,1.3,Math.PI,Math.PI*2);skB(cx-rr,96,rr*2,50,1.2);skWB(cx-rr,72,rr*2,74,'rgba(200,140,80,.22)');skL(cx,96-rr*1.1,cx,96-rr*1.1-12,1);skE(cx,96-rr*1.1-14,2,3,0.8)}
+  for(const mx of [20,128,240,338]){const h=90+r()*20;skP([[mx-4,146],[mx-3,146-h],[mx,146-h-12],[mx+3,146-h],[mx+4,146]],1.1);skL(mx-6,146-h*0.6,mx+6,146-h*0.6,0.9);skL(mx-5,146-h*0.85,mx+5,146-h*0.85,0.8)}
+  for(let i=0;i<5;i++){const lx=40+i*70+r()*20,ly=30+r()*30;skL(lx,ly-10,lx,ly-4,0.6);skP([[lx-5,ly],[lx,ly-5],[lx+5,ly],[lx+4,ly+9],[lx-4,ly+9]],1,true);skWE(lx,ly+4,6,'rgba(255,170,40,.5)')}},
+ zamalek(r){skWB(0,0,360,95,'rgba(60,70,120,.25)');skWB(0,95,360,55,'rgba(40,80,130,.35)');for(let i=0;i<9;i++){const y=100+i*5;skL(r()*300,y,r()*60+60+r()*300,y,0.5)}
+  skP([[0,72],[60,62],[120,72],[180,62],[240,72],[300,62],[360,72]],1.3);for(let x=0;x<=360;x+=60)skL(x,72,x,96,1.1);
+  skB(20,20,60,52,1.2);skB(250,10,70,62,1.2);skWB(20,20,60,52,'rgba(30,30,60,.25)');skWB(250,10,70,62,'rgba(30,30,60,.25)');skL(80,30,250,22,0.9);skL(80,34,250,26,0.9);skB(150,22,24,6,1);skE(80,32,3,3,0.8);skE(250,24,3,3,0.8);
+  skP([[150,124],[200,124],[194,132],[156,132]],1.1,true);skP([[172,124],[172,96],[198,121]],1.1,true);skWB(172,100,20,22,'rgba(245,240,225,.6)')},
+ giza(r){skWB(0,0,360,150,'rgba(230,180,110,.3)');skP([[120,120],[190,30],[260,120]],1.5);skL(190,30,210,120,0.9);skP([[230,120],[280,62],[330,120]],1.3);skP([[30,120],[60,90],[90,120]],1);skWB(120,30,140,90,'rgba(200,150,80,.25)');
+  for(let i=0;i<8;i++)skL(150+i*10,120,175+i*4,40+i*4,0.4);skRoofs(r,146,10,'rgba(150,110,70,.2)');
+  for(let i=0;i<6;i++){const sx=r()*360,sy=20+r()*80;skE(sx,sy,14+r()*10,4,0.6,0,Math.PI*1.6)}},
+ mansi(r){skWB(0,0,360,150,'rgba(60,40,90,.3)');skWE(180,64,60,'rgba(120,80,200,.18)');skP([[130,140],[140,80],[160,50],[180,40],[200,50],[220,80],[230,140]],1.6);
+  skE(166,70,6,4,1.2);skE(194,70,6,4,1.2);skWE(166,70,4,'rgba(255,200,80,.8)');skWE(194,70,4,'rgba(255,200,80,.8)');skP([[168,97],[180,92],[192,97]],1);
+  skL(160,50,150,18,1);skL(150,18,140,22,0.8);skL(150,18,158,12,0.8);skL(200,50,214,14,1);skL(214,14,206,10,0.8);skL(214,14,222,20,0.8);skL(214,24,226,22,0.6);
+  skB(142,104,16,14,0.9);for(let i=0;i<4;i++)skL(144+i*4,104,144+i*4,118,0.5);skE(150,104,8,4,0.8,Math.PI,Math.PI*2);skB(196,110,22,16,0.9);skWB(196,110,22,16,'rgba(230,220,190,.6)');skB(199,113,16,10,0.5);
+  for(let i=0;i<7;i++){const px=60+r()*240,py=10+r()*60;skB(px,py,10,8,0.6);skWB(px,py,10,8,'rgba(240,230,200,.5)')}skFig(70,140,0.9,true,1);skP([[0,140],[360,140]],1.2)},
+ radio(r){skWB(0,0,360,150,'rgba(250,190,110,.15)');skP([[110,128],[110,52],[130,36],[230,36],[250,52],[250,128]],1.6,true);skWB(110,36,140,92,'rgba(150,90,40,.45)');skE(150,86,24,24,1.2);for(let i=-2;i<=2;i++)skL(130,86+i*8,170,86+i*8,0.5);
+  skB(188,62,48,18,1);skWB(188,62,48,18,'rgba(255,220,130,.6)');for(let i=0;i<6;i++)skL(192+i*8,62,192+i*8,68,0.5);skL(205,60,205,82,1.1);skE(198,106,7,7,1);skE(226,106,7,7,1);skL(118,128,114,140,1.2);skL(242,128,246,140,1.2);
+  for(let k=0;k<3;k++){skE(250,70,20+k*14,24+k*14,0.8,-0.7,0.7);skE(110,70,20+k*14,24+k*14,0.8,Math.PI-0.7,Math.PI+0.7)}
+  for(let i=0;i<3;i++){const nx=290+i*18,ny=36+i*12;skE(nx,ny+12,3,2.2,1);skL(nx+3,ny+12,nx+3,ny,0.9);skL(nx+3,ny,nx+8,ny+3,0.9)}},
+ lights(r){skWB(0,0,360,150,'rgba(30,40,90,.3)');let x=0;while(x<360){const w=26+r()*30,h=40+r()*70;skB(x,150-h,w,h,1);for(let wy=150-h+8;wy<146;wy+=12)for(let wx=x+5;wx<x+w-6;wx+=9){skB(wx,wy,5,6,0.5);if(r()<0.55)skWB(wx,wy,5,6,'rgba(255,200,80,.8)')}x+=w+2}
+  for(let i=0;i<20;i++){const sx=r()*360,sy=r()*40;skL(sx-1.5,sy,sx+1.5,sy,0.5)}},
+ tea(r){skWB(0,0,360,150,'rgba(255,170,120,.25)');skWE(180,120,40,'rgba(255,200,120,.4)');skE(180,120,38,38,1,Math.PI,Math.PI*2);skL(0,120,360,120,1.4);skB(0,120,360,30,0.8);skH(0,122,360,26,8);
+  for(const tx of [130,215]){skP([[tx,116],[tx-3,92],[tx+15,92],[tx+12,116]],1.3,true);skWB(tx-2,98,16,18,'rgba(170,60,30,.5)');skE(tx+6,117,10,2.5,0.8);for(let i=0;i<3;i++)skP([[tx+2+i*5,88],[tx+i*5,80],[tx+3+i*5,72],[tx+1+i*5,64]],0.6)}
+  for(let i=0;i<3;i++){const px=60+i*110+r()*30,py=30+r()*20;skP([[px-6,py],[px,py-4],[px+6,py]],0.9)}},
+ notebook(r){skWB(0,0,360,150,'rgba(200,160,110,.15)');skP([[70,40],[180,30],[180,140],[70,146]],1.4,true);skP([[180,30],[290,40],[290,146],[180,140]],1.4,true);skWB(70,30,220,116,'rgba(250,245,225,.55)');
+  for(let i=0;i<7;i++){skP([[80,58+i*12],[120+r()*40,57+i*12],[170,56+i*12]],0.6);skP([[190,56+i*12],[240+r()*30,57+i*12],[280,58+i*12]],0.6)}skP([[300,120],[318,60],[324,40],[316,62],[306,118]],1);for(let i=0;i<6;i++)skL(312-i*1.5,70+i*8,320-i*1,64+i*8,0.5);
+  skP([[230,128],[250,124],[268,130]],0.9);skE(250,134,5,3,0.8)},
+};
+function sketch(id){if(!$('stArt'))return;SK.st=[];SK.wa=[];const r=skR(id.length*7919+id.charCodeAt(0)*31);skB(4,4,352,142,1.2);(SCENES[id]||SCENES.skyline)(r);SK.t0=performance.now();cancelAnimationFrame(SK.raf);skDraw()}
+function skDraw(){const cv=$('stArt'),x=cv.getContext('2d'),now=performance.now(),still=GFX==='light',p=still?1:Math.min(1,(now-SK.t0)/1100),boil=still?0:Math.floor(now/160)%3;
+  x.setTransform(1,0,0,1,0,0);x.drawImage(skPaper(),0,0);x.setTransform(2,0,0,2,0,0);
+  for(const w of SK.wa){x.globalAlpha=Math.min(1,p*1.5);x.fillStyle=w.col;x.beginPath();w.pts.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.fill()}x.globalAlpha=1;
+  const n=Math.ceil(SK.st.length*p);x.lineCap=x.lineJoin='round';
+  for(let i=0;i<n;i++){const s=SK.st[i],r=skR(i*131+boil*977+1);for(let pass=0;pass<2;pass++){x.strokeStyle=pass?'rgba(42,34,48,.35)':'rgba(42,34,48,.9)';x.lineWidth=s.w*(pass?0.7:0.9);x.beginPath();
+    s.p.forEach(([a,b],k)=>{const jx=(r()-0.5)*1.1,jy=(r()-0.5)*1.1;k?x.lineTo(a+jx,b+jy):x.moveTo(a+jx,b+jy)});x.stroke()}}
+  if(storyQ&&!still)SK.raf=requestAnimationFrame(skDraw)}
 function storyNext(){if(!storyQ)return;storyQ.i++;if(storyQ.i>=storyQ.cards.length)storyEnd();else showCard()}
-function storyEnd(){if(!storyQ)return;const d=storyQ.done;storyQ=null;$('story').hidden=true;d&&d()}
+function storyEnd(){if(!storyQ)return;const d=storyQ.done;storyQ=null;cancelAnimationFrame(SK.raf);$('story').hidden=true;d&&d()}
 function sayLine(el,c){const w=WHO[c[0]];el.textContent='';const b=document.createElement('b');b.textContent=tr(w[0],w[1]);const sp=document.createElement('span');sp.textContent=tr(c[1],c[2]);el.append(b,sp)}
 function renderNotebook(){const box=$('pageList');box.textContent='';const got=meta.story||[];$('pageCount').textContent=got.length+' / '+PAGES.length;
   PAGES.forEach((p,i)=>{const d=document.createElement('div');const has=got.includes(p.id);d.className='page'+(has?'':' locked');
@@ -1773,6 +1901,7 @@ function spawnBoss(){
   L.bossPending=false;const b=L.door.bld,hp=420+160*loop;
   const boss={type:'boss',x:b.x+b.w*0.55,y:b.top-300,w:64,h:96,hp,max:hp,vx:0,vy:0,face:-1,state:'idle',t:0,cd:2.2,minX:b.x+30,maxX:b.x+b.w-290,flash:0,kbT:0,anim:0,dead:false,homeY:b.top-250,top:b.top,phase:1,next:0};
   L.enemies.push(boss);L.boss=boss;storm=null;windSet(0);bossCard=3.2;cam.shake=10;sfx('boom');rumble(0.8,0.8,500);setSong(L.D,true);
+  if(!meta.bossSeen){meta.bossSeen=1;saveMeta();state='cut';for(const k in K)K[k]=false;playStory(STORY.boss,()=>{state='play';bossCard=3.2})}
 }
 function updBoss(e,dt,pcx){
   const ecx=e.x+e.w/2,dir=Math.sign(pcx-ecx)||1;
@@ -1898,6 +2027,8 @@ function step(dt){
   if(P.chg>=0){if(atkHeld()&&P.dashT<=0){const was=P.chg;P.chg+=dt;if(was<CHARGE&&P.chg>=CHARGE){sfx('pick');puff(P.x+10,P.y+16,10,'#ffd36b',80,-40,2.5,0.4)}else if(P.chg<CHARGE&&Math.random()<0.3)parts.push({x:P.x+10+R(-14,14),y:P.y+R(4,30),vx:0,vy:-40,g:0,life:0.3,max:0.3,col:'#ffd36b',s:2})}
     else{if(P.chg>=CHARGE&&P.dashT<=0)startHeavy();P.chg=-1}}
   updAttack(dt);updEnemies(dt);updProj(dt);updItems();
+  // music follows the fight: afareet close by (or the boss) bring in the full band
+  {let n=0;for(const e of L.enemies)if(!e.dead&&Math.abs(e.x-P.x)<460&&Math.abs(e.y-P.y)<240)n+=e.type==='boss'?4:e.elite?2:1;const tg=n?Math.min(1,0.35+n*0.22):0;Music.combat=lerp(Music.combat||0,tg,Math.min(1,dt*(tg>(Music.combat||0)?1.6:0.3)))}
   dTime+=dt;run.time+=dt;
   // horizontal
   const want=(right()?1:0)-(left()?1:0);
@@ -2063,7 +2194,7 @@ function wpAim(){const m=L.maze;if(!m||MAP.wp<0)return null;const p=wpPath();if(
   if(b===a.i+1){x=a.x+CW;y=a.y+14*TS}else if(b===a.i-1){x=a.x;y=a.y+14*TS}else if(b===a.i-cols){x=a.x+15.5*TS;y=a.y}else{x=a.x+15.5*TS;y=a.y+16*TS}
   return {x,y,n:p.length-1}}
 function updMaze(dt){const m=L.maze;if(!m)return;
-  const ci=cellOf(P.x+10,P.y+17);if(!m.seen[ci]){m.seen[ci]=1;run.rooms=(run.rooms||0)+1}m.cur=ci;
+  const ci=cellOf(P.x+10,P.y+17);if(!m.seen[ci]){m.seen[ci]=1;run.rooms=(run.rooms||0)+1}m.cur=ci;Music.room=m.cells[ci]?m.cells[ci].kind:'roof';
   if(MAP.wp===ci){MAP.wp=-1;sfx('blip');floatScreen(tr('Waypoint reached','وصلت للعلامة'));screenMsg.life=2}
   if(L.key&&!L.key.got&&Math.hypot(P.x+10-L.key.x,P.y+17-L.key.y)<28){L.key.got=true;L.hasKey=true;sfx('pick');rumble(0.3,0.5,160);puff(L.key.x,L.key.y,14,'#ffd36b',120,-40,3,0.6);
     floatScreen(tr("Teta's roof key! It opens a locked shutter somewhere in this district.",'مفتاح سطوح تيتا! بيفتح باب صاج مقفول في حتة هنا.'));screenMsg.life=4}
@@ -2129,7 +2260,7 @@ function showKiosk(){
    if(!meta.kioskSeen){meta.kioskSeen=1;saveMeta()}sfx('blip')}
   $('kiosk').hidden=false;setTimeout(()=>list.firstChild&&list.firstChild.focus(),50);
 }
-function advance(){$('kiosk').hidden=true;run.stage++;di=run.route[run.stage];startDistrict()}
+function advance(){$('kiosk').hidden=true;run.stage++;di=run.route[run.stage];const sd=meta.seenD||(meta.seenD=[]);if(STORY.dist[di]&&!sd.includes(di)){sd.push(di);saveMeta();playStory(STORY.dist[di],startDistrict)}else startDistrict()}
 const ROUTES=[{d:1,g:'☪',tA:'فوانيس ومآذن',txtA:'القاهرة الإسلامية. سطوح أضيق، وعفاريت أكتر، ومفيش ألواح بكر.',t:'Lanterns and minarets',txt:'Islamic Cairo. Tighter roofs, more afareet, no pulley planks.'},{d:2,g:'≋',tA:'على النيل',txtA:'الزمالك. أضلم، وفيه ألواح بكر فوق الفتحات الواسعة، وأعداء أقل في الفاضي.',t:'Along the Nile',txt:'Zamalek. Darker, with pulley planks over wide gaps and fewer foes in the open.'}];
 function showRoutes(){$('perkList').hidden=true;$('routeBox').hidden=false;const rl=$('routeList');rl.textContent='';
   for(const r of ROUTES){const b=document.createElement('button');b.className='perk';b.type='button';
@@ -2933,7 +3064,7 @@ function render(dt){
   if(paused){ctx.fillStyle='rgba(8,6,14,.6)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='400 48px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(tr('Paused','وقفة'),W/2,H/2-10);ctx.font='500 14px '+FM();ctx.fillText(Pad.active?tr(`Press ${lbl('pause')} or ${lbl('jump')} to keep running`,`دوس ${lbl('pause')} أو ${lbl('jump')} عشان تكمّل`):tr('Press P or tap to keep running','دوس P أو المس الشاشة عشان تكمّل'),W/2,H/2+34);ctx.font='500 12px '+FM();ctx.fillStyle='#bff3ea';ctx.fillText(Pad.active?tr(`${lbl('sec')}: settings`,`${lbl('sec')}: الإعدادات`):tr('O: settings','O: الإعدادات'),W/2,H/2+58)}
 }
 // expose a tiny hook for automated testing
-window.__sotouhy={get state(){return state},get P(){return P},get L(){return L},get run(){return run},perks:()=>perks,K,spawnBoss:()=>spawnBoss(),start:(d,l,sd)=>{newRun(sd);di=d;loop=l||0;run.stage=d===0?0:d===3?2:1;run.route=[0,d===2?2:1,3];startDistrict();state='play'},step:(s)=>{for(let i=0;i<s*120;i++)if(state==='play')step(1/120)},MAP,setWaypoint,wpPath,wpAim,mKnown,roomName,damageEnemy,wallSpot:()=>{for(const s of L.solids)if(s.wall&&s.h>=240&&s.x>P.x+60){const y=s.y+60;if(!L.solids.some(o=>o!==s&&overlap({x:s.x-40,y:y-10,w:39,h:80},o)))return {x:s.x,y}}return null},openMap,closeMap,mapGo,mapMove,tryTravel,tileAt,cellOf,ROOMS,TS,CW,CH};
+window.__sotouhy={get state(){return state},get P(){return P},get L(){return L},get run(){return run},perks:()=>perks,K,spawnBoss:()=>spawnBoss(),start:(d,l,sd)=>{newRun(sd);di=d;loop=l||0;run.stage=d===0?0:d===3?2:1;run.route=[0,d===2?2:1,3];startDistrict();state='play'},step:(s)=>{for(let i=0;i<s*120;i++)if(state==='play')step(1/120)},MAP,Music,sfx,playStory,STORY,renderTrack,auditionLead,PRESETS,THEMES,setWaypoint,wpPath,wpAim,mKnown,roomName,damageEnemy,wallSpot:()=>{for(const s of L.solids)if(s.wall&&s.h>=240&&s.x>P.x+60){const y=s.y+60;if(!L.solids.some(o=>o!==s&&overlap({x:s.x-40,y:y-10,w:39,h:80},o)))return {x:s.x,y}}return null},openMap,closeMap,mapGo,mapMove,tryTravel,tileAt,cellOf,ROOMS,TS,CW,CH};
 function boot(){newRun();L=genLevel(0,0);genLayers(DISTRICTS[0]);cam.x=0;cam.y=-40;requestAnimationFrame(t=>{last=t;frame(t)})}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot();
 })();

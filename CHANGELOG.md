@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 (2026-11-30): new music, sketched cutscenes
+- **Music, rebuilt from scratch:**
+  - **Original melodies** for every district and the boss (`THEMES`). Each tune has an A part and a B part, and B changes key.
+  - **Arrangements that change:** a 32-bar cycle with an intro, A, B, a darbuka break and a finale. Instruments come in and out, the lead instrument changes every cycle, and there are drum fills every 4 bars.
+  - **New and remade instruments:** mizmar, riq, a proper darbuka (doum, tek, ka), a plucked bass oud and a qanun tremolo. Each one has its own place in the stereo field.
+  - **Real mixing:** separate buses, a generated reverb, EQ that keeps the bass under control, a compressor and a limiter. Every style is balanced to the same loudness.
+  - **Reacts to the game:** drums build up when afareet are near, the mizmar joins big fights, and music sounds muffled indoors and underground. Calm stretches drop the drums.
+  - All 8 radio styles (sha'bi, takht, mahraganat, Radio Zahma, Mawwal FM, Nostalgia 90, Sahrat Tarab and the boss) were rebuilt on the new engine.
+- **Sound effects:** layered hits, whooshes for jumps, dashes and swings, bell-like coins and orbs, deeper booms, and a little random pitch so repeated sounds don't sound copied.
+- **Story and cutscenes:**
+  - Every story card now has a **hand-sketched drawing** (ink on paper, drawn in stroke by stroke). There are 15 scenes in all.
+  - **New district cutscenes** play the first time you reach Islamic Cairo, Zamalek and Giza. In them, Teta's voice breaks through the radio with pieces of Al-Mansi's story.
+  - **New boss intro:** Al-Mansi speaks before the fight.
+  - **The ending** gains a reveal: Am Sayed sent the box, because Teta left it with him twenty years ago.
+  - All new text is in English and Masri.
+- **Tests:** new `music.js`, which renders every style and checks for NaN, clipping, loudness, the bass share, every sfx and every story card. `story.js` checks the boss intro. The test hook adds `sfx, playStory, STORY, renderTrack, auditionLead, PRESETS, THEMES`.
+
+
 ## 0.3.0 (2026-11-30): moves, map and fonts
 No new rooms in this version; it's about how the game plays and reads.
 - **Movement and combat:**

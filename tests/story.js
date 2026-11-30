@@ -17,10 +17,15 @@ const load=require('./_load');
  if(!k.kiosk||k.lines!==2||!k.story.includes('downtown'))fail('kiosk '+JSON.stringify(k));
  console.log('kiosk:',JSON.stringify(k));
  // Giza: boss down, deliver -> ending cutscene -> results
- await page.evaluate(()=>{document.getElementById('kiosk').hidden=true;const G=window.__sotouhy;G.start(3,0,777);G.step(3.2);G.spawnBoss();G.L.boss.dead=true;G.P.x=G.L.doorZone.x+40;G.P.y=G.L.doorZone.y+G.L.doorZone.h-G.P.h-2;G.step(0.05)});
+ await page.evaluate(()=>{document.getElementById('kiosk').hidden=true;const G=window.__sotouhy;G.start(3,0,777);G.step(3.2);G.spawnBoss()});
+ await page.waitForTimeout(200);
+ const bi=await page.evaluate(()=>({open:!document.getElementById('story').hidden,count:document.getElementById('stCount').textContent,state:window.__sotouhy.state}));
+ if(!bi.open||bi.count!=='1 / 4'||bi.state!=='cut')fail('boss intro '+JSON.stringify(bi));
+ await page.click('#stSkip');console.log('boss intro:',JSON.stringify(bi));
+ await page.evaluate(()=>{const G=window.__sotouhy;if(G.state!=='play')throw new Error('not back to play');G.L.boss.dead=true;G.P.x=G.L.doorZone.x+40;G.P.y=G.L.doorZone.y+G.L.doorZone.h-G.P.h-2;G.step(0.05)});
  await page.waitForTimeout(2800);
  const en=await page.evaluate(()=>({open:!document.getElementById('story').hidden,count:document.getElementById('stCount').textContent}));
- if(!en.open||en.count!=='1 / 8')fail('ending '+JSON.stringify(en));
+ if(!en.open||en.count!=='1 / 10')fail('ending '+JSON.stringify(en));
  await page.click('#stSkip');await page.waitForTimeout(200);
  const ov=await page.evaluate(()=>!document.getElementById('over').hidden&&document.getElementById('loopBtn').hidden===false);
  if(!ov)fail('results after ending');

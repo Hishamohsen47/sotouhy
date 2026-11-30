@@ -19,7 +19,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - A wall slide and wall jump, two per jump: `P.wallT`, `P.wallDir`, `P.wallJ`, `P.wallLock`.
   - Counters (×1.6 damage when you hit an enemy during its telegraph), armor, hit-stop, screen shake and rumble.
 - **Story:** see `docs/STORY.md`. New lines go in the `STORY`/`PAGES` tables (English + Masri), and the tone must stay warm.
-- **Music** is generated live with Web Audio in Egyptian styles, switchable like a radio (Teta's radio). The era stations are Radio Zahma, Mawwal FM, Nostalgia 90 and Sahrat Tarab, plus the original styles: **sha'bi** (accordion, tabla, org), **mahraganat** (808, auto-tune-style lead) and **takht** (oud, ney, maqsum rhythm). It uses maqamat (bayati, hijaz, saba, nahawand, with quarter tones).
+- **Music** is generated live with Web Audio in Egyptian styles, switchable like a radio (Teta's radio). The era stations are Radio Zahma, Mawwal FM, Nostalgia 90 and Sahrat Tarab, plus the original styles: **sha'bi** (accordion, oud, mizmar), **mahraganat** (808, auto-tune-style lead) and **takht** (oud, ney, qanun). Since 0.4.0, every style plays hand-written original themes, arranged in sections that change instruments and key, through a mixed bus graph (see docs/TECHNICAL.md §3.7). It uses maqamat (bayati, hijaz, saba, nahawand, with quarter tones).
 - **Life and mana:** a life bar (100 base) with a damage trail, and a mana bar that powers 3 Noor skills (burst, homing sparks, blue-eye ward).
 - **Languages:** English and full **Egyptian Arabic (Masri, not MSA)** with a right-to-left layout, toggled in-game.
 - **Look:** detailed **pixel art**. The world renders at 480×270 and is scaled ×2. Characters, enemies, icons and props are PNG sprite sheets in `game/sprites/`. Also 2.5D: Rooftops are extruded boxes in perspective, sprites get rim light and volume shading, and there are fog layers, light rays, a blurred foreground, glow and contact shadows.
@@ -86,7 +86,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 - I'm a beginner coder (I'm a materials engineer and data analyst), so explain new concepts simply.
 - Be honest: if an idea of mine hurts the game, say so and suggest something better.
 
-## Current state: 0.3.0 (2026-11-30)
+## Current state: 0.4.0 (2026-11-30)
 - Done:
   - 4 districts, each a seeded maze of hand-made rooms (0.1.0), with route choice by exit door.
   - 3 enemies and a 2-phase boss.
@@ -106,6 +106,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - v9: the shisha afreet (projectile kind `ring`), the broom and the frying pan (`reflect`, which turns a fireball into `rfire`), the down-slam (`P.slam`, `downHeld()`), the perks `pogo` and `cat`, the workshop upgrade `thermos`, district radio calls (`STORY.calls`), pigeon towers and zeena flags, the run log (`meta.log`) with `exportCSV()`, and the `SET.speed` assist.
   - 0.1.0: the maze (`ROOMS`, `genMaze`, `updMaze`, `buildCell`, `drawMaze`): rooftop, interior and underground room templates, branches and loops, chests and a key-locked vault (`L.key`, `L.locks`, `L.hasKey`), cracked walls (`hitCrack`), two Downtown exits (`L.exits`), kiosk teleports (`L.kiosks`, `tryTravel`, `mapGo`), the minimap and map screen (`MAP`, `drawMinimap`, `drawMapScreen`), room lighting, and Giza wind gusts in place of the khamaseen chase.
   - 0.2.0: 25 room templates, with district-only rooms (`dist`) and background art (`art`, `roomArt`); elite afareet (`e.elite`, guarding the vault and some dead ends); footprint-checked placement (`fits`, `spot`, `markOr` in `genMaze`); exploration stats on the receipt and in the CSV (`run.rooms`, `run.chests`, `run.secrets`, `run.elites`).
+  - 0.4.0: the music engine rewrite (`THEMES`, `PRESETS`, `RHY`, `section`, `scoreStep`, `makeGraph` buses, reverb and limiter, `Music.combat`, `Music.room`), new sfx, sketched cutscene art (`SCENES`, `sketch`, `skDraw` on `#stArt`), district intro cutscenes (`STORY.dist`) and a boss intro (`STORY.boss`).
   - 0.3.0: ledge mantle (in `step`, after the horizontal collision), fast-fall (hold down), perfect dodge (`P.dodged` in `hurt`), map waypoints (`MAP.cur`, `MAP.wp`, `setWaypoint`, `wpPath`, `wpAim`, `drawWpPath`, `drawWpArrow`), known rooms (`mKnown`), room names (`ROOM_NAMES`, `roomName`), comic fonts (Bangers, Comic Neue, Lalezar, Baloo Bhaijaan 2 via `FD()`/`FM()` and the CSS variables).
 - Verified by automated tests:
   - Every room template passes the reachability checker, mazes are repeatable per seed, and a 96-maze sweep finds nothing inside walls, on hazards or stacked (`maze.js`).
@@ -116,7 +117,8 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
   - All 3 skills spend mana and deal damage.
   - The Arabic version switches to right-to-left and translates the menus.
   - The heavy attack, the wall jump and the settings menu work (`feel.js`).
-  - The prologue, kiosk lines, ending and notebook work (`story.js`).
+  - The prologue, kiosk lines, boss intro, ending and notebook work (`story.js`).
+  - Every music style renders without NaN or clipping, at a balanced loudness with a controlled low end, and every story card has both languages and a sketch (`music.js`).
   - Every radio station plays without errors (`radio.js`).
   - Random input across every district and both languages throws no errors (`fuzz.js`).
   - The shisha rings, pan reflect, broom reach, down-slam bounce, CSV export and game-speed setting work (`v9.js`).

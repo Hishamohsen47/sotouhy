@@ -14,7 +14,8 @@ const load=require('./_load');
    let escape=0,stuckCell=-1,dropT=0,hold=0,lastX=P.x,lastY=P.y,stuck=0,unstick=0,udir=1,hits=0,lastH=P.hp,frames=0;K.Space=false;
    const T=(x,y)=>G.tileAt(x,y),solidT=(x,y)=>T(x,y)==='#'||T(x,y)==='w';
    const jump=()=>{if(hold>0)return;P.buffer=0.13;hold=10};
-   for(;frames<120*300&&G.state==='play';frames++){
+   for(;frames<120*300&&(G.state==='play'||G.state==='cut');frames++){
+    if(G.state==='cut')document.getElementById('stSkip').click(); // the first boss intro cutscene
     if(L.boss&&!L.boss.dead)L.boss.dead=true; // the bot is here to test the map, not the boss fight
     const cx=P.x+10,cy=P.y+17,cur=G.cellOf(cx,cy),c=m.cells[cur];let tx,mode='walk';
     if(cur===target){tx=ex.x+21}
