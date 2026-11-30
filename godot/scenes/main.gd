@@ -129,10 +129,14 @@ func _ready() -> void:
 			nour.place(Vector2(best.x - 46, best.y + best.h - nour.H - 1))
 			nour.face = 1
 			cam_tl = _cam_target(); _apply_cam()
+	if _wp_for_shot:
+		room.lv.maze.seen.fill(1)
+		hud.map_full.set_wp(room.lv.exits[0].cell)
 	if _no_card_for_shot:
 		hud._card_t = hud._card_len; hud.cine.intro_t = 0.0; _call_t = 0.0; hud.cine.iris_v = 1.0; hud.cine.iris_t = 1.0
 	if _show_map_for_shot:
 		room.lv.maze.seen.fill(1)   # reveal every room so the screenshot shows the whole maze
+		hud.map_full.set_wp(room.lv.exits[0].cell)   # and a waypoint on the delivery door, to show the route
 		_open_map(false)
 
 func _load_json(path: String):
@@ -257,6 +261,7 @@ func start_district() -> void:
 	cam_tl = _cam_target(); zoom = 1.22; _apply_cam()
 	var D: Dictionary = data.districts[di]
 	hud.district_card(D, loop, seed_value)
+	hud.map_full.wp = -1
 	hud.close_map()
 
 func room_label(i: int) -> Array:
@@ -329,6 +334,10 @@ func _upd_maze() -> void:
 	if not m.seen[ci]:
 		m.seen[ci] = 1
 		run.rooms += 1
+	if hud.map_full.wp == ci:
+		hud.map_full.wp = -1
+		Audio.sfx("blip")
+		hud.say("Waypoint reached", "وصلت للعلامة", 2.0)
 	var key = lv.key
 	if key and not key.got and Vector2(nour.x + 10 - key.x, nour.y + 17 - key.y).length() < 28:
 		key.got = true
@@ -671,6 +680,25 @@ func _unhandled_input(e: InputEvent) -> void:
 			_move_sel(1)
 		elif hud.map_full.travel and e.is_action_pressed("jump"):
 			_travel()
+		elif not hud.map_full.travel:
+			var mv := Vector2i(int(e.is_action_pressed("move_right")) - int(e.is_action_pressed("move_left")), int(e.is_action_pressed("move_down")) - int(e.is_action_pressed("move_up")))
+			if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_UP, KEY_W]:
+				mv.y = -1   # ↑ and W are jump keys, but on the map they move the cursor up (Space, Z, J or X set the waypoint)
+			if mv != Vector2i.ZERO:
+				if hud.map_full.move_cur(mv.x, mv.y):
+					Audio.sfx("blip", 0.6)
+			elif e.is_action_pressed("jump") or e.is_action_pressed("attack"):
+				var on: bool = hud.map_full.set_wp(hud.map_full.cur)
+				Audio.sfx("pick" if on else "blip")
+				_close_map()
+				if on:
+					hud.say("Waypoint set. Follow the arrow.", "العلامة اتحطّت. امشي ورا السهم.", 2.5)
+				else:
+					hud.say("Waypoint cleared", "العلامة اتشالت", 2.0)
+			elif e.is_action_pressed("secondary"):
+				hud.map_full.wp = -1
+				_close_map()
+				hud.say("Waypoint cleared", "العلامة اتشالت", 2.0)
 		return
 	if e.is_action_pressed("map"):
 		_open_map(false)
@@ -774,7 +802,7 @@ func _apply_cam() -> void:
 	cam.zoom = Vector2(0.5, 0.5) * zoom
 
 # ---------------------------------------------------------------- screenshots for AIs and CI
-## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--fight] [--nocard] [--nohud] [--frames=90]` saves a
+## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--fight] [--nocard] [--nohud] [--wp] [--frames=90]` saves a
 ## screenshot after --frames rendered frames (about 1.5 s) and quits. --boss starts in Giza next to the Great Afreet (needs a display; on Linux servers use xvfb-run). --run holds right.
 var _shot := ""
 var _shot_frames := 0
@@ -810,6 +838,8 @@ func _parse_args() -> void:
 			_fight_for_shot = true
 		elif a == "--nohud":   # only the world (for the itch.io cover)
 			_no_hud_for_shot = true
+		elif a == "--wp":   # a waypoint on the delivery door (shows the guide arrow)
+			_wp_for_shot = true
 		elif a == "--nocard":   # no district card, iris or radio call in the shot
 			_no_card_for_shot = true
 		elif a.begins_with("--frames="):
@@ -819,6 +849,7 @@ var _show_map_for_shot := false
 var _fight_for_shot := false
 var _no_card_for_shot := false
 var _no_hud_for_shot := false
+var _wp_for_shot := false
 var _boss_for_shot := false
 var _menu_for_shot := ""
 var _room_for_shot := ""   # --room=in|under|roof: start in the first room of that kind

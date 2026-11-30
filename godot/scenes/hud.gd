@@ -83,6 +83,8 @@ func setup(room, nour, main = null) -> void:
 	cine.nour = nour
 	if main:
 		cine.cam = main.cam
+		map_full.namer = main.room_label
+	cine.map = map_full
 	for m in [map_mini, map_full]:
 		m.room = room
 		m.nour = nour
@@ -148,6 +150,7 @@ func say(en: String, ar: String, secs: float) -> void:
 func open_map(travel: bool) -> void:
 	map_full.travel = travel
 	map_full.sel = 0
+	map_full.cur = map_full.wp if map_full.wp >= 0 else map_full.room.cell_of(map_full.nour.x + 10, map_full.nour.y + 17)
 	if travel:
 		var ks: Array = map_full.kiosk_list()
 		for i in ks.size():
@@ -185,7 +188,7 @@ func _refresh() -> void:
 	if map_full.travel:
 		map_title.text = Lang.t("Travel: ← → pick a kiosk, jump to go", "تنقّل: ← → اختار كشك، ونط عشان تروح")
 	else:
-		map_title.text = Lang.t("Map", "الخريطة")
+		map_title.text = Lang.t("Map: arrows pick a room, jump sets a waypoint, throw clears it", "الخريطة: الأسهم تختار أوضة، النط يحط علامة، الرمي يشيلها")
 	var pad_k: String = Controls.pad_kind()
 	if DisplayServer.is_touchscreen_available() or pad.force:
 		hint.text = ""   # the on-screen buttons explain themselves

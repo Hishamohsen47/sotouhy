@@ -112,6 +112,19 @@ func _ready() -> void:
 	P.perks.charm = true; P.inv = 0; P.hp = 3
 	main.combat.hurt(P.x + 40, "Stepped on rebar", 10)
 	check(P.hp == 1 and main.state == "play" and not P.perks.charm, "the blue eye charm saves you once")
+	# waypoints: pick a room next to Nour's on the map, the arrow points at the doorway, walking in clears it
+	main.start_run(false)
+	var mv: Control = main.hud.map_full
+	var here: int = main.room.cell_of(P.x + 10, P.y + 17)
+	var nb: int = main.room.lv.maze.adj[here][0]
+	main._upd_maze()   # marks Nour's room as seen, so the rooms next to it are known
+	var set_ok: bool = mv.set_wp(nb)
+	var aim: Dictionary = mv.wp_aim()
+	check(set_ok and mv.wp_path() == [here, nb] and aim.n == 1, "a waypoint next door gives a one-room route and an arrow target")
+	var c: Dictionary = main.room.lv.maze.cells[nb]
+	P.place(Vector2(c.x + 480, c.y + 60))
+	main._upd_maze()
+	check(mv.wp == -1, "walking into the waypoint room clears it")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	print("\n%d passed, %d failed" % [passes, fails])
 	get_tree().quit(1 if fails else 0)

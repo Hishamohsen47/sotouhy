@@ -14,6 +14,8 @@ var iris_t := 1.0
 var iris_node: ColorRect
 var intro_t := 0.0      # seconds left of the district intro (bars stay down)
 var _lines: Array = []
+var map: Control   # the full map view, which knows the waypoint route (wp_aim)
+var _arrow: Dictionary = {}
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -29,12 +31,17 @@ func make_iris() -> ColorRect:
 	iris_node.material = m
 	return iris_node
 
-## Nour's screen position (scr() on the web)
+## a world point on the 960×540 screen (scr() on the web)
+func scr(x: float, y: float) -> Vector2:
+	if cam == null:
+		return Vector2(480, 270)
+	return (Vector2(x, y) - cam.get_screen_center_position()) * cam.zoom.x * 2.0 + Vector2(480, 270)
+
+## Nour's screen position
 func nour_screen() -> Vector2:
 	if nour == null or cam == null:
 		return Vector2(480, 270)
-	var z := cam.zoom.x * 2.0
-	return (Vector2(nour.x + 10, nour.y + 12) - cam.get_screen_center_position()) * z + Vector2(480, 270)
+	return scr(nour.x + 10, nour.y + 12)
 
 ## a district starts: the iris opens on Nour and the bars come down for the title card
 func district_start() -> void:
@@ -64,9 +71,32 @@ func _process(dt: float) -> void:
 			var y := p.y - 12 + randf_range(-50, 70)
 			var x: float = p.x - 10 - nour.face * randf_range(20, 120)
 			_lines.append([Vector2(x, y), Vector2(x - nour.face * randf_range(40, 140), y)])
+	# the guide arrow by Nour that points at the next doorway on the waypoint route (drawWpArrow)
+	_arrow = {}
+	if map and map.wp >= 0 and st == "play" and not main.map_open and nour and not map.room.lv.is_empty():
+		var a: Dictionary = map.wp_aim()
+		if not a.is_empty():
+			var p := scr(nour.x + 10, nour.y + 8)
+			var tp := scr(a.x, a.y)
+			_arrow = {p = p, ang = (tp - p).angle(), r = 46 + sin(Time.get_ticks_msec() / 1000.0 * 6) * 3, n = a.n}
 	queue_redraw()
 
 func _draw() -> void:
+	if not _arrow.is_empty():
+		var c := Vector2.from_angle(_arrow.ang)
+		var at: Vector2 = _arrow.p + c * _arrow.r
+		draw_set_transform(at, _arrow.ang, Vector2(1.3, 1.3))
+		draw_colored_polygon(PackedVector2Array([Vector2(13, 0), Vector2(-8, -10), Vector2(-3, 0), Vector2(-8, 10)]), Color(0.04, 0.02, 0.06, 0.7))
+		draw_colored_polygon(PackedVector2Array([Vector2(10, 0), Vector2(-6, -7), Vector2(-2, 0), Vector2(-6, 7)]), Color("bff3ea"))
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+		if _arrow.n != 0:
+			var n: int = _arrow.n
+			var txt: String = Lang.t("no known way yet", "لسه مفيش طريق معروف") if n < 0 else Lang.t("%d room%s" % [n, "s" if n > 1 else ""], "%d %s" % [n, "أوض" if n > 1 else "أوضة"])
+			var f := get_theme_default_font()
+			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var tpos: Vector2 = _arrow.p + c * (_arrow.r + 22 + absf(c.x) * tw / 2) + Vector2(-tw / 2, 5)   # past the arrow tip, even when it points sideways
+			draw_string_outline(f, tpos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0.04, 0.02, 0.06, 0.85))
+			draw_string(f, tpos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("bff3ea"))
 	for l in _lines:
 		draw_line(l[0], l[1], Color(1, 1, 1, 0.35), 1.5)
 	var bh := bars * 62
