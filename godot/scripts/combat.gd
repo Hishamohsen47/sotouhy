@@ -9,6 +9,7 @@ extends Node2D
 ## so randf() is fine in this file. Never use it in scripts/maze.gd.
 
 signal died(cause: String)
+signal secret_found   # the first cracked wall broken in a district (run.secrets on the web)
 
 const CHARGE := 0.42
 const TS := 30
@@ -626,6 +627,7 @@ func hit_crack(s: Dictionary, n: int) -> void:
 		if not lv.get("secret_msg", false):
 			lv.secret_msg = true
 			float_text(s.x + 15, s.y - 12, T("Secret!", "سرّ!"), "#bff3ea")
+			secret_found.emit()
 
 func item_name(it: Dictionary) -> String:
 	match it.kind:

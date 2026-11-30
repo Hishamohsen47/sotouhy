@@ -134,6 +134,23 @@ func _ready() -> void:
 	for i in Audio.STATIONS.size() - 1:
 		Audio.next_station()
 	check(first == "islamic" and second == "st_cassette" and Audio._song == "islamic" and Audio.station() == "auto", "the radio cycles through every station and back to the district theme")
+	# achievements and stats: a delivery awards "First delivery" once, and the stats sum the run log
+	var had: bool = Save.has_ach("first_delivery")
+	main.start_run(false)
+	main._deliver(main.room.lv.exits[0])
+	check(Save.has_ach("first_delivery") and (had or main.hud._ach_t > 0), "the first delivery earns an achievement and a pop-up")
+	var SV = load("res://scenes/stats_view.gd")
+	var sm: Dictionary = SV.summary([{result = "won", delivered = 3, kills = 10, score = 900}, {result = "Stepped on rebar", delivered = 1, kills = 4, score = 300}])
+	check(sm.runs == 2 and sm.wins == 1 and sm.delivered == 4 and sm.kills == 14 and sm.best == 900 and SV.top_causes([{result = "a"}, {result = "a"}, {result = "won"}, {result = "b"}])[0] == ["a", 2], "the stats page adds up the run log")
+	# Godot-only stall items and the "Am Sayed's friend" discount
+	var ful: Dictionary = main.SHOP.filter(func(q): return q.id == "ful")[0]
+	var base_pr: int = main.menus.stall_price(ful)
+	Save.meta.lv["friend"] = 2
+	var cheap_pr: int = main.menus.stall_price(ful)
+	Save.meta.lv.erase("friend")
+	P.mana = 0
+	main.shop_buy(ful)
+	check(cheap_pr == roundi(base_pr * 0.8) and P.mana == P.mana_max and main.META_DEF.any(func(m): return m.id == "friend"), "the ful sandwich fills mana and Am Sayed's friend makes the stall cheaper")
 	# rebinding: K becomes jump, so throw loses K but keeps C; reset brings Space back
 	Controls.rebind("jump", KEY_K)
 	var sec_keys := InputMap.action_get_events("secondary").filter(func(ev): return ev is InputEventKey).map(func(ev): return ev.physical_keycode)

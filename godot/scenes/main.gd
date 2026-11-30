@@ -59,8 +59,10 @@ func _ready() -> void:
 	room_names = _load_json("res://data/room_names.json")
 	causes_ar = _load_json("res://data/causes_ar.json")
 	META_DEF = _load_json("res://data/meta_def.json")
+	META_DEF.append_array(GODOT_META)
 	PERKS = _load_json("res://data/perks.json")
 	SHOP = _load_json("res://data/shop.json")
+	SHOP.append_array(GODOT_SHOP)   # Godot-only additions live here, so re-exporting the web tables never drops them
 	SAY = _load_json("res://data/shop_say.json")
 	ROUTES = _load_json("res://data/routes.json")
 	STORY = _load_json("res://data/story.json")
@@ -71,13 +73,18 @@ func _ready() -> void:
 	combat.setup(self, room, nour)
 	lights.setup(self, room, nour, combat, backdrop)
 	combat.died.connect(_on_died)
+	combat.secret_found.connect(func():
+		run.secrets += 1
+		_ach("secret"))
 	nour.fell.connect(func(_d): shake = 8.0; Audio.sfx("hurt"))
 	nour.hurt.connect(func(_d, _c): shake = 12.0; Audio.sfx("hurt"))
 	nour.landed.connect(func(hard):
 		Audio.sfx("land", 1.0 if hard else 0.45)
 		combat.land_dust(nour.x + 10, nour.y + nour.H, hard)
 		if hard: shake = maxf(shake, 3.0))
-	nour.coin.connect(func(): Audio.sfx("coin", 0.8))
+	nour.coin.connect(func():
+		Audio.sfx("coin", 0.8)
+		if nour.coins >= 100: _ach("rich"))
 	hud.setup(room, nour, self)
 	randomize()
 	seed_value = randi_range(1, 999999)
@@ -103,6 +110,17 @@ func _ready() -> void:
 		"workshop": state = "title"; Save.meta.noor = maxi(Save.meta.noor, 120); menus.show_workshop()
 		"notebook": state = "title"; menus.show_notebook()
 		"controls": state = "title"; menus.show_controls(menus.show_title)
+		"stats":   # with made-up runs, so the screenshot shows the charts (only for screenshots, never saved)
+			state = "title"
+			if true:
+				var rng := RandomNumberGenerator.new(); rng.seed = 7
+				var cs := causes_ar.keys()
+				Save.meta.log = []
+				for i in 24:
+					var w := rng.randf() < 0.3
+					Save.meta.log.append({score = rng.randi_range(600, 2400) + (2500 if w else 0), result = "won" if w else cs[rng.randi_range(0, 4)], delivered = 3 if w else rng.randi_range(0, 2), kills = rng.randi_range(8, 30), rooms = rng.randi_range(10, 40), chests = rng.randi_range(0, 4), diedIn = "" if w else data.districts[rng.randi_range(0, 3)].name})
+				Save.meta.ach = {first_delivery = "2026-11-30", night_one = "2026-11-30", boops10 = "2026-11-30"}
+			menus.show_stats()
 		"story": state = "title"; menus.play_story(STORY.prologue, to_title)
 		"deliver":
 			var ex: Dictionary = room.lv.exits[0]
@@ -172,6 +190,7 @@ func start_run(daily: bool) -> void:
 	var go := func():
 		new_run(_daily_seed() if daily else randi_range(1, 999999999), daily)
 		unlock_page("city")
+		if daily: _ach("daily")
 		start_district()
 	if not Save.meta.get("intro", 0):
 		Save.meta.intro = 1
@@ -189,6 +208,7 @@ func unlock_page(id: String) -> void:
 		return
 	Save.meta.story.append(id)
 	Audio.sfx("pick")
+	if Save.meta.story.size() >= PAGES.size(): _ach("notebook")
 	if not run.is_empty():
 		run.new_pages.append(id)
 	Save.save_meta()
@@ -453,6 +473,10 @@ func _deliver(ex: Dictionary) -> void:
 	run.banked += nb
 	nour.noor = 0
 	Save.save_meta()
+	_ach("first_delivery")
+	if d_time < 60: _ach("fast")
+	if run.rooms >= 40: _ach("rooms40")
+	if run.secrets > 0: _ach("secret")
 	if di <= 2:
 		unlock_page(["downtown", "lanterns", "river"][di])
 	if Save.meta.noorAll >= 150:
@@ -536,8 +560,19 @@ func pick_route(d: int) -> void:
 	_advance()
 
 ## the stall (SHOP): can you buy it, and what it does
+## Godot-only stall items and workshop upgrades (same fields as the web's SHOP and META_DEF entries)
+const GODOT_SHOP := [
+	{id = "ful", g = "◉", name = "Ful sandwich", an = "سندوتش فول", d = "Fills your mana.", dA = "بيملا النور (المانا) على الآخر.", cost = 18},
+	{id = "bead", g = "◈", name = "Blue eye bead", an = "خرزة زرقا", d = "Saves you once from a fall that would end the run.", dA = "بتنجّدك مرة من وقعة كانت هتخلّص الجولة.", cost = 60},
+]
+const GODOT_META := [
+	{id = "friend", g = "☕", name = "Am Sayed's friend", an = "صاحب عم سيد", d = "Everything at the stall costs 10% less per level.", dA = "كل حاجة في الفرشة أرخص ١٠٪ في كل مستوى.", max = 2, cost = [45, 90]},
+]
+
 func shop_ok(it: Dictionary) -> bool:
 	match it.id:
+		"ful": return nour.mana < nour.mana_max
+		"bead": return not nour.perks.charm
 		"shai": return nour.hp < nour.max_hp
 		"koshary": return nour.max_hp < 220
 		"weapon": return Save.pool("w").size() > 1
@@ -551,6 +586,10 @@ func shop_buy(it: Dictionary) -> String:
 			nour.hp = mini(nour.max_hp, nour.hp + 35); nour.trail = nour.hp
 		"koshary":
 			nour.max_hp += 15; nour.hp = nour.max_hp; nour.trail = nour.hp
+		"ful":
+			nour.mana = nour.mana_max
+		"bead":
+			nour.perks.charm = true
 		"weapon":
 			var o: Array = Save.pool("w").filter(func(w): return w != nour.weapon)
 			nour.weapon = o.pick_random()
@@ -648,12 +687,43 @@ func _show_over(won: bool) -> void:
 		night = loop + 1, route = " > ".join(names), delivered = run.delivered, kills = combat.kills, banked = run.banked, coins = nour.coins,
 		score = sc, time = roundi(run.time), rooms = run.rooms, chests = run.chests, secrets = run.secrets, elites = combat.elites,
 		result = "won" if won else (run.cause if run.cause != "" else "quit"), diedIn = "" if won else data.districts[di].name})
+	Save.meta.boops = int(Save.meta.get("boops", 0)) + combat.boops
+	_check_totals(won)
 	menus.show_over({won = won, cause = run.cause, lost = run.lost, score = sc, delivered = run.delivered, route_len = run.route.size(),
 		kills = combat.kills, banked = run.banked, best = maxi(best, sc), is_best = is_best, daily = run.daily, receipt = receipt,
 		radio = [] if won else STORY.death.pick_random(),
 		pages = run.new_pages.map(func(id):
 			var pg: Dictionary = PAGES.filter(func(q): return q.id == id)[0]
 			return Lang.t(pg.n, pg.nA))})
+
+# ---------------------------------------------------------------- achievements (Godot only; the table is Save.ACH)
+
+func _ach(id: String) -> void:
+	if not Save.award(id):
+		return
+	var a: Dictionary = Save.ACH.filter(func(q): return q.id == id)[0]
+	Audio.sfx("pick", 0.9)
+	hud.toast(a.n[0], a.n[1])
+
+## the ones that count over all your runs (checked when a run ends, after it is logged)
+func _check_totals(won: bool) -> void:
+	if won: _ach("night_one")
+	if combat.boss_kills > 0: _ach("boss")
+	if loop >= 2: _ach("night3")
+	if run.rooms >= 40: _ach("rooms40")
+	if run.secrets > 0: _ach("secret")
+	if Save.total("kills") >= 100: _ach("afareet100")
+	if Save.total("kills") >= 500: _ach("afareet500")
+	if Save.total("elites") >= 10: _ach("elites10")
+	if Save.total("chests") >= 25: _ach("chests25")
+	if int(Save.meta.get("boops", 0)) >= 10: _ach("boops10")
+
+## after a workshop buy (menus.gd calls it)
+func check_workshop() -> void:
+	var n := 0
+	for k in Save.meta.lv:
+		n += int(Save.meta.lv[k])
+	if n >= 10: _ach("workshop10")
 
 # ---------------------------------------------------------------- buttons
 

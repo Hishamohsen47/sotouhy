@@ -224,6 +224,7 @@ func show_title() -> void:
 	_button(col, T("Daily city", "مدينة النهارده"), func(): main.start_run(true))
 	_button(col, T("Workshop (%d noor)" % Save.meta.noor, "الورشة (%d نور)" % Save.meta.noor), show_workshop)
 	_button(col, T("Teta's notebook (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()], "كشكول تيتا (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()]), show_notebook)
+	_button(col, T("Your stats and achievements (%d / %d)" % [Save.meta.get("ach", {}).size(), Save.ACH.size()], "إحصائياتك وإنجازاتك (%d / %d)" % [Save.meta.get("ach", {}).size(), Save.ACH.size()]), show_stats)
 	_button(col, T("Settings", "الإعدادات"), func(): show_settings(show_title))
 	_button(col, T("عربي · Arabic", "English · الإنجليزي"), func(): Lang.toggle())
 	if not OS.has_feature("web"):   # a browser tab can't be quit from inside
@@ -251,6 +252,7 @@ func show_workshop(focus_id := "") -> void:
 		var b := _card(g, m.g, tag, nm(m), dsc(m), cost_t, maxed or Save.meta.noor < cost, func():
 			if Save.buy(def):
 				Audio.sfx("pick")
+				main.check_workshop()
 				show_workshop(def.id))
 		if m.id == focus_id:
 			focus_btn = b
@@ -302,6 +304,36 @@ func show_settings(back: Callable, focus_k := "") -> void:
 			focus_btn.grab_focus()
 	else:
 		_focus_first()
+
+# ---------------------------------------------------------------- stats and achievements (Godot only)
+
+const StatsView = preload("res://scenes/stats_view.gd")
+
+func show_stats() -> void:
+	var box := _open("stats", show_stats, show_title)
+	_label(box, T("Your stats", "إحصائياتك"), 44, C_GOLD, true, true)
+	var row := _row(box)   # buttons at the top, so the focused button keeps the charts in view
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_button(row, T("Back", "رجوع"), show_title)
+	_button(row, T("Export the run log (CSV)", "صدّر سجل الجولات (CSV)"), func():
+		var p: String = Save.export_csv()
+		_label(box, T("Saved to %s. Open it in Excel, Power BI or Tableau." % p, "اتحفظ في %s. افتحه في Excel أو Power BI أو Tableau." % p), 15, C_DIM, false, true))
+	var sv := StatsView.new()
+	sv.rows = Save.meta.get("log", [])
+	sv.causes_ar = main.causes_ar
+	sv.districts = main.data.districts.map(func(d): return [d.name, d.ar])
+	box.add_child(sv)
+	var got: Dictionary = Save.meta.get("ach", {})
+	_label(box, T("Achievements %d / %d" % [got.size(), Save.ACH.size()], "الإنجازات %d / %d" % [got.size(), Save.ACH.size()]), 28, C_GOLD, true, true)
+	var g := _grid(box, 2)
+	for a in Save.ACH:
+		var has := got.has(a.id)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(v)
+		_label(v, ("★ " if has else "☆ ") + T(a.n[0], a.n[1]) + (("  ·  " + str(got[a.id])) if has else ""), 19, C_GOLD if has else C_DIM)
+		_label(v, T(a.d[0], a.d[1]), 15, C_TEXT if has else C_DIM)
+	_focus_first()
 
 # ---------------------------------------------------------------- controls (Godot only: rebind the keyboard)
 
@@ -370,7 +402,7 @@ var radio: Array = []
 
 func stall_price(it: Dictionary) -> int:
 	var step: int = it.get("step", 0) * (stall.rerolls if it.id == "reroll" else 0)
-	return roundi((it.cost + step) * (1 + 0.25 * main.loop) * stall.off)
+	return roundi((it.cost + step) * (1 + 0.25 * main.loop) * stall.off * (1.0 - 0.1 * Save.ml("friend")))
 
 func show_kiosk(fresh := false) -> void:
 	if fresh:
