@@ -446,6 +446,12 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 			lv.orbs.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = R(-140, 140), vy = R(-320, -160), t = 0.0})
 		if randf() < 0.5:
 			lv.coins.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0 - 10, taken = false})
+		if lv.get("event", "") == "wedding":   # the wedding guests' "nuqta": money for every afreet
+			for i in 2:
+				lv.coins.append({x = e.x + e.w / 2.0 + R(-14, 14), y = e.y + e.h / 2.0 - 18 - i * 10, taken = false})
+			for i in 10:
+				parts.append({x = e.x + e.w / 2.0, y = e.y, vx = R(-120, 120), vy = R(-260, -120), g = 400.0, life = 0.9, max = 0.9,
+					col = [Color("ff5fa2"), Color("ffd36b"), Color("7fe8ff"), Color("9fff8a")][i % 4], s = 3.0})
 		room.refresh()
 	if e.type == "watch":
 		_watch_down(e)

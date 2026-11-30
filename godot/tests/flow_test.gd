@@ -174,13 +174,32 @@ func _ready() -> void:
 	P.place(Vector2(lv2.door.x + 4, lv2.door.y + 70 - P.H))
 	main._upd_maze()
 	var wb = main.combat.boss
-	check(wb != null and wb.type == "watch" and not lv2.mid_pending and main.state == "play", "he steps out near the door, and the door stays shut")
+	check(wb != null and wb.type == "watch" and not lv2.mid_pending and main.state == "cut" and main.menus._story.cards == main.GODOT_STORY.ghaffir, "he steps out near the door, with his story the first time")
+	main.menus._story_end()
+	main._upd_maze()
+	check(main.state == "play", "and the door stays shut while he stands")
 	main.combat.kill_enemy(wb, true)
 	main._upd_maze()
-	check(Save.has_ach("watchman") and lv2.get("mid_done", false), "beating him earns an achievement")
+	check(Save.has_ach("watchman") and lv2.get("mid_done", false) and Save.meta.story.has("ghaffir") and main.state == "cut", "beating him earns an achievement, his goodbye and Teta's page about him")
+	main.menus._story_end()
 	P.place(Vector2(lv2.door.x + 4, lv2.door.y + 70 - P.H))
 	main._upd_maze()
 	check(main.state == "deliver", "and then the door opens")
+	# district events: seeded, never in the first district of night 1, and the wedding pays out
+	var evs := {}
+	for sd in range(1, 40):
+		var lvx: Dictionary = main.MazeGen.new().generate(1, 0, sd, main.data)
+		main.Extras.apply(lvx, 1, 0, sd, main.data.districts[1])
+		evs[lvx.event] = true
+	var lv0: Dictionary = main.MazeGen.new().generate(0, 0, 5, main.data)
+	main.Extras.apply(lv0, 0, 0, 5, main.data.districts[0])
+	check(evs.has("power") and evs.has("wedding") and evs.has("") and lv0.event == "", "power cuts and weddings happen some nights, never in the first district")
+	main.combat.lv.event = "wedding"
+	var coins0: int = main.combat.lv.coins.size()
+	var we := {type = "smoke", x = P.x + 200, y = P.y, w = 24, h = 40, hp = 1.0, max = 30.0, vx = 0.0, vy = 0.0, face = 1, state = "idle", t = 0.0, cd = 1.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false}
+	main.combat.lv.enemies.append(we)
+	main.combat.kill_enemy(we, true)
+	check(main.combat.lv.coins.size() >= coins0 + 2, "at a wedding every afreet drops money")
 	# a wraith's drop wraps Nour up and slows them down; a floor spark hurts
 	main.di = 1
 	main.start_district()

@@ -33,6 +33,7 @@ var STORY: Dictionary = {}
 var WHO: Dictionary = {}
 var PAGES: Array = []
 var _call_t := 0.0      # Mona's radio call a moment after each district starts
+var _event_t := 0.0     # then her warning about tonight's district event, if there is one (Godot only)
 var _boops_seen := 0
 var state := "title"    # title, play, paused, deliver, kiosk, dying, over (state on the web)
 var run: Dictionary = {}
@@ -68,7 +69,10 @@ func _ready() -> void:
 	ROUTES = _load_json("res://data/routes.json")
 	STORY = _load_json("res://data/story.json")
 	WHO = _load_json("res://data/story_who.json")
+	WHO.ghaffir = ["El-Ghaffir", "الغفير"]
 	PAGES = _load_json("res://data/pages.json")
+	for pg in GODOT_PAGES:   # Godot-only pages go before Teta's last page ("name")
+		PAGES.insert(PAGES.size() - 1, pg)
 	menus.main = self
 	nour.room = room
 	combat.setup(self, room, nour)
@@ -110,6 +114,8 @@ func _ready() -> void:
 		"over": combat.died.emit("Burned by a possessed lantern"); _show_over(false)
 		"workshop": state = "title"; Save.meta.noor = maxi(Save.meta.noor, 120); menus.show_workshop()
 		"notebook": state = "title"; menus.show_notebook()
+		"ghaffir": state = "cut"; menus.play_story(GODOT_STORY.ghaffir, to_title)
+		"ghaffir_down": state = "cut"; menus.play_story(GODOT_STORY.ghaffir_down.slice(2), to_title)
 		"controls": state = "title"; menus.show_controls(menus.show_title)
 		"stats":   # with made-up runs, so the screenshot shows the charts (only for screenshots, never saved)
 			state = "title"
@@ -135,6 +141,9 @@ func _ready() -> void:
 		nour.place(Vector2(b.x + 200, b.top - nour.H - 1))
 		cam_tl = _cam_target(); _apply_cam()
 		combat.spawn_boss()
+	if _event_for_shot != "":
+		room.lv.event = _event_for_shot
+		room.refresh_all()
 	if _mid_for_shot and room.lv.get("mid_pending", false):   # El-Ghaffir at the door, with a wraith and a spark afreet
 		var dr: Dictionary = room.lv.door
 		var top: float = dr.bld.top
@@ -228,7 +237,7 @@ func unlock_page(id: String) -> void:
 	Save.save_meta()
 	var pg: Dictionary = PAGES.filter(func(p): return p.id == id)[0]
 	hud.say("New notebook page: " + pg.n, "صفحة جديدة في الكشكول: " + pg.nA, 3.0)
-	if id != "name" and PAGES.all(func(p): return p.id == "name" or Save.meta.story.has(p.id)):
+	if id != "name" and PAGES.all(func(p): return p.id == "name" or p.get("bonus", false) or Save.meta.story.has(p.id)):
 		get_tree().create_timer(2.6).timeout.connect(func(): unlock_page("name"))
 
 func replay() -> void:
@@ -294,6 +303,7 @@ func start_district() -> void:
 	if data.districts[di].get("storm", false):
 		unlock_page("khamaseen")
 	_call_t = 3.0
+	_event_t = 8.5 if room.lv.get("event", "") != "" else 0.0
 	nour.atk = null; nour.inv = 0.0; nour.sec_cd = 0.0
 	nour.place(room.spawn_point())
 	cam_tl = _cam_target(); zoom = 1.22; _apply_cam()
@@ -337,6 +347,11 @@ func _physics_process(dt: float) -> void:
 		if _call_t <= 0 and di < STORY.calls.size():
 			var c: Array = STORY.calls[di]
 			hud.say("Mona: " + c[0], "منى: " + c[1], 4.5)
+	if _event_t > 0:
+		_event_t -= dt
+		if _event_t <= 0:
+			var ev: Array = EVENT_CALL.get(room.lv.event, ["", ""])
+			hud.say("Mona: " + ev[0], "منى: " + ev[1], 5.0)
 	nour.inp.left = Input.is_action_pressed("move_left")
 	nour.inp.right = Input.is_action_pressed("move_right") or _auto_run
 	nour.inp.down = Input.is_action_pressed("move_down")
@@ -427,10 +442,22 @@ func _upd_maze() -> void:
 	if lv.get("mid_pending", false) and ci == lv.door.cell and absf(nour.x - lv.door.x) < 420 and absf(nour.y + nour.H - lv.door.bld.top) < 200:
 		combat.spawn_watchman()
 		Audio.song("boss")
+		if not Save.meta.get("ghaffirSeen", 0) and _shot == "":   # the first time: his story cards
+			Save.meta.ghaffirSeen = 1
+			Save.save_meta()
+			state = "cut"
+			menus.play_story(GODOT_STORY.ghaffir, func(): state = "play")
+			return
 	if combat.boss != null and combat.boss.type == "watch" and combat.boss.dead and not lv.get("mid_done", false):
 		lv.mid_done = true
 		Audio.district_song(di)
 		_ach("watchman")
+		if not Save.meta.get("story", []).has("ghaffir"):   # the first time: he goes home, and Teta's page about him
+			unlock_page("ghaffir")
+			if _shot == "":
+				state = "cut"
+				menus.play_story(GODOT_STORY.ghaffir_down, func(): state = "play")
+				return
 	if combat.boops > _boops_seen:   # roof dogs booped, counted over every run for the "Roof dogs" page
 		Save.meta.boops = int(Save.meta.get("boops", 0)) + combat.boops - _boops_seen
 		_boops_seen = combat.boops
@@ -588,6 +615,31 @@ func pick_route(d: int) -> void:
 
 ## the stall (SHOP): can you buy it, and what it does
 ## Godot-only stall items and workshop upgrades (same fields as the web's SHOP and META_DEF entries)
+## tonight's district event (scripts/extras.gd picks it): Mona's warning
+const EVENT_CALL := {
+	power = ["Heads up, the power's out across the whole district. Your phone light will have to do.", "خلّي بالك، الكهربا قاطعة في الحتة كلها. نوّر بموبايلك بقى."],
+	wedding = ["There's a wedding on the roofs tonight! The guests are throwing money, so every afreet you beat drops coins.", "فيه فرح على السطوح الليلة! المعازيم بيرموا نقطة، فكل عفريت تغلبه هيوقّع فلوس."],
+}
+
+## Godot-only story: El-Ghaffir's cards (the first time you meet him, the first time you beat him) and his notebook page.
+## A "bonus" page isn't needed for Teta's last page ("name"), so the web's true ending works the same.
+const GODOT_STORY := {
+	ghaffir = [
+		["", "A whistle cuts through the night. A tall man in a galabeya stands by the door, a lantern swinging from his stick.", "صفّارة بتشق الليل. راجل طويل لابس جلابية واقف جنب الباب، وفانوس متعلّق في نبّوته.", "ghaffir"],
+		["ghaffir", "Nobody passes after midnight. Those are the rules. I wrote them myself... I think.", "مفيش حد يعدّي بعد نص الليل. دي الأصول. أنا اللي كاتبها بنفسي... على ما أظن.", "ghaffir"],
+		["nour", "I've got a delivery. Teta always said the watchman lets couriers through.", "معايا أوردر. تيتا كانت دايمًا تقول إن الغفير بيعدّي الطيّارين.", "nour"],
+		["ghaffir", "Zeinab's grandchild? Then show me you're as stubborn as she was!", "حفيد زينب؟ يبقى وريني إنك عنيد زيها!", "ghaffir"]],
+	ghaffir_down = [
+		["ghaffir", "Forty years at that door. Nobody ever told me I could go home.", "أربعين سنة على الباب ده. محدش قالّي أبدًا إني أقدر أروّح.", "ghaffir"],
+		["nour", "Go home, ya 3am. I'll keep an eye on the roofs.", "روّح يا عم. أنا هاخد بالي من السطوح.", "nour"],
+		["", "He yawns for the first time in forty years and fades into the warm steam of a glass of tea.", "بيتاوب لأول مرة من أربعين سنة، ويختفي في بخار كوباية شاي سخنة.", "ghaffir_sleep"]],
+}
+const GODOT_PAGES := [
+	{id = "ghaffir", bonus = true, n = "The watchman", nA = "الغفير", h = "Beat El-Ghaffir", hA = "اغلب الغفير",
+		t = "Am Ragab guarded our building for forty years. When they put in an intercom, nobody told him he could stop. If you see his lantern on a roof, say good night to him for me. — Z",
+		tA = "عم رجب حرس عمارتنا أربعين سنة. لما ركّبوا الإنتركم، محدش قاله إنه يقدر يبطّل. لو شفت فانوسه على سطح، قوله تصبح على خير مني. — ز"},
+]
+
 const GODOT_SHOP := [
 	{id = "ful", g = "◉", name = "Ful sandwich", an = "سندوتش فول", d = "Fills your mana.", dA = "بيملا النور (المانا) على الآخر.", cost = 18},
 	{id = "bead", g = "◈", name = "Blue eye bead", an = "خرزة زرقا", d = "Saves you once from a fall that would end the run.", dA = "بتنجّدك مرة من وقعة كانت هتخلّص الجولة.", cost = 60},
@@ -929,11 +981,12 @@ func _apply_cam() -> void:
 	cam.zoom = Vector2(0.5, 0.5) * zoom
 
 # ---------------------------------------------------------------- screenshots for AIs and CI
-## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--fight] [--mid] [--nocard] [--nohud] [--wp] [--frames=90]` saves a
+## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--fight] [--mid] [--event=power|wedding] [--nocard] [--nohud] [--wp] [--frames=90]` saves a
 ## screenshot after --frames rendered frames (about 1.5 s) and quits. --boss starts in Giza next to the Great Afreet (needs a display; on Linux servers use xvfb-run). --run holds right.
 var _shot := ""
 var _shot_frames := 0
 var _mid_for_shot := false
+var _event_for_shot := ""
 var _auto_run := false
 
 func _parse_args() -> void:
@@ -962,6 +1015,8 @@ func _parse_args() -> void:
 			hud._refresh()
 		elif a.begins_with("--room="):
 			_room_for_shot = a.substr(7)
+		elif a.begins_with("--event="):   # force tonight's event: power or wedding
+			_event_for_shot = a.substr(8)
 		elif a == "--mid":   # district 2 next to El-Ghaffir, the mid-boss
 			_mid_for_shot = true
 			di = 1

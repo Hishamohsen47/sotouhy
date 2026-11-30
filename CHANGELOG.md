@@ -13,6 +13,8 @@
 - **Am Sayed's stall:** two new items, a ful sandwich (fills your mana) and a blue eye bead (saves you once). There's also a new workshop upgrade, Am Sayed's friend, which makes everything at the stall 10% cheaper per level (2 levels).
 - **New afareet (Godot only):** the spark afreet (عفريت الكهربا), a knot of loose power cables that sends a spark along the floor (jump over it), from the second district on; and the laundry wraith (عفريت الغسيل), a haunted bedsheet over the roofs that waits above you and drops. If it catches you, you're wrapped up and slower for a moment.
 - **Mid-boss (Godot only):** El-Ghaffir, the sleepless watchman (الغفير اللي مابينامش), guards the delivery door in the second district. He sweeps with his stick, stomps (two sparks run along the floor), whistles up laundry wraiths and gets faster at half life. The door stays shut until he's beaten. There's a new achievement for it (17 now).
+- **El-Ghaffir's story (Godot only):** story cards the first time you meet him and the first time you beat him, with new sketches, and a bonus notebook page from Teta about Am Ragab, the watchman. Bonus pages aren't needed for Teta's last page, so the true ending works as before.
+- **District events (Godot only):** from the second district on, some nights bring an event, and Mona warns you on the radio. In a **power cut** everything is darker, the lamps and lit huts are off and Nour's phone light reaches further. At a **wedding** the guests throw money, so every afreet you beat drops coins and confetti.
 - The boss bar shows the name of whoever you're fighting, and messages move up out of its way.
 - **Fix:** breaking the first cracked wall in a district now counts as a secret on the receipt and in the score, as it does on the web.
 

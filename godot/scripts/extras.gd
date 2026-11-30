@@ -9,6 +9,7 @@ extends RefCounted
 ## - laundry wraith (عفريت الغسيل): some lanterns over the roofs become a haunted bedsheet that waits above you
 ##   and drops. Getting caught wraps you up and slows you for a moment.
 ## - El-Ghaffir (الغفير), the mid-boss: in the second district he guards the delivery door.
+## - tonight's event (lv.event): "power" (a power cut) or "wedding" (guests throw money), or "" for none.
 ## To add another Godot-only enemy: convert or append it here, give it a branch in combat.gd _upd_enemy
 ## (or _upd_walker for one that walks), and a drawing in combat.gd _draw.
 
@@ -36,6 +37,14 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 			e.w = 28; e.h = 34
 			e.hp = roundf(e.hp * 1.2); e.max = e.hp
 			e.cd = rng.range_f(0.6, 1.4)
+	# tonight's event: none in the very first district of the first night
+	var ev := rng.next()
+	lv.event = ""
+	if di > 0 or loop > 0:
+		if ev < 0.2 and not D.get("storm", false):
+			lv.event = "power"   # power cut: darker everywhere, lamps and lit huts off (lights.gd)
+		elif ev < 0.4:
+			lv.event = "wedding"   # every afreet drops coins (combat.gd kill_enemy)
 	lv.mid_pending = di == MID_DISTRICT and not D.get("storm", false) and not lv.exits.is_empty()
 
 static func _kind_at(lv: Dictionary, cells: Array, e: Dictionary) -> String:
