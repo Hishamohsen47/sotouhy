@@ -3,6 +3,8 @@ extends Control
 ## Port of drawMinimap / drawMapScreen: rooms you've seen are solid, rooms next to them show "?",
 ## found kiosks, exits, chests and the key are marked, and the room you're in blinks.
 ## In travel mode (stand at a found kiosk and press down), left/right picks a kiosk and jump travels.
+## Otherwise the arrows move a cursor over the rooms you know and jump sets a waypoint there (MAP.cur, MAP.wp,
+## setWaypoint, wpPath, wpAim and drawWpPath on the web): a dashed route on the map and a guide arrow by Nour.
 
 var room: Node2D
 var nour: Node2D
@@ -10,6 +12,10 @@ var full := false
 var travel := false
 var sel := 0
 var t := 0.0
+var cur := 0        # the room under the map cursor (MAP.cur)
+var wp := -1        # the waypoint room, or -1 (MAP.wp)
+var namer: Callable # room index -> [en, ar] (main.room_label)
+const C_WP := Color("bff3ea")
 
 const C_SEEN := Color("4a3a5e")
 const C_KNOWN := Color(0.29, 0.23, 0.37, 0.35)
@@ -31,6 +37,85 @@ func known(i: int) -> bool:
 		if m.seen[j]:
 			return true
 	return false
+
+## the shortest route through rooms you know, from Nour's room to the waypoint (wpPath), or [] if there is none yet
+func wp_path() -> Array:
+	var m: Dictionary = room.lv.maze
+	if wp < 0 or m.is_empty():
+		return []
+	var s0: int = room.cell_of(nour.x + 10, nour.y + 17)
+	var prev := []
+	prev.resize(m.cells.size()); prev.fill(-2)
+	prev[s0] = -1
+	var q := [s0]
+	while not q.is_empty():
+		var i: int = q.pop_front()
+		if i == wp:
+			break
+		for j in m.adj[i]:
+			if prev[j] == -2 and known(j):
+				prev[j] = i; q.append(j)
+	if prev[wp] == -2:
+		return []
+	var p := []
+	var i := wp
+	while i != -1:
+		p.push_front(i); i = prev[i]
+	return p
+
+## where to head in this room for the next step of the route: a doorway, the shaft ladder or the hatch (wpAim)
+## returns {x, y, n}: n = rooms left, -1 when no known route exists yet (then it points straight at the room)
+func wp_aim() -> Dictionary:
+	var m: Dictionary = room.lv.maze
+	if wp < 0 or m.is_empty():
+		return {}
+	var p := wp_path()
+	var CW: float = room.CW
+	var CH: float = room.CH
+	var TS: float = room.TS
+	if p.is_empty():
+		var w: Dictionary = m.cells[wp]
+		return {x = w.x + CW / 2, y = w.y + CH * 0.7, n = -1}
+	if p.size() < 2:
+		var c: Dictionary = m.cells[p[0]]
+		return {x = c.x + CW / 2, y = c.y + CH * 0.7, n = 0}
+	var a: Dictionary = m.cells[p[0]]
+	var b: int = p[1]
+	var cols: int = m.cols
+	var x: float; var y: float
+	if b == a.i + 1:
+		x = a.x + CW; y = a.y + 14 * TS
+	elif b == a.i - 1:
+		x = a.x; y = a.y + 14 * TS
+	elif b == a.i - cols:
+		x = a.x + 15.5 * TS; y = a.y
+	else:
+		x = a.x + 15.5 * TS; y = a.y + 16 * TS
+	return {x = x, y = y, n = p.size() - 1}
+
+## arrows on the map: jump to the next known room in that direction (mapMove)
+func move_cur(dx: int, dy: int) -> bool:
+	var m: Dictionary = room.lv.maze
+	var cols: int = m.cols
+	var c := cur % cols
+	var r := cur / cols
+	for k in maxi(cols, m.rows):
+		c += dx; r += dy
+		if c < 0 or c >= cols or r < 0 or r >= m.rows:
+			return false
+		var i := r * cols + c
+		if known(i):
+			cur = i
+			return true
+	return false
+
+## setWaypoint: true when a waypoint was set, false when it was cleared
+func set_wp(i: int) -> bool:
+	if i < 0 or not known(i) or i == room.cell_of(nour.x + 10, nour.y + 17) or i == wp:
+		wp = -1
+		return false
+	wp = i
+	return true
 
 func kiosk_list() -> Array:
 	var ks: Array = room.lv.kiosks.filter(func(k): return k.on)
@@ -95,6 +180,31 @@ func _draw() -> void:
 		if full and travel and n == sel:
 			var p := _pos(origin, k.x + 30, k.y + 40, cw, ch)
 			draw_arc(p, s + 6 + sin(t * 8) * 2, 0, TAU, 24, Color.WHITE, 2.0)
+	# the waypoint route (dashed) and its diamond
+	if wp >= 0:
+		var pts := PackedVector2Array([_pos(origin, nour.x + 10, nour.y + 17, cw, ch)])
+		var path := wp_path()
+		for k in range(1, path.size()):
+			var c: Dictionary = m.cells[path[k]]
+			pts.append(_pos(origin, c.x + room.CW / 2.0, c.y + room.CH * 0.7, cw, ch))
+		for k in range(pts.size() - 1):
+			draw_dashed_line(pts[k], pts[k + 1], Color(C_WP, 0.85), 3.0 if full else 1.5, 8.0 if full else 3.0)
+		var w: Dictionary = m.cells[wp]
+		var wpp := _pos(origin, w.x + room.CW / 2.0, w.y + room.CH * 0.7, cw, ch)
+		var r := 8.0 if full else 3.5
+		draw_colored_polygon(PackedVector2Array([wpp + Vector2(0, -r * 1.6), wpp + Vector2(r, -r * 0.2), wpp + Vector2(0, r), wpp + Vector2(-r, -r * 0.2)]), C_WP)
+	# the cursor and the room's name (not in travel mode)
+	if full and not travel:
+		var pu := 2.0 + sin(t * 6) * 1.5
+		var cr := Rect2(origin + Vector2((cur % cols) * cw, (cur / cols) * ch), Vector2(cw, ch)).grow(pu)
+		draw_rect(cr, C_WP, false, 2.0)
+		var nm: String = Lang.t("Unexplored room", "أوضة لسه ماكتشفتهاش")
+		if m.seen[cur] and namer.is_valid():
+			var lab: Array = namer.call(cur)
+			nm = Lang.t(lab[0], lab[1])
+		var f: Font = get_theme_default_font()
+		var tw := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		draw_string(f, Vector2(cr.get_center().x - tw / 2, cr.end.y + 18), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, C_WP)
 	# Nour
 	var np := _pos(origin, nour.x + 10, nour.y + 17, cw, ch)
 	draw_circle(np, 5.0 if full else 2.5, Color("e8643a"))

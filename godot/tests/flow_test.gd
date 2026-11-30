@@ -112,6 +112,35 @@ func _ready() -> void:
 	P.perks.charm = true; P.inv = 0; P.hp = 3
 	main.combat.hurt(P.x + 40, "Stepped on rebar", 10)
 	check(P.hp == 1 and main.state == "play" and not P.perks.charm, "the blue eye charm saves you once")
+	# waypoints: pick a room next to Nour's on the map, the arrow points at the doorway, walking in clears it
+	main.start_run(false)
+	var mv: Control = main.hud.map_full
+	var here: int = main.room.cell_of(P.x + 10, P.y + 17)
+	var nb: int = main.room.lv.maze.adj[here][0]
+	main._upd_maze()   # marks Nour's room as seen, so the rooms next to it are known
+	var set_ok: bool = mv.set_wp(nb)
+	var aim: Dictionary = mv.wp_aim()
+	check(set_ok and mv.wp_path() == [here, nb] and aim.n == 1, "a waypoint next door gives a one-room route and an arrow target")
+	var c: Dictionary = main.room.lv.maze.cells[nb]
+	P.place(Vector2(c.x + 480, c.y + 60))
+	main._upd_maze()
+	check(mv.wp == -1, "walking into the waypoint room clears it")
+	# Teta's radio: N switches from the district theme to the next station and back round to "auto"
+	Save.settings.station = "auto"
+	Audio.district_song(1)
+	var first: String = Audio._song
+	Audio.next_station()
+	var second: String = Audio._song
+	for i in Audio.STATIONS.size() - 1:
+		Audio.next_station()
+	check(first == "islamic" and second == "st_cassette" and Audio._song == "islamic" and Audio.station() == "auto", "the radio cycles through every station and back to the district theme")
+	# rebinding: K becomes jump, so throw loses K but keeps C; reset brings Space back
+	Controls.rebind("jump", KEY_K)
+	var sec_keys := InputMap.action_get_events("secondary").filter(func(ev): return ev is InputEventKey).map(func(ev): return ev.physical_keycode)
+	check(Controls.main_key("jump") == KEY_K and not sec_keys.has(KEY_K) and sec_keys.has(KEY_C) and Controls.key_name("jump") == "K", "a rebound key moves to its new action and leaves the old one")
+	Controls.reset_keys()
+	check(Controls.main_key("jump") == KEY_SPACE and Controls.main_key("secondary") == KEY_K, "reset brings the standard keys back")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])
 	get_tree().quit(1 if fails else 0)

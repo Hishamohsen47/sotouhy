@@ -74,6 +74,7 @@ func _ready() -> void:
 	pad = TouchPad.new()
 	add_child(pad)
 	Lang.changed.connect(_refresh)
+	Controls.keys_changed.connect(_refresh)
 	_refresh()
 
 func setup(room, nour, main = null) -> void:
@@ -83,6 +84,8 @@ func setup(room, nour, main = null) -> void:
 	cine.nour = nour
 	if main:
 		cine.cam = main.cam
+		map_full.namer = main.room_label
+	cine.map = map_full
 	for m in [map_mini, map_full]:
 		m.room = room
 		m.nour = nour
@@ -148,6 +151,7 @@ func say(en: String, ar: String, secs: float) -> void:
 func open_map(travel: bool) -> void:
 	map_full.travel = travel
 	map_full.sel = 0
+	map_full.cur = map_full.wp if map_full.wp >= 0 else map_full.room.cell_of(map_full.nour.x + 10, map_full.nour.y + 17)
 	if travel:
 		var ks: Array = map_full.kiosk_list()
 		for i in ks.size():
@@ -185,7 +189,7 @@ func _refresh() -> void:
 	if map_full.travel:
 		map_title.text = Lang.t("Travel: ← → pick a kiosk, jump to go", "تنقّل: ← → اختار كشك، ونط عشان تروح")
 	else:
-		map_title.text = Lang.t("Map", "الخريطة")
+		map_title.text = Lang.t("Map: arrows pick a room, jump sets a waypoint, throw clears it", "الخريطة: الأسهم تختار أوضة، النط يحط علامة، الرمي يشيلها")
 	var pad_k: String = Controls.pad_kind()
 	if DisplayServer.is_touchscreen_available() or pad.force:
 		hint.text = ""   # the on-screen buttons explain themselves
@@ -194,8 +198,9 @@ func _refresh() -> void:
 	elif pad_k == "xbox":
 		hint.text = Lang.t("A jump · B roll · X hit (hold: heavy) · Y throw · RB Noor · View map · Menu pause", "A نط · B دحرجة · X اضرب (اضغط كتير: تقيلة) · Y ارمي · RB نور · View الخريطة · Menu استراحة")
 	else:
-		hint.text = Lang.t("Arrows/WASD move · Space jump · Shift roll · J hit (hold: heavy, ↓ in the air: slam) · K throw · Q Noor · Tab map · Esc pause · T: عربي",
-			"الأسهم/WASD تمشي · مسافة نط · Shift دحرجة · J اضرب (اضغط كتير: تقيلة، ↓ في الهوا: دبّة) · K ارمي · Q نور · Tab الخريطة · Esc استراحة · T: English")
+		var k := func(a): return Controls.key_name(a)   # the keys can be changed in Settings → Controls
+		hint.text = Lang.t("%s/%s move · %s jump · %s roll · %s hit (hold: heavy, %s in the air: slam) · %s throw · %s Noor · %s map · %s pause · T: عربي" % [k.call("move_left"), k.call("move_right"), k.call("jump"), k.call("dash"), k.call("attack"), k.call("move_down"), k.call("secondary"), k.call("skill"), k.call("map"), k.call("pause")],
+			"%s/%s تمشي · %s نط · %s دحرجة · %s اضرب (اضغط كتير: تقيلة، %s في الهوا: دبّة) · %s ارمي · %s نور · %s الخريطة · %s استراحة · T: English" % [k.call("move_left"), k.call("move_right"), k.call("jump"), k.call("dash"), k.call("attack"), k.call("move_down"), k.call("secondary"), k.call("skill"), k.call("map"), k.call("pause")])
 
 func update_stats(nour, room_name: Array, has_key: bool) -> void:
 	var key_en := " · ⚷ key" if has_key else ""

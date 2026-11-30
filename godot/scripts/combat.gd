@@ -135,6 +135,21 @@ func puff(x: float, y: float, n: int, col, spd := 80.0, grav := 200.0, size := 3
 	for i in n:
 		parts.append({x = x, y = y, vx = R(-spd, spd), vy = R(-spd, spd * 0.3), g = grav, life = R(life * 0.6, life), max = life, col = c, s = R(size * 0.6, size)})
 
+## hit sparks (Godot only): bright streaks that fly out the way the hit goes, plus a quick white pop
+func sparks(x: float, y: float, dir: float, n: int, col: Color) -> void:
+	for i in n:
+		var a := (0.0 if dir >= 0 else PI) + R(-0.9, 0.9)
+		var spd := R(220, 420)
+		parts.append({x = x, y = y, vx = cos(a) * spd, vy = sin(a) * spd - 60, g = 500.0, life = R(0.12, 0.24), max = 0.24, col = col, s = R(1.5, 2.5), streak = true})
+	lv.fx.append({kind = "pop", x = x, y = y, r = 4.0, max = 16.0, t = 0.0, col = Color(1, 1, 1, 0.9)})
+
+## dust where Nour lands (Godot only): two little clouds rolling out to the sides
+func land_dust(x: float, y: float, hard: bool) -> void:
+	var col := Color(0.86, 0.78, 0.67, 0.8)
+	for side in [-1.0, 1.0]:
+		for i in (5 if hard else 3):
+			parts.append({x = x + side * R(2, 8), y = y - R(0, 3), vx = side * R(40, 110 if hard else 70), vy = R(-50, -10), g = 60.0, life = R(0.25, 0.45), max = 0.45, col = col, s = R(2.5, 4.5 if hard else 3.5)})
+
 # ---------------------------------------------------------------- buttons
 
 ## onAttack: tap to swing (taps queue the combo), hold to charge a heavy, down + attack in the air to slam
@@ -391,6 +406,7 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 	shake(7 if crit else 4)
 	rumble(0.35, 0.25, 60)
 	puff(e.x + e.w / 2.0, e.y + e.h / 2.0, 12 if crit else 7, "#ffd36b" if crit else "#ffffff", 150, 200, 2.5, 0.3)
+	sparks(e.x + e.w / 2.0, e.y + e.h / 2.0, kb if kb != 0 else float(nour.face), 8 if crit else 5, Color("ffe08a") if crit else Color("fff4dc"))
 	if e.hp <= 0:
 		kill_enemy(e, true)
 
@@ -1300,9 +1316,16 @@ func _draw_front() -> void:
 					_front.draw_circle(Vector2(p.x, p.y), 4, Color("bfe9ff"))
 	for f in lv.fx:
 		var c: Color = f.get("col", Color("bfe9ff"))
+		if f.kind == "pop":
+			if f.t < 0.08:
+				_front.draw_circle(Vector2(f.x, f.y), f.r * (0.6 if soft_flash() else 1.0), Color(c, c.a * (1.0 - f.t / 0.08) * (0.5 if soft_flash() else 1.0)))
+			continue
 		c.a = clampf(1.0 - f.t * 2, 0, 1)
 		_front.draw_arc(Vector2(f.x, f.y), f.r, 0, TAU, 32, c, 4)
 	for p in parts:
 		var c: Color = p.col
 		c.a *= clampf(p.life / p.max, 0, 1)
-		_front.draw_rect(Rect2(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s), c)
+		if p.get("streak", false):
+			_front.draw_line(Vector2(p.x, p.y), Vector2(p.x - p.vx * 0.025, p.y - p.vy * 0.025), c, p.s)
+		else:
+			_front.draw_rect(Rect2(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s), c)

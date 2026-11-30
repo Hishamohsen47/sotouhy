@@ -66,6 +66,13 @@ const MUSIC = {
   downtown: ['shaabi', 'downtown', districts[0].maqam], islamic: ['takht', 'islamic', districts[1].maqam],
   zamalek: ['tarab', 'zamalek', districts[2].maqam], giza: ['mahraganat', 'giza', districts[3].maqam],
   boss: ['boss', 'boss', 'hijaz'], title: ['title', 'title', 'hijaz'], kiosk: ['kiosk', 'kiosk', 'bayati'],
+  // Teta's radio (STATIONS on the web): one track per station, each playing one district's tune in its style.
+  // The web plays every station with the current district's tune; one track per station keeps the download
+  // small (8 tracks instead of 32), and gives each station its own tune.
+  st_cassette: ['cassette', 'downtown', districts[0].maqam], st_mawwal: ['mawwal', 'islamic', districts[1].maqam],
+  st_pop90: ['pop90', 'zamalek', districts[2].maqam], st_tarab: ['tarab', 'downtown', districts[0].maqam],
+  st_shaabi: ['shaabi', 'islamic', districts[1].maqam], st_mahraganat: ['mahraganat', 'zamalek', districts[2].maqam],
+  st_takht: ['takht', 'giza', districts[3].maqam], st_sufi: ['sufi', 'giza', districts[3].maqam],
 };
 const FIGHT = ['downtown', 'islamic', 'zamalek', 'giza'];
 const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.4, hurt: 0.5, dash: 0.4, boop: 0.3, deliver: 1.6, pick: 0.5,
@@ -74,12 +81,12 @@ const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  const only = process.argv[2];   // optional: render one track or sfx name
+  const only = process.argv[2];   // optional: render one track or sfx name, or "st_" for every radio station
   const run = async (expr) => page.evaluate(`(async()=>{${stubs}\n${audio}\n${helpers}\nreturn await ${expr}})()`);
   for (const [name, [style, theme, maqam]] of Object.entries(MUSIC)) {
     for (const combat of FIGHT.includes(name) ? [0, 1] : [0]) {
       const file = name + (combat ? '_fight' : '');
-      if (only && only !== file && only !== name) continue;
+      if (only && only !== file && only !== name && !(only === 'st_' && name.startsWith('st_'))) continue;
       const r = await run(`renderLoop(${JSON.stringify(style)},${JSON.stringify(theme)},${JSON.stringify(maqam)},${combat})`);
       wav(r.pcm, path.join(out, 'music', file + '.wav'));
       ogg(path.join(out, 'music', file + '.wav'), path.join(out, 'music', file + '.ogg'), 3);
@@ -87,7 +94,7 @@ const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.
     }
   }
   for (const [name, secs] of Object.entries(SFX)) {
-    if (only && only !== name) continue;
+    if (only && (only !== name || only === 'st_')) continue;
     const r = await run(`renderSfx(${JSON.stringify(name)},${secs})`);
     wav(r.pcm, path.join(out, 'sfx', name + '.wav'));
     ogg(path.join(out, 'sfx', name + '.wav'), path.join(out, 'sfx', name + '.ogg'), 5);

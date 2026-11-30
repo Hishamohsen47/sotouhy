@@ -6,8 +6,32 @@ extends Node
 ## "fight", that play together in sync; set_combat(0..1) crossfades between them like Music.combat on the web.
 ## Sounds: sfx("hit") plays a sound with a small random pitch change, like rp() on the web.
 ## Volumes follow Save.settings.music and .sfx (0–100), read every frame so the settings menu works live.
+##
+## Buses (made in code): "Music" has a low-pass filter that muffles the music indoors (3200 Hz) and underground
+## (950 Hz) like G.room on the web; "SFX" has a reverb that is dry on the roofs, a little roomy indoors and
+## echoes underground (Godot only). set_room("roof"|"in"|"under") picks them; both glide over about a second.
 
 const FADE := 0.8
+
+## Teta's radio (STATIONS, STATION_EN/AR and DJ on the web). "auto" plays each district's own theme with its
+## fight stem; every other station is one track (audio/music/st_<id>.ogg) that plays in every district.
+const STATIONS := ["auto", "cassette", "mawwal", "pop90", "tarab", "shaabi", "mahraganat", "takht", "sufi"]
+const STATION_NAME := {
+	"auto": ["Auto", "أوتوماتيك"], "cassette": ["Radio Zahma", "إذاعة الزحمة"], "mawwal": ["Mawwal FM", "موّال إف إم"],
+	"pop90": ["Nostalgia 90", "نوستالجيا ٩٠"], "tarab": ["Sahrat Tarab", "سهرة طرب"], "shaabi": ["Sha'bi", "شعبي"],
+	"mahraganat": ["Mahraganat", "مهرجانات"], "takht": ["Takht", "تخت"], "sufi": ["Hadra Nights", "ليالي الحضرة"]}
+const DJ := {
+	"auto": ["Teta's radio finds the right station for every district.", "راديو تيتا بيلاقي المحطة المناسبة لكل منطقة."],
+	"cassette": ["Radio Zahma: a tape from the taxi glovebox. Traffic's crawling, the org isn't.", "إذاعة الزحمة: شريط من درج التاكسي. العربيات واقفة، بس الأورج ماشي."],
+	"mawwal": ["Mawwal FM: first the mawwal, slow and sweet. Then the tabla comes in.", "موّال إف إم: الأول الموّال، على مهله. وبعدين الطبلة تدخل."],
+	"pop90": ["Nostalgia 90: straight from the Walkman days. Turn it up!", "نوستالجيا ٩٠: من أيام الووكمان والكاسيت. علّي الصوت!"],
+	"tarab": ["Sahrat Tarab: it's late, the violins are doing the talking. Allah!", "سهرة طرب: الوقت اتأخر، والكمنجات هي اللي بتتكلم. الله!"],
+	"shaabi": ["Sha'bi tonight: accordion, tabla and a street wedding two roofs over.", "شعبي الليلة: أكورديون وطبلة وفرح في الشارع على بعد سطحين."],
+	"mahraganat": ["Mahraganat: the 808 is loud and the neighbours have given up.", "مهرجانات: الـ٨٠٨ عالي والجيران استسلموا."],
+	"takht": ["Takht: oud, ney and a maqsum rhythm, like a café in the old city.", "تخت: عود وناي وإيقاع مقسوم، زي قهوة في البلد القديمة."],
+	"sufi": ["Hadra Nights: the ney breathes, the daf keeps turning, and the whole roof starts to sway.", "ليالي الحضرة: الناي بيتنفّس، والدف بيلف، والسطح كله بيتمايل."]}
+const DISTRICT_SONGS := ["downtown", "islamic", "zamalek", "giza"]
+var _district := -1   # the district whose music is playing, or -1 (title, kiosk, boss)
 var _a: AudioStreamPlayer     # explore stem (or the only stem)
 var _b: AudioStreamPlayer     # fight stem
 var _old: AudioStreamPlayer   # the previous track, fading out
@@ -18,17 +42,45 @@ var _combat_target := 0.0
 var _fade_in := 1.0
 var _cache := {}
 var _pool: Array[AudioStreamPlayer] = []
+var _lp: AudioEffectLowPassFilter
+var _verb: AudioEffectReverb
+var _room := "roof"
+var _cut := 18000.0
+var _wet := 0.0
+const ROOM_CUT := {"roof": 18000.0, "in": 3200.0, "under": 950.0}
+const ROOM_WET := {"roof": 0.0, "in": 0.12, "under": 0.3}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_make_buses()
 	_a = _player(); _b = _player(); _old = _player(); _old_b = _player()
 	for i in 12:
 		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
 		add_child(p)
 		_pool.append(p)
 
+func _make_buses() -> void:
+	if AudioServer.get_bus_index("Music") < 0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, "Music")
+		_lp = AudioEffectLowPassFilter.new()
+		_lp.cutoff_hz = 18000.0
+		AudioServer.add_bus_effect(AudioServer.bus_count - 1, _lp)
+	if AudioServer.get_bus_index("SFX") < 0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, "SFX")
+		_verb = AudioEffectReverb.new()
+		_verb.room_size = 0.55; _verb.damping = 0.6; _verb.dry = 1.0; _verb.wet = 0.0; _verb.predelay_msec = 40.0
+		AudioServer.add_bus_effect(AudioServer.bus_count - 1, _verb)
+
+## the kind of room Nour is in ("roof", "in" or "under")
+func set_room(kind: String) -> void:
+	_room = kind if ROOM_CUT.has(kind) else "roof"
+
 func _player() -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
+	p.bus = "Music"
 	add_child(p)
 	return p
 
@@ -50,6 +102,8 @@ static func _db(v: float) -> float:
 
 ## play a music track; the same track again does nothing
 func song(name: String) -> void:
+	if not (name in DISTRICT_SONGS or name.begins_with("st_")):
+		_district = -1   # title, kiosk or boss: the station doesn't apply
 	if name == _song:
 		return
 	_song = name
@@ -65,6 +119,29 @@ func song(name: String) -> void:
 	if _b.stream:
 		_b.play()   # starts with the explore stem, so the two stay sample-aligned
 
+## the current station id (saved in the settings)
+func station() -> String:
+	var sv := get_node_or_null("/root/Save")
+	var s: String = sv.settings.get("station", "auto") if sv else "auto"
+	return s if s in STATIONS else "auto"
+
+## a district's music on the current station
+func district_song(di: int) -> void:
+	_district = di
+	var st := station()
+	song(DISTRICT_SONGS[di] if st == "auto" or not ResourceLoader.exists("res://audio/music/st_%s.ogg" % st) else "st_" + st)
+
+## the next station (N or L3 while playing); returns the new station id
+func next_station() -> String:
+	var st: String = STATIONS[(STATIONS.find(station()) + 1) % STATIONS.size()]
+	var sv := get_node_or_null("/root/Save")
+	if sv:
+		sv.settings.station = st
+		sv.save_settings()
+	if _district >= 0:
+		district_song(_district)
+	return st
+
 func stop_music() -> void:
 	song("")
 
@@ -75,6 +152,13 @@ func set_combat(v: float) -> void:
 func _process(dt: float) -> void:
 	_fade_in = minf(1.0, _fade_in + dt / FADE)
 	_combat = move_toward(_combat, _combat_target, dt * 1.2)
+	var k := 1.0 - exp(-dt / 0.35)   # setTargetAtTime(…, 0.35) on the web
+	_cut = lerpf(_cut, ROOM_CUT[_room], k)
+	_wet = lerpf(_wet, ROOM_WET[_room], k)
+	if _lp:
+		_lp.cutoff_hz = _cut
+	if _verb:
+		_verb.wet = _wet
 	var m := _vol("music")
 	var has_b: bool = _b.stream != null
 	_a.volume_db = _db(m * _fade_in * (1.0 - _combat if has_b else 1.0))

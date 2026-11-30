@@ -24,7 +24,7 @@ This file is for whoever picks the project up next: another AI agent, another Cl
 5. Zip each build: the web zip must have `index.html` at its top level. Name the zips `sotouhy-<version>-<platform>.zip`. For new screenshots, use the `--shot` flags in `godot/README.md` (`--fight --nocard` for action shots, `--nohud` for the cover).
 6. Open a PR. Hisham merges it and uploads the zips to itch.io by following `docs/itch/UPLOAD_STEPS.md`.
 
-The testing shortcuts (N new run, R respawn, B boss, 1–4 districts) work only when the game is run from the editor, never in exported builds.
+The testing shortcuts (F2 new run, R respawn, B boss, 1–4 districts) work only when the game is run from the editor, never in exported builds.
 
 ## How a web release was made (frozen at 0.6.0; for reference)
 1. Edit `game/index.html` only, keeping the terse style and small diffs. Then run `npm run sync`, which writes `src/sotouhy.artifact.html`.
