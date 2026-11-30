@@ -1,0 +1,163 @@
+[
+ {
+  "id": "soles",
+  "an": "نعل تقيل",
+  "dA": "ابدأ كل جولة بـ +25 صحة قصوى.",
+  "g": "♥",
+  "name": "Thicker soles",
+  "d": "Start every run with +25 max life.",
+  "max": 2,
+  "cost": [
+   40,
+   90
+  ]
+ },
+ {
+  "id": "grip",
+  "an": "تدريب تحطيب",
+  "dA": "+15% ضرر في الضرب القريب لكل مستوى.",
+  "g": "⚔",
+  "name": "Tahtib training",
+  "d": "+15% melee damage per level.",
+  "max": 3,
+  "cost": [
+   30,
+   60,
+   110
+  ]
+ },
+ {
+  "id": "slipper",
+  "an": "شبشب احتياطي",
+  "dA": "ابدأ كل جولة ومعاك الشبشب الطاير.",
+  "g": "✦",
+  "name": "Spare shibshib",
+  "d": "Start every run with the thrown slipper.",
+  "max": 1,
+  "cost": [
+   20
+  ]
+ },
+ {
+  "id": "tray",
+  "an": "افتح: الصينية النحاس",
+  "dA": "ضربتين تُقال بيظهروا في الصناديق.",
+  "g": "◍",
+  "name": "Unlock: Copper tray",
+  "d": "Heavy two-hit swings appear in crates.",
+  "max": 1,
+  "cost": [
+   45
+  ]
+ },
+ {
+  "id": "keys",
+  "an": "افتح: سلسلة المفاتيح",
+  "dA": "أربع ضربات سريعة بيظهروا في الصناديق.",
+  "g": "⚷",
+  "name": "Unlock: Ring of keys",
+  "d": "Fast four-hit jabs appear in crates.",
+  "max": 1,
+  "cost": [
+   55
+  ]
+ },
+ {
+  "id": "broom",
+  "an": "افتح: المقشة",
+  "dA": "ضربات طويلة توصل لبعيد، بتظهر في الصناديق.",
+  "g": "⌇",
+  "name": "Unlock: Broom",
+  "d": "Long-reach sweeps appear in crates.",
+  "max": 1,
+  "cost": [
+   40
+  ]
+ },
+ {
+  "id": "pan",
+  "an": "افتح: الطاسة",
+  "dA": "طاسة حديد بترجّع كور النار على اللي رماها. بتظهر في الصناديق.",
+  "g": "◐",
+  "name": "Unlock: Frying pan",
+  "d": "An iron pan that sends fireballs back at whoever threw them. Appears in crates.",
+  "max": 1,
+  "cost": [
+   60
+  ]
+ },
+ {
+  "id": "thermos",
+  "an": "ترمس شاي",
+  "dA": "+15 صحة في أول كل منطقة.",
+  "g": "☕",
+  "name": "Shai thermos",
+  "d": "Heal 15 life at the start of every district.",
+  "max": 2,
+  "cost": [
+   50,
+   100
+  ]
+ },
+ {
+  "id": "cracker",
+  "an": "افتح: الصواريخ",
+  "dA": "صواريخ بتفرقع بتظهر في الصناديق.",
+  "g": "✸",
+  "name": "Unlock: Firecrackers",
+  "d": "Explosive throwables appear in crates.",
+  "max": 1,
+  "cost": [
+   50
+  ]
+ },
+ {
+  "id": "well",
+  "an": "نفَس طويل",
+  "dA": "+20 مانا قصوى لكل مستوى.",
+  "g": "◈",
+  "name": "Deep breath",
+  "d": "+20 max mana per level.",
+  "max": 2,
+  "cost": [
+   35,
+   75
+  ]
+ },
+ {
+  "id": "umbrella",
+  "an": "افتح: الشمسية",
+  "dA": "شمسية بتضرب، ولو دست نط وانت نازل بتنزّلك بالراحة. بتظهر في الصناديق.",
+  "g": "☂",
+  "name": "Unlock: Umbrella",
+  "d": "Hits like a stick, and while you hold it, holding jump in the air floats you down. Appears in crates.",
+  "max": 1,
+  "cost": [
+   55
+  ]
+ },
+ {
+  "id": "network",
+  "an": "شبكة عم سيد",
+  "dA": "كل الأكشاك بتبان على الخريطة من أول المنطقة، وتقدر تتنقّل لها على طول.",
+  "g": "⌂",
+  "name": "Am Sayed's network",
+  "d": "Every kiosk is on the map from the start of each district, ready for travel.",
+  "max": 1,
+  "cost": [
+   70
+  ]
+ },
+ {
+  "id": "regular",
+  "an": "زبون الكشك",
+  "dA": "الكشك بيعرض عليك 4 حاجات بدل 3.",
+  "g": "☕",
+  "name": "Kiosk regular",
+  "d": "Kiosks offer 4 upgrades instead of 3.",
+  "max": 1,
+  "cost": [
+   80
+  ]
+ }
+]

@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const MapView = preload("res://scenes/map_view.gd")
 const Bars = preload("res://scenes/hud_bars.gd")
+const Menus = preload("res://scenes/menus.gd")
 
 var root: Control
 var title: Label
@@ -142,19 +143,20 @@ func _refresh() -> void:
 		map_title.text = Lang.t("Map", "الخريطة")
 	var pad: String = Controls.pad_kind()
 	if pad == "sony":
-		hint.text = Lang.t("✕ jump · ○ roll · □ hit (hold: heavy) · △ throw · R1 Noor · Create map", "✕ نط · ○ دحرجة · □ اضرب (اضغط كتير: تقيلة) · △ ارمي · R1 نور · Create الخريطة")
+		hint.text = Lang.t("✕ jump · ○ roll · □ hit (hold: heavy) · △ throw · R1 Noor · Create map · Options pause", "✕ نط · ○ دحرجة · □ اضرب (اضغط كتير: تقيلة) · △ ارمي · R1 نور · Create الخريطة · Options استراحة")
 	elif pad == "xbox":
-		hint.text = Lang.t("A jump · B roll · X hit (hold: heavy) · Y throw · RB Noor · View map", "A نط · B دحرجة · X اضرب (اضغط كتير: تقيلة) · Y ارمي · RB نور · View الخريطة")
+		hint.text = Lang.t("A jump · B roll · X hit (hold: heavy) · Y throw · RB Noor · View map · Menu pause", "A نط · B دحرجة · X اضرب (اضغط كتير: تقيلة) · Y ارمي · RB نور · View الخريطة · Menu استراحة")
 	else:
-		hint.text = Lang.t("Arrows/WASD move · Space jump · Shift roll · J hit (hold: heavy, ↓ in the air: slam) · K throw · Q Noor · Tab map · T: عربي",
-			"الأسهم/WASD تمشي · مسافة نط · Shift دحرجة · J اضرب (اضغط كتير: تقيلة، ↓ في الهوا: دبّة) · K ارمي · Q نور · Tab الخريطة · T: English")
+		hint.text = Lang.t("Arrows/WASD move · Space jump · Shift roll · J hit (hold: heavy, ↓ in the air: slam) · K throw · Q Noor · Tab map · Esc pause · T: عربي",
+			"الأسهم/WASD تمشي · مسافة نط · Shift دحرجة · J اضرب (اضغط كتير: تقيلة، ↓ في الهوا: دبّة) · K ارمي · Q نور · Tab الخريطة · Esc استراحة · T: English")
 
 func update_stats(nour, room_name: Array, has_key: bool) -> void:
 	var key_en := " · 🔑 key" if has_key else ""
 	var key_ar := " · 🔑 المفتاح" if has_key else ""
 	var seed_txt: String = str(_card.get("seed", ""))
-	top.text = Lang.t("Coins %d%s · %s · seed %s" % [nour.coins, key_en, room_name[0], seed_txt],
-		"فلوس %d%s · %s · رقم الليلة %s" % [nour.coins, key_ar, room_name[1], seed_txt])
+	var money: String = Menus.money(nour.coins)
+	top.text = Lang.t("%s%s · %s · seed %s" % [money, key_en, room_name[0], seed_txt],
+		"%s%s · %s · رقم الليلة %s" % [money, key_ar, room_name[1], seed_txt])
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_IN and root:

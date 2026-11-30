@@ -64,7 +64,7 @@ var noor := 0
 # combat state (Phase 3), same names as the web's P
 var combat: Node2D            # scripts/combat.gd, or null in movement-only tests
 var weapon := "stick"
-var sec := "slipper"          # web: only once the workshop unlocks it; there's no workshop yet (Phase 4)
+var sec := ""                 # the "Spare shibshib" workshop upgrade starts runs with the slipper
 var sec_cd := 0.0
 var skill := "nova"
 var skill_cd := 0.0
@@ -82,8 +82,16 @@ var hp_hold := 0.0
 var glide := false
 var time := 0.0
 
-## perks that change movement (all off in the slice; the kiosk sets them in Phase 4)
-var perks := {spring = 0, double = false, cat = false, dash = false}
+## this run's kiosk perks (perks on the web; newRun resets them). Movement ones are read here, the rest in combat.gd and main.gd
+var perks := {}
+const PERKS0 := {second = false, lock = false, shatta = false, pogo = false, cat = false, regen = 0, double = false, dash = false,
+	glide = false, magnet = false, spring = 0, charm = false, mult = 1, dmg = 0, cdMul = 1.0, feast = false}
+
+func _init() -> void:
+	reset_perks()
+
+func reset_perks() -> void:
+	perks = PERKS0.duplicate()
 
 ## held inputs, set every tick by main.gd (or by tests)
 var inp := {left = false, right = false, down = false, jump = false, attack = false}
@@ -129,7 +137,7 @@ func step(dt: float) -> void:
 	if sec_cd > 0: sec_cd -= dt
 	if skill_cd > 0: skill_cd -= dt
 	if ward > 0: ward -= dt
-	mana = minf(mana_max, mana + dt * 2.5)
+	mana = minf(mana_max, mana + dt * 2.5 * (1 + perks.regen))
 	if hp_hold > 0:
 		hp_hold -= dt
 	elif trail > hp:
@@ -196,7 +204,7 @@ func step(dt: float) -> void:
 		vy += GRAVITY * dt
 		if atk and not ground and vy > 0:
 			vy *= 0.92
-		glide = combat != null and combat.WEAPONS[weapon].get("float", false) and inp.jump and vy > 0
+		glide = (perks.glide or (combat != null and combat.WEAPONS[weapon].get("float", false))) and inp.jump and vy > 0
 		sliding = wall_t > 0 and vy > 0 and want != -wall_dir and wall_j < same_max and wall_all < WALL.total
 		var ff: bool = inp.down and vy > 0 and not sliding and not glide and not slam   # fast-fall: hold down in the air
 		if ff:
@@ -305,6 +313,11 @@ func step(dt: float) -> void:
 	if y > room.bounds.y1 + 100 or in_pit:
 		var fd := 20
 		hp -= fd
+		if hp <= 0 and perks.charm:
+			perks.charm = false
+			hp = 1
+			if combat:
+				combat.float_text(safe.x, safe.y - 30, combat.T("Blue eye charm saved you", "الخرزة الزرقا نجّدتك"), "#7fd8ff")
 		if hp <= 0:
 			if combat:
 				hp = 0
@@ -321,12 +334,23 @@ func step(dt: float) -> void:
 			take_hit(z.x + z.w / 2.0, "Stepped on rebar", 10)
 	if combat:
 		combat.after_step(dt, prev_bottom)
-	# coins (simple pickup for the slice)
+	# coins: "Exact change" pulls them in, "Tip jar" counts each one twice
+	var moved := false
 	for c in room.coins:
-		if not c.taken and absf(c.x - (x + W / 2)) < 18 and absf(c.y - (y + H / 2)) < 24:
-			c.taken = true; coins += 1
-			room.refresh()
+		if c.taken:
+			continue
+		var dx: float = x + 10 - c.x
+		var dy: float = y + 17 - c.y
+		var d := sqrt(dx * dx + dy * dy)
+		if perks.magnet and d < 130:
+			c.x += dx * dt * 8; c.y += dy * dt * 8
+			moved = true
+		if d < 22:
+			c.taken = true; coins += perks.mult
+			moved = true
 			coin.emit()
+	if moved:
+		room.refresh()
 
 ## hurt(fromX, cause, dmg) on the web: combat.gd does the full version (ward, combo, perfect dodge, death)
 func take_hit(from_x: float, cause: String, dmg: int) -> void:

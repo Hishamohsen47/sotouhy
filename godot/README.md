@@ -21,28 +21,31 @@ The web game in `../game/` is still the main version and is untouched by this fo
 | Noor skill (costs mana) | Q / I / V | RB or LT | R1 or L2 |
 | Map | Tab | View | Create |
 | Travel (standing at a found kiosk) | S / ↓, then ← → and jump | Down, then ← → and A | Down, then ← → and ✕ |
-| New night (new seed, testing) | N | | |
+| New run on a new seed (testing) | N | | |
 | Jump to a district (testing) | 1 2 3 4 | | |
 | Wake the Giza boss now (testing) | B | | |
+| Pause | Esc / P | Menu | Options |
+| Menus: move, pick, back | Arrows, Enter, Esc (or the mouse) | D-pad, A, B | D-pad, ✕, ○ |
 | English / عربي | T | | |
 | Back to the start of the district | R | | |
 
-## What's in it (Phases 1 to 3)
+## What's in it (Phases 1 to 4)
 - Nour's movement, ported line by line from `step()` in the web game: run, variable jump, coyote time, jump buffer, wall slide, wall climb and cross jump, roll, ledge mantle, fast-fall, one-way planks, springy clotheslines, satellite dishes, pulley planks, rebar and pits.
 - The real seeded district mazes (`scripts/maze.gd`, a port of `genMaze`): the same seed builds exactly the same maze as the web game. Exit doors take you along the route (Downtown → Islamic Cairo or Zamalek → Giza → the next night).
 - Teta's key, the locked vault, chests, kiosks and kiosk travel, a minimap and a map screen.
 - The web camera (look-ahead and easing), screen shake and rumble.
 - A full-resolution HUD in English or Masri with a right-to-left layout and the game's fonts.
 - Combat (`scripts/combat.gd`, Phase 3): stick combos, charged heavy, down-slam, counters, hit-stop, throwables, the three Noor skills, mana, perfect dodge; smoke afreets, lanterns, shisha afreets, tank ghouls, kites, elites, roof dogs, shai; the Great Afreet in Giza. Life/mana bars and skill slots in `scenes/hud_bars.gd`.
-- Dying shows what got you and replays the district with the same seed (the full run loop with perks and the workshop is Phase 4).
+- The run loop (Phase 4): title screen, three deliveries per night, Am Sayed's kiosk between them (a stall priced in gineih and big bareezas, haggling, and one free perk), the route choice, Teta's workshop for permanent upgrades bought with banked noor, the receipt with your score and best, "Next night", the daily city, settings, pause and a run log you can export as CSV.
+- Saves in `user://save.json` (on Windows: `%APPDATA%\Godot\app_userdata\Sotouhy\`).
 - Flat placeholder art in each district's colours (real art is Phase 7, sounds Phase 6).
 
 ## Folders
 | Path | What |
 |---|---|
 | `project.godot` | Project settings (960×540, Compatibility renderer, 120 physics ticks, nearest filtering) |
-| `autoload/` | Always-loaded scripts: `lang.gd` (English/Masri), `controls.gd` (input actions, pad type, rumble), `rng.gd` (the web's seeded random) |
-| `scenes/` | `main.tscn` (world viewport + HUD), `nour.tscn`, `hud.gd`, `hud_bars.gd` (life, mana, slots, boss bar, floating numbers), `map_view.gd` (minimap and map) |
+| `autoload/` | Always-loaded scripts: `lang.gd` (English/Masri), `controls.gd` (input actions, pad type, rumble), `save.gd` (workshop, run log, settings), `rng.gd` (the web's seeded random) |
+| `scenes/` | `main.tscn` (world viewport + HUD), `nour.tscn`, `hud.gd`, `hud_bars.gd` (life, mana, slots, boss bar, floating numbers), `map_view.gd` (minimap and map), `menus.gd` (title, workshop, settings, pause, kiosk, receipt) |
 | `scripts/` | `nour.gd` (movement), `combat.gd` (attacks, enemies, boss, projectiles), `maze.gd` (seeded maze generator), `room.gd` (draws the level, answers collision questions) |
 | `data/` | JSON exported from the web game by `node tools/export_data.js` (and `maze_reference.json` by `tools/export_maze_reference.js`). Don't edit by hand |
 | `sprites/` | Copied from `game/sprites/` by `node tools/sync_godot_assets.js`. Edit the originals |
@@ -54,11 +57,12 @@ From this folder:
 ```bash
 godot --headless --import                              # first time, or after adding files
 godot --headless --script res://tests/run_tests.gd     # must end with "0 failed"
+godot --headless res://tests/flow_test.tscn            # the run loop through the real game; must end with "0 failed"
 ```
 On Windows, use the full path to the Godot `.exe`, or use the `_console.exe` that comes in the zip, so you see the output.
 CI runs the same tests (`.github/workflows/godot.yml`) whenever `godot/` changes.
 
 Screenshot for checking visuals (needs a display; on a Linux server wrap it in `xvfb-run`):
 ```bash
-godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --district=1 --seed=7 --lang=ar --run   # add --map for the map, --boss for the Giza boss, --frames=N to wait longer
+godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --district=1 --seed=7 --lang=ar --run   # add --map for the map, --boss for the Giza boss, --menu=title|kiosk|over|workshop for a menu, --frames=N to wait longer
 ```

@@ -24,3 +24,6 @@ jobs:
       - name: Run the tests
         working-directory: godot
         run: godot --headless --script res://tests/run_tests.gd
+      - name: Run the run-loop test (main scene, kiosk, workshop, saves)
+        working-directory: godot
+        run: godot --headless res://tests/flow_test.tscn

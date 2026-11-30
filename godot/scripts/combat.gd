@@ -27,6 +27,10 @@ var floaters: Array = []  # floating numbers and words; drawn by the HUD so text
 var boss = null
 var loop := 0
 var kills := 0
+var elites := 0     # run stats for the score (run.elites, run.offroof, run.boops, run.boss on the web)
+var offroof := 0
+var boops := 0
+var boss_kills := 0
 
 var _front: Node2D
 var sheets := {}
@@ -67,6 +71,21 @@ func reset(level: Dictionary, night: int) -> void:
 func T(en: String, ar: String) -> String:
 	var l: Node = get_node_or_null("/root/Lang") if is_inside_tree() else null
 	return l.t(en, ar) if l else en
+
+## the workshop level of an upgrade (Save.ml), 0 in the headless tests where there are no autoloads
+func ml(id: String) -> int:
+	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
+	return sv.ml(id) if sv else 0
+
+## damage multiplier from the workshop ("Tahtib training") and the kiosk ("Tahtib master")
+func mul() -> float:
+	return (1 + 0.15 * ml("grip")) * (1 + 0.25 * nour.perks.dmg)
+
+func pool(kind: String) -> Array:
+	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
+	if sv:
+		return sv.pool(kind)
+	return WEAPONS.keys() if kind == "w" else SECONDS.keys()
 
 func R(a: float, b: float) -> float:
 	return randf_range(a, b)
@@ -141,7 +160,7 @@ func on_secondary() -> void:
 	var P := nour
 	if P.sec == "" or P.sec_cd > 0:
 		return
-	P.sec_cd = SECONDS[P.sec].cd
+	P.sec_cd = SECONDS[P.sec].cd * P.perks.cdMul
 	if P.sec == "slipper":
 		lv.proj.append({kind = "slip", x = P.x + 10 + P.face * 12, y = P.y + 14, vx = P.face * 560.0, vy = 0.0, t = 0.0, ret = false, hit = [], spin = 0.0})
 	else:
@@ -169,7 +188,7 @@ func on_skill() -> void:
 				continue
 			var d := Vector2(e.x + e.w / 2.0 - cx, e.y + e.h / 2.0 - cy).length()
 			if d < 160:
-				damage_enemy(e, S.dmg, signf(e.x + e.w / 2.0 - cx if e.x + e.w / 2.0 != cx else 1.0) * 380, true, "")
+				damage_enemy(e, S.dmg * mul(), signf(e.x + e.w / 2.0 - cx if e.x + e.w / 2.0 != cx else 1.0) * 380, true, "")
 		for p in lv.proj:
 			if (p.kind == "fire" or p.kind == "ring") and Vector2(p.x - cx, p.y - cy).length() < 170:
 				p.dead = true
@@ -220,7 +239,7 @@ func _upd_attack(dt: float) -> void:
 			if e.dead or _has(a.hit, e) or not _ov(hb, e):
 				continue
 			a.hit.append(e)
-			var dmg: float = W.dmg[a.i] * combo_hit()
+			var dmg: float = W.dmg[a.i] * mul() * combo_hit()
 			var crit := false
 			var label := ""
 			if e.state == "wind":
@@ -322,6 +341,14 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 func kill_enemy(e: Dictionary, drops: bool) -> void:
 	e.dead = true
 	kills += 1
+	if e.get("elite", false):
+		elites += 1
+	if e.type == "boss":
+		boss_kills += 1
+	if nour.perks.feast and kills % 10 == 0 and nour.hp < nour.max_hp:
+		var a := mini(20, nour.max_hp - nour.hp)
+		nour.hp += a
+		float_text(nour.x + 10, nour.y - 24, T("Ful medames +%d" % a, "فول مدمس +%d" % a), "#ffb36b")
 	if randf() < 0.28 or e.type == "ghoul":
 		float_text(nour.x + 10, nour.y - 30, SHOUTS[randi() % SHOUTS.size()], "#ffe08a", true, 1.1)
 	puff(e.x + e.w / 2.0, e.y + e.h / 2.0, 22, "#ffb347" if e.type == "lantern" else Color(0.27, 0.16, 0.35, 0.9), 140, -40, 5, 0.8)
@@ -389,7 +416,17 @@ func hurt(from_x: float, why: String, dmg: int) -> void:
 	shake(12); rumble(0.9, 0.6, 280)
 	puff(P.x + 10, P.y + 15, 12, "#ff8f8f", 120, 300, 3, 0.6)
 	P.hurt.emit(d, why)
+	if P.perks.shatta:   # "Hot sauce": afareet right next to you take 20
+		for e in lv.enemies:
+			if not e.dead and absf(e.x + e.w / 2.0 - P.x - 10) < 90 and absf(e.y + e.h / 2.0 - P.y - 17) < 80:
+				damage_enemy(e, 20, 200, false)
+				puff(e.x + e.w / 2.0, e.y + e.h / 2.0, 10, "#ff5a2a", 120, 0, 3, 0.4)
 	if P.hp <= 0:
+		if P.perks.charm:
+			P.perks.charm = false
+			P.hp = 1; P.inv = 2.0
+			float_text(P.x, P.y - 30, T("Blue eye charm saved you", "الخرزة الزرقا نجّدتك"), "#7fd8ff")
+			return
 		P.hp = 0
 		died.emit(why)
 
@@ -401,14 +438,14 @@ func slam_step(_prev_bottom: float) -> void:
 	for e in lv.enemies:
 		if e.dead or not P._overlap(e):
 			continue
-		damage_enemy(e, 22, 0, true, T("SLAM", "دبّة!"))
+		damage_enemy(e, 22 * mul() * (2 if P.perks.pogo else 1), 0, true, T("SLAM", "دبّة!"))
 		P.vy = -640; P.slam = false; P.inv = maxf(P.inv, 0.3); P.can_dash = true; P.air = 0
 		shake(7)
 		puff(P.x + 10, P.y + P.H, 12, "#ffd36b", 140, 100, 3, 0.4)
 		break
 	if P.slam and P.ground:
 		P.slam = false
-		var r2 := 80.0
+		var r2 := 120.0 if P.perks.pogo else 80.0
 		shake(6); rumble(0.5, 0.4, 140)
 		puff(P.x + 10, P.y + P.H, 16, "#dcc8aa", 160, 80, 3.5, 0.5)
 		lv.fx.append({kind = "ring", x = P.x + 10, y = P.y + P.H, r = 6.0, max = r2, t = 0.0, col = Color("ffd36b")})
@@ -417,7 +454,7 @@ func slam_step(_prev_bottom: float) -> void:
 				continue
 			var ex: float = e.x + e.w / 2.0
 			if absf(ex - (P.x + 10)) < r2 and absf((e.y + e.h) - (P.y + P.H)) < 70:
-				damage_enemy(e, 14, signf(ex - P.x - 10 if ex != P.x + 10 else 1.0) * 260, false, "")
+				damage_enemy(e, 14 * mul() * (2 if P.perks.pogo else 1), signf(ex - P.x - 10 if ex != P.x + 10 else 1.0) * 260, false, "")
 
 func after_step(dt: float, prev_bottom: float) -> void:
 	var P := nour
@@ -450,6 +487,7 @@ func after_step(dt: float, prev_bottom: float) -> void:
 		if P._overlap(g):
 			if P.vy > 0 and prev_bottom <= g.y + 10 and g.get("stun", 0.0) <= 0:
 				P.vy = -560; P.bounced = true; g.stun = 1.8
+				boops += 1
 				float_text(g.x + 10, g.y - 16, T("boop +25", "دلّعته +25"), "#ffd27e")
 				shake(3)
 				puff(g.x + 17, g.y, 6, "#ffffff", 60, 100, 2, 0.4)
@@ -466,8 +504,8 @@ func after_step(dt: float, prev_bottom: float) -> void:
 				P.hp += a
 				float_text(t.x, t.y - 14, "شاي  +%d" % a, "#ffb36b")
 			else:
-				P.coins += 5
-				float_text(t.x, t.y - 14, T("Shai  +5", "شاي  +5"), "#ffd36b")
+				P.coins += 5 * P.perks.mult
+				float_text(t.x, t.y - 14, T("Shai  +%d" % (5 * P.perks.mult), "شاي  +%d" % (5 * P.perks.mult)), "#ffd36b")
 			puff(t.x, t.y, 8, Color(1, 1, 1, 0.7), 40, -60, 2, 0.7)
 
 # ---------------------------------------------------------------- crates, cracked walls, items
@@ -477,9 +515,9 @@ func break_crate(c: Dictionary) -> void:
 	shake(4)
 	puff(c.x + 15, c.y + 12, 16, "#b07a44", 140, 300, 4, 0.7)
 	room.queue_redraw()
-	# until the workshop exists (Phase 4), every weapon and throwable can drop
-	var w_opts: Array = WEAPONS.keys().filter(func(w): return w != nour.weapon)
-	var s_opts: Array = SECONDS.keys().filter(func(x): return x != nour.sec)
+	# only weapons and throwables the workshop has unlocked can drop (pool() on the web)
+	var w_opts: Array = pool("w").filter(func(w): return w != nour.weapon)
+	var s_opts: Array = pool("s").filter(func(x): return x != nour.sec)
 	var k_opts: Array = SKILLS.keys().filter(func(k): return k != nour.skill)
 	var item = null
 	if k_opts.size() > 0 and randf() < 0.22:
@@ -668,6 +706,7 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 		e.dead = true
 		var n := 7 if e.type == "ghoul" else 2
 		nour.noor += n
+		offroof += 1
 		float_text(ecx, e.y - 20, T("Off the roof! +%d noor" % n, "وقع من على السطح! +%d نور" % n), "#9fe8ff")
 		return
 	var same: bool = absf(pf - (e.y + e.h)) < 70
@@ -858,7 +897,7 @@ func _upd_proj(dt: float) -> void:
 					if e.dead or not _ov({x = p.x - 8, y = p.y - 8, w = 16, h = 16}, e):
 						continue
 					p.dead = true
-					damage_enemy(e, 32, signf(p.vx) * 220, true, T("RETURN TO SENDER", "رجّعتهاله!"))
+					damage_enemy(e, 32 * mul(), signf(p.vx) * 220, true, T("RETURN TO SENDER", "رجّعتهاله!"))
 					break
 				if p.t > 2:
 					p.dead = true
@@ -880,7 +919,7 @@ func _upd_proj(dt: float) -> void:
 					if e.dead or _has(p.hit, e) or not _ov({x = p.x - 9, y = p.y - 6, w = 18, h = 12}, e):
 						continue
 					p.hit.append(e)
-					damage_enemy(e, SECONDS.slipper.dmg, signf(e.x - p.x if e.x != p.x else 1.0) * 130, false, "")
+					damage_enemy(e, SECONDS.slipper.dmg * mul(), signf(e.x - p.x if e.x != p.x else 1.0) * 130, false, "")
 			"crack":
 				p.vy += 1200 * dt; p.x += p.vx * dt; p.y += p.vy * dt
 				if randf() < 0.7:
@@ -907,7 +946,7 @@ func _upd_proj(dt: float) -> void:
 							continue
 						var d := Vector2(e.x + e.w / 2.0 - p.x, e.y + e.h / 2.0 - p.y).length()
 						if d < 85:
-							damage_enemy(e, SECONDS.cracker.dmg, signf(e.x + e.w / 2.0 - p.x if e.x + e.w / 2.0 != p.x else 1.0) * 320, true, "")
+							damage_enemy(e, SECONDS.cracker.dmg * mul(), signf(e.x + e.w / 2.0 - p.x if e.x + e.w / 2.0 != p.x else 1.0) * 320, true, "")
 	# homing sparks (the bolts skill)
 	for p in lv.proj:
 		if p.get("dead", false) or p.kind != "bolt":
@@ -934,7 +973,7 @@ func _upd_proj(dt: float) -> void:
 			parts.append({x = p.x, y = p.y, vx = R(-20, 20), vy = R(-20, 20), g = 0.0, life = 0.3, max = 0.3, col = Color("bfe9ff"), s = 2.5})
 		if tg and _ov({x = p.x - 6, y = p.y - 6, w = 12, h = 12}, tg):
 			p.dead = true
-			damage_enemy(tg, SKILLS.bolts.dmg, signf(p.vx if p.vx != 0 else 1.0) * 120, false, "")
+			damage_enemy(tg, SKILLS.bolts.dmg * mul(), signf(p.vx if p.vx != 0 else 1.0) * 120, false, "")
 			puff(p.x, p.y, 8, "#bfe9ff", 120, 0, 3, 0.4)
 		if p.t > 2.4:
 			p.dead = true

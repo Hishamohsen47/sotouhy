@@ -65,6 +65,8 @@ func _draw() -> void:
 		var r := Rect2(sx, sy, 42, 42)
 		draw_rect(r, Color(0.05, 0.03, 0.08, 0.7))
 		draw_rect(r, Color("8a7aa0"), false, 2.0)
+		if i == 1 and P.sec == "":
+			continue   # no throwable yet (the workshop's "Spare shibshib", or one from a crate)
 		draw_texture_rect_region(tex_icons, Rect2(sx + 7, sy + 7, 28, 28), Rect2(slots[i][0] * 14, 0, 14, 14))
 		var cd: float = clampf(slots[i][1], 0, 1)
 		if cd > 0:
@@ -72,6 +74,12 @@ func _draw() -> void:
 		if i == 2 and P.skill != "" and P.mana < C.SKILLS[P.skill].cost:
 			draw_rect(r, Color(0.2, 0.3, 0.6, 0.35))
 		_text(Vector2(sx + 2, sy + 54), slots[i][2], 12, Color("c8b8d8"))
+	# noor carried (lost if you die before delivering) and the blue eye charm
+	_text(Vector2(x0 + 160, y0 + 30), Lang.t("noor %d" % P.noor, "نور %d" % P.noor), 15, Color("9fe8ff"))
+	if P.perks.get("charm", false):
+		draw_circle(Vector2(x0 + bw + 18, y0 + 7), 8, Color("4aa8ff"))
+		draw_circle(Vector2(x0 + bw + 18, y0 + 7), 4.5, Color.WHITE)
+		draw_circle(Vector2(x0 + bw + 18, y0 + 7), 2.2, Color("112233"))
 	# combo
 	if P.combo >= 3:
 		var pop: float = 1.0 + maxf(0.0, P.combo_pop) * 0.4

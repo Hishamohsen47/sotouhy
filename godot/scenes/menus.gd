@@ -1,0 +1,455 @@
+extends CanvasLayer
+## Every menu screen, built in code (the web's HTML overlays): the title, the workshop, settings, pause,
+## the kiosk stop (Am Sayed's stall + a free perk + the route choice) and the end-of-run receipt.
+## Works with keyboard, mouse and pads through Godot's focus system (arrows / d-pad move, Enter / A picks,
+## Esc / B goes back). Arabic flips the whole layout right-to-left.
+## main.gd owns the game state; this file only shows things and calls main back.
+
+var main: Node
+var root: Control
+var page := ""          # which screen is showing ("" when none)
+var _back: Callable     # what Esc / B does on this screen
+var font_en: Font = preload("res://fonts/ComicNeue-Bold.ttf")
+var font_ar: Font = preload("res://fonts/BalooBhaijaan2.ttf")
+var font_title_en: Font = preload("res://fonts/Bangers-Regular.ttf")
+var font_title_ar: Font = preload("res://fonts/Lalezar-Regular.ttf")
+var _redraw: Callable   # rebuilds the current page (after a language switch or a purchase)
+
+const C_BG := Color(0.07, 0.04, 0.1, 0.92)
+const C_TEXT := Color("f3e6c8")
+const C_DIM := Color("c8b8d8")
+const C_GOLD := Color("ffd36b")
+
+func _ready() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	root = Control.new()
+	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.visible = false
+	Lang.changed.connect(func(): if page != "" and _redraw.is_valid(): _redraw.call())
+
+func T(en: String, ar: String) -> String:
+	return Lang.t(en, ar)
+
+## nm() and dsc() on the web: a table entry's name and description in the current language
+func nm(o: Dictionary) -> String:
+	return Lang.t(o.get("name", ""), o.get("an", o.get("name", "")))
+
+func dsc(o: Dictionary) -> String:
+	return Lang.t(o.get("d", ""), o.get("dA", o.get("d", "")))
+
+## money() on the web: Masri money. 100 gineih make a big bareeza (بريزة كبيرة)
+static func money(n: int) -> String:
+	n = maxi(0, n)
+	var b := n / 100
+	var r := n % 100
+	var ar: bool = Lang.is_ar()
+	var s := ""
+	if ar:
+		if b:
+			s = ("بريزة كبيرة" if b == 1 else "%d بريزة كبيرة" % b) + (" و" if r else "")
+		if r or not b:
+			s += "%d جنيه" % r
+	else:
+		if b:
+			s = ("1 big bareeza" if b == 1 else "%d big bareezas" % b) + (" + " if r else "")
+		if r or not b:
+			s += "%d gineih" % r
+	return s
+
+# ---------------------------------------------------------------- building blocks
+
+func _clear() -> void:
+	for c in root.get_children():
+		c.queue_free()
+
+func _open(name: String, redraw: Callable, back: Callable) -> VBoxContainer:
+	page = name
+	_redraw = redraw
+	_back = back
+	_clear()
+	root.visible = true
+	root.layout_direction = Control.LAYOUT_DIRECTION_RTL if Lang.is_ar() else Control.LAYOUT_DIRECTION_LTR
+	root.theme = _theme()
+	var bg := ColorRect.new()
+	bg.color = C_BG
+	root.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var sc := ScrollContainer.new()
+	root.add_child(sc)
+	sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sc.offset_left = 40; sc.offset_right = -40; sc.offset_top = 24; sc.offset_bottom = -20
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 10)
+	sc.add_child(box)
+	return box
+
+func _theme() -> Theme:
+	var th := Theme.new()
+	var ar := Lang.is_ar()
+	th.default_font = font_ar if ar else font_en
+	th.default_font_size = 18
+	for type in ["Label", "Button"]:
+		th.set_color("font_color", type, C_TEXT)
+		th.set_color("font_outline_color", type, Color("1a1222"))
+		th.set_constant("outline_size", type, 4)
+	th.set_color("font_disabled_color", "Button", Color(0.6, 0.55, 0.65))
+	th.set_color("font_focus_color", "Button", Color.WHITE)
+	th.set_color("font_hover_color", "Button", Color.WHITE)
+	var mk := func(bg: Color, border: Color, bw: int) -> StyleBoxFlat:
+		var s := StyleBoxFlat.new()
+		s.bg_color = bg
+		s.border_color = border
+		s.set_border_width_all(bw)
+		s.set_corner_radius_all(6)
+		s.content_margin_left = 14; s.content_margin_right = 14; s.content_margin_top = 8; s.content_margin_bottom = 8
+		return s
+	th.set_stylebox("normal", "Button", mk.call(Color(0.16, 0.11, 0.22), Color("4a3a5e"), 2))
+	th.set_stylebox("hover", "Button", mk.call(Color(0.22, 0.15, 0.3), Color("8a7aa0"), 2))
+	th.set_stylebox("pressed", "Button", mk.call(Color(0.3, 0.2, 0.38), C_GOLD, 2))
+	th.set_stylebox("focus", "Button", mk.call(Color(0, 0, 0, 0), C_GOLD, 3))
+	th.set_stylebox("disabled", "Button", mk.call(Color(0.1, 0.07, 0.13), Color("2e2438"), 2))
+	return th
+
+func _label(parent: Control, text: String, size := 18, col := C_TEXT, title := false, center := false) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	if title:
+		l.add_theme_font_override("font", font_title_ar if Lang.is_ar() else font_title_en)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if center:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(l)
+	return l
+
+## a big card button: glyph, small tag, name, description and an optional cost line
+func _card(parent: Control, glyph: String, tag: String, name: String, desc: String, cost := "", disabled := false, on_press := Callable(), short := false) -> Button:
+	var b := Button.new()
+	var f: Font = font_ar if Lang.is_ar() else font_en
+	var g := glyph if glyph != "" and f.has_char(glyph.unicode_at(0)) else "•"
+	var lines := "%s  %s%s" % [g, name, ("   ·  " + tag) if tag != "" else ""]
+	if desc != "":
+		lines += "\n" + desc
+	if cost != "":
+		lines += "\n" + cost
+	b.text = lines
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT if not Lang.is_ar() else HORIZONTAL_ALIGNMENT_RIGHT
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.disabled = disabled
+	if short:
+		b.add_theme_color_override("font_color", Color("ff9a7a"))
+	if on_press.is_valid():
+		b.pressed.connect(on_press)
+	parent.add_child(b)
+	return b
+
+func _button(parent: Control, text: String, on_press: Callable, disabled := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.disabled = disabled
+	b.pressed.connect(on_press)
+	parent.add_child(b)
+	return b
+
+func _row(parent: Control) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 12)
+	parent.add_child(r)
+	return r
+
+func _grid(parent: Control, cols := 2) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = cols
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 10)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(g)
+	return g
+
+func _focus_first(focus_text := "") -> void:
+	await get_tree().process_frame
+	var first: Button = null
+	for b in root.find_children("*", "Button", true, false):
+		if b.disabled or b.is_queued_for_deletion():
+			continue
+		if first == null:
+			first = b
+		if focus_text != "" and b.text == focus_text:
+			first = b
+			break
+	if first:
+		first.grab_focus()
+
+func close() -> void:
+	page = ""
+	_clear()
+	root.visible = false
+
+func _unhandled_input(e: InputEvent) -> void:
+	if page == "":
+		return
+	if e.is_action_pressed("ui_cancel") and _back.is_valid():
+		get_viewport().set_input_as_handled()
+		_back.call()
+	elif e.is_action_pressed("toggle_lang"):
+		get_viewport().set_input_as_handled()
+		Lang.toggle()
+
+# ---------------------------------------------------------------- title
+
+func show_title() -> void:
+	var box := _open("title", show_title, Callable())
+	_label(box, T("Sotouhy", "سطوحي"), 72, C_GOLD, true, true)
+	_label(box, T("Deliver across the rooftops of Cairo. The afareet are out tonight.", "وصّل الأوردرات على سطوح القاهرة. العفاريت طالعة النهارده."), 20, C_DIM, false, true)
+	var best := int(Save.meta.get("best", 0))
+	if best:
+		_label(box, T("Your best score: %d" % best, "أحسن سكور ليك: %d" % best), 18, C_TEXT, false, true)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.custom_minimum_size.x = 380
+	col.add_theme_constant_override("separation", 10)
+	box.add_child(col)
+	_button(col, T("Start a run", "ابدأ جولة"), func(): main.start_run(false))
+	_button(col, T("Daily city", "مدينة النهارده"), func(): main.start_run(true))
+	_button(col, T("Workshop (%d noor)" % Save.meta.noor, "الورشة (%d نور)" % Save.meta.noor), show_workshop)
+	_button(col, T("Settings", "الإعدادات"), func(): show_settings(show_title))
+	_button(col, T("عربي · Arabic", "English · الإنجليزي"), func(): Lang.toggle())
+	_button(col, T("Quit", "خروج"), func(): get_tree().quit())
+	_label(box, T("Keyboard, mouse, Xbox and PlayStation pads all work. T switches the language.", "الكيبورد والماوس ودراعات Xbox وPlayStation كلهم شغالين. T بتغيّر اللغة."), 15, C_DIM, false, true)
+	_focus_first()
+
+# ---------------------------------------------------------------- workshop (META_DEF, spent with banked noor)
+
+func show_workshop(focus_id := "") -> void:
+	var box := _open("workshop", func(): show_workshop(), show_title)
+	_label(box, T("Teta's workshop", "ورشة تيتا"), 44, C_GOLD, true, true)
+	_label(box, T("Noor you bank by delivering buys upgrades that last for every run. Banked noor: %d" % Save.meta.noor,
+		"النور اللي بتشيله لما توصّل بيشتري حاجات بتفضل معاك في كل جولة. النور المتشال: %d" % Save.meta.noor), 18, C_TEXT, false, true)
+	var g := _grid(box, 2)
+	var focus_btn: Button = null
+	for m in main.META_DEF:
+		var lv: int = Save.ml(m.id)
+		var maxed: bool = lv >= m.max
+		var cost: int = 0 if maxed else int(m.cost[lv])
+		var tag := T("Level %d/%d" % [lv, m.max], "مستوى %d/%d" % [lv, m.max]) if m.max > 1 else (T("Owned", "عندك") if maxed else T("Unlock", "افتح"))
+		var cost_t := T("Done", "خلاص") if maxed else T("%d noor" % cost, "%d نور" % cost)
+		var def: Dictionary = m
+		var b := _card(g, m.g, tag, nm(m), dsc(m), cost_t, maxed or Save.meta.noor < cost, func():
+			if Save.buy(def):
+				show_workshop(def.id))
+		if m.id == focus_id:
+			focus_btn = b
+	_button(box, T("Back", "رجوع"), show_title)
+	if focus_btn and not focus_btn.disabled:
+		await get_tree().process_frame
+		focus_btn.grab_focus()
+	else:
+		_focus_first()
+
+# ---------------------------------------------------------------- settings (SET on the web)
+
+func show_settings(back: Callable, focus_k := "") -> void:
+	var box := _open("settings", func(): show_settings(back, focus_k), func(): back.call())
+	_label(box, T("Settings", "الإعدادات"), 44, C_GOLD, true, true)
+	var S: Dictionary = Save.settings
+	var on := func(v): return T("On", "شغّال") if v else T("Off", "مقفول")
+	var items := [
+		["music", T("Music volume", "صوت المزيكا"), "%d%%" % S.music, T("How loud the radio plays (music arrives in a later phase).", "الراديو عالي قد إيه (المزيكا جاية في مرحلة جاية)."), func(): S.music = (S.music + 25) % 125],
+		["sfx", T("Sound effects", "صوت المؤثرات"), "%d%%" % S.sfx, T("Hits, jumps and pickups (sounds arrive in a later phase).", "الضرب والنط والحاجات اللي بتلمّها (الأصوات جاية في مرحلة جاية)."), func(): S.sfx = (S.sfx + 25) % 125],
+		["shake", T("Screen shake", "هزّة الشاشة"), "%d%%" % S.shake, T("Lower it if the camera makes you dizzy.", "قلّلها لو الكاميرا بتدوّخك."), func(): S.shake = 50 if S.shake == 100 else (0 if S.shake == 50 else 100)],
+		["flash", T("Reduced flashing", "تقليل الوميض"), on.call(S.flash), T("Softer hit flashes and no blinking.", "وميض أهدى في الضرب ومفيش رمش."), func(): S.flash = not S.flash],
+		["rumble", T("Controller rumble", "اهتزاز الدراع"), on.call(S.rumble), T("Vibration on Xbox and PlayStation pads.", "الاهتزاز في دراعات Xbox وPlayStation."), func():
+			S.rumble = not S.rumble
+			if S.rumble: Controls.rumble(0.4, 0.4, 150)],
+		["speed", T("Game speed (assist)", "سرعة اللعبة (مساعدة)"), "%d%%" % S.speed, T("Slow the whole game down if fights feel too fast.", "بطّأ اللعبة كلها لو الخناقات سريعة عليك."), func(): S.speed = 85 if S.speed == 100 else (70 if S.speed == 85 else 100)],
+	]
+	var focus_btn: Button = null
+	for it in items:
+		var f: Callable = it[4]
+		var k: String = it[0]
+		var b := _card(box, "", it[2], it[1], it[3], "", false, func():
+			f.call()
+			Save.save_settings()
+			show_settings(back, k))
+		if k == focus_k:
+			focus_btn = b
+	_button(box, T("Export the run log (CSV)", "صدّر سجل الجولات (CSV)"), func():
+		var p: String = Save.export_csv()
+		_label(box, T("Saved %d runs to %s" % [Save.meta.get("log", []).size(), p], "اتحفظ %d جولة في %s" % [Save.meta.get("log", []).size(), p]), 15, C_DIM))
+	_button(box, T("Back", "رجوع"), func(): back.call())
+	if focus_btn:
+		await get_tree().process_frame
+		focus_btn.grab_focus()
+	else:
+		_focus_first()
+
+# ---------------------------------------------------------------- pause
+
+func show_pause() -> void:
+	var box := _open("pause", show_pause, func(): main.resume())
+	_label(box, T("Paused", "استراحة"), 52, C_GOLD, true, true)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.custom_minimum_size.x = 380
+	col.add_theme_constant_override("separation", 10)
+	box.add_child(col)
+	_button(col, T("Resume", "كمّل"), func(): main.resume())
+	_button(col, T("Settings", "الإعدادات"), func(): show_settings(show_pause))
+	_button(col, T("Give up this run", "سيب الجولة دي"), func(): main.give_up())
+	_button(col, T("Back to the title", "ارجع للبداية"), func(): main.to_title())
+	_focus_first()
+
+# ---------------------------------------------------------------- kiosk stop (showKiosk, renderPerks, renderStall)
+
+var stall := {off = 1.0, haggled = false, rerolls = 0, msg = ["", ""]}
+var perk_opts: Array = []
+
+func stall_price(it: Dictionary) -> int:
+	var step: int = it.get("step", 0) * (stall.rerolls if it.id == "reroll" else 0)
+	return roundi((it.cost + step) * (1 + 0.25 * main.loop) * stall.off)
+
+func show_kiosk(fresh := false) -> void:
+	if fresh:
+		stall = {off = 1.0, haggled = false, rerolls = 0, msg = main.pick_say("hello")}
+		perk_opts = main.roll_perks()
+	var box := _open("kiosk", show_kiosk, Callable())
+	var run: Dictionary = main.run
+	_label(box, T("Delivered %d of %d · Kiosk stop" % [run.delivered, run.route.size()], "وصّلت %d من %d · وقفة الكشك" % [run.delivered, run.route.size()]), 18, C_DIM, false, true)
+	_label(box, T("Am Sayed's kiosk", "كشك عم سيد"), 46, C_GOLD, true, true)
+	var nx: String
+	if run.stage == 0 and run.route[1] < 0:
+		nx = T("you choose", "انت تختار")
+	else:
+		var D: Dictionary = main.data.districts[run.route[run.stage + 1]]
+		nx = T(D.name, D.ar)
+	var P = main.nour
+	_label(box, T("Life %d/%d · Noor banked %d · Score %d · Next: %s" % [P.hp, P.max_hp, Save.meta.noor, main.score(), nx],
+		"الصحة %d/%d · النور المتشال %d · السكور %d · الجاية: %s" % [P.hp, P.max_hp, Save.meta.noor, main.score(), nx]), 18, C_TEXT, false, true)
+	var cols := _row(box)
+	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# left: the free perk
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 1.1
+	left.add_theme_constant_override("separation", 8)
+	cols.add_child(left)
+	_label(left, T("Pick one, on the house", "اختار واحدة، على حساب المحل"), 22, C_GOLD)
+	for p in perk_opts:
+		var pp: Dictionary = p
+		_card(left, p.g, T(p.tag, p.tA), nm(p), dsc(p), "", false, func(): main.pick_perk(pp))
+	# right: the stall
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 8)
+	cols.add_child(right)
+	_label(right, T("In your pocket: ", "في جيبك: ") + money(P.coins), 20, C_GOLD)
+	_label(right, T(stall.msg[0], stall.msg[1]), 16, C_DIM)
+	for it in main.SHOP:
+		var pr := stall_price(it)
+		var item: Dictionary = it
+		_card(right, it.g, "", nm(it), dsc(it), money(pr), not main.shop_ok(it), func(): _buy(item), P.coins < pr)
+	var hag_name := T("Discount: 20% off", "خصم ٢٠٪") if stall.off < 1 else T("Haggle", "فاصِل")
+	var hag_d := T("One try per kiosk.", "محاولة واحدة في كل كشك.") if stall.haggled else T("Try for a discount. Maybe.", "جرّب تاخد خصم. يمكن.")
+	_card(right, "", "", hag_name, hag_d, "", stall.haggled, func():
+		stall.haggled = true
+		if randf() < 0.5:
+			stall.off = 0.8
+			stall.msg = main.pick_say("haggleWin")
+		else:
+			stall.msg = main.pick_say("haggleLose")
+		show_kiosk())
+	_focus_first()
+
+func _buy(it: Dictionary) -> void:
+	var pr := stall_price(it)
+	if not main.shop_ok(it):
+		return
+	if main.nour.coins < pr:
+		stall.msg = main.pick_say("broke")
+		show_kiosk()
+		return
+	main.nour.coins -= pr
+	main.run.spent += pr
+	if it.id == "reroll":
+		stall.rerolls += 1
+	var got: String = main.shop_buy(it)
+	var c: Array = main.pick_say("bought")
+	stall.msg = [c[0] + (" (" + got + ")" if got != "" else ""), c[1] + (" (" + got + ")" if got != "" else "")]
+	show_kiosk()
+
+func show_routes() -> void:
+	var box := _open("routes", show_routes, Callable())
+	_label(box, T("Where to next?", "رايح فين؟"), 44, C_GOLD, true, true)
+	for r in main.ROUTES:
+		var D: Dictionary = main.data.districts[r.d]
+		var d: int = r.d
+		var title: String = (D.ar + " · " + D.name) if Lang.is_ar() else (D.name + " · " + D.ar)
+		_card(box, r.g, T(r.t, r.tA), title, T(r.txt, r.txtA), "", false, func(): main.pick_route(d))
+	_focus_first()
+
+# ---------------------------------------------------------------- end of a run (showOver)
+
+func show_over(o: Dictionary) -> void:
+	var box := _open("over", func(): show_over(o), Callable())
+	var won: bool = o.won
+	_label(box, T("Night %d complete" % (main.loop + 1), "الليلة %d خلصت" % (main.loop + 1)) if won else T("Order cancelled", "الأوردر اتلغى"), 18, C_DIM, false, true)
+	var title: String
+	if won:
+		title = T("Every order delivered", "كل الأوردرات وصلت يا كبير")
+	else:
+		title = T(o.cause, main.causes_ar.get(o.cause, o.cause)) if o.cause != "" else T("The package didn't make it", "الشحنة موصلتش")
+	_label(box, title, 44, C_GOLD, true, true)
+	var g := _grid(box, 5)
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var lost := T(" · %d lost" % o.lost, " · %d ضاع" % o.lost) if o.lost else ""
+	for st in [[str(o.score), T("Score", "السكور")], ["%d/%d" % [o.delivered, o.route_len], T("Delivered", "اتوصّل")], [str(o.kills), T("Afareet beaten", "عفاريت اتضربت")],
+			[str(o.banked), T("Noor banked", "نور اتشال") + lost], [str(o.best), (T("Daily ", "النهارده · ") if o.daily else "") + (T("new best", "رقم جديد يا معلّم!") if o.is_best else T("best", "أحسن سكور"))]]:
+		var v := VBoxContainer.new()
+		v.custom_minimum_size.x = 160
+		g.add_child(v)
+		_label(v, st[0], 30, C_GOLD, false, true)
+		_label(v, st[1], 15, C_DIM, false, true)
+	# the receipt
+	var rc := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("efe4cc"); sb.set_corner_radius_all(4)
+	sb.content_margin_left = 18; sb.content_margin_right = 18; sb.content_margin_top = 10; sb.content_margin_bottom = 10
+	rc.add_theme_stylebox_override("panel", sb)
+	rc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	rc.custom_minimum_size.x = 520
+	box.add_child(rc)
+	var lines := VBoxContainer.new()
+	rc.add_child(lines)
+	for ln in o.receipt:
+		var r := HBoxContainer.new()
+		lines.add_child(r)
+		if ln.is_empty():
+			var hr := HSeparator.new()
+			hr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			r.add_child(hr)
+			continue
+		var a := _label(r, ln[0], 15, Color("2a2030"))
+		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		a.autowrap_mode = TextServer.AUTOWRAP_OFF
+		a.add_theme_constant_override("outline_size", 0)
+		var b := _label(r, ln[1], 15, Color("2a2030"))
+		b.autowrap_mode = TextServer.AUTOWRAP_OFF
+		b.add_theme_constant_override("outline_size", 0)
+	var row := _row(box)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	if won:
+		_button(row, T("Next night (harder)", "الليلة اللي بعدها (أصعب)"), func(): main.next_night())
+	_button(row, T("Retry the daily city", "عيد مدينة النهارده") if o.daily else T("Replay this city", "عيد نفس المدينة"), func(): main.replay())
+	_button(row, T("New city", "مدينة جديدة"), func(): main.start_run(false))
+	_button(row, T("Workshop (%d noor)" % Save.meta.noor, "الورشة (%d نور)" % Save.meta.noor), show_workshop)
+	_button(row, T("Export runs (CSV)", "صدّر الجولات (CSV)"), func():
+		var p: String = Save.export_csv()
+		main.hud.say("Saved the run log to " + p, "اتحفظ سجل الجولات في " + p, 4.0))
+	_focus_first(T("Next night (harder)", "الليلة اللي بعدها (أصعب)") if won else "")

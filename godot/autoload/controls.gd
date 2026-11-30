@@ -19,6 +19,7 @@ func _ready() -> void:
 	_add("secondary", [KEY_K, KEY_C], [JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER], [])
 	_add("skill", [KEY_Q, KEY_I, KEY_V], [JOY_BUTTON_RIGHT_SHOULDER], [[JOY_AXIS_TRIGGER_LEFT, 1.0]])
 	_add("map", [KEY_TAB], [JOY_BUTTON_BACK], [])
+	_add("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], [])
 	# testing helpers (not in the web game), keyboard only now that the pad buttons fight
 	_add("new_night", [KEY_N], [], [])
 	_add("toggle_lang", [KEY_T], [], [])
@@ -57,5 +58,8 @@ func pad_kind() -> String:
 
 ## rumble(weak, strong, ms) like the web helper
 func rumble(weak: float, strong: float, ms: int) -> void:
+	var sv := get_node_or_null("/root/Save")
+	if sv and not sv.settings.rumble:
+		return
 	for p in Input.get_connected_joypads():
 		Input.start_joy_vibration(p, weak, strong, ms / 1000.0)

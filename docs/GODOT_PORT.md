@@ -1,6 +1,6 @@
 # Porting Sotouhy (سطوحي) to Godot 4: the plan
 
-**Status:** Phases 1 (movement), 2 (the seeded maze) and 3 (combat) done, see the [port log](#12-port-log). Engine: **Godot 4.7.2**. Plan written 2026-11-30 against web 0.5.0; web 0.6.0 landed the same day.
+**Status:** Phases 1 (movement), 2 (the seeded maze), 3 (combat) and 4 (the run loop) done, see the [port log](#12-port-log). Engine: **Godot 4.7.2**. Plan written 2026-11-30 against web 0.5.0; web 0.6.0 landed the same day.
 **Audience:** Hisham (a beginner in game dev) and any AI agent (Claude, Codex, Cursor, Gemini, others) that picks up this work later.
 **This file is self-contained.** You can paste it into a fresh AI chat together with `AI_CONTEXT.md` and continue from the [resume checklist](#11-resume-checklist-for-ai-agents-and-for-hisham).
 
@@ -331,7 +331,7 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 1. Read `AI_CONTEXT.md` (rules), then this file top to bottom, then `docs/TECHNICAL.md` for the system you're porting.
 2. Find the first unticked item below. Check the [port log](#12-port-log) for the last session's notes and any changed decisions.
 3. Work only inside `godot/` and `tools/` (plus this file). Never edit `game/` or `src/` for port work.
-4. Before you finish: the project opens with no errors; `godot --headless --script res://tests/run_tests.gd` (from `godot/`) ends with "0 failed"; tick the items you finished; add one port log line (date, who, what, what's next); commit on a branch and open a PR.
+4. Before you finish: the project opens with no errors; `godot --headless --script res://tests/run_tests.gd` and `godot --headless res://tests/flow_test.tscn` (from `godot/`) both end with "0 failed"; tick the items you finished; add one port log line (date, who, what, what's next); commit on a branch and open a PR.
 5. If you change a decision from §1, write it in the log with the reason.
 
 ### Phase 0: setup
@@ -382,13 +382,15 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [ ] Hit sounds (Phase 6) and sprite polish for kites, dogs and teas (vector placeholders for now, Phase 7)
 
 ### Phase 4: run loop
-- [ ] Districts, route choice by exit door, loops, daily seed
-- [ ] Deliver, noor banking, kiosk perks
-- [ ] Workshop (`META_DEF`)
-- [ ] `Save.gd` (`user://save.json`, `settings.cfg`), same field names as `meta`
-- [ ] Settings menu (music, sfx, shake, flash, rumble, gfx, speed)
-- [ ] Run log + CSV export
-- [ ] Bot test: 30 seeded runs reach the deliver state
+- [x] Districts, route choice by exit door (or at the first kiosk), loops ("Next night"), daily seed (today's date)
+- [x] Deliver (speed bonus, noor banking), kiosk stop: Am Sayed's stall (shai, koshary, weapon swap, reroll, extra perk, haggle) priced in Masri money (gineih, big bareeza), and a free perk from the 18 web perks (3, or 4 with "Kiosk regular")
+- [x] Workshop (`META_DEF`, all 13 upgrades, bought with banked noor)
+- [x] `autoload/save.gd` (`user://save.json` with the web's `meta` field names, settings in `user://settings.cfg`)
+- [x] Settings menu (music, sfx, shake, flash, rumble, speed); shake, rumble and speed already work, music and sfx wait for Phase 6
+- [x] Title, pause (Esc / Start), death beat, the receipt screen with score and best, run log + CSV export (`user://sotouhy-runs.csv`)
+- [x] Flow test `tests/flow_test.tscn` drives the real main scene: workshop, a run, deliver, kiosk, shop, perk, route, death, receipt, log, charm (16 checks)
+- [ ] Bot test: 30 seeded runs reach the deliver state (needs a pathing bot; the web's `tests/levels.js` covers the same mazes, so this is low priority)
+- [ ] Reduced flashing is saved but not used yet (there are few flashes so far; wire it up with the Phase 7 effects)
 
 ### Phase 5: UI, Arabic, story
 - [ ] Title, HUD (life, mana, trail), kiosk, shop, over, pause screens
@@ -442,3 +444,4 @@ Add one line per work session, newest at the bottom: date, who (Hisham / which A
 | 2026-11-30 | Hisham (via Claude) | **Decision changed: the web game is frozen at 0.6.0.** All new features go to Godot from now on. The web stays live as the playable demo, and its content tables (exported with `tools/export_data.js`) stay the reference for porting, but nobody adds content there. This replaces the "parity rule" in §7 and risk 5 (double maintenance). | Phase 2 waits until Hisham has connected his desktop and run the slice. |
 | 2026-11-30 | Claude | **Phase 2 done.** `scripts/maze.gd` ports `genMaze` line by line; 28 of 28 reference mazes are identical to the web. `main.gd` now plays real district mazes: key, vault lock, chests, kiosks, kiosk travel, exit doors and the route, minimap and map screen (`scenes/map_view.gd`), district intro card. Tests: 40 passing. Controls changed: Tab / View opens the map (as on the web), N / RB new night, 1–4 jump to a district, T language. | Phase 3: combat (port `WEAPONS`, `startSwing`/`updAttack`, enemies from the data `maze.gd` already makes, the boss). |
 | 2026-11-30 | Claude | **Phase 3 done.** `scripts/combat.gd` ports onAttack, updAttack, damageEnemy, killEnemy, comboHit, hurt, updEnemies, updBoss, updProj, crates, cracked walls, items, dogs and shai from web 0.6.0 with the web's numbers. New tables exported: weapons, seconds, skills, causes_ar, shouts. Combat HUD in `scenes/hud_bars.gd`. Controls added: J/X attack, K/C throw, Q/I/V skill (pad: X/□, Y/△ or LB, RB/R1 or LT). Testing helpers N, R, T, 1–4 are keyboard only now; B wakes the Giza boss. Dying replays the district (same seed) until Phase 4. Screenshot flags `--boss` and `--frames=N`. Note: `trait` is a reserved word in GDScript 4.7, so the enemy field is read with `e.get("trait")`. Tests: 52 passing. | Phase 4: the run loop (deliveries bank noor, kiosk perks, workshop, saves, settings, death screen and run log). |
+| 2026-11-30 | Claude | **Phase 4 done.** The run loop: title screen, workshop, settings, pause, deliver with noor banking and speed bonus, Am Sayed's kiosk (stall + free perk + route choice), death beat, receipt with score/best, run log and CSV export. All 18 perks and 13 workshop upgrades work (perk effects in `nour.gd`, `combat.gd`, `main.gd`). New: `autoload/save.gd` (autoload `Save`), `scenes/menus.gd` (every menu, built in code, keyboard/mouse/pad through focus), `tests/flow_test.tscn` (16 checks, needs autoloads so it runs as a scene; added to CI). New tables exported: meta_def, perks, shop, shop_say, routes. Testing keys still work during play (N, 1–4, B, R). Screenshot flag `--menu=title|kiosk|over|workshop`. Decision: menus are plain Godot Controls made in code (no .tscn per screen) so an AI can read and change them in one file. | Phase 5: story and notebook (STORY cards, the notebook pages, Am Sayed/Mona radio lines), then the UI polish. |
