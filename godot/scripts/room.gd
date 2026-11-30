@@ -231,7 +231,7 @@ func _draw_dynamic() -> void:
 			_r(X + 20, Y + 2, 2, 8, k); _r(X + 4, Y + 20, 8, 2, k)
 		_r(X, Y, TS, 2, Color(1, 240 / 255.0, 200 / 255.0, 0.12))
 	for l in lv.get("lamps", []):
-		_r(l.x, l.y - 8, 2, 8, Color(30 / 255.0, 24 / 255.0, 30 / 255.0, 0.9)); _r(l.x - 3, l.y, 6, 6, "ffe0a0")
+		_r(l.x, l.y - 8, 2, 8, Color(30 / 255.0, 24 / 255.0, 30 / 255.0, 0.9)); _r(l.x - 3, l.y, 6, 6, "4a4038" if lv.get("event", "") == "power" else "ffe0a0")
 	# exits: a warm beam up into the sky, a glowing door and a bobbing arrow (drawDoor on the web)
 	var pulse := 0.6 + 0.4 * sin(t * 4)
 	for d in lv.get("exits", []):

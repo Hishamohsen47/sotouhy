@@ -72,6 +72,7 @@ var mana := 60.0
 var mana_max := 100.0
 var mana_flash := 0.0
 var ward := 0.0
+var wrap := 0.0   # wrapped in a laundry wraith's sheet: slower while > 0 (Godot only)
 var chg := -1.0               # charge time while attack is held (-1 = not charging)
 var combo := 0
 var combo_t := 0.0
@@ -99,7 +100,7 @@ var inp := {left = false, right = false, down = false, jump = false, attack = fa
 @onready var sprite: Sprite2D = get_node_or_null("Sprite")
 
 func place(p: Vector2) -> void:
-	x = p.x; y = p.y; vx = 0; vy = 0; safe = p
+	x = p.x; y = p.y; vx = 0; vy = 0; safe = p; wrap = 0.0
 	ground = false; dash_t = 0; wall_t = 0; sliding = false; on = null
 
 # ---------------------------------------------------------------- button presses (onJump, onJumpUp, onDash)
@@ -166,6 +167,9 @@ func step(dt: float) -> void:
 	else:
 		var acc := 2600.0 if ground else 1700.0
 		var mx := 110.0 if (atk and ground) else 270.0
+		if wrap > 0:
+			wrap -= dt
+			mx *= 0.55
 		if wall_lock > 0:
 			wall_lock -= dt
 		elif want != 0:

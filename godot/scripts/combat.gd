@@ -32,14 +32,17 @@ var elites := 0     # run stats for the score (run.elites, run.offroof, run.boop
 var offroof := 0
 var boops := 0
 var boss_kills := 0
+var mid_kills := 0   # El-Ghaffir beaten this run (Godot only)
 
 var _front: Node2D
 var sheets := {}
 const SHEET := {smoke = [18, 26], lantern = [14, 20], ghoul = [26, 30], boss = [44, 56], shisha = [18, 28]}
 var tex_icons: Texture2D = preload("res://sprites/icons.png")
+var tex_icons2: Texture2D = load("res://sprites/icons_godot.png") if ResourceLoader.exists("res://sprites/icons_godot.png") else null   # Godot-only icons
 
 func _init() -> void:
 	WEAPONS = _json("res://data/weapons.json")
+	WEAPONS.kettle = {name = "Brass kettle", ar = "برّاد نحاس", dmg = [15, 15, 24], combo = 3, reach = 52, h = 40, wind = 0.08, act = 0.1, rec = 0.22, kb = 240, col = "#d0a040", burn = true}   # Godot only
 	SECONDS = _json("res://data/seconds.json")
 	SKILLS = _json("res://data/skills.json")
 	SHOUTS = _json("res://data/shouts.json")
@@ -67,6 +70,7 @@ func reset(level: Dictionary, night: int) -> void:
 	boss = null
 	parts.clear()
 	floaters.clear()
+	pigeon.on = false; pigeon.tgt = null
 
 ## Lang.t through the tree, so this file also compiles in the headless tests (no autoloads there)
 func T(en: String, ar: String) -> String:
@@ -244,12 +248,60 @@ func update(dt: float) -> void:
 	_upd_proj(dt)
 	_upd_items()
 	_upd_birds(dt)
+	_upd_pigeon(dt)
 	_upd_parts(dt)
 	_front.queue_redraw()
 	queue_redraw()
 
 ## pigeons: flocks that fly at you across open roofs (hurt unless you roll through them, then they scatter),
 ## and the ones sitting on stair huts that take off when you run past (L.birds and updPerch on the web)
+## Teta's pigeon (Godot-only perk): flies by Nour's shoulder and every 1.6 s pecks the nearest afreet within reach
+var pigeon := {x = 0.0, y = 0.0, cd = 1.0, tgt = null, t = 0.0, on = false}
+
+func _upd_pigeon(dt: float) -> void:
+	var P := nour
+	if not P.perks.get("pigeon", false):
+		pigeon.on = false
+		return
+	if not pigeon.on:
+		pigeon.on = true; pigeon.x = P.x - 20; pigeon.y = P.y - 30
+	pigeon.t += dt
+	pigeon.cd -= dt
+	var home := Vector2(P.x + 10 - P.face * 22, P.y - 18 + sin(pigeon.t * 3) * 4)
+	var tg = pigeon.tgt
+	if tg != null and (tg.dead or pigeon.cd < -1.2):
+		tg = null
+	if tg == null and pigeon.cd <= 0:
+		var bd := 230.0
+		for e in lv.enemies:
+			if e.dead or e.type == "boss" and e.state == "dive":
+				continue
+			var d := Vector2(e.x + e.w / 2.0 - P.x - 10, e.y + e.h / 2.0 - P.y - 17).length()
+			if d < bd:
+				bd = d; tg = e
+	pigeon.tgt = tg
+	var aim := home if tg == null else Vector2(tg.x + tg.w / 2.0, tg.y + 6)
+	var to := aim - Vector2(pigeon.x, pigeon.y)
+	var sp := 9.0 if tg != null else 6.0
+	pigeon.x += to.x * minf(1.0, dt * sp); pigeon.y += to.y * minf(1.0, dt * sp)
+	if tg != null and to.length() < 14:
+		damage_enemy(tg, 6 * mul(), signf(to.x if to.x != 0 else 1.0) * 60, false, "")
+		pigeon.tgt = null; pigeon.cd = 1.6
+		puff(pigeon.x, pigeon.y, 5, "#c8cad8", 80, 100, 2, 0.3)
+
+func _draw_pigeon(t: float) -> void:
+	if not pigeon.on:
+		return
+	var d := -1.0 if (pigeon.tgt != null and pigeon.tgt.x < pigeon.x) or (pigeon.tgt == null and nour.face > 0) else 1.0
+	var o := Vector2(pigeon.x, pigeon.y)
+	var fl := sin(t * 22)
+	draw_colored_polygon(Room2.ell_pts(o, 7, 4), Color("a4a6b6"))
+	draw_circle(o + Vector2(6 * d, -3), 3, Color("a4a6b6"))
+	draw_rect(Rect2(o.x + (8.5 if d > 0 else -11.5), o.y - 3.5, 3, 1.5), Color("e8a33a"))
+	draw_rect(Rect2(o.x + (6 if d > 0 else -7), o.y - 4, 1, 1), Color("1a1020"))
+	draw_colored_polygon(PackedVector2Array([o + Vector2(2 * d, -1), o + Vector2(-5 * d, -1 - fl * 9), o + Vector2(-7 * d, 1)]), Color("7c7e8e"))
+	draw_rect(Rect2(o.x - 2, o.y - 1, 4, 2), Color("78b8a0"))   # the green neck sheen of Teta's birds
+
 func _upd_birds(dt: float) -> void:
 	var P := nour
 	var cam_x: float = main.cam_tl.x if main else P.x - 400
@@ -320,6 +372,8 @@ func _upd_attack(dt: float) -> void:
 			elif W.get("critLast", false) and a.i == W.combo - 1:
 				dmg *= 1.5; crit = true
 			damage_enemy(e, dmg, P.face * W.kb * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
+			if W.get("burn", false) and not e.dead:   # the kettle: the afreet burns for 2 s
+				e.burn = 2.0
 			if a.get("heavy", false):
 				hitstop(0.11); shake(9); rumble(0.7, 0.5, 180)
 		for c in lv.crates:
@@ -396,7 +450,7 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 	e.hp -= dmg
 	e.flash = 0.12
 	sfx("hit", 1.2 if crit else 1.0)
-	var armored: bool = e.type == "boss" or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
+	var armored: bool = e.type == "boss" or e.type == "watch" or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
 	if not armored:
 		e.vx = kb * (0.4 if e.type == "ghoul" else 1.0)
 		e.kb_t = 0.2
@@ -419,6 +473,8 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 		elites += 1
 	if e.type == "boss":
 		boss_kills += 1
+	if e.type == "watch":
+		mid_kills += 1
 	if nour.perks.feast and kills % 10 == 0 and nour.hp < nour.max_hp:
 		var a := mini(20, nour.max_hp - nour.hp)
 		nour.hp += a
@@ -438,12 +494,21 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 			for i in 4:
 				lv.coins.append({x = e.x + e.w / 2.0 + R(-20, 20), y = e.y + e.h / 2.0 - 10 - i * 8, taken = false})
 	if drops:
-		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite"] else 2)) * (3 if e.get("elite", false) else 1)
+		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite", "spark", "wraith"] else 2)) * (3 if e.get("elite", false) else 1)
 		for i in n:
 			lv.orbs.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = R(-140, 140), vy = R(-320, -160), t = 0.0})
 		if randf() < 0.5:
 			lv.coins.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0 - 10, taken = false})
+		if lv.get("event", "") == "wedding":   # the wedding guests' "nuqta": money for every afreet
+			sfx("party", 0.7)
+			for i in 2:
+				lv.coins.append({x = e.x + e.w / 2.0 + R(-14, 14), y = e.y + e.h / 2.0 - 18 - i * 10, taken = false})
+			for i in 10:
+				parts.append({x = e.x + e.w / 2.0, y = e.y, vx = R(-120, 120), vy = R(-260, -120), g = 400.0, life = 0.9, max = 0.9,
+					col = [Color("ff5fa2"), Color("ffd36b"), Color("7fe8ff"), Color("9fff8a")][i % 4], s = 3.0})
 		room.refresh()
+	if e.type == "watch":
+		_watch_down(e)
 	if e.type == "boss":
 		if main:
 			main.slowmo = 0.3
@@ -468,6 +533,10 @@ func hurt(from_x: float, why: String, dmg: int) -> void:
 			main.slowmo = 0.3
 		hitstop(0.04); rumble(0.2, 0.5, 90)
 		float_text(P.x + 10, P.y - 24, T("Perfect dodge!", "زوغة حلوة!"), "#7fd8ff")
+		if P.perks.get("sabr", false) and P.hp < P.max_hp:   # Patience: a perfect dodge heals
+			var hl := mini(6, P.max_hp - P.hp)
+			P.hp += hl
+			float_text(P.x + 10, P.y - 40, "+%d" % hl, "#9fff8a")
 		puff(P.x + 10, P.y + 16, 12, "#7fd8ff", 120, 0, 2.5, 0.4)
 		return
 	if P.inv > 0 or P.dash_t > 0:
@@ -575,7 +644,7 @@ func after_step(dt: float, prev_bottom: float) -> void:
 		if Vector2(P.x + 10 - t.x, P.y + 17 - t.y).length() < 22:
 			t.taken = true
 			if P.hp < P.max_hp:
-				var a := mini(25, P.max_hp - P.hp)
+				var a := mini(50 if P.perks.get("sugar", false) else 25, P.max_hp - P.hp)
 				P.hp += a
 				float_text(t.x, t.y - 14, "شاي  +%d" % a, "#ffb36b")
 			else:
@@ -690,7 +759,8 @@ func _upd_enemies(dt: float) -> void:
 		# sounds from what the enemy just started: a wind-up "tell", a lunge, a fireball
 		if e.state != was:
 			if e.state == "wind": sfx("tell")
-			elif e.state == "lunge" or e.state == "dive": sfx("dash", 0.7)
+			elif e.state == "drop" and e.type == "wraith": sfx("flap")
+			elif e.state == "lunge" or e.state == "dive" or e.state == "drop": sfx("dash", 0.7)
 		for k in range(nproj, lv.proj.size()):
 			if lv.proj[k].kind == "fire":
 				sfx("fire")
@@ -698,6 +768,17 @@ func _upd_enemies(dt: float) -> void:
 
 func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
 	e.t += dt; e.anim += dt
+	if e.get("burn", 0.0) > 0:   # burning (the kettle): 3 damage every 0.4 s, with steam
+		var before: float = e.burn
+		e.burn -= dt
+		if randf() < 0.4:
+			parts.append({x = e.x + R(0, e.w), y = e.y + R(0, e.h), vx = R(-10, 10), vy = R(-60, -30), g = 0.0, life = 0.5, max = 0.5, col = Color(1, 0.7, 0.4, 0.7), s = 3.0})
+		if int(before / 0.4) != int(maxf(e.burn, 0.0) / 0.4):
+			e.hp -= 3
+			float_text(e.x + e.w / 2.0 + R(-6, 6), e.y - 4, "3", "#ffb36b", false, 0.6)
+			if e.hp <= 0:
+				kill_enemy(e, true)
+				return
 	if e.flash > 0: e.flash -= dt
 	if e.get("kb_t", 0.0) > 0: e.kb_t -= dt
 	if e.cd > 0:
@@ -709,6 +790,10 @@ func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
 	match e.type:
 		"boss":
 			_upd_boss(e, dt, pcx)
+		"watch":
+			_upd_watch(e, dt, pcx)
+		"wraith":
+			_upd_wraith(e, dt, P, pcx, ecx, adx)
 		"lantern":
 			var same: bool = absf(P.y - e.y) < 260 and adx < 520
 			if e.state == "hurt":
@@ -823,6 +908,30 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 				if adx < 85 and e.cd <= 0: e.state = "wind"; e.t = 0.0
 			else:
 				e.vx = lerpf(e.vx, (e.face if e.face != 0 else -1) * 28.0, dt * 2)
+				if e.x <= e.min_x: e.face = 1
+				if e.x >= e.max_x: e.face = -1
+	elif e.type == "spark":
+		if e.state == "hurt":
+			e.vx *= 0.88
+			if e.t > 0.3: e.state = "chase"; e.t = 0.0
+		elif e.state == "wind":
+			e.vx = 0.0
+			if e.t > 0.7:
+				e.state = "rec"; e.t = 0.0
+				lv.proj.append({kind = "spark", x = ecx + e.face * 14, y = e.y + e.h, vx = e.face * (300.0 if e.get("elite", false) else 250.0), t = 0.0})
+				sparks(ecx + e.face * 12, e.y + e.h - 6, e.face, 6, Color("9fe8ff"))
+				sfx("zap")
+		elif e.state == "rec":
+			e.vx *= 0.85
+			if e.t > 0.8: e.state = "chase"; e.t = 0.0; e.cd = 2.4
+		else:
+			if same and adx < 380:
+				e.face = dir
+				# it keeps its distance: close enough to zap you, too far to be hit easily
+				e.vx = lerpf(e.vx, dir * (40.0 if adx > 230 else (-34.0 if adx < 150 else 0.0)), dt * 4)
+				if adx < 360 and e.cd <= 0: e.state = "wind"; e.t = 0.0
+			else:
+				e.vx = lerpf(e.vx, (e.face if e.face != 0 else -1) * 24.0, dt * 2)
 				if e.x <= e.min_x: e.face = 1
 				if e.x >= e.max_x: e.face = -1
 	elif e.type == "ghoul":
@@ -969,6 +1078,16 @@ func _upd_proj(dt: float) -> void:
 					p.dead = true; hurt(p.x, "Burned by a possessed lantern", 14)
 				if p.t > 3.5 or _in_wall(p.x, p.y):
 					p.dead = true
+			"spark":
+				p.x += p.vx * dt
+				if randf() < 0.7:
+					parts.append({x = p.x, y = p.y - R(2, 12), vx = R(-30, 30), vy = R(-90, -20), g = 300.0, life = 0.25, max = 0.25, col = Color("bfefff"), s = 2.0})
+				if _ov(hb, {x = p.x - 7, y = p.y - 14, w = 14, h = 14}):
+					p.dead = true; hurt(p.x, "Zapped by a spark afreet", 12)
+				var gt := _ground_top(p.x, p.y - 6, p.y + 6)
+				if p.t > 2.4 or absf(gt - p.y) > 8 or room.tile_at(p.x + signf(p.vx) * 6, p.y - 8) == "#" or _in_wall(p.x, p.y - 8):
+					p.dead = true
+					puff(p.x, p.y - 6, 6, "#bfefff", 90, 100, 2, 0.3)
 			"photo":
 				if p.t < 0:
 					continue
@@ -1109,6 +1228,8 @@ func _upd_parts(dt: float) -> void:
 		p.x += p.vx * dt
 		p.y += p.vy * dt
 	parts = parts.filter(func(p): return p.life > 0)
+	if parts.size() > 600:   # a cap, so a big fight can't pile up particles
+		parts = parts.slice(parts.size() - 600)
 	for f in floaters:
 		f.t -= dt
 		f.y -= 40 * dt
@@ -1142,7 +1263,8 @@ func _draw() -> void:
 	var t: float = nour.time if nour else 0.0
 	# dogs (drawDog on the web)
 	for g in lv.dogs:
-		_draw_dog(g, t)
+		if main == null or absf(g.x - main.cam_tl.x - 480) < 700:
+			_draw_dog(g, t)
 	# teas, items, orbs
 	for te in lv.teas:
 		if not te.taken:
@@ -1152,7 +1274,9 @@ func _draw() -> void:
 			continue
 		var icon := _item_icon(it)
 		draw_circle(Vector2(it.x, it.y), 18, Color(1, 0.9, 0.5, 0.18 + 0.08 * sin(t * 5)))
-		if icon >= 0:
+		if icon >= 100:   # Godot-only icons (sprites/icons_godot.png)
+			draw_texture_rect_region(tex_icons2, Rect2(it.x - 14, it.y - 14 + sin(t * 3) * 2, 28, 28), Rect2((icon - 100) * 14, 0, 14, 14))
+		elif icon >= 0:
 			draw_texture_rect_region(tex_icons, Rect2(it.x - 14, it.y - 14 + sin(t * 3) * 2, 28, 28), Rect2(icon * 14, 0, 14, 14))
 		else:
 			draw_rect(Rect2(it.x - 10, it.y - 10, 20, 20), Color("2a6fd6"))
@@ -1180,9 +1304,13 @@ func _draw() -> void:
 		draw_circle(o + Vector2(7 * d, -3), 3.2, Color("8f93a3"))
 		draw_rect(Rect2(o.x + (9.5 if d > 0 else -12.5), o.y - 3.5, 3, 1.5), Color("e8a33a"))
 		draw_colored_polygon(PackedVector2Array([o + Vector2(2 * d, -1), o + Vector2(-6 * d, -1 - fl * 11), o + Vector2(-8 * d, 1)]), Color("6f7383"))
-	# enemies
+	# enemies (only the ones near the screen)
+	var view := Rect2(main.cam_tl - Vector2(160, 160), Vector2(1280, 860)) if main else Rect2(-1e6, -1e6, 2e6, 2e6)
+	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
+	var tells: bool = sv == null or sv.settings.get("tells", true)
+	var cb: bool = sv != null and sv.settings.get("cb", false)
 	for e in lv.enemies:
-		if e.dead:
+		if e.dead or not view.has_point(Vector2(e.x, e.y)):
 			continue
 		var col := (Color(1.6, 1.5, 1.4) if soft_flash() else Color(3, 3, 3)) if e.flash > 0 else (Color(1.25, 1.1, 0.7) if e.get("elite", false) else Color.WHITE)
 		var a: float = e.anim
@@ -1200,14 +1328,35 @@ func _draw() -> void:
 				f = (4 if e.state == "wind" else (5 if e.state == "dive" else (6 if e.state in ["stunned", "rise"] else int(a * 3) % 4))) + (7 if e.phase >= 2 else 0)
 		if e.type == "kite":
 			_draw_kite(e, t)
+		elif e.type == "spark":
+			_draw_spark(e, t)
+		elif e.type == "wraith":
+			_draw_wraith(e, t)
+		elif e.type == "watch":
+			_draw_watch(e, t)
 		else:
 			var by: float = e.y + e.h + (4 if e.type == "lantern" else 2)
 			_sprite(e.type, f, e.x + e.w / 2.0, by, e.type != "lantern" and e.face < 0, col)
+		if e.get("burn", 0.0) > 0:
+			draw_circle(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.6, Color(1, 0.55, 0.2, 0.15 + 0.08 * sin(t * 20)))
 		if e.get("elite", false):
 			draw_arc(Vector2(e.x + e.w / 2.0, e.y - 8), 5, 0, TAU, 12, Color("ffd36b"), 2)
-		if e.type != "boss" and e.hp < e.max:
+		if cb and e.state == "wind":   # colour-blind friendly: a white ring as well as the !
+			draw_arc(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.75 + sin(t * 18) * 2, 0, TAU, 20, Color(1, 1, 1, 0.85), 2)
+		if tells and e.state == "wind":   # attack warning: a ! that pops over the afreet (Settings → Attack warnings)
+			var wx: float = e.x + e.w / 2.0
+			var wy: float = e.y - (24 if e.get("elite", false) else 14) - minf(e.t * 40, 4)
+			var pop := 1.4 + maxf(0.0, 0.15 - e.t) * 4
+			draw_set_transform(Vector2(wx, wy), 0, Vector2(pop, pop))
+			draw_colored_polygon(PackedVector2Array([Vector2(0, -10), Vector2(8, 4), Vector2(-8, 4)]), Color("1a1222"))
+			draw_colored_polygon(PackedVector2Array([Vector2(0, -8), Vector2(6, 3), Vector2(-6, 3)]), Color("ffd36b"))
+			draw_rect(Rect2(-1, -5, 2, 5), Color("1a1222")); draw_rect(Rect2(-1, 1, 2, 1.5), Color("1a1222"))
+			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+		if e.type != "boss" and e.type != "watch" and e.hp < e.max:
 			draw_rect(Rect2(e.x, e.y - 6, e.w, 3), Color(0, 0, 0, 0.5))
-			draw_rect(Rect2(e.x, e.y - 6, e.w * maxf(0, e.hp / e.max), 3), Color("ff5f6d"))
+			draw_rect(Rect2(e.x, e.y - 6, e.w * maxf(0, e.hp / e.max), 3), Color("f0e442") if cb else Color("ff5f6d"))
+
+	_draw_pigeon(t)
 
 func _rline(a: Vector2, b: Vector2, c: Color, w: float) -> void:   # a round-capped line (lineCap round)
 	draw_line(a, b, c, w)
@@ -1268,7 +1417,7 @@ func _draw_kite(e: Dictionary, t: float) -> void:
 
 func _item_icon(it: Dictionary) -> int:
 	match it.kind:
-		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12}.get(it.id, -1)
+		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, kettle = 100}.get(it.id, -1)
 		"s": return 3 if it.id == "slipper" else 4
 		_: return {nova = 5, bolts = 6, ward = 7}.get(it.id, -1)
 
@@ -1288,6 +1437,10 @@ func _draw_front() -> void:
 		var a0 := -1.1 if P.face > 0 else PI - 1.1
 		_front.draw_arc(Vector2(cx, cy), rad, a0, a0 + 2.2, 16, c, 6 if P.atk.get("heavy", false) else 4)
 		_front.draw_rect(Rect2(hb.x, hb.y, hb.w, hb.h), Color(1, 1, 1, 0.05))
+	if P.wrap > 0:   # caught by a laundry wraith: a sheet wrapped round Nour
+		var wy: float = P.y + 6 + sin(P.time * 9) * 1.5
+		_front.draw_rect(Rect2(P.x - 3, wy, P.W + 6, 18), Color(0.95, 0.94, 0.9, 0.85))
+		_front.draw_line(Vector2(P.x - 3, wy + 6), Vector2(P.x + P.W + 3, wy + 9), Color(0.7, 0.68, 0.75, 0.8), 1)
 	if P.ward > 0:
 		_front.draw_arc(Vector2(P.x + 10, P.y + 17), 26, 0, TAU, 24, Color(0.29, 0.66, 1.0, 0.6), 2)
 	for p in lv.proj:
@@ -1316,6 +1469,12 @@ func _draw_front() -> void:
 			"bolt":
 				if p.t >= 0:
 					_front.draw_circle(Vector2(p.x, p.y), 4, Color("bfe9ff"))
+			"spark":
+				var pts := PackedVector2Array()
+				for k in 6:
+					pts.append(Vector2(p.x - 7 + k * 2.8, p.y - 2 - randf() * 12))
+				_front.draw_polyline(pts, Color("e8fbff"), 2)
+				_front.draw_circle(Vector2(p.x, p.y - 5), 5, Color(0.6, 0.9, 1.0, 0.45))
 	for f in lv.fx:
 		var c: Color = f.get("col", Color("bfe9ff"))
 		if f.kind == "pop":
@@ -1331,3 +1490,218 @@ func _draw_front() -> void:
 			_front.draw_line(Vector2(p.x, p.y), Vector2(p.x - p.vx * 0.025, p.y - p.vy * 0.025), c, p.s)
 		else:
 			_front.draw_rect(Rect2(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s), c)
+
+# ---------------------------------------------------------------- Godot-only afareet (scripts/extras.gd places them)
+
+## the laundry wraith (عفريت الغسيل): floats above you, shivers, then drops. A hit wraps Nour up (slower for a moment)
+func _upd_wraith(e: Dictionary, dt: float, P, pcx: float, ecx: float, adx: float) -> void:
+	var below: bool = P.y > e.y + 10 and P.y - e.y < 340
+	if e.state == "hurt":
+		e.vx *= 0.9; e.vy = 0.0
+		if e.t > 0.3: e.state = "rise"; e.t = 0.0
+	elif e.state == "wind":
+		e.vx *= 0.8; e.vy = -20.0
+		if e.t > 0.5:
+			e.state = "drop"; e.t = 0.0; e.vy = 80.0; e.vx = 0.0
+	elif e.state == "drop":
+		e.vy = minf(580, e.vy + 1500 * dt)
+		if P._overlap(e) and P.inv <= 0 and P.dash_t <= 0:
+			P.wrap = 1.4
+			hurt(ecx, "Wrapped up by a laundry wraith", 10)
+		var below_t: String = room.tile_at(ecx, e.y + e.h + 4)
+		if e.t > 1.0 or below_t == "#":
+			e.state = "rise"; e.t = 0.0; e.vy = 0.0
+			puff(ecx, e.y + e.h, 8, Color(0.95, 0.94, 0.9, 0.8), 90, -20, 3, 0.4)
+	elif e.state == "rise":
+		e.vx *= 0.9
+		e.vy = lerpf(e.vy, -130, dt * 3)
+		if e.y <= e.home_y or e.t > 2.5:
+			e.state = "idle"; e.t = 0.0; e.cd = R(1.8, 2.6)
+	else:
+		e.vx = lerpf(e.vx, clampf((pcx - ecx) * 1.4, -105, 105), dt * 2)
+		e.vy = (e.home_y + sin(e.anim * 2) * 10 - e.y) * 3
+		e.face = signf(pcx - ecx) if pcx != ecx else e.face
+		if below and adx < 40 and e.cd <= 0:
+			e.state = "wind"; e.t = 0.0
+	if e.get("kb_t", 0.0) > 0: e.vx *= 0.92
+	e.x += e.vx * dt; e.y += e.vy * dt
+
+## El-Ghaffir, the sleepless watchman (الغفير): the mid-boss who guards the door in the second district
+func spawn_watchman() -> void:
+	lv.mid_pending = false
+	var b: Dictionary = lv.door.bld
+	var hp := 260.0 + 110 * loop
+	boss = {type = "watch", name = ["El-Ghaffir, the sleepless watchman", "الغفير اللي مابينامش"], x = b.x + b.w * 0.5, y = b.top - 380, w = 40, h = 84,
+		hp = hp, max = hp, vx = 0.0, vy = 0.0, face = -1, state = "drop", t = 0.0, cd = 1.4, min_x = b.x + 24, max_x = b.x + b.w - 60, flash = 0.0,
+		kb_t = 0.0, anim = 0.0, dead = false, top = b.top, phase = 1, next = 0}
+	lv.enemies.append(boss)
+	say("El-Ghaffir won't let anyone near the door tonight!", "الغفير مش هيسيب حد يقرّب من الباب الليلة!", 3.0)
+
+func _upd_watch(e: Dictionary, dt: float, pcx: float) -> void:
+	var P := nour
+	var ecx: float = e.x + e.w / 2.0
+	var dir := signf(pcx - ecx) if pcx != ecx else 1.0
+	if e.phase == 1 and e.hp < e.max * 0.5:
+		e.phase = 2
+		sfx("boom")
+		float_text(ecx, e.y - 20, T("Who goes there?!", "مين هناك؟!"), "#ffd36b", true); shake(10); rumble(0.6, 0.6, 250)
+	var sp := 1.3 if e.phase >= 2 else 1.0
+	match e.state:
+		"drop":
+			e.vy += 1900 * dt; e.y += e.vy * dt
+			if e.y + e.h >= e.top:
+				e.y = e.top - e.h; e.vy = 0.0; e.state = "idle"; e.t = 0.0
+				sfx("boom"); shake(10); rumble(0.7, 0.5, 250)
+				puff(ecx, e.top, 24, "#c8aa82", 220, 100, 4, 0.6)
+			return
+		"idle":
+			var want := pcx - dir * 70
+			e.vx = lerpf(e.vx, clampf((want - ecx) * 2, -95, 95) * sp, dt * 3); e.face = dir
+			e.cd -= dt * sp
+			if e.cd <= 0:
+				var order := ["sweep", "stomp", "whistle", "sweep", "stomp"] if e.phase >= 2 else ["sweep", "stomp", "sweep", "whistle"]
+				var a: String = order[e.next % order.size()]
+				e.next += 1
+				if a == "whistle" and lv.enemies.filter(func(x): return not x.dead and x.type == "wraith").size() >= 2:
+					a = "sweep"
+				e.atk = a; e.state = "wind"; e.t = 0.0
+		"wind":
+			e.vx *= 0.8
+			if e.atk != "sweep" or e.t < 0.2:
+				e.face = dir
+			if e.t > {sweep = 0.55, stomp = 0.7, whistle = 0.5}[e.atk] / sp:
+				e.t = 0.0
+				if e.atk == "sweep":
+					e.state = "sweep"; e.vx = e.face * 170.0
+					sfx("swing", 0.9)
+				elif e.atk == "stomp":
+					e.state = "jump"; e.vy = -600.0; e.vx = clampf((pcx - ecx) * 1.3, -240, 240)
+					sfx("jump", 0.8)
+				else:
+					for s2 in [-80, 80]:
+						var wx := jclamp(pcx + s2, e.min_x - 20, e.max_x + 40)
+						var w := {type = "wraith", x = wx, y = e.top - 230, w = 28, h = 34, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = 1, state = "idle", t = 0.0,
+							cd = 1.2, min_x = e.min_x, max_x = e.max_x, flash = 0.0, kb_t = 0.0, anim = R(0, 6), dead = false, home_y = e.top - 230}
+						lv.enemies.append(w)
+						puff(wx + 14, e.top - 214, 12, Color(0.95, 0.94, 0.9, 0.8), 100, -40, 4, 0.6)
+					float_text(ecx, e.y - 20, T("*whistle*", "*صفّارة*"), "#e8f0ff")
+					sfx("whistle")
+					e.state = "rec"
+		"sweep":
+			var box := {x = ecx if e.face > 0 else ecx - 100, y = e.y + 8, w = 100, h = e.h - 8}
+			if _ov(box, P): hurt(ecx, "Swept by the watchman's stick", 18)
+			e.vx *= 0.9
+			if e.t > 0.25:
+				if e.phase >= 2 and not e.get("twice", false):
+					e.twice = true; e.state = "wind"; e.atk = "sweep"; e.t = 0.55 / sp - 0.22
+				else:
+					e.twice = false; e.state = "rec"; e.t = 0.0
+		"jump":
+			e.vy += 1900 * dt; e.y += e.vy * dt
+			if e.vy > 0 and e.y + e.h >= e.top:
+				e.y = e.top - e.h; e.vy = 0.0; e.vx = 0.0; e.state = "rec"; e.t = 0.0
+				sfx("boom"); shake(11); rumble(0.8, 0.5, 250)
+				puff(ecx, e.top, 26, "#c8aa82", 240, 100, 4, 0.6)
+				sfx("zap")
+				for d in [-1.0, 1.0]:
+					lv.proj.append({kind = "spark", x = ecx + d * 20, y = e.top, vx = d * (240.0 if e.phase == 1 else 300.0), t = 0.0})
+				if P.ground and absf(pcx - ecx) < 80 and absf(P.y + P.H - e.top) < 12:
+					hurt(ecx, "Stomped by the watchman", 20)
+		"rec":
+			e.vx *= 0.85
+			if e.t > 0.75: e.state = "idle"; e.t = 0.0; e.cd = R(0.9, 1.4)
+	e.x = jclamp(e.x + e.vx * dt, e.min_x, e.max_x)
+
+func _watch_down(e: Dictionary) -> void:
+	if main:
+		main.slowmo = 0.35
+	shake(13); rumble(0.9, 0.9, 500)
+	for m in lv.enemies:
+		if not m.dead and m.type == "wraith" and not is_same(m, e):
+			m.dead = true
+			puff(m.x + 14, m.y + 17, 10, Color(0.95, 0.94, 0.9, 0.8), 100, -40, 4, 0.6)
+	for i in 14:
+		lv.orbs.append({x = e.x + 18, y = e.y + 30, vx = R(-240, 240), vy = R(-400, -160), t = 0.0})
+	for i in 6:
+		lv.coins.append({x = e.x + 18 + R(-30, 30), y = e.y + 30 - i * 6, taken = false})
+	lv.teas.append({x = e.x + 18, y = e.top - 16, taken = false})
+	room.refresh()
+	puff(e.x + 18, e.y + 36, 40, Color(0.2, 0.25, 0.45, 0.9), 260, -60, 6, 1.0)
+	say("El-Ghaffir finally falls asleep. The door is open!", "الغفير نام أخيرًا. الباب اتفتح!", 4.0)
+
+func _draw_spark(e: Dictionary, t: float) -> void:
+	var fl: bool = e.flash > 0
+	var cx: float = e.x + e.w / 2.0
+	var by: float = e.y + e.h
+	var hot: bool = e.state == "wind"
+	var body := (Color("f0f6ff") if not soft_flash() else Color("c8d8f0")) if fl else (Color("4a3a20") if e.get("elite", false) else Color("2a2438"))
+	var wire := Color("ffe08a") if e.get("elite", false) else Color("7fe8ff")
+	if hot:
+		draw_circle(Vector2(cx, by - 18), 20 + sin(t * 40) * 2, Color(0.5, 0.9, 1.0, 0.22))
+	for L in [-1, 1]:   # two cable legs
+		draw_line(Vector2(cx + L * 5, by - 8), Vector2(cx + L * 8 + sin(e.anim * 8 + L) * 2, by), Color("1a1622"), 3)
+	draw_colored_polygon(Room2.ell_pts(Vector2(cx, by - 19), 12, 13), body)
+	for k in 4:   # loose cables crackling round it
+		var a0: float = k * 1.6 + e.anim * (6.0 if hot else 2.0)
+		var pts := PackedVector2Array()
+		for j in 4:
+			var a := a0 + j * 0.5
+			var r := 13.0 + (randf() * 4 if hot else sin(a * 3) * 2)
+			pts.append(Vector2(cx + cos(a) * r, by - 19 + sin(a) * r))
+		draw_polyline(pts, wire, 1.5)
+	var eye := Color("ff5a3a") if hot else Color("fff6c0")
+	var ex: float = e.face * 3.0
+	draw_rect(Rect2(cx - 6 + ex, by - 23, 4, 4), eye)
+	draw_rect(Rect2(cx + 2 + ex, by - 23, 4, 4), eye)
+
+func _draw_wraith(e: Dictionary, t: float) -> void:
+	var fl: bool = e.flash > 0
+	var cx: float = e.x + e.w / 2.0
+	var ty: float = e.y
+	var c := (Color("ffffff") if not soft_flash() else Color("e8e8f0")) if fl else (Color("f2dca0") if e.get("elite", false) else Color("ece9e0"))
+	var shake_x: float = sin(t * 50) * 2 if e.state == "wind" else 0.0
+	var flap: float = 6.0 if e.state == "drop" else 3.0
+	var pts := PackedVector2Array([Vector2(cx - 12 + shake_x, ty + 4), Vector2(cx + 12 + shake_x, ty + 4)])
+	for k in 7:   # the wavy hem
+		var u := 1.0 - k / 6.0
+		pts.append(Vector2(cx - 14 + u * 28 + shake_x, ty + e.h - 2 + sin(e.anim * 6 + k) * flap * (1 if k % 2 else -0.5)))
+	draw_colored_polygon(pts, c)
+	draw_line(Vector2(cx - 12 + shake_x, ty + 12), Vector2(cx + 12 + shake_x, ty + 16), Color(0.75, 0.72, 0.78, 0.7), 1)
+	# clothespins still on it
+	draw_rect(Rect2(cx - 9 + shake_x, ty, 3, 6), Color("c87a4a"))
+	draw_rect(Rect2(cx + 6 + shake_x, ty, 3, 6), Color("4a8ac8"))
+	var eye := Color("ff3a2a") if e.state == "wind" or e.state == "drop" else Color("2a1a30")
+	draw_rect(Rect2(cx - 7 + shake_x, ty + 13, 5, 6), eye)
+	draw_rect(Rect2(cx + 2 + shake_x, ty + 13, 5, 6), eye)
+
+func _draw_watch(e: Dictionary, t: float) -> void:
+	var fl: bool = e.flash > 0
+	var cx: float = e.x + e.w / 2.0
+	var by: float = e.y + e.h
+	var f: float = e.face
+	var robe := (Color("f0f0ff") if not soft_flash() else Color("c8c8e0")) if fl else (Color("5a3a8a") if e.phase >= 2 else Color("3a4f8f"))
+	var skin := Color("a898c0")
+	draw_set_transform(Vector2(cx, by), 0, Vector2(f * 1.2, 1.2))
+	# ghostly hem fading into smoke
+	for k in 4:
+		draw_circle(Vector2(-10 + k * 7, -4 + sin(t * 5 + k) * 2), 6, Color(robe, 0.5))
+	draw_colored_polygon(PackedVector2Array([Vector2(-14, -6), Vector2(14, -6), Vector2(11, -52), Vector2(-11, -52)]), robe)
+	draw_rect(Rect2(-12, -34, 24, 4), Color("1a1430"))   # sash
+	draw_circle(Vector2(0, -59), 9, skin)
+	draw_colored_polygon(Room2.ell_pts(Vector2(0, -68), 11, 5), Color("ece6da"))   # turban
+	draw_rect(Rect2(-6, -55, 12, 2), Color("2a2030"))   # moustache
+	var eye := Color("ff6a3a") if e.state == "wind" else Color("ffe08a")
+	draw_rect(Rect2(1, -62, 3, 3), eye); draw_rect(Rect2(-5, -62, 3, 3), eye)
+	# the stick (nabboot) with a lantern hung on it
+	var ang := -2.3 if e.state == "wind" else (0.2 if e.state == "sweep" else -1.2)
+	if e.state == "wind" and e.atk == "whistle":
+		ang = -1.2
+		draw_rect(Rect2(6, -58, 6, 3), Color("d8d8e0"))   # the whistle
+	var hand := Vector2(10, -40)
+	var tip := hand + Vector2(cos(ang), sin(ang)) * 46
+	_rline(hand, tip, Color("7a5a3a"), 3)
+	draw_circle(tip + Vector2(0, 6), 5, Color("ffb347"))
+	draw_circle(tip + Vector2(0, 6), 9, Color(1, 0.7, 0.3, 0.25))
+	if e.state == "sweep":
+		draw_arc(hand, 50, -0.9, 0.5, 12, Color(1, 0.85, 0.5, 0.6), 4)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)

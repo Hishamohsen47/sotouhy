@@ -45,6 +45,22 @@ async function renderLoop(style,themeKey,maqam,combat){
   const S=Math.round(off*sr),L=Math.round(loopLen*sr),o=new OfflineAudioContext(2,L,sr).createBuffer(2,L,sr);
   for(let c=0;c<2;c++){const s=buf.getChannelData(c),d=o.getChannelData(c);for(let i=0;i<L;i++)d[i]=s[S+i]+(S+i+L<s.length?s[S+i+L]:0)}
   return {pcm:toPCM(o),secs:loopLen}}
+// Godot-only sounds, made from the same building blocks as sfx() on the web (tone, bell, whoosh, noise)
+function sfx2(name){const t=AC.currentTime;
+  const tone=(f1,f2,dur,type,vol,at=0,lp=0)=>{const s=t+at,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f1,s);o.frequency.exponentialRampToValueAtTime(f2,s+dur);const g=AC.createGain();g.gain.setValueAtTime(0.0001,s);g.gain.linearRampToValueAtTime(vol,s+0.01);g.gain.exponentialRampToValueAtTime(0.0001,s+dur);
+    let n=o;if(lp){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;n=o.connect(f)}n.connect(g).connect(sfxBus);o.start(s);o.stop(s+dur+0.02)};
+  const bell=(f,dur,vol,at=0)=>{tone(f,f,dur,'sine',vol,at);tone(f*2.76,f*2.7,dur*0.5,'sine',vol*0.35,at);tone(f*5.4,f*5.3,dur*0.25,'sine',vol*0.12,at)};
+  const whoosh=(dur,f1,f2,vol,at=0)=>{const s=t+at,len=Math.ceil(AC.sampleRate*dur),b=AC.createBuffer(1,len,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+    const src=AC.createBufferSource();src.buffer=b;const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=1.2;f.frequency.setValueAtTime(f1,s);f.frequency.exponentialRampToValueAtTime(f2,s+dur);
+    const g=AC.createGain();g.gain.setValueAtTime(0.0001,s);g.gain.linearRampToValueAtTime(vol,s+dur*0.3);g.gain.exponentialRampToValueAtTime(0.001,s+dur);src.connect(f).connect(g).connect(sfxBus);src.start(s);src.stop(s+dur+0.02)};
+  if(name==='zap'){for(let i=0;i<7;i++){const f=900+Math.random()*2600;tone(f,f*0.6,0.03,'square',0.03,i*0.035,5000)}noise(t,0.3,'highpass',3000,0.8,0.16,sfxBus);tone(110,90,0.25,'sawtooth',0.05,0,500)}
+  if(name==='whistle'){for(const at of [0,0.32]){for(let i=0;i<8;i++)tone(2300+(i%2)*180,2300+(i%2)*180,0.03,'sine',0.05,at+i*0.028)}noise(t,0.5,'bandpass',2400,4,0.05,sfxBus)}
+  if(name==='flap'){whoosh(0.12,300,900,0.22);whoosh(0.1,400,1100,0.18,0.1);whoosh(0.14,250,700,0.14,0.2)}
+  if(name==='party'){const S=Music.scale;[0,2,4,7,9].forEach((d,i)=>bell(hz(S[d%S.length]+24),0.3,0.025,i*0.07));
+    for(const [at,lo] of [[0,1],[0.18,0],[0.27,0],[0.45,1]]){if(lo)tone(110,70,0.16,'sine',0.12,at);else noise(t+at,0.05,'highpass',2500,0.8,0.1,sfxBus)}}
+}
+async function renderSfx2(name,secs){const ctx=new OfflineAudioContext(2,Math.ceil(44100*secs),44100);AC=ctx;useGraph(makeGraph(ctx));
+  Music.scale=MAQAM.bayati;MB=sfxBus;sfx2(name);const buf=await ctx.startRendering();return {pcm:toPCM(buf),secs}}
 async function renderSfx(name,secs){const ctx=new OfflineAudioContext(2,Math.ceil(44100*secs),44100);AC=ctx;useGraph(makeGraph(ctx));
   Music.scale=MAQAM.bayati;MB=sfxBus;sfx(name);const buf=await ctx.startRendering();return {pcm:toPCM(buf),secs}}
 `;
@@ -73,10 +89,13 @@ const MUSIC = {
   st_pop90: ['pop90', 'zamalek', districts[2].maqam], st_tarab: ['tarab', 'downtown', districts[0].maqam],
   st_shaabi: ['shaabi', 'islamic', districts[1].maqam], st_mahraganat: ['mahraganat', 'zamalek', districts[2].maqam],
   st_takht: ['takht', 'giza', districts[3].maqam], st_sufi: ['sufi', 'giza', districts[3].maqam],
+  // Godot only: El-Ghaffir's fight, the boss style playing the Islamic Cairo tune in maqam saba
+  mid: ['boss', 'islamic', 'saba'],
 };
 const FIGHT = ['downtown', 'islamic', 'zamalek', 'giza'];
 const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.4, hurt: 0.5, dash: 0.4, boop: 0.3, deliver: 1.6, pick: 0.5,
   swing: 0.3, hit: 0.3, kill: 0.6, tell: 0.3, fire: 0.4, boom: 0.9, throw: 0.3, orb: 0.2, crate: 0.4 };
+const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9 };   // Godot-only sounds (sfx2 above)
 
 (async () => {
   const browser = await chromium.launch();
@@ -96,6 +115,13 @@ const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.
   for (const [name, secs] of Object.entries(SFX)) {
     if (only && (only !== name || only === 'st_')) continue;
     const r = await run(`renderSfx(${JSON.stringify(name)},${secs})`);
+    wav(r.pcm, path.join(out, 'sfx', name + '.wav'));
+    ogg(path.join(out, 'sfx', name + '.wav'), path.join(out, 'sfx', name + '.ogg'), 5);
+    console.log('sfx/' + name + '.ogg');
+  }
+  for (const [name, secs] of Object.entries(SFX2)) {
+    if (only && (only !== name || only === 'st_')) continue;
+    const r = await run(`renderSfx2(${JSON.stringify(name)},${secs})`);
     wav(r.pcm, path.join(out, 'sfx', name + '.wav'));
     ogg(path.join(out, 'sfx', name + '.wav'), path.join(out, 'sfx', name + '.ogg'), 5);
     console.log('sfx/' + name + '.ogg');

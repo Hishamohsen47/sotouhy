@@ -157,6 +157,93 @@ func _ready() -> void:
 	check(Controls.main_key("jump") == KEY_K and not sec_keys.has(KEY_K) and sec_keys.has(KEY_C) and Controls.key_name("jump") == "K", "a rebound key moves to its new action and leaves the old one")
 	Controls.reset_keys()
 	check(Controls.main_key("jump") == KEY_SPACE and Controls.main_key("secondary") == KEY_K, "reset brings the standard keys back")
+	# Godot-only afareet: spark afreet and laundry wraith appear across seeds; El-Ghaffir guards the door in district 2
+	var types := {}
+	for sd in range(1, 9):
+		for d in [1, 2]:
+			var lvx: Dictionary = main.MazeGen.new().generate(d, 0, sd, main.data)
+			main.Extras.apply(lvx, d, 0, sd, main.data.districts[d])
+			for e in lvx.enemies:
+				types[e.type] = true
+	check(types.has("spark") and types.has("wraith") and types.has("smoke") and types.has("lantern"), "spark afareet and laundry wraiths join the old afareet")
+	main.di = 1
+	main.start_district()
+	var lv2: Dictionary = main.room.lv
+	check(lv2.get("mid_pending", false), "the second district has El-Ghaffir waiting")
+	P.hp = P.max_hp
+	P.place(Vector2(lv2.door.x + 4, lv2.door.y + 70 - P.H))
+	main._upd_maze()
+	var wb = main.combat.boss
+	check(wb != null and wb.type == "watch" and not lv2.mid_pending and main.state == "cut" and main.menus._story.cards == main.GODOT_STORY.ghaffir, "he steps out near the door, with his story the first time")
+	main.menus._story_end()
+	main._upd_maze()
+	check(main.state == "play", "and the door stays shut while he stands")
+	main.combat.kill_enemy(wb, true)
+	main._upd_maze()
+	check(Save.has_ach("watchman") and lv2.get("mid_done", false) and Save.meta.story.has("ghaffir") and main.state == "cut", "beating him earns an achievement, his goodbye and Teta's page about him")
+	main.menus._story_end()
+	P.place(Vector2(lv2.door.x + 4, lv2.door.y + 70 - P.H))
+	main._upd_maze()
+	check(main.state == "deliver", "and then the door opens")
+	# district events: seeded, never in the first district of night 1, and the wedding pays out
+	var evs := {}
+	for sd in range(1, 40):
+		var lvx: Dictionary = main.MazeGen.new().generate(1, 0, sd, main.data)
+		main.Extras.apply(lvx, 1, 0, sd, main.data.districts[1])
+		evs[lvx.event] = true
+	var lv0: Dictionary = main.MazeGen.new().generate(0, 0, 5, main.data)
+	main.Extras.apply(lv0, 0, 0, 5, main.data.districts[0])
+	check(evs.has("power") and evs.has("wedding") and evs.has("") and lv0.event == "", "power cuts and weddings happen some nights, never in the first district")
+	main.combat.lv.event = "wedding"
+	var coins0: int = main.combat.lv.coins.size()
+	var we := {type = "smoke", x = P.x + 200, y = P.y, w = 24, h = 40, hp = 1.0, max = 30.0, vx = 0.0, vy = 0.0, face = 1, state = "idle", t = 0.0, cd = 1.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false}
+	main.combat.lv.enemies.append(we)
+	main.combat.kill_enemy(we, true)
+	check(main.combat.lv.coins.size() >= coins0 + 2, "at a wedding every afreet drops money")
+	# a wraith's drop wraps Nour up and slows them down; a floor spark hurts
+	main.di = 1
+	main.start_district()
+	P.hp = P.max_hp; P.inv = 0.0
+	var wr := {type = "wraith", x = P.x - 4, y = P.y - 10, w = 28, h = 34, hp = 30.0, max = 30.0, vx = 0.0, vy = 200.0, face = 1, state = "drop", t = 0.0,
+		cd = 1.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, home_y = P.y - 200}
+	main.combat.lv.enemies.append(wr)
+	main.combat._upd_enemies(1.0 / 120)
+	check(P.wrap > 0 and P.hp < P.max_hp, "a laundry wraith dropping on Nour wraps Nour up")
+	P.inv = 0.0; P.wrap = 0.0; P.dash_t = 0.0
+	var hp0: int = P.hp
+	main.combat.lv.proj.append({kind = "spark", x = P.x + 10, y = P.y + P.H, vx = 0.0, t = 0.0})
+	main.combat._upd_proj(1.0 / 120)
+	check(P.hp < hp0, "a spark running along the floor hurts")
+	# round 8: the kettle burns, Teta's pigeon pecks, extra sugar and patience heal
+	var C2 = main.combat
+	C2.lv.enemies.clear(); C2.lv.proj.clear()
+	var be := {type = "lantern", home_y = P.y - 60, x = P.x + 300, y = P.y - 60, w = 24, h = 32, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = 1, state = "idle", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, burn = 2.0}
+	C2.lv.enemies.append(be)
+	for i in 130:
+		C2._upd_enemy(be, 1.0 / 60, P, P.y + P.H, P.x + 10)
+	check(be.hp <= 30.0 - 12 and be.burn <= 0 and C2.WEAPONS.has("kettle") and C2.WEAPONS.kettle.get("burn", false), "the brass kettle's burn ticks for 2 seconds")
+	Save.meta.lv.kettle = 1
+	check(Save.pool("w").has("kettle") and main.PERKS.any(func(p): return p.id == "pigeon"), "the kettle unlocks in the workshop and the new perks are offered")
+	Save.meta.lv.erase("kettle")
+	P.perks.pigeon = true
+	var pe := {type = "smoke", x = P.x + 40, y = P.y - 6, w = 24, h = 40, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = 1, state = "idle", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false}
+	C2.lv.enemies = [pe]
+	C2.pigeon.cd = 0.0
+	for i in 120:
+		C2._upd_pigeon(1.0 / 60)
+	check(pe.hp < 30.0 and C2.pigeon.on, "Teta's pigeon flies to the nearest afreet and pecks it")
+	P.perks.erase("pigeon")
+	P.perks.sugar = true
+	P.hp = P.max_hp - 60
+	C2.lv.teas = [{x = P.x + 10, y = P.y + 17, taken = false}]
+	C2.after_step(1.0 / 60, P.y + P.H)
+	check(P.hp == P.max_hp - 10, "extra sugar: a glass of shai heals 50")
+	P.perks.sabr = true
+	P.hp = P.max_hp - 20; P.dash_t = 0.2; P.dodged = false
+	C2.hurt(P.x + 40, "test", 10)
+	check(P.hp == P.max_hp - 14, "patience: a perfect dodge heals 6")
+	P.perks.erase("sugar"); P.perks.erase("sabr"); P.dash_t = 0.0
+	check(["zap", "whistle", "flap", "party"].all(func(n): return ResourceLoader.exists("res://audio/sfx/%s.ogg" % n)) and ResourceLoader.exists("res://audio/music/mid.ogg"), "the new sounds and El-Ghaffir's fight music are there")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])

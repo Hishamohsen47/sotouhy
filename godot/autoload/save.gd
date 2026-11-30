@@ -10,7 +10,7 @@ var PATH := "user://save.json"   # tests point this at user://test_save.json
 var SET_PATH := "user://settings.cfg"
 
 var meta := {noor = 0, lv = {}}
-var settings := {music = 100, sfx = 100, shake = 100, flash = false, rumble = true, speed = 100, light = false, station = "auto"}
+var settings := {music = 100, sfx = 100, shake = 100, flash = false, rumble = true, speed = 100, light = false, station = "auto", tells = true, fps = false, cb = false}
 
 func _ready() -> void:
 	settings.light = OS.has_feature("mobile")   # phones start in light graphics; the player can turn it off
@@ -47,7 +47,7 @@ func ml(id: String) -> int:
 ## the weapons ('w') or throwables ('s') the workshop has unlocked (pool() on the web)
 func pool(kind: String) -> Array:
 	if kind == "w":
-		return ["stick"] + ["tray", "keys", "broom", "pan", "umbrella"].filter(func(w): return ml(w) > 0)
+		return ["stick"] + ["tray", "keys", "broom", "pan", "umbrella", "kettle"].filter(func(w): return ml(w) > 0)
 	return ["slipper"] + (["cracker"] if ml("cracker") > 0 else [])
 
 func buy(def: Dictionary) -> bool:
@@ -78,6 +78,7 @@ const ACH := [
 	{id = "chests25", n = ["Treasure hunter", "صياد الكنوز"], d = ["Open 25 chests in total.", "افتح 25 صندوق في المجموع."]},
 	{id = "daily", n = ["Same city, everyone", "نفس المدينة للكل"], d = ["Play the daily city.", "العب مدينة النهارده."]},
 	{id = "notebook", n = ["Teta's whole notebook", "كشكول تيتا كله"], d = ["Unlock all 12 notebook pages.", "افتح الـ12 صفحة في الكشكول."]},
+	{id = "watchman", n = ["Lights out, Ghaffir", "تصبح على خير يا غفير"], d = ["Beat El-Ghaffir, the watchman who guards the door.", "اغلب الغفير اللي واقف على الباب."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
 ]
 

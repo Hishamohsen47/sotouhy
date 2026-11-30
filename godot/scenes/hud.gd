@@ -131,6 +131,9 @@ func _process(dt: float) -> void:
 	title.offset_top = 168 - (1 - a) * 10
 	title.offset_bottom = title.offset_top + 56 * 1.8
 	msg.modulate.a = clampf(_msg_t * 2, 0.0, 1.0)
+	var bs = bars.main.combat.boss if bars.main else null
+	msg.offset_top = 360.0 if bs != null and not bs.dead else 400.0   # out of the boss bar's way
+	msg.offset_bottom = msg.offset_top + 24 * 1.8
 	_ach_t -= dt
 	ach.modulate.a = clampf(minf(_ach_t * 2, (3.5 - _ach_t) * 4), 0.0, 1.0)
 

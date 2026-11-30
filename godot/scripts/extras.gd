@@ -1,0 +1,58 @@
+extends RefCounted
+## Godot-only additions to a level that MazeGen just built. MazeGen stays a bit-for-bit port of the web
+## (tests/run_tests.gd checks the same seed builds the same maze), so anything new happens here, afterwards,
+## with its own seeded stream: the same seed still gives the same night every time.
+##
+## What it adds:
+## - spark afreet (عفريت الكهربا): some smoke afareet on long floors become tangled power cables that send
+##   a spark along the floor. Jump over it. From the second district on.
+## - laundry wraith (عفريت الغسيل): some lanterns over the roofs become a haunted bedsheet that waits above you
+##   and drops. Getting caught wraps you up and slows you for a moment.
+## - El-Ghaffir (الغفير), the mid-boss: in the second district he guards the delivery door.
+## - tonight's event (lv.event): "power" (a power cut) or "wedding" (guests throw money), or "" for none.
+## To add another Godot-only enemy: convert or append it here, give it a branch in combat.gd _upd_enemy
+## (or _upd_walker for one that walks), and a drawing in combat.gd _draw.
+
+const Rng = preload("res://autoload/rng.gd")
+const SALT := 0x5A7E   # keeps this stream apart from MazeGen's
+
+const MID_DISTRICT := 1   # where El-Ghaffir waits (0-based; the storm district has the Great Afreet)
+
+static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictionary) -> void:
+	var rng := Rng.new(((seed_value if seed_value != 0 else 1) + di * 7919 + loop * 104729) ^ SALT)
+	var diff: int = int(D.get("diff", di)) + loop * 2
+	var cells: Array = lv.maze.cells if lv.has("maze") else []
+	for e in lv.enemies:
+		if e.get("elite", false):
+			continue
+		if e.type == "smoke" and diff >= 1 and e.max_x - e.min_x >= 150 and rng.next() < 0.22 + 0.04 * mini(diff, 4):
+			var bottom: float = e.y + e.h
+			e.type = "spark"
+			e.w = 26; e.h = 34
+			e.y = bottom - e.h
+			e.hp = roundf(e.hp * 1.15); e.max = e.hp
+			e.cd = rng.range_f(0.8, 1.6)
+		elif e.type == "lantern" and _kind_at(lv, cells, e) == "roof" and rng.next() < 0.45:
+			e.type = "wraith"
+			e.w = 28; e.h = 34
+			e.hp = roundf(e.hp * 1.2); e.max = e.hp
+			e.cd = rng.range_f(0.6, 1.4)
+	# tonight's event: none in the very first district of the first night
+	var ev := rng.next()
+	lv.event = ""
+	if di > 0 or loop > 0:
+		if ev < 0.2 and not D.get("storm", false):
+			lv.event = "power"   # power cut: darker everywhere, lamps and lit huts off (lights.gd)
+		elif ev < 0.4:
+			lv.event = "wedding"   # every afreet drops coins (combat.gd kill_enemy)
+	lv.mid_pending = di == MID_DISTRICT and not D.get("storm", false) and not lv.exits.is_empty()
+
+static func _kind_at(lv: Dictionary, cells: Array, e: Dictionary) -> String:
+	if cells.is_empty():
+		return "roof"
+	var cw: float = lv.bounds.x1 / lv.maze.cols if lv.has("bounds") else 960.0
+	var ch: float = lv.bounds.y1 / lv.maze.rows if lv.has("bounds") else 540.0
+	var c := int(floor((e.x + e.w / 2.0) / cw))
+	var r := int(floor((e.y + e.h / 2.0) / ch))
+	var i: int = r * int(lv.maze.cols) + c
+	return cells[i].kind if i >= 0 and i < cells.size() else "roof"

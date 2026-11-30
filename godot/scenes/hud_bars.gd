@@ -9,13 +9,32 @@ var tex_icons: Texture2D = preload("res://sprites/icons.png")
 var font_en: Font = preload("res://fonts/ComicNeue-Bold.ttf")
 var font_ar: Font = preload("res://fonts/BalooBhaijaan2.ttf")
 var t := 0.0
+var _last_hp := -1
+var _hurt_t := 0.0
+var _fps_t := 0.0
+var _fps := 0
 
-const ICON_W := {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella = 1}
+const ICON_W := {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella = 1, kettle = 100}   # 100+ = sprites/icons_godot.png
+var tex_icons2: Texture2D = load("res://sprites/icons_godot.png")
 const ICON_SKILL := {nova = 5, bolts = 6, ward = 7}
 
 func _process(dt: float) -> void:
 	t += dt
+	_hurt_t = maxf(0.0, _hurt_t - dt)
+	_fps_t -= dt
+	if _fps_t <= 0:
+		_fps_t = 0.5
+		_fps = int(Engine.get_frames_per_second())
 	queue_redraw()
+
+## a soft coloured band along every edge of the screen (the low-life and hurt vignette)
+func _edges(col: Color, w: float) -> void:
+	var c0 := Color(col, 0.0)
+	var S := size
+	for q in [[Vector2(0, 0), Vector2(S.x, 0), Vector2(S.x, w), Vector2(0, w), true], [Vector2(0, S.y - w), Vector2(S.x, S.y - w), Vector2(S.x, S.y), Vector2(0, S.y), false]]:
+		draw_polygon(PackedVector2Array([q[0], q[1], q[2], q[3]]), PackedColorArray([col, col, c0, c0] if q[4] else [c0, c0, col, col]))
+	for q in [[Vector2(0, 0), Vector2(w, 0), Vector2(w, S.y), Vector2(0, S.y), true], [Vector2(S.x - w, 0), Vector2(S.x, 0), Vector2(S.x, S.y), Vector2(S.x - w, S.y), false]]:
+		draw_polygon(PackedVector2Array([q[0], q[1], q[2], q[3]]), PackedColorArray([col, c0, c0, col] if q[4] else [c0, col, col, c0]))
 
 func _font() -> Font:
 	return font_ar if Lang.is_ar() else font_en
@@ -30,6 +49,20 @@ func _draw() -> void:
 		return
 	var P = main.nour
 	var C = main.combat
+	# low life: a red edge that beats like a heart; a hit: a short red flash on the edges (both softer with Reduced flashing)
+	var soft: bool = Save.settings.get("flash", false)
+	var cb: bool = Save.settings.get("cb", false)   # colour-blind friendly: Okabe-Ito colours (orange, blue, yellow)
+	if _last_hp >= 0 and P.hp < _last_hp and main.state == "play":
+		_hurt_t = 0.35
+	_last_hp = P.hp
+	var f_life: float = float(P.hp) / P.max_hp
+	if main.state in ["play", "paused"] and f_life < 0.3 and P.hp > 0:
+		var beat := pow(maxf(0.0, sin(t * 6.0)), 6.0)
+		_edges(Color(0.9, 0.62, 0.0, (0.2 + 0.24 * beat) * (0.5 if soft else 1.0)) if cb else Color(0.8, 0.05, 0.1, (0.18 + 0.22 * beat) * (0.5 if soft else 1.0)), 90)
+	if _hurt_t > 0:
+		_edges((Color(0.84, 0.37, 0.0) if cb else Color(1, 0.15, 0.1)) * Color(1, 1, 1, _hurt_t / 0.35 * (0.25 if soft else 0.5)), 60)
+	if Save.settings.get("fps", false):
+		_text(Vector2(size.x - 224, 96), "%d FPS" % _fps, 16, Color("9fe8ff"), HORIZONTAL_ALIGNMENT_RIGHT, 200)
 	# life
 	var x0 := 24.0
 	var y0 := 58.0
@@ -38,9 +71,9 @@ func _draw() -> void:
 	var f_trail: float = clampf(P.trail / P.max_hp, 0, 1)
 	var f_hp: float = clampf(float(P.hp) / P.max_hp, 0, 1)
 	draw_rect(Rect2(x0, y0, bw * f_trail, 14), Color("f3e6c8"))
-	var hp_col := Color("e8643a").lerp(Color.WHITE, clampf(P.hp_flash, 0, 1) * 0.6)
+	var hp_col := Color("e69f00" if cb else "e8643a").lerp(Color.WHITE, clampf(P.hp_flash, 0, 1) * 0.6)
 	if f_hp < 0.3 and fmod(t, 0.6) < 0.3:
-		hp_col = Color("ff9a7a")
+		hp_col = Color("f0e442") if cb else Color("ff9a7a")
 	draw_rect(Rect2(x0, y0, bw * f_hp, 14), hp_col)
 	_text(Vector2(x0 + 6, y0 + 12), "%d / %d" % [P.hp, P.max_hp], 14, Color.WHITE)
 	# mana
@@ -67,7 +100,10 @@ func _draw() -> void:
 		draw_rect(r, Color("8a7aa0"), false, 2.0)
 		if i == 1 and P.sec == "":
 			continue   # no throwable yet (the workshop's "Spare shibshib", or one from a crate)
-		draw_texture_rect_region(tex_icons, Rect2(sx + 7, sy + 7, 28, 28), Rect2(slots[i][0] * 14, 0, 14, 14))
+		if slots[i][0] >= 100:
+			draw_texture_rect_region(tex_icons2, Rect2(sx + 7, sy + 7, 28, 28), Rect2((slots[i][0] - 100) * 14, 0, 14, 14))
+		else:
+			draw_texture_rect_region(tex_icons, Rect2(sx + 7, sy + 7, 28, 28), Rect2(slots[i][0] * 14, 0, 14, 14))
 		var cd: float = clampf(slots[i][1], 0, 1)
 		if cd > 0:
 			draw_rect(Rect2(sx, sy + 42 * (1 - cd), 42, 42 * cd), Color(0, 0, 0, 0.55))
@@ -91,8 +127,9 @@ func _draw() -> void:
 		var bx := (size.x - w) / 2
 		var by := size.y - 84
 		draw_rect(Rect2(bx - 3, by - 3, w + 6, 18), Color(0.05, 0.03, 0.08, 0.8))
-		draw_rect(Rect2(bx, by, w * clampf(b.hp / b.max, 0, 1), 12), Color("b06cff"))
-		_text(Vector2(bx, by - 8), Lang.t("The Great Afreet, Al-Mansi", "العفريت الكبير، المنسي"), 18, Color("e8d0ff"), HORIZONTAL_ALIGNMENT_CENTER, w)
+		draw_rect(Rect2(bx, by, w * clampf(b.hp / b.max, 0, 1), 12), Color("6c9cff") if b.type == "watch" else Color("b06cff"))
+		var nm: Array = b.get("name", ["The Great Afreet, Al-Mansi", "العفريت الكبير، المنسي"])
+		_text(Vector2(bx, by - 8), Lang.t(nm[0], nm[1]), 18, Color("e8d0ff"), HORIZONTAL_ALIGNMENT_CENTER, w)
 	# floating numbers and words (world → screen: the world is 960×540 units drawn over the 960×540 screen)
 	for f in C.floaters:
 		var p: Vector2 = Vector2(f.x, f.y) - main.cam_tl

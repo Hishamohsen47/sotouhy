@@ -63,7 +63,8 @@ func update(cam: Vector2, dt: float) -> void:
 	var D: Dictionary = room.district
 	var view := Rect2(cam, Vector2(960, 540))
 	var kind: String = room.cells[room.cell_of(cam.x + 480, cam.y + 270)].kind if room.maze else "roof"
-	var want := clampf(float(D.get("dark", 0.0)) + (0.26 if kind == "in" else 0.46 if kind == "under" else 0.0), 0.0, 0.85)
+	var cut: bool = room.lv.get("event", "") == "power"
+	var want := clampf(float(D.get("dark", 0.0)) + (0.26 if kind == "in" else 0.46 if kind == "under" else 0.0) + (0.3 if cut else 0.0), 0.0, 0.88)
 	dark = move_toward(dark, want, dt * 1.5)
 	var tint := Color.WHITE.lerp(Color(3 / 255.0, 5 / 255.0, 18 / 255.0), dark)
 	_cmod.color = tint
@@ -81,10 +82,11 @@ func _place_lights(view: Rect2) -> void:
 	if dark > 0.0:
 		var st: String = main.state if main else "play"
 		if st in ["play", "deliver", "dying"]:
-			holes.append([nour.x + 10, nour.y + 10, 180.0, 0.95])
+			holes.append([nour.x + 10, nour.y + 10, 230.0 if lv.get("event", "") == "power" else 180.0, 0.95])   # a phone light in a power cut
 		for ex in lv.get("exits", []):
 			holes.append([ex.x + 21, ex.y + 35, 260.0, 1.0])
-		for l in lv.get("lamps", []):
+		var lit_ok: bool = lv.get("event", "") != "power"
+		for l in (lv.get("lamps", []) if lit_ok else []):
 			holes.append([l.x, l.y + 20, 150.0, 0.85])
 		for k in lv.get("kiosks", []):
 			holes.append([k.x + 30, k.y + 30, 130.0 if k.on else 60.0, 0.85])
@@ -95,7 +97,7 @@ func _place_lights(view: Rect2) -> void:
 		if key and not key.got:
 			holes.append([key.x, key.y, 70.0, 0.9])
 		for s in room.solids:
-			if s.get("hut", false) and s.get("lit", false):
+			if s.get("hut", false) and s.get("lit", false) and lit_ok:
 				holes.append([s.x + s.w - 20, s.y + 40, 120.0, 0.85])
 		for d in room.dishes:
 			holes.append([d.x + 23, d.y, 90.0, 0.7])
@@ -158,7 +160,7 @@ func _collect_glows(view: Rect2) -> void:
 			_g(it.x, it.y, 40, "255,210,130", 0.16, view)
 	for ex in lv.get("exits", []):
 		_g(ex.x + 21, ex.y + 35, 90, "255,200,110", 0.16 + 0.06 * sin(t * 4), view)
-	for l in lv.get("lamps", []):
+	for l in (lv.get("lamps", []) if lv.get("event", "") != "power" else []):
 		_g(l.x, l.y + 3, 46, "255,214,150", 0.22, view)
 	for k in lv.get("kiosks", []):
 		if k.on:

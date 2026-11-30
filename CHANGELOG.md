@@ -11,6 +11,19 @@
 - **Your stats (Godot only):** a new page on the title screen with charts from your run log: totals, your score over the last 30 runs (finished nights in gold), how you fell and where you fell. The CSV export is there too.
 - **Achievements (Godot only):** 16 achievements in English and Masri, with a pop-up when you earn one, listed on the stats page. Their ids are stable, so they can become Steam achievements later.
 - **Am Sayed's stall:** two new items, a ful sandwich (fills your mana) and a blue eye bead (saves you once). There's also a new workshop upgrade, Am Sayed's friend, which makes everything at the stall 10% cheaper per level (2 levels).
+- **New afareet (Godot only):** the spark afreet (عفريت الكهربا), a knot of loose power cables that sends a spark along the floor (jump over it), from the second district on; and the laundry wraith (عفريت الغسيل), a haunted bedsheet over the roofs that waits above you and drops. If it catches you, you're wrapped up and slower for a moment.
+- **Mid-boss (Godot only):** El-Ghaffir, the sleepless watchman (الغفير اللي مابينامش), guards the delivery door in the second district. He sweeps with his stick, stomps (two sparks run along the floor), whistles up laundry wraiths and gets faster at half life. The door stays shut until he's beaten. There's a new achievement for it (17 now).
+- **El-Ghaffir's story (Godot only):** story cards the first time you meet him and the first time you beat him, with new sketches, and a bonus notebook page from Teta about Am Ragab, the watchman. Bonus pages aren't needed for Teta's last page, so the true ending works as before.
+- **District events (Godot only):** from the second district on, some nights bring an event, and Mona warns you on the radio. In a **power cut** everything is darker, the lamps and lit huts are off and Nour's phone light reaches further. At a **wedding** the guests throw money, so every afreet you beat drops coins and confetti.
+- **Attack warnings (Godot only):** a ! pops up over an afreet that's winding up an attack. It's on by default, and you can turn it off in Settings.
+- **Low life and hits (Godot only):** the screen edge beats red like a heart when your life is under 30%, and flashes red when you're hit (softer with Reduced flashing).
+- **Pause screen:** shows how the run is going (night, district, time, money, afareet, rooms) and the perks you have.
+- **Show FPS** setting, and faster drawing in big fights: off-screen afareet and dogs aren't drawn, and particles are capped.
+- **New sounds (Godot only):** a crackling zap for the spark afreet, a cloth flap for the laundry wraith, El-Ghaffir's whistle, and a wedding jingle with a darbuka. El-Ghaffir has his own fight music, the boss style playing the Islamic Cairo tune in maqam saba. All are made with the same synth as the 0.4 music (`tools/render_audio.js`).
+- **Brass kettle (Godot only):** a new weapon, Teta's old kettle. Its hits leave an afreet burning for 2 seconds (3 damage every 0.4 s). Unlock it in the workshop (65 noor), then it appears in crates.
+- **New kiosk perks (Godot only):** Teta's pigeon (a pigeon flies with you and pecks the nearest afreet), Patience (a perfect dodge heals 6) and Extra sugar (shai heals twice as much).
+- **Colour-blind friendly setting (Godot only):** the life bar, the low-life edge and enemy health bars switch to orange and yellow colours that stay clear with red-green colour blindness, and an afreet about to attack gets a white ring as well as the !.
+- The boss bar shows the name of whoever you're fighting, and messages move up out of its way.
 - **Fix:** breaking the first cracked wall in a district now counts as a secret on the receipt and in the score, as it does on the web.
 
 ## Godot 0.7.0 (2026-11-30): the first Godot release
