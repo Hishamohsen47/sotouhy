@@ -157,6 +157,44 @@ func _ready() -> void:
 	check(Controls.main_key("jump") == KEY_K and not sec_keys.has(KEY_K) and sec_keys.has(KEY_C) and Controls.key_name("jump") == "K", "a rebound key moves to its new action and leaves the old one")
 	Controls.reset_keys()
 	check(Controls.main_key("jump") == KEY_SPACE and Controls.main_key("secondary") == KEY_K, "reset brings the standard keys back")
+	# Godot-only afareet: spark afreet and laundry wraith appear across seeds; El-Ghaffir guards the door in district 2
+	var types := {}
+	for sd in range(1, 9):
+		for d in [1, 2]:
+			var lvx: Dictionary = main.MazeGen.new().generate(d, 0, sd, main.data)
+			main.Extras.apply(lvx, d, 0, sd, main.data.districts[d])
+			for e in lvx.enemies:
+				types[e.type] = true
+	check(types.has("spark") and types.has("wraith") and types.has("smoke") and types.has("lantern"), "spark afareet and laundry wraiths join the old afareet")
+	main.di = 1
+	main.start_district()
+	var lv2: Dictionary = main.room.lv
+	check(lv2.get("mid_pending", false), "the second district has El-Ghaffir waiting")
+	P.hp = P.max_hp
+	P.place(Vector2(lv2.door.x + 4, lv2.door.y + 70 - P.H))
+	main._upd_maze()
+	var wb = main.combat.boss
+	check(wb != null and wb.type == "watch" and not lv2.mid_pending and main.state == "play", "he steps out near the door, and the door stays shut")
+	main.combat.kill_enemy(wb, true)
+	main._upd_maze()
+	check(Save.has_ach("watchman") and lv2.get("mid_done", false), "beating him earns an achievement")
+	P.place(Vector2(lv2.door.x + 4, lv2.door.y + 70 - P.H))
+	main._upd_maze()
+	check(main.state == "deliver", "and then the door opens")
+	# a wraith's drop wraps Nour up and slows them down; a floor spark hurts
+	main.di = 1
+	main.start_district()
+	P.hp = P.max_hp; P.inv = 0.0
+	var wr := {type = "wraith", x = P.x - 4, y = P.y - 10, w = 28, h = 34, hp = 30.0, max = 30.0, vx = 0.0, vy = 200.0, face = 1, state = "drop", t = 0.0,
+		cd = 1.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, home_y = P.y - 200}
+	main.combat.lv.enemies.append(wr)
+	main.combat._upd_enemies(1.0 / 120)
+	check(P.wrap > 0 and P.hp < P.max_hp, "a laundry wraith dropping on Nour wraps Nour up")
+	P.inv = 0.0; P.wrap = 0.0; P.dash_t = 0.0
+	var hp0: int = P.hp
+	main.combat.lv.proj.append({kind = "spark", x = P.x + 10, y = P.y + P.H, vx = 0.0, t = 0.0})
+	main.combat._upd_proj(1.0 / 120)
+	check(P.hp < hp0, "a spark running along the floor hurts")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])

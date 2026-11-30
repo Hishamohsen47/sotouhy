@@ -11,6 +11,9 @@
 - **Your stats (Godot only):** a new page on the title screen with charts from your run log: totals, your score over the last 30 runs (finished nights in gold), how you fell and where you fell. The CSV export is there too.
 - **Achievements (Godot only):** 16 achievements in English and Masri, with a pop-up when you earn one, listed on the stats page. Their ids are stable, so they can become Steam achievements later.
 - **Am Sayed's stall:** two new items, a ful sandwich (fills your mana) and a blue eye bead (saves you once). There's also a new workshop upgrade, Am Sayed's friend, which makes everything at the stall 10% cheaper per level (2 levels).
+- **New afareet (Godot only):** the spark afreet (عفريت الكهربا), a knot of loose power cables that sends a spark along the floor (jump over it), from the second district on; and the laundry wraith (عفريت الغسيل), a haunted bedsheet over the roofs that waits above you and drops. If it catches you, you're wrapped up and slower for a moment.
+- **Mid-boss (Godot only):** El-Ghaffir, the sleepless watchman (الغفير اللي مابينامش), guards the delivery door in the second district. He sweeps with his stick, stomps (two sparks run along the floor), whistles up laundry wraiths and gets faster at half life. The door stays shut until he's beaten. There's a new achievement for it (17 now).
+- The boss bar shows the name of whoever you're fighting, and messages move up out of its way.
 - **Fix:** breaking the first cracked wall in a district now counts as a secret on the receipt and in the score, as it does on the web.
 
 ## Godot 0.7.0 (2026-11-30): the first Godot release

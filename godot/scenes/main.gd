@@ -10,6 +10,7 @@ extends Node
 ## buffer); the HUD sits on a CanvasLayer at full 960×540 so text, and Arabic above all, stays sharp.
 
 const MazeGen = preload("res://scripts/maze.gd")
+const Extras = preload("res://scripts/extras.gd")
 const Menus = preload("res://scenes/menus.gd")
 const VIEW_W := 960.0
 const VIEW_H := 540.0
@@ -134,6 +135,19 @@ func _ready() -> void:
 		nour.place(Vector2(b.x + 200, b.top - nour.H - 1))
 		cam_tl = _cam_target(); _apply_cam()
 		combat.spawn_boss()
+	if _mid_for_shot and room.lv.get("mid_pending", false):   # El-Ghaffir at the door, with a wraith and a spark afreet
+		var dr: Dictionary = room.lv.door
+		var top: float = dr.bld.top
+		combat.spawn_watchman()
+		var wb: Dictionary = combat.boss
+		wb.x = clampf(dr.x - 60, wb.min_x, wb.max_x); wb.y = top - wb.h; wb.state = "wind"; wb.atk = "sweep"; wb.t = 0.0; wb.face = -1
+		nour.place(Vector2(wb.x - 150, top - nour.H - 1)); nour.face = 1
+		combat.lv.enemies.append({type = "wraith", x = nour.x - 70, y = top - 200, w = 28, h = 34, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = 1, state = "wind", t = 0.0,
+			cd = 9.0, min_x = 0.0, max_x = 1e9, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, home_y = top - 200})
+		combat.lv.enemies.append({type = "spark", x = nour.x + 70, y = top - 34, w = 26, h = 34, hp = 40.0, max = 40.0, vx = 0.0, vy = 0.0, face = -1, state = "wind", t = 0.3,
+			cd = 9.0, min_x = nour.x + 60, max_x = nour.x + 80, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false})
+		combat.lv.proj.append({kind = "spark", x = nour.x + 50, y = top, vx = -250.0, t = 0.0})
+		cam_tl = _cam_target(); _apply_cam()
 	if _room_for_shot != "":
 		for c in room.cells:
 			if c.kind == _room_for_shot and c.i != 0:
@@ -181,7 +195,7 @@ func new_run(seed: int, daily: bool) -> void:
 	nour.atk = null; nour.roll_cd = 0.0
 	nour.coins = 0; nour.noor = 0
 	_boops_seen = 0
-	combat.kills = 0; combat.elites = 0; combat.offroof = 0; combat.boops = 0; combat.boss_kills = 0
+	combat.kills = 0; combat.elites = 0; combat.offroof = 0; combat.boops = 0; combat.boss_kills = 0; combat.mid_kills = 0
 	di = 0; loop = 0
 
 ## the button on the title or receipt screens
@@ -267,7 +281,9 @@ func start_district() -> void:
 	d_time = 0.0
 	state = "play"
 	Audio.district_song(di)
-	room.load_level(MazeGen.new().generate(di, loop, seed_value, data))
+	var lvd: Dictionary = MazeGen.new().generate(di, loop, seed_value, data)
+	Extras.apply(lvd, di, loop, seed_value, data.districts[di])   # Godot-only enemies and the mid-boss
+	room.load_level(lvd)
 	backdrop.setup(data.districts[di], seed_value)
 	combat.reset(room.lv, loop)
 	if ml("network"):   # "Am Sayed's network": every kiosk found from the start
@@ -407,6 +423,14 @@ func _upd_maze() -> void:
 			state = "cut"
 			menus.play_story(STORY.boss, func(): state = "play")
 			return
+	# El-Ghaffir steps out when you reach the delivery door's building in the second district (Godot only)
+	if lv.get("mid_pending", false) and ci == lv.door.cell and absf(nour.x - lv.door.x) < 420 and absf(nour.y + nour.H - lv.door.bld.top) < 200:
+		combat.spawn_watchman()
+		Audio.song("boss")
+	if combat.boss != null and combat.boss.type == "watch" and combat.boss.dead and not lv.get("mid_done", false):
+		lv.mid_done = true
+		Audio.district_song(di)
+		_ach("watchman")
 	if combat.boops > _boops_seen:   # roof dogs booped, counted over every run for the "Roof dogs" page
 		Save.meta.boops = int(Save.meta.get("boops", 0)) + combat.boops - _boops_seen
 		_boops_seen = combat.boops
@@ -416,12 +440,15 @@ func _upd_maze() -> void:
 		unlock_page("mansi")
 	for ex in lv.exits:
 		if nour._overlap(ex.zone):
-			if not lv.boss_pending and (combat.boss == null or combat.boss.dead) and state == "play":
+			if not lv.boss_pending and not lv.get("mid_pending", false) and (combat.boss == null or combat.boss.dead) and state == "play":
 				_deliver(ex)
 				return
 			elif not lv.get("lock_msg", false):
 				lv.lock_msg = true
-				hud.say("The door is sealed while the Great Afreet lives", "الباب مقفول طول ما العفريت الكبير عايش", 3.0)
+				if combat.boss != null and combat.boss.type == "watch" or lv.get("mid_pending", false):
+					hud.say("El-Ghaffir guards this door. Beat him first.", "الغفير واقف على الباب ده. اغلبه الأول.", 3.0)
+				else:
+					hud.say("The door is sealed while the Great Afreet lives", "الباب مقفول طول ما العفريت الكبير عايش", 3.0)
 
 func open_chest(c: Dictionary) -> void:
 	c.open = true
@@ -902,10 +929,11 @@ func _apply_cam() -> void:
 	cam.zoom = Vector2(0.5, 0.5) * zoom
 
 # ---------------------------------------------------------------- screenshots for AIs and CI
-## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--fight] [--nocard] [--nohud] [--wp] [--frames=90]` saves a
+## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--fight] [--mid] [--nocard] [--nohud] [--wp] [--frames=90]` saves a
 ## screenshot after --frames rendered frames (about 1.5 s) and quits. --boss starts in Giza next to the Great Afreet (needs a display; on Linux servers use xvfb-run). --run holds right.
 var _shot := ""
 var _shot_frames := 0
+var _mid_for_shot := false
 var _auto_run := false
 
 func _parse_args() -> void:
@@ -934,6 +962,9 @@ func _parse_args() -> void:
 			hud._refresh()
 		elif a.begins_with("--room="):
 			_room_for_shot = a.substr(7)
+		elif a == "--mid":   # district 2 next to El-Ghaffir, the mid-boss
+			_mid_for_shot = true
+			di = 1
 		elif a == "--fight":
 			_fight_for_shot = true
 		elif a == "--nohud":   # only the world (for the itch.io cover)

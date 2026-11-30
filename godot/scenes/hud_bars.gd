@@ -91,8 +91,9 @@ func _draw() -> void:
 		var bx := (size.x - w) / 2
 		var by := size.y - 84
 		draw_rect(Rect2(bx - 3, by - 3, w + 6, 18), Color(0.05, 0.03, 0.08, 0.8))
-		draw_rect(Rect2(bx, by, w * clampf(b.hp / b.max, 0, 1), 12), Color("b06cff"))
-		_text(Vector2(bx, by - 8), Lang.t("The Great Afreet, Al-Mansi", "العفريت الكبير، المنسي"), 18, Color("e8d0ff"), HORIZONTAL_ALIGNMENT_CENTER, w)
+		draw_rect(Rect2(bx, by, w * clampf(b.hp / b.max, 0, 1), 12), Color("6c9cff") if b.type == "watch" else Color("b06cff"))
+		var nm: Array = b.get("name", ["The Great Afreet, Al-Mansi", "العفريت الكبير، المنسي"])
+		_text(Vector2(bx, by - 8), Lang.t(nm[0], nm[1]), 18, Color("e8d0ff"), HORIZONTAL_ALIGNMENT_CENTER, w)
 	# floating numbers and words (world → screen: the world is 960×540 units drawn over the 960×540 screen)
 	for f in C.floaters:
 		var p: Vector2 = Vector2(f.x, f.y) - main.cam_tl

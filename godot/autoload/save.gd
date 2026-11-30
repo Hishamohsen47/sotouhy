@@ -78,6 +78,7 @@ const ACH := [
 	{id = "chests25", n = ["Treasure hunter", "صياد الكنوز"], d = ["Open 25 chests in total.", "افتح 25 صندوق في المجموع."]},
 	{id = "daily", n = ["Same city, everyone", "نفس المدينة للكل"], d = ["Play the daily city.", "العب مدينة النهارده."]},
 	{id = "notebook", n = ["Teta's whole notebook", "كشكول تيتا كله"], d = ["Unlock all 12 notebook pages.", "افتح الـ12 صفحة في الكشكول."]},
+	{id = "watchman", n = ["Lights out, Ghaffir", "تصبح على خير يا غفير"], d = ["Beat El-Ghaffir, the watchman who guards the door.", "اغلب الغفير اللي واقف على الباب."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
 ]
 
