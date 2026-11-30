@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.0 (2026-11-30): deeper mazes
+- **9 new hand-made rooms, 25 in all.** Most belong to one or two districts (new `dist` field) and have their own background art (new `art` field, drawn by `roomArt`):
+  - Downtown: a billboard roof and an old cinema with a screen and curtains.
+  - Islamic Cairo: a minaret roof, and a mashrabiya courtyard (also in Giza).
+  - Zamalek: a Nile bridge with two plank rides, and a villa with a chandelier.
+  - Giza: an unfinished red-brick scaffold roof.
+  - Underground: a metro tunnel (Downtown, Zamalek) and an old hammam with a star-lit dome (Islamic Cairo, Giza).
+- **Elite afareet (معلّم):** the vault always has one, and other dead ends sometimes do. They have a gold outline and 2.4× life, attack about 45% faster, and drop shai, 4 coins and triple noor.
+- **Exploration counts:** the receipt shows rooms explored, plus score lines for chests (×40), secrets (×100) and elites (×150). The CSV export gains `rooms, chests, secrets, elites` columns.
+- **Fixes from a sweep of 720 generated mazes:**
+  - Kiosks and exit doors could sink into a wall at a closed doorway, or stand on rebar or a satellite dish (one launched you off the kiosk).
+  - Chests could be stacked on top of kiosks.
+  - Big tank ghouls could spawn half inside a wall.
+  - An exit door could end up on a high platform when its usual spot was taken; doors now use solid floor anywhere in the room first.
+  - Placement now checks the whole footprint, keeps clear of hazards, props and anything already placed, prefers solid floors, and places kiosks and exits before treasure.
+- **Story:** Mona's and Am Sayed's Giza lines now talk about the khamaseen gusts on the open roofs, not a chase.
+- **Tests:** `maze.js` gains a placement sweep (96 mazes), elite and district-room checks. The test hook exposes `damageEnemy`.
+
+
 ## 0.1.0 (2026-11-30): the maze update
 The version number restarts at 0.1.0: this is the first build with real exploration, so it counts as the first "proper" version of the game.
 - **Seeded mazes of hand-made rooms.** Every district is now a grid of rooms (5×3 in Downtown, 6×3 later, one column wider on each loop, up to 8). Each room is a 32×18-tile template drawn by hand, picked by seed and stitched together.

@@ -41,6 +41,8 @@ Each district is a grid of rooms that you explore, inspired by the structure of 
 - **Goals in a district:** reach an exit. Optional: open chests, find Teta's key and open the vault, break cracked walls, find every kiosk.
 - **Pacing tools:** kiosks are teleports, so backtracking for the vault is cheap once you've found them. Dead ends always pay out.
 - **Giza:** the khamaseen becomes gusts on the open roofs; the boss arena is the last roof.
+- **District rooms (0.2.0):** some rooms appear only in their district (Downtown's cinema and billboard, Islamic Cairo's minaret and hammam, Zamalek's villa and Nile bridge, Giza's scaffold), so each district feels different even though the maze is random.
+- **Elites (0.2.0):** a gold-outlined معلّم guards the vault and some dead ends. Treasure should cost a fight.
 
 ## 5. Moves
 - Run, a variable jump, coyote time and a jump buffer.

@@ -1074,6 +1074,178 @@ const ROOMS=[
 '#..E....$............t.....E...#',
 '################################',
 '################################']},
+// ---------- 0.2: rooms that only appear in some districts (dist = district indexes) ----------
+{id:'r_billboard',kind:'roof',dist:[0],art:'billboard',rows:[
+'................................',
+'................................',
+'................................',
+'................................',
+'................................',
+'......c.c.c.c...................',
+'................................',
+'......========..................',
+'.....................F..........',
+'..........................c.....',
+'...====...............=====.....',
+'............F...................',
+'................................',
+'......===.........====..........',
+'................................',
+'..$.......T....E............d...',
+'################################',
+'################################']},
+{id:'r_minaret',kind:'roof',dist:[1],art:'minaret',rows:[
+'................................',
+'................................',
+'.........c.c.c..................',
+'................................',
+'........======..................',
+'................................',
+'....c..c................c..c....',
+'....=====F...........F.=====....',
+'................................',
+'................................',
+'........====........====........',
+'................................',
+'................................',
+'..........##........##..........',
+'..........##........##..........',
+'...$..^^..##........##....E.....',
+'################################',
+'################################']},
+{id:'r_bridge',kind:'roof',dist:[2],tags:['river'],noShaft:true,rows:[
+'................................',
+'................................',
+'................................',
+'................................',
+'................................',
+'.......c.c.c........c.c.c.......',
+'................................',
+'.......=====........=====.......',
+'................................',
+'...............F................',
+'..........===......===..........',
+'................................',
+'..............c.c.c.............',
+'.........==============.........',
+'................................',
+'..$..........................E..',
+'####PPPPPPPPPPPPPPPPPPPPPPPP####',
+'####pppppppppppppppppppppppp####']},
+{id:'r_scaffold',kind:'roof',dist:[3],art:'scaffold',rows:[
+'................................',
+'................................',
+'................................',
+'................................',
+'................................',
+'...c.c.c.................c.c.c..',
+'..=======..............=======..',
+'................................',
+'................................',
+'.......==.....F.......==........',
+'....====...............====.....',
+'................................',
+'................................',
+'.....######..........######.....',
+'.....######..........######.$...',
+'..^^.######...E......######.....',
+'################################',
+'################################']},
+{id:'i_cinema',kind:'in',dist:[0],art:'cinema',rows:[
+'################################',
+'#..............................#',
+'#..............................#',
+'#...c.c.c..............c.c.c...#',
+'#..=======............=======..#',
+'#..............................#',
+'#..............................#',
+'#.....=====..........=====.....#',
+'#..............................#',
+'#....F....................F....#',
+'#..====..................====..#',
+'#..............................#',
+'#.l..........................l.#',
+'#.....##................##.....#',
+'#.....####............####.....#',
+'#..$..######...E....######..t..#',
+'################################',
+'################################']},
+{id:'i_courtyard',kind:'in',dist:[1,3],art:'mashrabiya',rows:[
+'################################',
+'#..............................#',
+'#..............................#',
+'#.c.c.c..................c.c.c.#',
+'#=======................=======#',
+'#..............................#',
+'#..............................#',
+'#.....=====..........=====.....#',
+'#..............................#',
+'#.........F...c.c....F.........#',
+'#....====....======....====....#',
+'#..............................#',
+'#.l..........................l.#',
+'#........====......====........#',
+'#..............................#',
+'#..$.....E..........x......E...#',
+'################################',
+'################################']},
+{id:'i_villa',kind:'in',dist:[2],art:'villa',rows:[
+'################################',
+'#..............................#',
+'#..............................#',
+'#..c.c.c..................$....#',
+'#.=======..............=======.#',
+'#..............................#',
+'#..............................#',
+'#.....=====..........=====.....#',
+'#..............................#',
+'#...F.....................F....#',
+'#.....====............====.....#',
+'#..............................#',
+'#.l..........................l.#',
+'#........##..........##........#',
+'#......####..........####......#',
+'#..t...######x.....######...E..#',
+'################################',
+'################################']},
+{id:'u_metro',kind:'under',dist:[0,2],art:'metro',rows:[
+'################################',
+'#..............................#',
+'#..............................#',
+'#....c.c.c.............c.c.c...#',
+'#...=======...........=======..#',
+'#..............................#',
+'#..............................#',
+'#.....=====..........=====.....#',
+'#..............................#',
+'#...F.....................F....#',
+'#..====..................====..#',
+'#..............................#',
+'#.l.........................l..#',
+'#.....===..............===.....#',
+'#..............................#',
+'#..$.....E.x............E...t..#',
+'#####...################...#####',
+'#####ppp################ppp#####']},
+{id:'u_hammam',kind:'under',dist:[1,3],art:'hammam',rows:[
+'################################',
+'#..............................#',
+'#..............................#',
+'#...c.c.c..............c.c.c...#',
+'#..=======............=======..#',
+'#..............................#',
+'#..............................#',
+'#.....=====..........=====.....#',
+'#..............................#',
+'#....F.........c.........F.....#',
+'#.......====..====..====.......#',
+'#..............................#',
+'#.l..........................l.#',
+'#........###........###........#',
+'#........###........###........#',
+'#.....$..###..E.x...###.t......#',
+'###...####################..####',
+'###ppp####################pp####']},
 {id:'arena',kind:'arena',rows:[
 '................................',
 '................................',
@@ -1133,11 +1305,11 @@ function genMaze(di,loop){
   const tiles=[];for(let y=0;y<rows*TROW;y++)tiles.push(new Array(cols*TCOL).fill('#'));
   const cells=[];
   for(let i=0;i<N;i++){const c=i%cols,r=(i/cols)|0,k=kindOf(i),down=r<rows-1&&E.has(ek(i,i+cols)),up=r>0&&E.has(ek(i,i-cols));
-    let opts=ROOMS.filter(t=>t.kind===k&&!(t.noShaft&&(down||up))&&(!(t.tags||[]).includes('river')||D.river));
+    let opts=ROOMS.filter(t=>t.kind===k&&!(t.noShaft&&(down||up))&&(!(t.tags||[]).includes('river')||D.river)&&(!t.dist||t.dist.includes(di)));
     if(D.river&&!down&&!up){const rv=opts.filter(t=>(t.tags||[]).includes('river'));if(rv.length&&rng()<0.4)opts=rv}
     if(kioskCells.includes(i)){const kk=opts.filter(t=>t.rows.some(row=>row.includes('K')));if(kk.length&&rng()<0.6)opts=kk}
     const t=pick(opts),flip=rng()<0.5;
-    cells.push({i,c,r,kind:k,tpl:t.id,flip,up,down,left:c>0&&E.has(ek(i,i-1)),right:c<cols-1&&E.has(ek(i,i+1)),x:c*CW,y:r*CH,col:pick(D.bld)});
+    cells.push({i,c,r,kind:k,tpl:t.id,art:t.art,flip,up,down,left:c>0&&E.has(ek(i,i-1)),right:c<cols-1&&E.has(ek(i,i+1)),x:c*CW,y:r*CH,col:pick(D.bld)});
     for(let y=0;y<TROW;y++){const row=flip?t.rows[y].split('').reverse().join(''):t.rows[y];for(let x=0;x<TCOL;x++)tiles[r*TROW+y][c*TCOL+x]=row[x]}}
   const T=(c,x,y)=>tiles[c.r*TROW+y]&&tiles[c.r*TROW+y][c.c*TCOL+x],setT=(c,x,y,v)=>{tiles[c.r*TROW+y][c.c*TCOL+x]=v};
   // 5. carve the openings, close the rest
@@ -1160,10 +1332,20 @@ function genMaze(di,loop){
   runs('p',(x,y,w)=>lv.pits.push({x:x*TS,y:y*TS+8,w:w*TS,h:TS}));
   runs('P',(x,y,w)=>{const x0=x*TS+4,x1=(x+w)*TS-88,yy=y*TS;lv.oneway.push({x:x0,y:yy,w:84,h:8,plank:true,mover:{x0,x1,sp:80,dir:1,wait:0}});lv.cables.push({x0:x*TS-8,x1:(x+w)*TS+8,y0:yy-118,y1:yy-118,yp:yy});lv.decor.push({type:'pole',x:x*TS-8,y:yy,h:122});lv.decor.push({type:'pole',x:(x+w)*TS+8,y:yy,h:122})});
   runs('^',(x,y,w)=>{const n=w*3;lv.hazards.push({x:x*TS,y:(y+1)*TS-16,w:n*10,h:16,type:'rebar',n})});
-  const runOf=(x,y)=>{const fy=floorY(x,y)/TS;let a=x,b=x;const ok=xx=>xx>=0&&xx<W2&&(tiles[fy][xx]==='#'||tiles[fy][xx]==='=')&&!solidAt(xx,fy-1)&&!solidAt(xx,fy-2);while(ok(a-1)&&(a-1)%TCOL!==TCOL-1)a--;while(ok(b+1)&&(b+1)%TCOL!==0)b++;return [a*TS,(b+1)*TS]};
+  const runOf=(x,y)=>{const fy=floorY(x,y)/TS;if(fy>=H2-1)return [x*TS,(x+1)*TS];let a=x,b=x;const ok=xx=>xx>=0&&xx<W2&&(tiles[fy][xx]==='#'||tiles[fy][xx]==='=')&&!solidAt(xx,fy-1)&&!solidAt(xx,fy-2);while(ok(a-1)&&(a-1)%TCOL!==TCOL-1)a--;while(ok(b+1)&&(b+1)%TCOL!==0)b++;return [a*TS,(b+1)*TS]};
   const cellAt=(x,y)=>cells[((y/TROW)|0)*cols+((x/TCOL)|0)];
   const hpS=1+0.22*diff;let crates=0;
-  const spot=(c,prefs)=>{for(const x of prefs){const gx=c.c*TCOL+x;for(let y=15;y>=2;y--){const t=tiles[c.r*TROW+y+1][gx];if((t==='#'||t==='=')&&!solidAt(gx,c.r*TROW+y)&&!solidAt(gx,c.r*TROW+y-1)&&!solidAt(gx,c.r*TROW+y-2)&&tiles[c.r*TROW+y][gx]==='.')return {x:gx*TS+15,y:(c.r*TROW+y+1)*TS}}}return null};
+  // a free standing spot: the whole footprint (w px wide, 3 tiles high) is open air on solid ground, away from rebar, props and things already placed
+  const taken=[];
+  const fits=(cx,fy,w,solidOnly)=>{const gy=fy/TS-1,x0=Math.floor((cx-w/2)/TS),x1=Math.floor((cx+w/2-1)/TS),gc=Math.floor(cx/TS),t=tiles[gy+1]&&tiles[gy+1][gc];if(t!=='#'&&(t!=='='||solidOnly))return false;
+    for(let xx=x0;xx<=x1;xx++)for(let k=0;k<3;k++){const tt=tiles[gy-k]&&tiles[gy-k][xx];if(tt!=='.'&&!(k===2&&tt==='='))return false}
+    if(lv.hazards.some(z=>z.x<cx+w/2+20&&z.x+z.w>cx-w/2-20&&Math.abs(z.y+z.h-fy)<24))return false;
+    if(lv.solids.concat(lv.dishes,lv.crates).some(o=>!o.wall&&o.x<cx+w/2+6&&o.x+o.w>cx-w/2-6&&o.y<fy&&o.y+o.h>fy-90))return false;
+    return !taken.some(r=>Math.abs(r.x-cx)<(r.w+w)/2+8&&Math.abs(r.y-fy)<80)};
+  const claim=(p,w)=>{taken.push({x:p.x,y:p.y,w});return p};
+  const spot=(c,prefs,w=24)=>{for(const so of [true,false])for(const x of prefs){const gx=c.c*TCOL+x;for(let y=15;y>=2;y--){const fy=(c.r*TROW+y+1)*TS;if(fits(gx*TS+15,fy,w,so))return claim({x:gx*TS+15,y:fy},w)}}return null};
+  const markOr=(i,k,w,prefs)=>{const m=marks[i]&&marks[i][k];if(m&&fits(m.x,m.y,w))return claim(m,w);return spot(cells[i],prefs.concat(anyCol),w)};
+  const anyCol=[];for(let x=2;x<30;x++)if(x<12||x>19)anyCol.push(x);
   const marks={};
   for(let y=0;y<H2;y++)for(let x=0;x<W2;x++){const m=tiles[y][x];if('EFctdbThx$Klw'.indexOf(m)<0)continue;const c=cellAt(x,y);
     if(m!=='w')tiles[y][x]='.';
@@ -1171,8 +1353,8 @@ function genMaze(di,loop){
     if(m==='w'){const s={x:px,y:py,w:TS,h:TS,crack:true,hp:2};lv.solids.push(s);continue}
     if(m==='$'||m==='K'){(marks[c.i]||(marks[c.i]={}))[m]={x:px+15,y:fy};continue}
     if(m==='E'&&!start&&rng()<0.5+diff*0.08){const [a,b]=runOf(x,y+1);const r2=rng(),wide=b-a>=240;
-      if(diff>=1&&wide&&r2<0.24)lv.enemies.push({type:'ghoul',x:px,y:fy-58,w:42,h:58,hp:90*hpS,max:90*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:1,minX:a+4,maxX:b-46,flash:0,kbT:0,anim:R(0,6),dead:false});
-      else lv.enemies.push({type:'smoke',x:px,y:fy-40,w:24,h:40,hp:30*hpS,max:30*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:R(0.4,1.2),minX:a+4,maxX:b-28,flash:0,kbT:0,anim:R(0,6),dead:false})}
+      if(diff>=1&&wide&&r2<0.24)lv.enemies.push({type:'ghoul',x:clamp(px,a+4,b-46),y:fy-58,w:42,h:58,hp:90*hpS,max:90*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:1,minX:a+4,maxX:b-46,flash:0,kbT:0,anim:R(0,6),dead:false});
+      else lv.enemies.push({type:'smoke',x:clamp(px,a+4,Math.max(a+4,b-28)),y:fy-40,w:24,h:40,hp:30*hpS,max:30*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:R(0.4,1.2),minX:a+4,maxX:b-28,flash:0,kbT:0,anim:R(0,6),dead:false})}
     else if(m==='F'&&!start&&rng()<0.42+diff*0.07*(di===1?1.3:1)){const sh=diff>=1&&rng()<0.38;
       if(sh)lv.enemies.push({type:'shisha',x:px,y:py,homeY:py,w:28,h:44,hp:36*hpS,max:36*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:R(0.4,1.2)+1,minX:c.x+40,maxX:c.x+CW-80,flash:0,kbT:0,anim:R(0,6),dead:false});
       else lv.enemies.push({type:'lantern',x:px,y:py,homeY:py,w:24,h:32,hp:24*hpS,max:24*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:R(1,2),minX:c.x+30,maxX:c.x+CW-60,flash:0,kbT:0,anim:R(0,6),dead:false})}
@@ -1185,20 +1367,25 @@ function genMaze(di,loop){
     else if(m==='x'&&crates<3&&rng()<0.55){crates++;lv.crates.push({x:px,y:fy-26,w:30,h:26,broken:false})}
     else if(m==='l')lv.lamps.push({x:px+15,y:py+8});
   }
+  // kiosks and exits first (they matter most), then the treasure
+  for(const i of kioskCells){const m=markOr(i,'K',64,i===0?[8,9,10,11,6]:[24,7,22,9,26,5]);if(m)lv.kiosks.push({x:m.x-30,y:m.y-70,w:60,h:70,cell:i,on:i===0})}
+  for(const e of exits){const c=cells[e.cell],m=spot(c,(c.kind==='arena'?[27,26,25]:[25,24,26,23,27,7,8,6]).concat(anyCol),48)||spot(c,anyCol,24);
+    const door={x:m.x-21,y:m.y-70,w:42,h:70,to:e.to,cell:e.cell,bld:{x:c.x,w:CW,top:m.y}};door.zone={x:door.x-20,y:door.y-30,w:82,h:100};lv.exits.push(door)}
   // treasure, the vault and its key
-  const chestAt=(c,big)=>{const m=marks[c.i]&&marks[c.i].$||spot(c,[24,8,26,6,22,4]);if(m)lv.chests.push({x:m.x-16,y:m.y-24,w:32,h:24,open:false,big,cell:c.i})};
+  const chestAt=(c,big)=>{const m=markOr(c.i,'$',34,[24,8,26,6,22,4]);if(m)lv.chests.push({x:m.x-16,y:m.y-24,w:32,h:24,open:false,big,cell:c.i})};
   for(const i of leaves){if(i===vault||i===keyCell)continue;chestAt(cells[i],false)}
   for(let i=1;i<N;i++)if(!leaves.includes(i)&&!isExit(i)&&rng()<0.18)chestAt(cells[i],false);
   if(vault>=0){const v=cells[vault],p=adj(vault)[0];chestAt(v,true);let lk;
     if(Math.abs(p-vault)===1){const bx=p>vault?v.x+CW:v.x,fy=v.y+16*TS;lk={x:bx-15,y:fy-4*TS,w:30,h:4*TS,lock:true,cell:vault}}
     else lk={x:v.x+13*TS,y:p<vault?v.y:v.y+16*TS,w:6*TS,h:TS,lock:true,hatch:true,cell:vault};
     lv.locks.push(lk);lv.solids.push(lk);
-    const kc=cells[keyCell],m=marks[keyCell]&&marks[keyCell].$||spot(kc,[22,8,26,5,20]);if(m)lv.key={x:m.x,y:m.y-26,got:false,cell:keyCell}}
-  // kiosks and exits
-  for(const i of kioskCells){const c=cells[i],m=(marks[i]&&marks[i].K)||spot(c,i===0?[8,9,10,11,6]:[24,7,22,9,26,5]);if(m)lv.kiosks.push({x:m.x-30,y:m.y-70,w:60,h:70,cell:i,on:i===0})}
-  const anyCol=[];for(let x=2;x<30;x++)if(x<12||x>19)anyCol.push(x);
-  for(const e of exits){const c=cells[e.cell],m=spot(c,c.kind==='arena'?[27,26,25]:[25,24,26,23,27,7,8,6])||spot(c,anyCol);
-    const door={x:m.x-21,y:m.y-70,w:42,h:70,to:e.to,cell:e.cell,bld:{x:c.x,w:CW,top:m.y}};door.zone={x:door.x-20,y:door.y-30,w:82,h:100};lv.exits.push(door)}
+    const m=markOr(keyCell,'$',24,[22,8,26,5,20]);if(m)lv.key={x:m.x,y:m.y-26,got:false,cell:keyCell}}
+  // elite afareet (معلّم) guard the vault and some of the other treasure rooms
+  for(const i of leaves){if(i!==vault&&(i===keyCell||rng()>0.3+0.12*diff))continue;const c=cells[i];
+    let e=pick(lv.enemies.filter(e=>!e.elite&&Math.floor(e.x/CW)===c.c&&Math.floor((e.y+e.h-2)/CH)===c.r)||[]);
+    if(!e){const p=spot(c,[20,10,22,8,24,6],24);if(!p)continue;const [a,b]=runOf(Math.floor(p.x/TS),p.y/TS-1);
+      e={type:'smoke',x:clamp(p.x-12,a+4,Math.max(a+4,b-28)),y:p.y-40,w:24,h:40,hp:30*hpS,max:30*hpS,vx:0,vy:0,face:-1,state:'idle',t:0,cd:1,minX:a+4,maxX:Math.max(a+4,b-28),flash:0,kbT:0,anim:R(0,6),dead:false};lv.enemies.push(e)}
+    e.elite=true;e.hp=e.max=Math.round(e.max*2.4)}
   lv.door=lv.exits[0];lv.doorZone=lv.door.zone;
   // pigeons over some roofs
   for(const c of cells)if(c.kind==='roof'&&c.i!==0&&rng()<0.25+diff*0.08){const n=RI(2,3+Math.min(2,diff)),by=c.y+R(150,260);for(let k=0;k<n;k++)lv.birds.push({x:c.x+CW+k*26,y:by,baseY:by+k*8,w:18,h:12,vx:-R(60,100),phase:R(0,6),active:false,scat:0})}
@@ -1276,7 +1463,7 @@ const STORY={
  calls:[['Box picked up. Downtown roofs first. Don\'t drop Teta\'s radio.','الكرتونة اتشالت. سطوح وسط البلد الأول. ماتوقّعش راديو تيتا.'],
   ['Old city. Mind the lanterns, and the shisha ones blow smoke rings.','البلد القديمة. خلّي بالك من الفوانيس، والشيشة بتنفخ حلقات دخان.'],
   ['Zamalek. Quiet roofs, loud river. Ride the planks.','الزمالك. سطوح هادية ونيل عالي. اركب ألواح البكر.'],
-  ['Giza. Sand\'s coming. Run, Nour. Run!','الجيزة. الرملة جاية. اجري يا نور. اجري!']],
+  ['Giza. The khamaseen is blowing over the open roofs. Lean into the wind, Nour.','الجيزة. الخماسين بتهبّ على السطوح المكشوفة. ميّل على الهوا يا نور.']],
  kioskFirst:['sayed','Shai? Sit. Yes, it\'s me again. Every kiosk on every roof is mine tonight. Don\'t ask how.','شاي؟ اقعد. أيوه أنا تاني. كل كشك على كل سطح الليلة دي بتاعي. ماتسألش إزاي.'],
  kiosk:[
   ['sayed','The afareet aren\'t evil. They\'re forgotten. That\'s worse.','العفاريت مش أشرار. دول منسيين. ودي أوحش.'],
@@ -1287,8 +1474,8 @@ const STORY={
   ['sayed','Mind the dogs. They bark, but they\'re on our side.','خلّي بالك من الكلاب. بتهوهو، بس هما في صفّنا.'],
   ['sayed','That radio catches stations that went off the air before you were born. The roofs still remember them.','الراديو ده بيلقط إذاعات قفلت من قبل ما تتولد. السطوح لسه فاكراها.']],
  monaRoute:['mona','Two ways to Giza. The old city, tight and full of lanterns, or along the Nile through Zamalek. The app says both are "fine". The app lies.','فيه طريقين للجيزة: البلد القديمة، ضيقة ومليانة فوانيس، أو على النيل من الزمالك. الأبلكيشن بيقول الاتنين «تمام». الأبلكيشن بيكدب.'],
- monaGiza:['mona','GPS just died. Last ping says Giza, a roof facing the pyramids. There\'s a sandstorm on the radar... wait. It\'s moving toward you.','الـGPS فصل. آخر إشارة بتقول الجيزة، سطح قصاد الهرم. فيه عاصفة رملة على الرادار... استنى. دي جاية ناحيتك.'],
- sayedGiza:['sayed','Khamaseen in Giza tonight. Run, and don\'t look back at the sand.','فيه خماسين في الجيزة الليلة. اجري، وماتبصّش ورا على الرملة.'],
+ monaGiza:['mona','GPS just died. Last ping says Giza, a roof facing the pyramids. The khamaseen is on the radar, gusting across the open roofs. Go through the buildings when you can.','الـGPS فصل. آخر إشارة بتقول الجيزة، سطح قصاد الهرم. الخماسين على الرادار، بتهبّ على السطوح المكشوفة. ادخل من جوّه العماير على قد ما تقدر.'],
+ sayedGiza:['sayed','Khamaseen in Giza tonight. On the open roofs it\'ll shove you around. Time your jumps with the gusts.','فيه خماسين في الجيزة الليلة. على السطوح المكشوفة هتزقّك. ظبّط نطّك مع الهبّات.'],
  death:[
   ['sayed','6:40 again. Drink your tea, the night\'s waiting.','الساعة ٦:٤٠ تاني. اشرب الشاي، الليل مستنيك.'],
   ['sayed','Fell? Everyone falls. Your Teta fell a hundred times.','وقعت؟ كله بيقع. تيتك وقعت ميت مرة.'],
@@ -1525,7 +1712,9 @@ function damageEnemy(e,dmg,kb,crit,label){
 function killEnemy(e,drops){
   e.dead=true;run.kills++;sfx('kill');if(Math.random()<0.28||e.type==='ghoul')floaters.push({x:P.x+10,y:P.y-30,txt:pick2(SHOUTS),col:'#ffe08a',t:1.1,big:true});
   puff(e.x+e.w/2,e.y+e.h/2,22,e.type==='lantern'?'#ffb347':'rgba(70,40,90,.9)',140,-40,5,0.8);
-  if(drops){const n=e.type==='ghoul'?7:(e.type==='lantern'||e.type==='shisha')?3:2;for(let i=0;i<n;i++)L.orbs.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:R(-140,140),vy:R(-320,-160),t:0});
+  if(e.elite){run.elites=(run.elites||0)+1;floaters.push({x:e.x+e.w/2,y:e.y-34,txt:tr('Elite down!','المعلّم وقع!'),col:'#ffd36b',t:1.4,big:true});cam.shake=Math.max(cam.shake,9);
+    if(drops){L.teas.push({x:e.x+e.w/2,y:e.y+e.h-16,taken:false});for(let i=0;i<4;i++)L.coins.push({x:e.x+e.w/2+R(-20,20),y:e.y+e.h/2-10-i*8,t:0,taken:false})}}
+  if(drops){const n=(e.type==='ghoul'?7:(e.type==='lantern'||e.type==='shisha')?3:2)*(e.elite?3:1);for(let i=0;i<n;i++)L.orbs.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:R(-140,140),vy:R(-320,-160),t:0});
     if(rng()<0.5)L.coins.push({x:e.x+e.w/2,y:e.y+e.h/2-10,t:0,taken:false})}
   if(e.type==='boss'){run.boss=(run.boss||0)+1;unlockPage('mansi');slowmo=0.3;cam.shake=16;rumble(1,1,800);for(let i=0;i<25;i++)L.orbs.push({x:e.x+32,y:e.y+40,vx:R(-260,260),vy:R(-420,-160),t:0});
     for(const m of L.enemies)if(!m.dead&&m!==e){m.dead=true;puff(m.x+12,m.y+20,10,'rgba(70,40,90,.9)',100,-40,4,0.6)}
@@ -1613,7 +1802,7 @@ function updEnemies(dt){
   const pf=P.y+P.h,pcx=P.x+10;
   for(const e of L.enemies){
     if(e.dead||Math.abs(e.x-P.x)>1150||(L.maze&&Math.abs(e.y-P.y)>620))continue;
-    e.t+=dt;e.anim+=dt;if(e.flash>0)e.flash-=dt;if(e.kbT>0)e.kbT-=dt;if(e.cd>0)e.cd-=dt;
+    e.t+=dt;e.anim+=dt;if(e.flash>0)e.flash-=dt;if(e.kbT>0)e.kbT-=dt;if(e.cd>0)e.cd-=dt*(e.elite?1.45:1);
     if(storm&&storm.on&&e.x<storm.x-20){killEnemy(e,false);continue}
     const ecx=e.x+e.w/2,dx=pcx-ecx,adx=Math.abs(dx),dir=Math.sign(dx)||1;
     if(e.type==='boss'){updBoss(e,dt,pcx);continue}
@@ -1836,7 +2025,7 @@ function deliver(ex){
     const cards=(first?STORY.ending:[pick(STORY.epilogue)]).concat((meta.story||[]).includes('name')&&(first||!meta.trueSeen)?STORY.truend:[]);if((meta.story||[]).includes('name'))meta.trueSeen=1;saveMeta();
     playStory(cards,()=>showOver(true))}}},2500);
 }
-function score(){return (run.boss||0)*1500+run.coins*10+run.delivered*500+run.boops*25+run.kills*30+run.offroof*20+(run.timeBonus||0)+loop*1000}
+function score(){return (run.boss||0)*1500+run.coins*10+run.delivered*500+run.boops*25+run.kills*30+run.offroof*20+(run.timeBonus||0)+loop*1000+(run.chests||0)*40+(run.secrets||0)*100+(run.elites||0)*150}
 
 /* ============ maze: runtime (rooms seen, keys, vaults, chests, secrets, kiosk travel) ============ */
 const tileAt=(x,y)=>{if(!L||!L.maze)return '.';const ty=Math.floor(y/TS),tx=Math.floor(x/TS),row=L.maze.tiles[ty];if(ty<0)return '.';if(!row)return '#';const v=row[tx];return v===undefined?'#':v};
@@ -1928,9 +2117,10 @@ function showOver(won){
   const ln=(a,b)=>{const d=document.createElement('div');d.className='ln';const x=document.createElement('span');x.textContent=a;const y=document.createElement('span');y.textContent=b;d.append(x,y);rc.append(d)};
   const hr=()=>rc.append(document.createElement('hr'));
   ln(tr('SOTOUHY COURIERS','سطوحي للتوصيل'),run.daily?tr('Daily ','يومي ')+todayKey():tr('City #','مدينة #')+run.seed);hr();
+  ln(tr('Rooms explored','الأوض اللي اكتشفتها'),String(run.rooms||0));
   run.districtTimes.forEach((t,i)=>ln(tr(DISTRICTS[run.route[i]].name,DISTRICTS[run.route[i]].ar),t.toFixed(1)+tr(' s',' ث')));
   if(!won)ln(tr(DISTRICTS[di].name,DISTRICTS[di].ar),tr('not delivered','موصلش'));
-  hr();ln(tr('Coins × 10','الفلوس × 10'),String(run.coins*10));ln(tr('Deliveries × 500','التوصيلات × 500'),String(run.delivered*500));ln(tr('Speed bonus','بونص السرعة'),String(run.timeBonus||0));ln(tr('Afareet × 30','العفاريت × 30'),String(run.kills*30));if(run.boss)ln(tr('Great Afreet × 1500','العفريت الكبير × 1500'),String(run.boss*1500));ln(tr('Off the roof × 20','وقّعتهم من السطح × 20'),String(run.offroof*20));ln(tr('Dog boops × 25','دلّعت الكلاب × 25'),String(run.boops*25));if(loop)ln(tr('Night bonus','بونص الليل'),String(loop*1000));hr();ln(tr('TOTAL','الإجمالي'),String(s));
+  hr();ln(tr('Coins × 10','الفلوس × 10'),String(run.coins*10));ln(tr('Deliveries × 500','التوصيلات × 500'),String(run.delivered*500));ln(tr('Speed bonus','بونص السرعة'),String(run.timeBonus||0));ln(tr('Afareet × 30','العفاريت × 30'),String(run.kills*30));if(run.boss)ln(tr('Great Afreet × 1500','العفريت الكبير × 1500'),String(run.boss*1500));ln(tr('Off the roof × 20','وقّعتهم من السطح × 20'),String(run.offroof*20));if(run.chests)ln(tr('Chests × 40','الصناديق × 40'),String(run.chests*40));if(run.secrets)ln(tr('Secrets × 100','الأسرار × 100'),String(run.secrets*100));if(run.elites)ln(tr('Elites × 150','المعلّمين × 150'),String(run.elites*150));ln(tr('Dog boops × 25','دلّعت الكلاب × 25'),String(run.boops*25));if(loop)ln(tr('Night bonus','بونص الليل'),String(loop*1000));hr();ln(tr('TOTAL','الإجمالي'),String(s));
   {const orr=$('oRadio');orr.textContent='';if(!won){const d=document.createElement('div');const c=pick2(STORY.death);d.className=c[0];sayLine(d,c);orr.append(d)}
    const np=(run.newPages||[]);$('oPages').hidden=!np.length;$('oPages').textContent=tr('New notebook pages: ','صفحات جديدة في الكشكول: ')+np.map(id=>{const pg=PAGES.find(p=>p.id===id);return tr(pg.n,pg.nA)}).join(' · ')}
   logRun(won,s);
@@ -1939,10 +2129,10 @@ function showOver(won){
   Music.intensity=0.15;
 }
 function logRun(won,s){const log=meta.log||(meta.log=[]);log.push({date:new Date().toISOString().slice(0,16).replace('T',' '),seed:run.seed,daily:run.daily?1:0,night:loop+1,
-  route:run.route.slice(0,Math.max(1,run.delivered+(won?0:1))).map(i=>DISTRICTS[i]?DISTRICTS[i].name:'').join(' > '),delivered:run.delivered,kills:run.kills,banked:run.banked,coins:run.coins,score:s,time:Math.round(run.time),
+  route:run.route.slice(0,Math.max(1,run.delivered+(won?0:1))).map(i=>DISTRICTS[i]?DISTRICTS[i].name:'').join(' > '),delivered:run.delivered,kills:run.kills,banked:run.banked,coins:run.coins,score:s,time:Math.round(run.time),rooms:run.rooms||0,chests:run.chests||0,secrets:run.secrets||0,elites:run.elites||0,
   result:won?'won':(run.cause||'quit'),diedIn:won?'':DISTRICTS[di].name});if(log.length>300)log.splice(0,log.length-300);saveMeta()}
 let DL=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
-function exportCSV(){const log=meta.log||[];const cols=['date','seed','daily','night','route','delivered','kills','banked','coins','score','time','result','diedIn'];
+function exportCSV(){const log=meta.log||[];const cols=['date','seed','daily','night','route','delivered','kills','banked','coins','score','time','rooms','chests','secrets','elites','result','diedIn'];
   const esc=v=>{v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const csv=cols.join(',')+'\n'+log.map(r=>cols.map(c=>esc(r[c])).join(',')).join('\n');
   const anchor=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='sotouhy-runs.csv';document.body.append(a);a.click();a.remove()}catch(e){}};
@@ -2287,8 +2477,11 @@ function drawEnemyBody(e){
   ctx.restore();
 }
 function drawEnemyOver(e){const x=e.x-cam.x,y=e.y-cam.y,tell=e.state==='wind';
+  if(e.elite){const a=0.35+0.15*Math.sin(Tg*5);ctx.strokeStyle=`rgba(255,211,107,${a})`;ctx.lineWidth=2;ctx.strokeRect(SN(x-4),SN(y-4),SN(e.w+8),SN(e.h+8));
+    ctx.fillStyle='#ffd36b';for(let k=0;k<3;k++)ctx.fillRect(SN(x+e.w/2-9+k*7),SN(y-28+(k===1?-3:0)),4,4);
+    ctx.font='800 13px '+FM();ctx.textAlign='center';ctx.fillText(tr('ELITE','معلّم'),x+e.w/2,y-34)}
   if(tell){ctx.fillStyle='#ff4a4a';ctx.font='800 18px '+FD();ctx.textAlign='center';ctx.fillText('!',x+e.w/2,y-10+Math.sin(Tg*20)*2)}
-  if(e.hp<e.max&&e.type!=='boss'){const w=e.type==='ghoul'?44:28;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(x+e.w/2-w/2,y-18,w,4);ctx.fillStyle='#ff5f6d';ctx.fillRect(x+e.w/2-w/2,y-18,w*clamp(e.hp/e.max,0,1),4)}
+  if((e.hp<e.max||e.elite)&&e.type!=='boss'){const w=e.type==='ghoul'?44:28;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(x+e.w/2-w/2,y-18,w,4);ctx.fillStyle='#ff5f6d';ctx.fillRect(x+e.w/2-w/2,y-18,w*clamp(e.hp/e.max,0,1),4)}
 }
 function drawProj(){
   for(const p of L.proj){const x=p.x-cam.x,y=p.y-cam.y;if(x<-40||x>W+40)continue;
@@ -2360,6 +2553,30 @@ function drawParticles(dt){
   ctx.globalAlpha=1;parts=parts.filter(p=>p.life>0);
 }
 /* ---- maze rooms: each room is painted once into a low-res canvas, then blitted ---- */
+// big background pieces for the district rooms (drawn once into the room cache; X() mirrors with the template)
+function roomArt(g,c,D){const X=(x,w)=>c.flip?CW-x-w:x,R2=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(SN(X(x,w)),SN(y),SN(w),SN(h))};
+  switch(c.art){
+  case 'billboard':{R2('#2a2230',196,190,8,290);R2('#2a2230',396,190,8,290);R2('#1c1620',150,50,300,150);R2(D.win||'#e8a85a',158,58,284,134);
+    R2('rgba(0,0,0,.25)',158,150,284,42);R2('#f4efe6',190,76,44,64);R2('#c0392b',196,96,32,40);R2('rgba(255,255,255,.5)',200,82,6,50);
+    R2('#1c1620',260,82,150,10);R2('#1c1620',260,104,110,10);R2('#1c1620',260,126,130,10);for(let k=0;k<6;k++)R2('#ffd88a',160+k*56,44,10,8);break}
+  case 'minaret':{const col=shade(D.sky[1],-0.25);R2(col,456,40,48,440);R2(col,446,150,68,10);R2(col,446,300,68,10);R2(col,462,0,36,40);
+    R2(col,470,-20,20,22);R2('#ffd88a',476,-34,8,10);for(let k=0;k<4;k++)R2('rgba(255,220,150,.35)',474,190+k*26,12,14);R2('rgba(0,0,0,.18)',456,40,10,440);break}
+  case 'scaffold':{for(let x=60;x<CW;x+=150)R2('rgba(170,170,180,.35)',x,120,6,360);for(let y=150;y<480;y+=90)R2('rgba(170,170,180,.3)',40,y,CW-80,5);
+    for(let x=60;x<CW-150;x+=150)for(let y=150;y<390;y+=90){g.strokeStyle='rgba(170,170,180,.18)';g.lineWidth=3;g.beginPath();g.moveTo(SN(X(x,0)),y);g.lineTo(SN(X(x+150,0)),y+90);g.stroke()}
+    R2('rgba(255,170,90,.18)',250,300,460,6);break}
+  case 'cinema':{R2('#120e18',230,26,500,150);R2('#d8e4f0',242,36,476,128);R2('rgba(120,150,200,.35)',242,120,476,44);R2('rgba(30,30,50,.5)',300,70,120,60);R2('rgba(30,30,50,.4)',520,90,80,40);
+    R2('#7a1c22',200,20,40,170);R2('#7a1c22',720,20,40,170);R2('rgba(0,0,0,.25)',214,20,8,170);R2('rgba(0,0,0,.25)',734,20,8,170);
+    g.fillStyle='rgba(220,230,255,.05)';g.beginPath();g.moveTo(X(480,0),400);g.lineTo(X(250,0),170);g.lineTo(X(710,0),170);g.fill();break}
+  case 'mashrabiya':{for(const x0 of [90,660]){R2('#3a2414',x0,40,210,190);for(let i=0;i<13;i++)for(let j=0;j<12;j++)R2((i+j)%2?'#6e4626':'rgba(255,200,120,.35)',x0+6+i*15,46+j*15,(i+j)%2?15:9,(i+j)%2?15:9)}
+    R2('rgba(255,200,120,.06)',300,0,360,CH);break}
+  case 'villa':{R2('rgba(220,180,90,.08)',0,0,CW,CH);for(let x=0;x<CW;x+=48)R2('rgba(220,180,90,.07)',x,0,16,CH);R2('#c8a050',478,0,4,70);R2('#e8c870',440,70,80,10);
+    for(let k=0;k<5;k++)R2('#fff2c0',444+k*18,80,6,12);for(const x0 of [130,690]){R2('#a07830',x0,90,130,90);R2(shade(D.sky[0],-0.1),x0+8,98,114,74);R2('rgba(0,0,0,.25)',x0+8,150,114,22)}break}
+  case 'metro':{R2('rgba(255,255,255,.05)',0,330,CW,90);for(let x=0;x<CW;x+=32)R2('rgba(0,0,0,.12)',x,330,2,90);R2('#3a6ea8',420,190,120,40);R2('#e8e8f0',428,198,104,6);R2('#e8e8f0',428,214,70,6);
+    R2('#555560',0,470,CW,4);R2('#555560',0,458,CW,3);for(let x=0;x<CW;x+=40)R2('#3a3030',x,474,22,6);break}
+  case 'hammam':{g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(CW/2,0,CW/2,150,0,0,Math.PI);g.fill();
+    for(let k=0;k<11;k++){const a=Math.PI*(0.1+0.8*k/10);R2('rgba(255,240,200,.55)',CW/2+Math.cos(a)*300-4,Math.sin(a)*90+10,8,8)}
+    g.fillStyle='rgba(230,240,255,.05)';for(let k=0;k<7;k++){g.beginPath();g.ellipse(120+k*120,380-(k%3)*40,60,24,0,0,Math.PI*2);g.fill()}break}
+  }}
 function buildCell(c){
   const cv2=mk(CW/PX,CH/PX),g=cv2.getContext('2d');g.setTransform(1/PX,0,0,1/PX,0,0);g.imageSmoothingEnabled=false;
   const m=L.maze,D=L.D,t=(x,y)=>{const gy=c.r*TROW+y;if(gy<0)return '.';const row=m.tiles[gy];if(!row)return '#';const v=row[c.c*TCOL+x];return v===undefined?'#':v==='w'?'.':v};
@@ -2380,6 +2597,7 @@ function buildCell(c){
       else if(under&&hv<4){g.fillStyle='#4a4a52';g.fillRect(px-8,py+20,150,10);g.fillStyle='rgba(255,255,255,.12)';g.fillRect(px-8,py+20,150,2);g.fillStyle='#3a3a42';for(let k=0;k<4;k++)g.fillRect(px-4+k*40,py+16,6,18)}
       else if(under&&hv<6){g.fillStyle='#1a161e';g.fillRect(px,py+8,48,40);g.fillStyle='#55505a';for(let k=0;k<6;k++)g.fillRect(px+4+k*8,py+8,2,40);g.fillRect(px,py+8,48,3);g.fillRect(px,py+45,48,3)}}
   }
+  if(c.art)roomArt(g,c,D);
   for(let y=0;y<TROW;y++)for(let x=0;x<TCOL;x++){const v=t(x,y),px=x*TS,py=y*TS;
     if(v==='p'){if(under){g.fillStyle='#10242a';g.fillRect(px,py,TS,TS);g.fillStyle='rgba(120,200,190,.25)';g.fillRect(px+((x*7)%12),py+10,10,2)}
       else{const gr=g.createLinearGradient(0,py-60,0,py+TS);gr.addColorStop(0,'rgba(10,6,20,0)');gr.addColorStop(1,'rgba(255,150,70,.35)');g.fillStyle=gr;g.fillRect(px,py-60,TS,TS+60)}}}
@@ -2670,7 +2888,7 @@ function render(dt){
   if(paused){ctx.fillStyle='rgba(8,6,14,.6)';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 48px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(tr('Paused','وقفة'),W/2,H/2-10);ctx.font='500 14px '+FM();ctx.fillText(Pad.active?tr(`Press ${lbl('pause')} or ${lbl('jump')} to keep running`,`دوس ${lbl('pause')} أو ${lbl('jump')} عشان تكمّل`):tr('Press P or tap to keep running','دوس P أو المس الشاشة عشان تكمّل'),W/2,H/2+34);ctx.font='500 12px '+FM();ctx.fillStyle='#bff3ea';ctx.fillText(Pad.active?tr(`${lbl('sec')}: settings`,`${lbl('sec')}: الإعدادات`):tr('O: settings','O: الإعدادات'),W/2,H/2+58)}
 }
 // expose a tiny hook for automated testing
-window.__sotouhy={get state(){return state},get P(){return P},get L(){return L},get run(){return run},perks:()=>perks,K,spawnBoss:()=>spawnBoss(),start:(d,l,sd)=>{newRun(sd);di=d;loop=l||0;run.stage=d===0?0:d===3?2:1;run.route=[0,d===2?2:1,3];startDistrict();state='play'},step:(s)=>{for(let i=0;i<s*120;i++)if(state==='play')step(1/120)},MAP,wallSpot:()=>{for(const s of L.solids)if(s.wall&&s.h>=240&&s.x>P.x+60){const y=s.y+60;if(!L.solids.some(o=>o!==s&&overlap({x:s.x-40,y:y-10,w:39,h:80},o)))return {x:s.x,y}}return null},openMap,closeMap,mapGo,mapMove,tryTravel,tileAt,cellOf,ROOMS,TS,CW,CH};
+window.__sotouhy={get state(){return state},get P(){return P},get L(){return L},get run(){return run},perks:()=>perks,K,spawnBoss:()=>spawnBoss(),start:(d,l,sd)=>{newRun(sd);di=d;loop=l||0;run.stage=d===0?0:d===3?2:1;run.route=[0,d===2?2:1,3];startDistrict();state='play'},step:(s)=>{for(let i=0;i<s*120;i++)if(state==='play')step(1/120)},MAP,damageEnemy,wallSpot:()=>{for(const s of L.solids)if(s.wall&&s.h>=240&&s.x>P.x+60){const y=s.y+60;if(!L.solids.some(o=>o!==s&&overlap({x:s.x-40,y:y-10,w:39,h:80},o)))return {x:s.x,y}}return null},openMap,closeMap,mapGo,mapMove,tryTravel,tileAt,cellOf,ROOMS,TS,CW,CH};
 function boot(){newRun();L=genLevel(0,0);genLayers(DISTRICTS[0]);cam.x=0;cam.y=-40;requestAnimationFrame(t=>{last=t;frame(t)})}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot();
 })();

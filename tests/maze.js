@@ -86,8 +86,27 @@ function check(t){
   out.rooms=G.L.maze.seen.reduce((a,b)=>a+b,0);
   // Downtown's second exit sets the route to the other district
   G.start(0,0,777);const ex=G.L.exits[1];G.P.x=ex.x+10;G.P.y=ex.y+ex.h-G.P.h;G.step(0.1);out.route=G.run.route[1]===ex.to&&G.state==='deliver';
+  // 0.2: placement sweep (nothing inside walls, on rebar or dishes, or stacked), elites, district rooms
+  const ov=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;const bad=[];let elites=0,vaultGuard=0,vaults=0,wrongDist=0;
+  for(const loop of [0,1])for(let d=0;d<4;d++)for(let sd=1;sd<=12;sd++){G.start(d,loop,sd);const L=G.L,id=d+','+loop+','+sd,walls=L.solids.filter(o=>o.wall||o.tank||o.hut||o.lock||o.crack);
+   const things=L.kiosks.concat(L.exits,L.chests);
+   for(const t of things){if(walls.some(w=>ov({x:t.x+3,y:t.y+3,w:t.w-6,h:t.h-6},w)))bad.push('in wall '+id);
+     if(L.hazards.some(h=>ov(t,h))||L.dishes.some(b=>ov(t,{x:b.x,y:b.y-20,w:b.w,h:b.h+20})))bad.push('on hazard '+id);
+     for(const u of things)if(u!==t&&ov(t,u))bad.push('stacked '+id)}
+   for(const e of L.enemies)if(walls.some(w=>ov({x:e.x+2,y:e.y+2,w:e.w-4,h:e.h-4},w)))bad.push('enemy in wall '+id);
+   if(L.kiosks.length!==L.maze.kioskCells.length)bad.push('kiosk missing '+id);
+   elites+=L.enemies.filter(e=>e.elite).length;
+   if(L.maze.vault>=0){vaults++;const v=L.maze.cells[L.maze.vault];if(L.enemies.some(e=>e.elite&&Math.floor(e.x/G.CW)===v.c&&Math.floor((e.y+e.h-2)/G.CH)===v.r))vaultGuard++}
+   for(const c of L.maze.cells){const t=G.ROOMS.find(t=>t.id===c.tpl);if(t.dist&&!t.dist.includes(d))wrongDist++}}
+  out.bad=bad.slice(0,5);out.badN=bad.length;out.elites=elites;out.vaultGuard=vaultGuard+'/'+vaults;out.wrongDist=wrongDist;
+  // an elite drops more and counts toward the run stats
+  G.start(1,0,5);G.P.hp=G.P.max=9999;const el=G.L.enemies.find(e=>e.elite)||G.L.enemies[0];el.elite=true;const o0=G.L.orbs.length;el.hp=1;G.P.x=el.x-30;G.P.y=el.y+el.h-G.P.h;
+  const dmgE=window.__sotouhy.damageEnemy;if(dmgE)dmgE(el,5,0,false);else{el.hp=0}
+  out.eliteDrops=G.L.orbs.length-o0;out.eliteStat=G.run.elites||0;
   return out});
  console.log(JSON.stringify(r));
+ if(r.badN)fail('placement: '+r.bad.join(', '));if(r.elites<10||r.vaultGuard.split('/')[0]!==r.vaultGuard.split('/')[1])fail('elites '+r.elites+' vault '+r.vaultGuard);if(r.wrongDist)fail('district rooms in the wrong district');
+ if(r.eliteDrops<6||r.eliteStat<1)fail('elite drops/stat');
  if(!r.same)fail('seeded layout not repeatable');if(r.exits!=='1,2')fail('Downtown exits '+r.exits);
  if(!r.lockedSolid||!r.key||!r.unlocked||!r.trunk)fail('key / vault');if(r.crack===false)fail('cracked wall');
  if(!r.mapTravel||!r.travelled||!r.mapToggle)fail('kiosk travel / map');if(!r.route)fail('second exit route');
