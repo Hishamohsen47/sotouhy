@@ -1,0 +1,281 @@
+# Sotouhy: technical documentation
+
+This file explains how the code works so that a developer, or an AI, can change it without breaking anything.
+Line numbers refer to `src/sotouhy.artifact.html` (v6.0, 1686 lines; section line numbers below are from v5 and have moved by about 10 to 50 lines, so search for the section markers). In `game/index.html` every line sits **8 lines lower**, because of the wrapper.
+
+---
+
+## 1. The big picture
+
+- **One file.** The page holds the HTML, CSS and JavaScript together: `<style>` for the menus, then a `<canvas id="game">` plus the overlay `<div>`s (title, kiosk, game over), then one `<script>`.
+- **No libraries and no assets.** Every picture is drawn with Canvas 2D calls, and every sound is made with Web Audio oscillators, noise and a Karplus-Strong plucked string. Nothing is downloaded at runtime, except two Google Fonts (Reem Kufi and IBM Plex Mono). When you're offline the game falls back to system fonts.
+- **Fixed logical resolution of 960×540.** The canvas backing store is `960·DPR × 540·DPR`, with DPR capped at 2, and CSS scales it to fit the window.
+- **One global state machine** in the variable `state`:
+
+```
+title ──Start/Daily──▶ intro ──(cards finish)──▶ play ──door reached──▶ deliver ──▶ kiosk ──▶ intro (next district)
+                                                  │                                  │
+                                                  └─life = 0────▶ dying ──▶ over ◀───┘ (after the final district)
+over ──"Another night"──▶ intro (loop+1, harder)    over ──"Workshop"──▶ title
+```
+
+- **Main loop.** `frame(now)` (line ~1412) runs on `requestAnimationFrame`:
+  1. `pollPad(dt)` reads the controller.
+  2. If `state==='play'`, it runs `step(h)` in substeps of about 1/120 s, unless `hitstop>0`.
+  3. Then `render(dt)` draws everything.
+  - `dt` is capped at 0.05 and multiplied by `slowmo`, which is used for the boss kill and for dying.
+
+## 2. File map (section markers in the script)
+
+| Line | Section | What's there |
+|---|---|---|
+| 1–210 | HTML + CSS | `<title>`, fonts (Reem Kufi, IBM Plex, **Cairo** for Arabic), CSS including the `:root[lang=ar]` RTL rules, touch buttons (with ✺ skill), title / kiosk / over panels with `data-ar` translations, workshop `#shop`, `#radioBtn`, `#langBtn` / `#langBar` |
+| 211 | **basics** | `W,H`, `$()`, `ctx` (a `let`, because `lit()` swaps it), `rng` + `mulberry`, **i18n helpers `lang`, `tr()`, `FM()`, `nm()`, `dsc()`**, helpers, the `store` wrapper |
+| 230 | **districts** | `DISTRICTS[]`, now also with `subA`, `warnA` (Arabic), and `rim` / `fog` colours used for lighting |
+| 252 | **audio** | `MAQAM`, `Music`, instruments, radio (`STATIONS`, `stName()`), the sha'bi / mahraganat / takht schedulers, `sfx` |
+| 433 | **background layers** | `genLayers(D)`: far and mid skylines, plus the **blurred foreground** (`layers.fore`) and the **fog sheet** (`layers.fog`) |
+| 505 | **level generation** | `genLevel(di,loop)` |
+| 593 | **combat data** | `WEAPONS`, `SECONDS`, `META_DEF` (with `an`/`dA`), **`SKILLS`**, meta load/save, `renderShop`, `pool` |
+| 635 | **state** | `P` (now with `hp, max, trail, hpFlash, mana, manaMax, skill, skillCd, ward`), `newRun`, `startDistrict` |
+| 654 | **input + gamepad** | keyboard (`SKL` = Q/I/V), `pollPad` (RB/LT = skill), actions including **`onSkill()`** (line ~742) |
+| 767 | **update** | **`heal()`, `hurt(fromX, cause, dmg)`**, combat, enemies, projectiles (including skill `bolt`s and `L.fx` rings), **`step(dt)`** (line ~941; it also handles mana regen and the life trail), `deliver`, `score` |
+| 1059 | **perks / kiosk** | `PERKS[]` (with `an`/`dA`/`tA`), kiosk, routes, game over, `CAUSE_AR`, **`applyLang()` / `toggleLang()`** (line ~1125) |
+| 1139 | **drawing** | `shade()`, `poly()`, **`box3d()`** (1162), `drawBuilding`, **`lit()`** (1291), `groundBelow`, **`contactShadow()`**, characters and enemies (`drawEnemy` → `drawEnemyBody` + `drawEnemyOver`), **`drawBars()`** (1451), `drawHUD`, **`drawRays()`, `drawFog()`, `drawGlow()`** (1525+), `drawLights` |
+| 1574 | attract | title-screen camera drift |
+| 1577 | **main loop** | `frame`, `render` |
+| 1635 | test hook | `window.__sotouhy` |
+
+## 3. Core systems
+
+### 3.1 Player physics (`step`)
+- `P = {x,y,w:20,h:34,vx,vy,ground,face,coyote,buffer,air,dashT,inv,hp,max,mana,manaMax,skill,ward,safe,...}`. Here `x,y` is the top-left of the hitbox in world pixels.
+- Gravity is **1900 px/s²**, jump velocity is **−680**, and the terminal fall speed is 950.
+- Coyote time of 0.1 s and a jump buffer of 0.13 s. Releasing jump early cuts upward speed (variable jump height).
+- Horizontal: accelerate only while |vx| is under the max speed, then clamp. **Do not** add acceleration before the clamp, because that bug made the run speed grow forever.
+- Collision is AABB against `L.solids`, resolved X first, then Y.
+  - `L.oneway` platforms only collide when you are falling and were above them on the previous frame.
+  - Platforms with a `mover` (pulley planks) carry the player through `P.on`.
+- **Dodge roll:** `onDash()` sets `P.dashT=0.3`, which gives a speed burst and **invincibility while dashT>0**, then `rollCd`. With the "Tuk-tuk burst" perk it also works in the air once per jump.
+- **Falling off.** If `P.y` goes below the street, you lose 20 life (scaled by night) and respawn at `P.safe`.
+  - The safe point is updated only while you're grounded and at least 130 px from a building's right edge, so you never respawn right at a ledge.
+- **Dishes** (satellite dishes) launch you upward at −1120, or higher with the "Dish tuning" perk. They trigger when `P.vy>=0` and your previous bottom was above the dish.
+
+### 3.2 Seeded level generation (`genLevel`)
+- **Rule: everything random inside a level must use `rng()` (via R, RI, pick), never `Math.random()`.**
+  - The seed is `run.seed + di*7919 + loop*104729`, set at the start of `genLevel` and `genLayers`.
+  - This keeps "Daily city" and "Replay seed" identical for everyone.
+  - Purely visual effects (particles, shake) may use `Math.random`.
+- A level is a row of **buildings** (`L.blds`), each `{x,top,w,...}`. Between them there are gaps, which the jump physics guarantees you can cross.
+  - Gaps get wider with `D.diff` and `loop`.
+  - A "special" gap of 190–232 px always comes with a dish placed at `b.x+b.w-62` to launch you over it.
+  - Zamalek (`river:true`) adds very wide gaps crossed by **pulley planks**. These are moving one-way platforms with `mover:{x0,x1,...}`.
+- **Features** on a roof (hazards, tanks, laundry lines, enemies) are placed only up to `b.x+b.w-135`, so that the take-off run before a jump stays clear.
+- The final building holds the **door** (`L.door`). `L.doorZone` (200×260) and an end wall stop you from jumping past it. Touching the door zone calls `deliver()`.
+- Giza (`storm:true`): `storm = {x,on}`. A sandstorm wall (the khamaseen) chases you from the left at `160+loop*14` px/s. If it catches you, you take 22 damage and it is pushed back 280 px. Enemies it reaches die.
+- On the last district of a run, `L.bossPending` is set. Reaching the last roof calls `spawnBoss()`, which also sets `storm=null` so the storm can't kill the boss.
+
+### 3.3 The level object `L`
+`solids, oneway, hazards, dishes, coins, dogs, birds, blds, decor, lines, cables, teas, enemies, proj, crates, items, orbs, door, doorZone, len, D, diff, bossPending`
+
+### 3.4 Combat
+- `WEAPONS[id] = {name, ar, dmg:[per combo hit], combo, reach, h, wind, act, rec, kb, col, critLast?}`.
+  - Each swing has **wind-up → active → recovery** phases, timed in seconds.
+  - Pressing attack again during recovery queues the next combo hit.
+- `atkBox()` returns the hitbox in front of the player. `updAttack` tests it against enemies once per swing.
+- `damageEnemy(e,dmg,kb,crit,label)` handles every hit:
+  - It applies the damage multiplier: perk `dmg` (+25% each) and workshop `grip` (+15% each).
+  - **Counter:** hitting an enemy while it's in its `wind` (telegraph) state does ×1.6 damage and shows "COUNTER".
+  - **Armor:** the boss, and a ghoul in `wind` or `slam`, ignore knockback unless the hit is a crit.
+  - It adds hit-stop (a freeze of a few ms), screen shake, floating numbers and rumble.
+- `killEnemy` drops **noor orbs** (smoke 2, lantern 3, ghoul 7, boss 25) and counts kills. With the "Ful medames" perk, every 10 kills restores 20 life.
+- **Secondaries** (`SECONDS`):
+  - The shibshib slipper is a boomerang projectile.
+  - The firecracker is an arcing area blast.
+  - Both use cooldowns, with `perks.cdMul` lowering them.
+- **Crates** break into an item from `pool('w'|'s')`. Walking over an item swaps it with what you carry. The tray, keys and firecracker must be unlocked in the workshop before they appear.
+
+### 3.5 Enemies (afareet), in `updEnemies` / `drawEnemy`
+Every enemy is a plain object `{type,x,y,w,h,hp,max,vx,vy,face,state,t,cd,minX,maxX,...}` stored in `L.enemies`.
+
+| type | Behaviour (states) | HP (×hpS) |
+|---|---|---|
+| `smoke` | patrol → chase → **wind 0.5 s** (shakes, glows) → lunge → rec | 30 |
+| `lantern` (possessed fanous) | hovers around `homeY` and fires fireballs (`L.proj`, kind `fire`). A melee swing that touches a fireball swats it out of the air | 24 |
+| `ghoul` (tank) | slow chase → **wind 0.85 s** → slam (shockwave). Armored while winding up or slamming | 90 |
+| `boss` (the Great Afreet) | `updBoss`: idle → **wind** → one of dive (crash plus shockwave, then `stunned` 1.4 s, then `rise`), volley (5 fireballs, 7 in phase 2) or summon (2 smoke afareet). Phase 2 starts below 50% HP and is 35% faster. Armored, so it takes no knockback | scaled |
+
+`hpS` scales HP with district difficulty and loop. Enemies that fall off a roof die instantly, which counts as an "Off the roof" kill.
+
+### 3.6 Run, perks and workshop
+- `run` holds the per-run totals: coins, kills, noor (not yet banked), route, stage, seed and daily.
+- **Route:** `run.route=[0, choice, 3]`.
+  - Downtown, then the player picks Islamic Cairo (1) or Zamalek (2) on the kiosk screen (`showRoutes`), then Giza (3).
+  - `run.stage` is the index into the route.
+- **Kiosk** (between districts) heals 25 life, refills mana, and offers 3 random `PERKS` (4 with the workshop "Kiosk regular" upgrade). Each perk has `ok()` (can it be offered) and `apply()`.
+- **Noor** is collected as orbs into `run.noor`. It is **banked** into `meta.noor` only when you deliver (`deliver()`). Dying loses the unbanked noor.
+- **Workshop** (`META_DEF`) is the permanent upgrade shop. You buy upgrades with banked noor on the title screen, and they are saved in `localStorage['sotouhy.meta']` as `{noor, lv:{id:level}}`. Read a level with `ml(id)`.
+- Score: `boss*1500 + coins*10 + delivered*500 + boops*25 + kills*30 + offroof*20 + timeBonus + loop*1000`.
+
+### 3.7 Music (the procedural "radio")
+- The `Music` object holds `{style,bpm,scale,intensity,motifs,...}`. `schedule()` runs on a timer and looks ahead about 0.1 s, queuing notes on the AudioContext clock.
+- `setSong(D,boss)` picks the style, chosen by the **radio station**:
+  - `auto` lets each district choose: Downtown is *sha'bi*, Islamic Cairo and Zamalek are *takht*, and Giza is *mahraganat*.
+  - `shaabi`, `mahraganat` or `takht` force one style everywhere.
+  - The boss always gets mahraganat in maqam hijaz at 136 bpm.
+- Styles:
+  - **takht:** maqsum rhythm (doum/tak with ghost notes), oud melody built from `makeMotif()` phrases in the district's maqam, ney answers, and a drone.
+  - **sha'bi:** accordion (detuned squares through a filter) playing maqam riffs, tabla rolls, organ stabs, saw bass, and "hey!" shouts on the pickup.
+  - **mahraganat:** 808 kick, claps, hats, a sub bass and `tuneLead` (a lead that steps between pitches like auto-tune).
+- `Music.intensity` rises during fights and with the storm, adding layers.
+- All melodies are generated, so no real song is copied. **Keep it that way:** never transcribe existing songs.
+- Station is saved in `sotouhy.station`. Change it with key N, gamepad L3 or the `#radioBtn`. Mute with M or View/Create.
+
+### 3.8 Input
+- **Keyboard:** the `K[code]` map plus edge-triggered handlers on keydown.
+- **Touch:** on-screen buttons through `bindTouch`.
+- **Gamepad** (`pollPad`, once per frame):
+  - It uses `navigator.getGamepads()` and the first connected pad.
+  - **Standard mapping:** buttons 0/1/2/3 are bottom/right/left/top. That's A/B/X/Y on Xbox and ✕/○/□/△ on PlayStation.
+  - Other buttons: 4 = LB/L1, 5 = RB/R1, 7 = RT/R2, 8 = View/Create, 9 = Start/Options, 10 = L3, and 12–15 are the d-pad.
+  - Left stick deadzone is 0.3.
+  - If a Sony pad reports a non-standard mapping, a fallback reads the raw layout and the d-pad hat axis.
+  - `isSony(id)` decides the button **labels** (`PADLBL`) shown in hints. Xbox ids (xbox, xinput, 045e) are excluded first, so "Xbox Wireless Controller" is never labelled PlayStation.
+  - Menus: when an overlay is open, the d-pad or stick moves focus between buttons (`menuMove`), and A/✕ or Start clicks.
+  - Rumble uses `vibrationActuator.playEffect('dual-rumble')` where it's supported.
+  - Browsers only start audio after a user gesture, so the `#padSound` hint asks for one click or key press if a pad is used first.
+
+### 3.9 Cinematic layer
+- **Intro cards:** letterbox bars, the district name in English and Arabic, a subtitle and a warning (`cine.text`).
+- **Camera:** `cam.z` zoom (1.22 → 1 on intro, 1.16 on deliver, 1.3 while dying), smooth follow and shake.
+- **Lighting:** `drawLights(D)` fills a darkness layer (alpha `D.dark`), then cuts light holes with `destination-out` around windows, lanterns, the player and fire.
+- **Grain, vignette, iris transition and speed lines** while rolling. The boss card is drawn by `drawBossCard`.
+
+## 4. Render order (`render`)
+1. Sky, far layer (parallax 0.12), haze, mid layer (0.32), **light rays**, **back fog**.
+2. Camera zoom begins: street, buildings (3D boxes), back decor, lines, shuttles, dishes, hazards, door (with its light beam), coins, teas, dogs, crates, items, enemies (lit, with contact shadows), projectiles and skill rings, birds, player (lit), particles, storm.
+3. Camera zoom ends: **front fog**, lights (darkness with holes), **additive glow**, **blurred foreground layer** (parallax 1.45), motes, storm tint, vignette, grain, HUD (life and mana bars), fade, cine cards, iris, screen message, pause screen.
+
+## 4a. v6 pixel-art pipeline
+- **Low-res world:**
+  - `PX=2`. The canvas `lowC` (480×270) with context `lowx` receives the whole world pass.
+  - `render()` swaps `ctx` to `lowx` with `setTransform(1/PX)`, so all drawing code still uses 960×540 coordinates.
+  - At the end, `render()` draws `lowC` onto the main canvas with `imageSmoothingEnabled=false`. Then the HUD, cine cards and `flushText()` draw at full resolution.
+- **Snapping:**
+  - `SN(v)` rounds to the pixel grid.
+  - The camera is snapped for the frame (and restored after), along with shake, layers, fog and `lit()` bounds.
+- **Layers at low resolution:**
+  - `genLayers` builds far, mid, fore and fog at half size, using `scale(1/PX)`. `lightC` is half size too.
+  - The sky is a per-district canvas with a 4×4 Bayer-dithered gradient.
+- **Sprites:**
+  - `SPR_DEF` holds each sheet's frame size. `SPR[k]` is the loaded image; `SPRW[k]` is a white silhouette used for hit flashes.
+  - `drawSprite(k,f,cx,by,flip,white)` draws frame `f` with its bottom-centre at (`cx`,`by`). One sprite pixel equals `PX` world pixels.
+  - **Courier** (`drawCourier`) frames: 0–1 idle, 2–7 run, 8 jump, 9 fall, 10–13 roll, 14–15 attack.
+  - **Enemies** (`drawEnemyBody`): see SPRITES.md. Boss phase 2 adds 7 to the frame.
+  - **Icons** (`ICON` map) are used by the HUD slots, items, coins and shai.
+  - **Props:** crate, tank and windows.
+  - Every sprite path falls back to the old vector drawing when its PNG isn't loaded.
+- **Text:** `wtext(text, worldX, worldY, font, colour)` queues a world label. `flushText(dt)` draws the queued labels and the damage floaters after the upscale, with an outline.
+- **Fonts:** `FM()`/`FD()` return `"Pixelify Sans","Handjet"` (English) or `"Handjet","Pixelify Sans"` (Arabic). The CSS uses the same pair.
+- **Graphics mode:** `GFX` is `'full'` or `'light'`, stored in `sotouhy.gfx`. Light skips `lit()`, rays, fog and glow.
+
+## 4b. v5 systems
+
+### Life and mana
+- `P.hp`/`P.max` start at 100 (+25 per `soles` level).
+- `hurt(fromX, cause, dmg)` scales damage by `1+0.15*loop`. It sets `hpFlash` (the white flash) and `hpHold` (how long the pale trail waits before it drains toward `hp`). An active `P.ward` blocks the hit instead.
+- `heal(n,x,y,label)` is used by shai, Ful medames and the kiosk.
+- Mana:
+  - Starts at `P.manaMax` (100, +20 per `well` level).
+  - Regenerates 2.5/s, or ×2 with the Karkade perk.
+  - Gains +2 per noor orb and +6 per kill.
+- Skills (`SKILLS`) spend `cost` and set the cooldown `skillCd`:
+  - `nova` damages everything within 160 px and destroys fireballs.
+  - `bolts` spawns 3 homing `L.proj` items of kind `bolt`.
+  - `ward` sets `P.ward=4` (seconds; each blocked hit removes 1.3).
+- Crates can drop a skill item (`kind:'k'`). Walk over it to swap.
+
+### 2.5D rendering
+- **Extrusion:**
+  - `bk(x,y)` moves a point 7.5% of the way toward a vanishing point at (W/2, H·0.2).
+  - `box3d(x,y,w,h,col)` draws the side face that faces the vanishing point, then the top face.
+  - Buildings, huts and the final room use it. The gameplay surface is still the front edge (`b.top`), so collisions are unchanged.
+- **`lit(fn, sx, sy, w, h, innerW, strength)`:**
+  - Temporarily points `ctx` at an offscreen canvas at 2× resolution and runs `fn` there.
+  - Adds a horizontal gradient: the side facing the light is warmer, the far side darker. It also darkens toward the feet.
+  - Adds a **rim light**: the silhouette is tinted with `D.rim`, then a copy shifted away from the light is subtracted, which leaves a thin edge on the light side.
+  - The light side flips depending on whether the sprite is left or right of the district's orb on screen.
+- `contactShadow(cx, feetY, w)` finds the ground below with `groundBelow` and draws a flattened soft ellipse that shrinks and fades with height.
+- `drawRays` draws 7 swaying wedges from the orb with `screen` blending.
+- `drawFog` scrolls the district-tinted fog sheet at two depths.
+- `drawGlow` adds `lighter` halos to lanterns, fire, bolts, orbs, items, the door, skill rings and the boss.
+- **Performance:** about one offscreen composite per visible character. It runs as fast as v4 in headless tests. If phones struggle, the first things to switch off are `lit()` (call `fn()` directly) and the fog.
+
+### Localisation (English / Egyptian Arabic)
+- `lang` (`'en'` or `'ar'`) is saved in `sotouhy.lang`.
+- In code, use `tr('English','عربي')` for inline strings, and `nm(o)` / `dsc(o)` for table entries with `an` / `dA` fields.
+- **HTML:**
+  - Any element with `data-ar` gets its `innerHTML` swapped by `applyLang()`. The original English is cached in `data-en`.
+  - `applyLang()` also sets `<html lang dir>` and refreshes the dynamic texts (radio, mute, pad status, best line, shop).
+- **Canvas:**
+  - The canvas is `dir="ltr"`, so HUD numbers stay put. Arabic strings are still shaped right to left by the browser.
+  - Fonts go through `FM()`, which gives Cairo in Arabic and IBM Plex Mono in English.
+- **CSS:** `:root[lang=ar]` switches the fonts and removes letter-spacing, because spacing breaks Arabic letter joining.
+- **Adding text:** never hard-code an English string the player will see. Always add the Masri version too.
+
+## 5. Test hook
+`window.__sotouhy` exposes:
+`state, P, L, run, perks(), K (keyboard map), spawnBoss(), start(district, loop, seed), step(seconds)`.
+- `start` skips the menus and intro and puts you straight into `play`. It also sets `run.stage` and `run.route` to match the district.
+- `step(s)` advances the simulation by `s` seconds at 1/120 s, without rendering.
+- The Playwright scripts in `tests/` use only this hook. **Keep it working** when you refactor.
+
+## 6. Coding conventions
+- Plain ES2020 in one `<script>`. No modules, no build step, no frameworks. The game must still run when you double-click the file.
+- Short names are used on purpose (`P`, `L`, `D`, `R`, `RI`). Follow the existing style when you add code.
+- Keep the section markers `/* ============ name ============ */` so the file stays navigable.
+- Store data in tables (`WEAPONS`, `PERKS`, `META_DEF`, `DISTRICTS`), not in if-chains, whenever you can.
+- Wrap every `localStorage` access in try/catch (use `store.get/set`), because private windows can throw.
+- The artifact version (`src/`) must not contain `<!doctype>`, `<html>` or `<head>`, because claude.ai adds them. `game/index.html` is the same code inside a standard wrapper.
+- Originality: no names, art, music or levels from existing games. Inspiration from genres is fine (roguelike runs, combos, a dodge with invincibility, permanent upgrades).
+
+## 7. Recipes
+
+**Add a weapon**
+1. Add an entry to `WEAPONS`, e.g. `shovel:{name:'Shovel',ar:'جاروف',dmg:[22,26],combo:2,reach:60,h:40,wind:0.12,act:0.1,rec:0.25,kb:350,col:'#9aa'}`.
+2. Add it to `pool('w')`. Gate it behind a `META_DEF` unlock if you like.
+3. Draw its icon in `drawWeaponIcon` and its swing look in `drawSwing` (switch on `P.weapon`).
+
+**Add an enemy**
+1. Spawn it in `genLevel` next to the smoke, lantern and ghoul spawns (around line 537), with a `type` and the standard fields.
+2. Add its behaviour branch in `updEnemies` (around line 844).
+3. Give it a **telegraph state called `wind`** so that counters work automatically.
+4. Add a drawing branch in `drawEnemy`, and set its orb drop count in `killEnemy`/`damageEnemy`.
+
+**Add a perk:** push an entry to `PERKS` with `id, g (glyph), name, d, tag, ok(), apply()`. Then read `perks.<id>` where it has an effect, and initialise it in `newRun`.
+
+**Add a workshop upgrade:** push to `META_DEF` with `{id,g,name,d,max,cost:[...]}`, then read it with `ml(id)`.
+
+**Add a district**
+1. Append it to `DISTRICTS` (copy one and change the colours, maqam, bpm, style and signs).
+2. Extend the route logic in `newRun`/`ROUTES`/`advance`.
+3. Add any skyline landmarks in `genLayers`.
+4. Add it to the loops in `tests/bot_levels.js`.
+
+**Change the music:** edit the scheduler for that style (`schedShaabi`, `schedMahra`, or the takht part of `schedule`). Scales live in `MAQAM`, given in semitones above `ROOT`, with .5 for quarter tones.
+
+## 8. Testing
+```bash
+npm install && npx playwright install chromium
+npm test              # all
+npm run test:levels   # 18 seeded levels: districts 0-2 × loops 0-1 × 3 seeds, all must "deliver"
+npm run test:combat   # fights + radio cycling + boss kill, no JS errors
+npm run test:gamepad  # simulated Xbox and DualSense: labels, movement, jumping
+npm run test:skills   # life bar, mana spend, nova / bolts / ward
+npm run test:arabic   # language toggle, RTL, translated kiosk
+# smoke_combat also flips the Graphics toggle both ways
+```
+- The level bot only runs and jumps; it never fights. It plays with 9999 life, so it tests that levels can be **finished**, not that they are easy.
+- A `NOT FINISHED` line prints its seed. Replay that level in the console with `__sotouhy.start(d, loop, seed)`.
+- Giza (district 3) is tested by `smoke_combat.js` through the boss fight.
+
+Last results (v6.0): levels 18/18 delivered, boss beaten, gamepads OK, 3 skills OK, Arabic OK, no errors.

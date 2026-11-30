@@ -1,0 +1,69 @@
+# Changelog
+
+## v7.0 (2026-11-30): feel pass, settings, open source
+- **Charged heavy attack.** Hold attack (J, □ or X, or the touch button). Nour glows gold after 0.42 s; let go to swing.
+  - The heavy swing does twice the weapon's best hit, has a longer reach and knockback, lunges forward, and breaks the tank ghoul's armour.
+- **Wall slide and wall jump.** Push into a wall while falling to slide down it slowly, then jump to kick off it.
+  - You get two wall jumps per jump, so you can save a near miss but can't climb out of the street.
+- **Settings menu (⚙, or O).** Music volume, sound effects volume, screen shake (100/50/0%), reduced flashing, controller rumble and graphics.
+  - It works with the mouse, the keyboard and controllers (Y/△ while paused, B/○ to go back), and is saved in `sotouhy.settings`.
+  - Reduced flashing softens the white hit flashes and stops the blink while you're invincible.
+- **Open source on GitHub** under the MIT license, playable on GitHub Pages.
+  - New `AGENTS.md` and `CLAUDE.md`, so any AI agent can pick up the rules.
+  - New `tools/sync_artifact.js` (`npm run sync`).
+- New test: `feel.js`.
+
+## v6.0 (2026-11-30): detailed pixel art
+- **Pixel-art renderer.** The world is drawn at 480×270 and scaled ×2 with hard pixels.
+  - Background layers, fog, lights and the lighting pass are all built at that resolution.
+  - The sky is a dithered gradient, and the camera and shake snap to the pixel grid.
+- **Editable sprite sheets** in `game/sprites/`: the courier (16 frames), smoke afreet, fanous, tank ghoul, the Great Afreet (2 phases), 11 icons, crate, water tank and windows.
+  - They're plain PNGs, so you can edit them in Aseprite, Piskel or Photoshop. `docs/SPRITES.md` explains how.
+  - If a PNG is missing, the game falls back to its vector art.
+- **Pixel fonts:** Pixelify Sans for English and Handjet for Arabic, on the menus and the HUD.
+- **Pixel-style UI:** square panels, hard drop shadows, a chunky life bar and mana bar. Damage numbers and labels are drawn sharp on top of the pixel view.
+- **Graphics: Full / Light** toggle for slower devices.
+- `tools/make_sprites.py` generates the default art.
+
+## v5.0 (2026-11-30): Masri, 2.5D, life and mana
+- **Full Egyptian Arabic (عامية مصرية) version.** A language toggle (title screen and bottom bar) switches every menu, HUD line, perk, item, death cause and intro card. The layout goes right to left, the font is Cairo, and the choice is saved.
+- **2.5D look, inspired by the genre (all art original):**
+  - Rooftops and huts are drawn as boxes with a top face and a side face that turn with the camera.
+  - Characters get volume shading and a rim light from each district's moon or sun.
+  - Contact shadows under everyone.
+  - Moon and sun rays, drifting fog in two depths, a blurred foreground layer (depth of field), additive glow on lights, and a light beam over the delivery door.
+- **Life bar** replaces hearts. It has a damage trail, a white flash on hit, 25-point ticks and a low-life pulse. Each attack type now does its own damage, which scales with the night.
+- **Mana bar and Noor skills:** Noor burst (area blast), Swallow sparks (3 homing bolts), Blue eye ward (4 s shield).
+  - Mana refills over time, from noor orbs and from kills.
+  - Skills also drop from crates.
+- New kiosk perks: Karkade (faster mana) and Sugarcane juice (+30 max mana). New workshop upgrade: Deep breath (+20 max mana per level).
+- Gamepad: RB/R1 and LT/L2 now trigger the skill; roll is on B/○ and RT/R2.
+- New tests: `skills.js` and `arabic.js`.
+
+## v4.1 (2026-11-30): handoff release
+- Fixed: Xbox "Wireless Controller" pads were labelled as PlayStation. `isSony()` now excludes Xbox ids first.
+- Added the handoff package: README, AI_CONTEXT, docs (technical, design, beginner guide) and the Playwright test suite with fixed seeds.
+
+## v4: Sha'bi nights
+- **PlayStation controllers** (DualShock 4 / DualSense): ✕○□△ glyphs in every hint, a fallback for the raw Sony mapping (d-pad hat axis), and rumble.
+- **New music:** two original generated styles join takht.
+  - *Sha'bi*: accordion, tabla rolls, organ stabs, saw bass, "hey!" shouts.
+  - *Mahraganat*: 808 kick, claps, hats, an auto-tune-style stepped lead.
+- **Radio stations:** Auto / Sha'bi / Mahraganat / Takht. Switch with N, L3 or the title-screen button; the choice is saved.
+- **Boss: the Great Afreet** on the last Giza roof. It has 2 phases (dive with shockwave, fireball volley, smoke summons), a boss card and a slow-motion kill.
+
+## v3: سطوحي (Sotouhy). Roguelite combat (inspired by the genre; all content original)
+- Renamed from Sateh to Sotouhy.
+- Melee weapons with combos: tahtib stick, copper tray, ring of keys. Throwables: the shibshib and the firecracker.
+- Dodge roll with i-frames, hit-stop, counters on telegraphs, armor.
+- Afareet: smoke afreet, possessed fanous, tank ghoul.
+- Weapon crates, noor orbs banked on delivery, and a persistent Workshop. Route choice (Islamic Cairo or Zamalek), loops, daily city.
+
+## v2: Upgrade + Xbox controllers
+- XInput / Xbox controller support (standard mapping, menu navigation, rumble).
+- Kiosk perks between districts, pulley planks in Zamalek, the sandstorm chase in Giza, cinematic lighting, grain and camera zoom.
+
+## v1: Sateh (سطح)
+- First version: a courier parkour platformer across 4 Cairo districts.
+- Procedural seeded rooftops, satellite-dish launches, coins, street dogs and pigeons, tea pickups.
+- Generated takht music in Egyptian maqamat, and letterbox intro cards.

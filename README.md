@@ -1,0 +1,115 @@
+# سطوحي · Sotouhy
+
+A cinematic 2D action roguelike platformer set on the rooftops of present-day Cairo.
+You play **Nour**, a night courier who runs across the city's roofs to deliver a package
+before the night is over. On the way you fight the *afareet* (spirits) that have taken over the roofs.
+The whole thing is one HTML file. It uses no libraries, and its music is generated live in Egyptian styles
+(sha'bi, mahraganat and takht). It has a detailed **pixel-art** look with editable PNG sprites, 2.5D lighting, a life bar and mana skills, and it comes in **English and Egyptian Arabic (مصري)**.
+
+> Version 7.0 · 2026-11-30 · Everything in it is original: the code, the pixel art, the music and the characters.
+
+**▶ Play in your browser:** https://hishamohsen47.github.io/sotouhy/
+
+**🤖 Building with an AI?** Point any AI model or coding agent at this repo. It should read [`AGENTS.md`](AGENTS.md) first (Claude Code reads [`CLAUDE.md`](CLAUDE.md), which points to it). For a chat AI, paste [`AI_CONTEXT.md`](AI_CONTEXT.md) as the first message and attach `game/index.html`.
+
+---
+
+## Play it right now
+
+**Option A (online):** open https://hishamohsen47.github.io/sotouhy/
+
+**Option B (offline):** double-click `game/index.html`. It opens in your browser and the game runs. You don't need an install. Keep the `sprites` folder next to it, because that's where the pixel art lives. Without internet, the pixel fonts fall back to system fonts.
+
+**Option C (local server, recommended while developing):**
+```bash
+npm install        # once, installs the test tools
+npm start          # serves game/ at http://localhost:8080
+```
+
+Works in Chrome, Edge, Firefox and Safari. Use Chrome or Edge for the best controller support.
+
+## Controls
+
+| Action | Keyboard | Xbox | PlayStation |
+|---|---|---|---|
+| Move | A / D or ← → | Left stick / D-pad | Left stick / D-pad |
+| Jump (hold = higher, double/glide with perks) | Space / W / ↑ / Z | A | ✕ |
+| Attack (combo) | J / X / click | X | □ |
+| Heavy attack (hold attack, then let go) | hold J | hold X | hold □ |
+| Wall slide / wall jump (twice per jump) | push into a wall while falling, then jump | same | same |
+| Throwable (secondary) | K / C | Y / LB | △ / L1 |
+| Noor skill (costs mana) | Q / I / V | RB / LT | R1 / L2 |
+| Dodge roll (invincible) | Shift / L | B / RT | ○ / R2 |
+| Pause | P / Esc | Start (Menu) | Options |
+| Change radio station | N | L3 (click left stick) | L3 |
+| Mute music | M | View | Create |
+| Settings (volume, shake, flashing, rumble, graphics) | O, or the ⚙ button | Y while paused | △ while paused |
+
+On phones and tablets there are touch buttons on screen.
+
+**Language:** press the **عربي · Arabic** button on the title screen, or **عربي** in the bar under the game. The whole game switches to Egyptian Arabic with a right-to-left layout, and the choice is saved.
+
+## What's in this folder
+
+```
+sotouhy/
+├── README.md            ← you are here
+├── AGENTS.md            ← rules for AI coding agents (Codex, Cursor, Copilot, Gemini CLI, Aider…)
+├── CLAUDE.md            ← the same for Claude Code (imports AGENTS.md)
+├── LICENSE              ← MIT
+├── index.html           ← redirects the GitHub Pages site to game/
+├── AI_CONTEXT.md        ← paste this into any AI (Claude, ChatGPT, Gemini…) to continue the project
+├── CHANGELOG.md         ← what changed in each version
+├── package.json         ← npm scripts (start, test)
+├── game/
+│   ├── index.html       ← THE GAME: a standalone page that runs offline
+│   └── sprites/         ← the pixel art as PNG sheets: edit these (see docs/SPRITES.md)
+├── src/
+│   └── sotouhy.artifact.html ← the same code without the <!doctype>/<head> wrapper (the form claude.ai Artifacts use)
+├── docs/
+│   ├── GUIDE.md         ← beginner guide: how to change things and how to keep building with an AI
+│   ├── SPRITES.md       ← how to edit the pixel art in Aseprite, Piskel or Photoshop
+│   ├── TECHNICAL.md     ← architecture, every system, the file map, how to add content
+│   └── DESIGN.md        ← game design doc: story, pillars, districts, enemies, music, roadmap
+├── tools/
+│   ├── make_sprites.py  ← regenerates the default sprites (overwrites edits!)
+│   └── sync_artifact.js ← copies game/index.html into src/ without the wrapper
+└── tests/
+    ├── _load.js         ← helper that opens the game in headless Chromium
+    ├── bot_levels.js    ← a bot runs every district on loops 0 and 1 to prove each level can be finished
+    ├── smoke_combat.js  ← fights enemies, cycles the radio, beats the boss
+    ├── gamepad.js       ← simulates an Xbox and a DualSense controller
+    ├── skills.js        ← checks the life bar, mana and the 3 skills
+    ├── arabic.js        ← switches to Arabic and checks the RTL screens
+    └── feel.js          ← heavy attack, wall jump and the settings menu
+```
+
+`game/index.html` and `src/sotouhy.artifact.html` contain **the same game code**. Edit `game/index.html`, then run `npm run sync` to update the other copy (see GUIDE.md, section 4).
+
+## Run the tests
+
+```bash
+npm install
+npx playwright install chromium   # once
+npm test                          # runs all six test scripts
+```
+Each script prints its results and exits with code 1 if it finds a JavaScript error or a level that can't be finished.
+
+## Saved data
+
+The game saves to the browser's `localStorage`:
+- `sotouhy.meta`: noor you have banked and workshop upgrades
+- `sotouhy.station`: the radio station you picked
+- `sotouhy.best` and `sotouhy.daily.<date>`: your best scores
+- `sotouhy.muted`: whether sound is muted
+- `sotouhy.lang`: `en` or `ar`
+- `sotouhy.settings`: volumes, screen shake, reduced flashing and rumble (the ⚙ Settings menu)
+- `sotouhy.gfx`: `full` or `light` (the Graphics button under the game; Light turns off fog, rays, glow and sprite lighting for slower devices)
+
+To reset your progress, open the browser console (F12) and run `localStorage.clear()`.
+
+## License / ownership
+
+Code, art and music are released under the [MIT License](LICENSE). You may use, change and share them, including commercially, as long as you keep the copyright notice.
+
+Pull requests and forks are welcome, from people and from AI agents. Read `AGENTS.md` first and keep `npm test` passing.

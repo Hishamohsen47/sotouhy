@@ -1,0 +1,127 @@
+# Project handoff: سطوحي (Sotouhy). Paste this as the first message to any AI.
+
+You are continuing development of **Sotouhy (سطوحي)**, an original browser game. The code lives at https://github.com/Hishamohsen47/sotouhy (playable at https://hishamohsen47.github.io/sotouhy/). If you can read the repo, read `AGENTS.md` and the files it lists. Otherwise I will attach the current source file (`game/index.html`, or `src/sotouhy.artifact.html` for claude.ai Artifacts). Read this whole brief before you change anything.
+
+## What the game is
+- A **cinematic 2D action roguelike platformer** set on the rooftops of **present-day Cairo**. The atmosphere is evening into night: satellite dishes, water tanks, laundry lines, minarets, the Nile and the Pyramids on the horizon.
+- You play **Nour**, a night courier who runs a delivery route across the roofs.
+  - The roofs are haunted by **afareet** (spirits): the smoke afreet, the possessed fanous lantern, the tank ghoul, and the Great Afreet boss in Giza.
+- **Run structure:** Downtown → (choose) Islamic Cairo *or* Zamalek → Giza (a sandstorm chase, then the boss).
+  - A kiosk between districts offers perks.
+  - Dying ends the run. Noor (light orbs) banked at each delivery buys permanent upgrades in the Workshop.
+  - "Another night" loops harder. "Daily city" uses a shared date seed.
+- **Combat:**
+  - 3 melee weapons with combos: tahtib stick, copper tray, ring of keys.
+  - 2 throwables: shibshib boomerang and firecracker.
+  - A dodge roll with invincibility frames.
+  - A charged heavy attack (hold attack for 0.42 s, then let go): `P.chg`, `CHARGE`, `heavyOf()`, `startHeavy()`.
+  - A wall slide and wall jump, two per jump: `P.wallT`, `P.wallDir`, `P.wallJ`, `P.wallLock`.
+  - Counters (×1.6 damage when you hit an enemy during its telegraph), armor, hit-stop, screen shake and rumble.
+- **Music** is generated live with Web Audio in Egyptian styles, switchable like a radio: **sha'bi** (accordion, tabla, org), **mahraganat** (808, auto-tune-style lead) and **takht** (oud, ney, maqsum rhythm). It uses maqamat (bayati, hijaz, saba, nahawand, with quarter tones).
+- **Life and mana:** a life bar (100 base) with a damage trail, and a mana bar that powers 3 Noor skills (burst, homing sparks, blue-eye ward).
+- **Languages:** English and full **Egyptian Arabic (Masri, not MSA)** with a right-to-left layout, toggled in-game.
+- **Look:** detailed **pixel art**. The world renders at 480×270 and is scaled ×2. Characters, enemies, icons and props are PNG sprite sheets in `game/sprites/`. Also 2.5D: Rooftops are extruded boxes in perspective, sprites get rim light and volume shading, and there are fog layers, light rays, a blurred foreground, glow and contact shadows.
+- **Input:** keyboard, touch, and Xbox/XInput and PlayStation (DualShock/DualSense) controllers through the Gamepad API, with the correct button glyphs, menu navigation and rumble.
+
+## Design pillars (keep these)
+1. **Cairo, today.** Real places, Arabic signage, everyday objects turned into weapons and perks (koshary, ful, the blue-eye charm, the tuk-tuk). Never a generic fantasy setting, and never a pharaoh cliché unless it's the Giza skyline.
+2. **Cinematic.** Letterbox intro cards in English + Arabic, camera zoom, dynamic lighting, grain and slow motion on big moments.
+3. **Readable, fair combat.** Every enemy attack has a visible telegraph (`state:'wind'`), and every gap can be crossed.
+4. **Short runs, permanent progress.** A run takes 6–10 minutes.
+5. **Original everything.**
+   - Inspiration from genres is fine (Dead Cells–style roguelite structure, combos, a dodge with i-frames).
+   - **Never copy** names, characters, art, levels or music from existing games.
+   - **Never** transcribe or reproduce real songs. Music must stay procedurally composed in a style, not a copy of any track.
+
+## Hard technical rules
+- **One HTML file plus the PNG sprite sheets in `sprites/`.** No libraries, no frameworks, no build step. The only other external files are two Google Fonts, with fallbacks. The game must still run when someone double-clicks the file offline.
+- All graphics are Canvas 2D at a logical **960×540**, scaled by DPR (max 2). All audio is Web Audio synthesis.
+- **Seeded randomness:** everything inside level generation (`genLevel`, `genLayers`) must use `rng()` / `R()` / `RI()` / `pick()`, never `Math.random()`. The seed is `run.seed + di*7919 + loop*104729`. Cosmetic particles may use `Math.random`.
+- **Physics constants:** gravity 1900, jump −680, max fall 950, substeps of about 1/120 s. Gap widths in `genLevel` depend on these. If you change jump or gravity, re-run the level test.
+- **Level safety rules:**
+  - Nothing is placed in the last 135 px before a roof edge (that's the take-off zone).
+  - The respawn safe point is only recorded more than 130 px from an edge.
+  - Special gaps of 190–232 px always have a launch dish.
+  - The door has a `doorZone` and an end wall, so it can't be skipped.
+- **Data-driven tables:** `DISTRICTS`, `WEAPONS`, `SECONDS`, `PERKS`, `META_DEF`, `MAQAM`, `STATIONS`, `PADLBL`. Add content by adding entries.
+- `localStorage` only through the `store.get/set` try/catch wrapper. The keys are `sotouhy.meta`, `sotouhy.station`, `sotouhy.best`, `sotouhy.daily.<date>`, `sotouhy.muted`, `sotouhy.lang`, `sotouhy.gfx` and `sotouhy.settings`.
+- **Player settings** live in `SET` (`music`, `sfx`, `shake`, `flash`, `rumble`). Respect them:
+  - Scale shake through `render()`.
+  - Route rumble through `rumble()`.
+  - When `SET.flash` is on, avoid strobing and full white flashes.
+  - New options go in `setItems()`.
+- **Keep the test hook** `window.__sotouhy = {state, P, L, run, perks(), K, spawnBoss(), start(district, loop, seed), step(seconds)}` working. The Playwright tests depend on it.
+- Keep the section markers `/* ============ name ============ */` and the existing terse code style (`P` player, `L` level, `D` district, `R/RI` random).
+- The claude.ai Artifact version has **no** `<!doctype>/<html>/<head>`. `game/index.html` is the same code with a standard wrapper (8 lines on top, 3 at the bottom).
+- **Every player-facing string must exist in both languages.**
+  - Inline, use `tr('English','مصري')`.
+  - In data tables, use the fields `an` (Arabic name), `dA` (Arabic description) and `tA` (Arabic tag), read through `nm(o)` and `dsc(o)`.
+  - Districts use `subA` and `warnA`. Death causes go in `CAUSE_AR`.
+  - Static HTML uses a `data-ar="..."` attribute, which `applyLang()` swaps in.
+  - Arabic must be **Egyptian colloquial** (e.g. «يلا نبدأ الوردية», «الأوردر اتلغى»), never formal MSA.
+  - Canvas text uses `FM()` for the font, so Arabic gets Cairo.
+- **Pixel-art rules:**
+  - World drawing happens on the low-res buffer (`lowx`), switched inside `render()`.
+  - Snap positions with `SN()`.
+  - Draw sprites with `drawSprite(sheet, frame, cx, bottomY, flip, white)`. Sheet sizes live in `SPR_DEF` and must match the PNGs (one row of frames; characters face right; feet at the bottom centre).
+  - New characters should get a PNG sheet, and keep a vector fallback if it's simple.
+  - Any text in the world goes through `wtext()`, and floaters through `flushText()`, so it stays sharp. Never `fillText` inside the world pass.
+  - Fonts come from `FM()`/`FD()`: Pixelify Sans, with Handjet for Arabic.
+  - Respect `GFX==='light'`: skip expensive effects in that mode.
+- **2.5D rules:**
+  - Characters and enemies are drawn through `lit(fn, ...)`, which adds rim light and shading. Use it for new enemy drawings.
+  - Draw new roof objects with `box3d()`.
+  - Each district has `rim` and `fog` colours (RGB strings).
+- **Damage:** `hurt(fromX, cause, damage)`. Give each new attack its own damage number (12 to 30 is the normal range).
+- Skills live in the `SKILLS` table (`cost`, `cd`, `dmg`), and their effects live in `onSkill()`.
+- Gamepad: use the standard mapping, where buttons 0/1/2/3 are the bottom/right/left/top face buttons. `isSony()` excludes Xbox ids before it matches Sony ones.
+
+## How I want you to work
+- **Change only what's asked.** Send your changes as **search-and-replace blocks** (old text → new text), each with a few lines of unique context. Do not rewrite or reformat the whole file. Do not remove existing features.
+- If you must send the full file, send it complete. Never use "… rest unchanged …" placeholders.
+- After each change, tell me exactly how to test it in the game (what to do, what I should see).
+- I'm a beginner coder (I'm a materials engineer and data analyst), so explain new concepts simply.
+- Be honest: if an idea of mine hurts the game, say so and suggest something better.
+
+## Current state: v7.0 (2026-11-30)
+- Done:
+  - 4 districts, route choice and a sandstorm chase.
+  - 3 enemies and a 2-phase boss.
+  - 3 weapons, 2 throwables and 3 mana skills, 13 kiosk perks, 8 workshop upgrades.
+  - A life bar and a mana bar.
+  - Full Egyptian Arabic version.
+  - The 2.5D lighting pass.
+  - The pixel-art renderer with editable PNG sprites, pixel fonts and a Light graphics mode.
+  - Daily seed and loops.
+  - 3 music styles with a radio, Xbox and PS controllers, touch controls.
+  - Cinematic intro and deliver cards, lighting.
+  - v7: a charged heavy attack, a wall slide and wall jump, and a settings menu (volumes, shake, reduced flashing, rumble, graphics).
+  - v7: open source on GitHub (MIT), with AGENTS.md and CLAUDE.md.
+- Verified by automated tests:
+  - 18/18 seeded levels can be finished.
+  - The boss can be beaten.
+  - Both controller types work.
+  - All 3 skills spend mana and deal damage.
+  - The Arabic version switches to right-to-left and translates the menus.
+  - The heavy attack, the wall jump and the settings menu work (`feel.js`).
+  - No JS errors.
+- Not verified:
+  - How the music sounds to a human ear (the tests can't listen).
+  - Rumble on real hardware.
+  - A native Egyptian speaker's review of every line.
+  - Performance on low-end phones.
+
+## Roadmap (suggested next steps, in order)
+1. **Feel pass (mostly done in v7):** still to do are a ledge-grab, a down-attack (a pogo off enemies) and remappable keys in the settings menu.
+2. **New enemies:** a shisha afreet (floating smoke rings, area denial) and a rooftop pigeon swarm (an aerial threat).
+3. **New biome:** Old Cairo / Coptic Cairo or the Alexandria Corniche, as a second route choice after Downtown.
+4. **More weapons:** a broom (long reach), a frying pan (a parry window), a selfie-stick whip.
+5. **Story beats:** short courier radio calls between districts (text plus a generated "voice" blip), and an ending card after the boss.
+6. **Accessibility and options:** a volume slider, remappable controls, reduced flashing, colour-blind HUD.
+7. **Save more stats** (per-district deaths, time) and add an "export CSV" button.
+8. **Steam or itch.io packaging** (a later step, e.g. wrap with Electron or Tauri; keep the single-file core).
+
+## Files in the package
+`README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).
+
+Acknowledge that you understood the rules in 3 lines, then wait for my first request.
