@@ -7,8 +7,25 @@ extends Node
 ## Q/I/V or RB / R1 / the left trigger casts the Noor skill.
 
 const DEADZONE := 0.3
+## the actions the player can rebind in Settings → Controls (keyboard only; pads keep the standard layout).
+## A rebind replaces the action's main key (its first key); the other keys stay as spares, except a key taken
+## by another action, which that action loses. Saved in user://settings.cfg under [keys].
+const REBINDABLE := ["move_left", "move_right", "move_down", "jump", "attack", "secondary", "skill", "dash", "map", "pause", "radio"]
+const ACTION_NAME := {
+	"move_left": ["Move left", "شمال"], "move_right": ["Move right", "يمين"], "move_down": ["Down (drop, slam)", "تحت (انزل، دبّة)"],
+	"jump": ["Jump", "نط"], "attack": ["Hit (hold: heavy)", "اضرب (اضغط كتير: تقيلة)"], "secondary": ["Throw", "ارمي"],
+	"skill": ["Noor skill", "مهارة النور"], "dash": ["Roll", "دحرجة"], "map": ["Map", "الخريطة"], "pause": ["Pause", "استراحة"],
+	"radio": ["Radio station", "محطة الراديو"]}
+var _defaults := {}   # action -> its first key at start-up, for "reset"
+signal keys_changed
 
 func _ready() -> void:
+	_setup()
+	for a in REBINDABLE:
+		_defaults[a] = main_key(a)
+	_load_keys()
+
+func _setup() -> void:
 	_add("move_left", [KEY_LEFT, KEY_A], [JOY_BUTTON_DPAD_LEFT], [[JOY_AXIS_LEFT_X, -1.0]])
 	_add("move_right", [KEY_RIGHT, KEY_D], [JOY_BUTTON_DPAD_RIGHT], [[JOY_AXIS_LEFT_X, 1.0]])
 	_add("move_up", [], [JOY_BUTTON_DPAD_UP], [[JOY_AXIS_LEFT_Y, -1.0]])
@@ -25,6 +42,74 @@ func _ready() -> void:
 	_add("new_night", [KEY_F2], [], [])
 	_add("toggle_lang", [KEY_T], [], [])
 	_add("respawn", [KEY_R], [], [])
+
+## the action's main key (a physical keycode), or KEY_NONE
+func main_key(action: String) -> int:
+	for e in InputMap.action_get_events(action):
+		if e is InputEventKey:
+			return e.physical_keycode
+	return KEY_NONE
+
+## the main key's name, for hints ("Space", "J", "Shift")
+func key_name(action: String) -> String:
+	var k := main_key(action)
+	return OS.get_keycode_string(k) if k != KEY_NONE else "—"
+
+## make `key` the action's main key; any other action that used it loses it
+func rebind(action: String, key: int, save := true) -> void:
+	for a in REBINDABLE:
+		for e in InputMap.action_get_events(a):
+			if e is InputEventKey and e.physical_keycode == key:
+				InputMap.action_erase_event(a, e)
+	var evs := InputMap.action_get_events(action)
+	var first: InputEventKey = null
+	for e in evs:
+		if e is InputEventKey:
+			first = e
+			break
+	var ne := InputEventKey.new()
+	ne.physical_keycode = key
+	if first:
+		InputMap.action_erase_event(action, first)
+	# put the new key first so it's the one shown in hints
+	var rest := InputMap.action_get_events(action)
+	InputMap.action_erase_events(action)
+	InputMap.action_add_event(action, ne)
+	for e in rest:
+		InputMap.action_add_event(action, e)
+	if save:
+		_save_keys()
+	keys_changed.emit()
+
+## back to the standard keys (every key of every rebindable action)
+func reset_keys() -> void:
+	for a in REBINDABLE:
+		InputMap.erase_action(a)
+	_setup()   # adds back only the actions that are missing, with their standard keys and buttons
+	_save_keys()
+	keys_changed.emit()
+
+func _cfg_path() -> String:
+	var sv := get_node_or_null("/root/Save")
+	return sv.SET_PATH if sv else "user://settings.cfg"
+
+func _save_keys() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(_cfg_path())
+	if cfg.has_section("keys"):
+		cfg.erase_section("keys")
+	for a in REBINDABLE:
+		if main_key(a) != _defaults.get(a, KEY_NONE):
+			cfg.set_value("keys", a, main_key(a))
+	cfg.save(_cfg_path())
+
+func _load_keys() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(_cfg_path()) != OK or not cfg.has_section("keys"):
+		return
+	for a in cfg.get_section_keys("keys"):
+		if a in REBINDABLE:
+			rebind(a, int(cfg.get_value("keys", a)), false)
 
 func _add(action: String, keys: Array, buttons: Array, axes: Array) -> void:
 	if InputMap.has_action(action):

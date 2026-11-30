@@ -50,9 +50,9 @@ func _draw() -> void:
 	draw_rect(Rect2(x0, my, bw * 0.8 * clampf(P.mana / P.mana_max, 0, 1), 6), mcol)
 	# slots: weapon, throwable, skill
 	var slots := [
-		[ICON_W.get(P.weapon, 0), 0.0, Lang.t("J", "J")],
-		[3 if P.sec == "slipper" else 4, P.sec_cd / maxf(0.01, C.SECONDS[P.sec].cd) if P.sec != "" else 0.0, "K"],
-		[ICON_SKILL.get(P.skill, 5), P.skill_cd / maxf(0.01, C.SKILLS[P.skill].cd) if P.skill != "" else 0.0, "Q"],
+		[ICON_W.get(P.weapon, 0), 0.0, Controls.key_name("attack")],
+		[3 if P.sec == "slipper" else 4, P.sec_cd / maxf(0.01, C.SECONDS[P.sec].cd) if P.sec != "" else 0.0, Controls.key_name("secondary")],
+		[ICON_SKILL.get(P.skill, 5), P.skill_cd / maxf(0.01, C.SKILLS[P.skill].cd) if P.skill != "" else 0.0, Controls.key_name("skill")],
 	]
 	var pad: String = Controls.pad_kind()
 	if pad == "sony":

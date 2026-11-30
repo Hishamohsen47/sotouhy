@@ -68,5 +68,5 @@ CI runs the same tests (`.github/workflows/godot.yml`) whenever `godot/` changes
 
 Screenshot for checking visuals (needs a display; on a Linux server wrap it in `xvfb-run`):
 ```bash
-godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --district=1 --seed=7 --lang=ar --run   # add --map for the map, --boss for the Giza boss, --menu=title|kiosk|over|workshop|story|notebook for a menu, --frames=N to wait longer, --touch to show the touch buttons, --fight to stand next to an afreet and swing, --nocard to skip the district card, --nohud for a clean shot
+godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --district=1 --seed=7 --lang=ar --run   # add --map for the map, --boss for the Giza boss, --menu=title|kiosk|over|workshop|story|notebook for a menu, --frames=N to wait longer, --touch to show the touch buttons, --fight to stand next to an afreet and swing, --nocard to skip the district card, --nohud for a clean shot, --wp for a waypoint on the delivery door (shows the guide arrow), --menu=controls for the key remapping page
 ```

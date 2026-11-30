@@ -377,7 +377,7 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] Room rendering: `scripts/cell_art.gd` ports `buildCell` + all 16 `roomArt` set pieces (one node per room, Phase 7)
 - [ ] Props: dishes, tanks (sprite), crates (sprite, not breakable yet), huts, pulleys and cracked walls (not breakable yet) done; lamps, dogs, pigeons, poles and cables still to draw
 - [x] Chests, key, vault locks, kiosk teleports (stand at a found kiosk, press ↓, pick with ← →, jump)
-- [ ] Minimap, map screen and room names done; waypoints and the guide arrow still to do
+- [x] Minimap, map screen, room names, waypoints and the guide arrow (`map_view.gd` `wp_path`/`wp_aim`, arrow in `cine.gd`)
 - [ ] Reachability test for all room templates (port of `tests/maze.js`). The templates are the web's, already checked there, so this matters only when new rooms are added in Godot
 - [x] Route: exit doors deliver to the next district (Downtown's two doors choose the route), Giza leads to the next night (loop + 1)
 
@@ -392,7 +392,7 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] Combat HUD (`scenes/hud_bars.gd`): life and mana bars, weapon / throwable / skill slots with cooldowns, combo, boss bar, floating numbers at full resolution
 - [x] Tests: swing damage, counter, heavy, Noor burst, hurt, perfect dodge, death cause, boss spawn and defeat (52 tests in all)
 - [ ] Rumble through `Settings.rumble` (rumble works; the on/off setting comes with the settings menu in Phase 4)
-- [ ] Hit sounds (Phase 6) and sprite polish for kites, dogs and teas (vector placeholders for now, Phase 7)
+- [x] Hit sounds (Phase 6); kites, dogs and teas drawn like the web
 
 ### Phase 4: run loop
 - [x] Districts, route choice by exit door (or at the first kiosk), loops ("Next night"), daily seed (today's date)
@@ -403,7 +403,7 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] Title, pause (Esc / Start), death beat, the receipt screen with score and best, run log + CSV export (`user://sotouhy-runs.csv`)
 - [x] Flow test `tests/flow_test.tscn` drives the real main scene: workshop, a run, deliver, kiosk, shop, perk, route, death, receipt, log, charm (16 checks)
 - [ ] Bot test: 30 seeded runs reach the deliver state (needs a pathing bot; the web's `tests/levels.js` covers the same mazes, so this is low priority)
-- [ ] Reduced flashing is saved but not used yet (there are few flashes so far; wire it up with the Phase 7 effects)
+- [x] Reduced flashing softens enemy and kite flashes, hit pops and the charge glow, and Nour goes see-through instead of blinking
 
 ### Phase 5: UI, Arabic, story
 - [x] Title, HUD (life, mana, trail), kiosk, shop, over, pause screens (`scenes/menus.gd`, `scenes/hud_bars.gd`)
@@ -414,7 +414,7 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] Sketched cutscene art: `scenes/story_art.gd` (ported in Phase 7)
 - [x] Notebook (12 pages, all unlock conditions from the web) on the title screen; radio lines at the kiosk, Mona's call when a district starts, Am Sayed or Mona on the death receipt
 - [x] Pad glyphs (Xbox / PlayStation) in hints and HUD slots
-- [ ] Remappable controls screen
+- [x] Remappable controls screen (Settings → Controls, keyboard only; `Controls.rebind`, saved under [keys] in settings.cfg)
 - [x] Touch controls (`scenes/touch_pad.gd`, Phase 8): shown only on touch screens; each button presses the same input action as the keyboard
 - [ ] Native Egyptian speaker review done (the lines are the web's, already in Masri)
 
@@ -423,8 +423,8 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] Tracks: the 4 district themes in their "auto" station style (sha'bi, takht, tarab, mahraganat), each as an explore stem and a fight stem, plus boss, title and kiosk (11 files, 11 MB)
 - [x] `autoload/audio.gd` (autoload `Audio`): synced explore/fight stems crossfaded by how many afareet are near (Music.combat on the web), track crossfades, music and sfx volume from settings
 - [x] All 20 sfx rendered and wired to the game events, with pitch variation (rp() on the web)
-- [ ] Per-bus stems and Godot audio buses (EQ, reverb, room muffling indoors and underground): the mix is baked into each file for now
-- [ ] Radio: station switching, DJ lines, saved station (the other 5 styles would add about 8 MB per district; decide with the size budget)
+- [x] Godot audio buses made in code: "Music" with a low-pass filter for room muffling (3200 Hz indoors, 950 Hz underground, like `G.room`), "SFX" with a reverb that echoes underground. The mix inside each track is still baked
+- [x] Radio: 8 stations as one track each (`audio/music/st_*.ogg`, `node tools/render_audio.js st_`), N or L3 or Settings to switch, DJ line on screen, saved station. Decision: one track per station (each with one district's tune) instead of 32, to keep the download small (music is 18 MB now)
 - [ ] Size budget for web and Android (music is 11 MB now)
 
 ### Phase 7: polish
@@ -432,7 +432,7 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] Darkness + lights (`scripts/lights.gd`: `CanvasModulate` + a pool of 14 additive `PointLight2D`, same sources and radii as `drawLights`)
 - [x] Fog, rays, glow, motes, vignette (vignette is a tiny shader using `SCREEN_UV`). Grain not yet
 - [x] Room art (`scripts/cell_art.gd`), kiosks, chests, key, locks, lamps, exit doors with the light beam, clotheslines with sag (`room.gd`)
-- [ ] Rim light shader with district colours
+- [x] Rim light shader with district colours (`shaders/rim.gdshader` on Nour's sprite and the combat layer; off in Light graphics)
 - [x] Cinematic intro and deliver cards (both languages, warning line), iris, letterbox bars, camera push-in (`main.zoom`, the web's `cam.z`), camera pan to the door, speed lines (`scenes/cine.gd`, cards in `hud.gd`). Slow motion was already there
 - [x] Sketched story art: `scenes/story_art.gd` ports `SCENES`, `sketch()` and `skDraw()` (all 15 scenes, paper, stroke-by-stroke draw-in, line boil)
 - [x] Pigeons: flying flocks (hurt 8, roll through to scatter) and perched pigeons on huts (`combat.gd` `_upd_birds`)
@@ -472,3 +472,4 @@ Add one line per work session, newest at the bottom: date, who (Hisham / which A
 | 2026-11-30 | Claude | **Phase 7, part 2.** New `scenes/cine.gd` (letterbox, iris shader, speed lines) in the HUD; district and deliver cards rebuilt like `drawCine` (name, other-language name in orange, subtitle, warning); camera push-in/zoom and door pan in `main.gd`. `scenes/story_art.gd` rewritten as a port of the web sketches. Pigeons in `combat.gd`. Story art is 600×250 (the web's 360×150 scaled ×1.67) so washes clip like the web canvas. Screenshot flag `--menu=deliver`. 59 unit + 23 flow checks. | Rim light (optional), then Phase 8: export presets (Windows, Linux, web, Android), touch controls, 60 fps on a phone. |
 | 2026-11-30 | Claude | **Phase 8 (most of it).** `godot/export_presets.cfg` (Windows, Linux, Web with threads off, Android arm64 `io.github.hishamohsen47.sotouhy` 0.7.0). Builds go to `build/` (git-ignored). Linux, Web and Windows exported here; Linux and Web run. New `scenes/touch_pad.gd` (on-screen buttons, only on touch screens; `--touch` forces them for screenshots). Android back = pause, `Input.vibrate_handheld` on strong hits, landscape lock, ETC2/ASTC, light graphics by default on phones. Fix: the web build had no Arabic or symbol glyphs (no system fonts on the web), so `fonts/DejaVuSans-Bold.ttf` is a fallback for every theme font. Gotcha: adding Baloo as a fallback for English made lines taller, so English falls back to DejaVu only. Gotcha: a TouchScreenButton's children still draw when the button hides itself, so the whole pad hides instead. 59 unit + 24 flow checks. | Hisham: export Android and try it on a phone, run the Windows exe, try a real pad. Then Phase 9 (itch.io page) with Hisham's go-ahead. Optional: rim light, remappable controls, radio. |
 | 2026-11-30 | Claude | **Phase 9: release 0.7.0 for itch.io.** Hisham approved an itch.io release of the Godot version and dropped the web one. Made `config/version` 0.7.0 (shown on the title), added an app icon (`godot/icon.png`), turned the testing shortcuts off in exported builds (`OS.is_debug_build()`), and hid the Quit button on the web. Roof dogs are now drawn like the web's `drawDog`, and Reduced flashing is wired up (`combat.soft_flash()`). New screenshot flags: `--fight` (stand next to an afreet on a roof and swing), `--nocard`, `--nohud`. Store text, cover, 6 screenshots and upload steps are in `docs/itch/`, and the zips are in the project files under `sateh/itch-godot/`. The web build was checked in Chromium (no console errors). 59 unit + 24 flow checks. | Upgrades: radio station switcher, map waypoints, audio buses with muffling indoors, hit sparks and juice, remappable controls. Android on a real phone. |
+| 2026-11-30 | Claude | **Upgrades after 0.7.0** (branch `godot/upgrades-2`). Map waypoints and the guide arrow; Teta's radio with 8 station tracks (`render_audio.js st_`, about 7 MB more); audio buses (music low-pass by room kind, SFX reverb underground); hit sparks, landing dust, rim light shader; remappable keyboard controls (Settings → Controls, `Controls.REBINDABLE`, `rebind`, `reset_keys`; hints and HUD slots read `Controls.key_name`). The debug new-run key is F2 now (N is the radio). New shot flags `--wp`, `--menu=controls`. Gotcha: a GDScript dictionary can't mix `key = v` and `"key": v` styles, and `in` is a keyword, so the room tables use the string style. Gotcha: `var x := a in [...] and ...` can't infer a type; write `var x: bool =`. 59 unit + 29 flow checks. | Release 0.8.0 when Hisham has tried these (new builds, new zips, a devlog on itch.io). Android on a real phone. |

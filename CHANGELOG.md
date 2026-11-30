@@ -1,5 +1,14 @@
 # Changelog
 
+## Godot: next version (not released yet; 0.7.0 is the itch.io build)
+- **Map waypoints:** on the map, the arrows move a cursor over the rooms you know and jump sets a waypoint (throw clears it). A dashed route shows on the map, a guide arrow by Nour points at the next doorway with the number of rooms left, and "Waypoint reached" shows when you get there. Ported from the web.
+- **Teta's radio:** 8 more stations (Radio Zahma, Mawwal FM, Nostalgia 90, Sahrat Tarab, Sha'bi, Mahraganat, Takht, Hadra Nights), each with its own tune, rendered from the web synth. Switch with N or L3 while playing, or in Settings. The station is saved. "Auto" keeps each district's theme and its fight version.
+- **Sound (Godot only):** the music is muffled indoors and more so underground, like the web, and the cellars and basements echo.
+- **Game feel (Godot only):** hit sparks and a white pop on every hit (softer with Reduced flashing), and dust when Nour lands.
+- **Rim light:** the edge of Nour and the afareet that faces the district's sun or moon takes its colour, like the web.
+- **Remappable controls (Godot only):** Settings → Controls lets you change the keyboard key for every action, with a reset. The hints and HUD slots show your keys.
+- The editor-only "new run" testing key moves from N to F2, because N is the radio now.
+
 ## Godot 0.7.0 (2026-11-30): the first Godot release
 The game now runs on Godot 4.7.2 (`godot/`), with downloadable Windows and Linux builds and a web build for itch.io. It plays like the web 0.6.0: the same seeded mazes (identical per seed), combat, enemies, boss, kiosk and stall, perks, workshop, story, notebook, music and both languages.
 - **New in the Godot version:**

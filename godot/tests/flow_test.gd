@@ -134,6 +134,13 @@ func _ready() -> void:
 	for i in Audio.STATIONS.size() - 1:
 		Audio.next_station()
 	check(first == "islamic" and second == "st_cassette" and Audio._song == "islamic" and Audio.station() == "auto", "the radio cycles through every station and back to the district theme")
+	# rebinding: K becomes jump, so throw loses K but keeps C; reset brings Space back
+	Controls.rebind("jump", KEY_K)
+	var sec_keys := InputMap.action_get_events("secondary").filter(func(ev): return ev is InputEventKey).map(func(ev): return ev.physical_keycode)
+	check(Controls.main_key("jump") == KEY_K and not sec_keys.has(KEY_K) and sec_keys.has(KEY_C) and Controls.key_name("jump") == "K", "a rebound key moves to its new action and leaves the old one")
+	Controls.reset_keys()
+	check(Controls.main_key("jump") == KEY_SPACE and Controls.main_key("secondary") == KEY_K, "reset brings the standard keys back")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])
 	get_tree().quit(1 if fails else 0)

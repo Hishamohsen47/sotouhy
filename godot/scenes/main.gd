@@ -102,6 +102,7 @@ func _ready() -> void:
 		"over": combat.died.emit("Burned by a possessed lantern"); _show_over(false)
 		"workshop": state = "title"; Save.meta.noor = maxi(Save.meta.noor, 120); menus.show_workshop()
 		"notebook": state = "title"; menus.show_notebook()
+		"controls": state = "title"; menus.show_controls(menus.show_title)
 		"story": state = "title"; menus.play_story(STORY.prologue, to_title)
 		"deliver":
 			var ex: Dictionary = room.lv.exits[0]
