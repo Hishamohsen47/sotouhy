@@ -40,6 +40,26 @@ func _ready() -> void:
 	var P = main.nour
 	check(Save.meta.story.has("city"), "and unlocks the first notebook page")
 	check(main.state == "play" and main.menus.page == "" and P.max_hp == 125 and P.sec == "slipper", "a run starts with the workshop upgrades (125 life, shibshib)")
+	# touch controls: the on-screen jump button presses the same "jump" action as the keyboard
+	var pad = main.hud.pad
+	pad.force = true
+	await get_tree().process_frame
+	var acts := []
+	for b in pad._buttons:
+		acts.append(b.action)
+	var jb: TouchScreenButton = pad._buttons[acts.find("jump")]
+	var at: Vector2 = get_viewport().get_final_transform() * (jb.get_global_transform_with_canvas() * Vector2(32, 32))
+	var tch := InputEventScreenTouch.new()
+	tch.index = 0; tch.position = at; tch.pressed = true
+	Input.parse_input_event(tch)
+	await get_tree().process_frame
+	var held := Input.is_action_pressed("jump")
+	tch = tch.duplicate(); tch.pressed = false
+	Input.parse_input_event(tch)
+	await get_tree().process_frame
+	check(acts.size() == 10 and ["move_left", "move_right", "jump", "attack", "dash", "secondary", "skill", "pause"].all(func(a): return acts.has(a)) and held and not Input.is_action_pressed("jump"),
+		"touch buttons cover every action, and tapping ▲ presses jump")
+	pad.force = false
 	steps(main, 0.5)
 	P.noor = 17; P.coins = 80
 	main._deliver(main.room.lv.exits[0])

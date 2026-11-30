@@ -13,6 +13,7 @@ var meta := {noor = 0, lv = {}}
 var settings := {music = 100, sfx = 100, shake = 100, flash = false, rumble = true, speed = 100, light = false}
 
 func _ready() -> void:
+	settings.light = OS.has_feature("mobile")   # phones start in light graphics; the player can turn it off
 	load_all()
 
 func load_all() -> void:

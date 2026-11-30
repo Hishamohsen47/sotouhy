@@ -7,6 +7,7 @@ const MapView = preload("res://scenes/map_view.gd")
 const Bars = preload("res://scenes/hud_bars.gd")
 const Menus = preload("res://scenes/menus.gd")
 const Cine = preload("res://scenes/cine.gd")
+const TouchPad = preload("res://scenes/touch_pad.gd")
 
 var root: Control
 var title: Label
@@ -14,6 +15,7 @@ var title2: Label   # the name in the other language, in orange (cine.text.b on 
 var sub: Label
 var warn: Label     # a district warning line (D.warn)
 var cine: Control
+var pad: Node2D     # on-screen buttons on touch screens
 var top: Label
 var hint: Label
 var msg: Label
@@ -69,12 +71,15 @@ func _ready() -> void:
 	var iris: ColorRect = cine.make_iris()
 	root.add_child(iris)
 	iris.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pad = TouchPad.new()
+	add_child(pad)
 	Lang.changed.connect(_refresh)
 	_refresh()
 
 func setup(room, nour, main = null) -> void:
 	bars.main = main
 	cine.main = main
+	pad.main = main
 	cine.nour = nour
 	if main:
 		cine.cam = main.cam
@@ -181,18 +186,20 @@ func _refresh() -> void:
 		map_title.text = Lang.t("Travel: ← → pick a kiosk, jump to go", "تنقّل: ← → اختار كشك، ونط عشان تروح")
 	else:
 		map_title.text = Lang.t("Map", "الخريطة")
-	var pad: String = Controls.pad_kind()
-	if pad == "sony":
+	var pad_k: String = Controls.pad_kind()
+	if DisplayServer.is_touchscreen_available() or pad.force:
+		hint.text = ""   # the on-screen buttons explain themselves
+	elif pad_k == "sony":
 		hint.text = Lang.t("✕ jump · ○ roll · □ hit (hold: heavy) · △ throw · R1 Noor · Create map · Options pause", "✕ نط · ○ دحرجة · □ اضرب (اضغط كتير: تقيلة) · △ ارمي · R1 نور · Create الخريطة · Options استراحة")
-	elif pad == "xbox":
+	elif pad_k == "xbox":
 		hint.text = Lang.t("A jump · B roll · X hit (hold: heavy) · Y throw · RB Noor · View map · Menu pause", "A نط · B دحرجة · X اضرب (اضغط كتير: تقيلة) · Y ارمي · RB نور · View الخريطة · Menu استراحة")
 	else:
 		hint.text = Lang.t("Arrows/WASD move · Space jump · Shift roll · J hit (hold: heavy, ↓ in the air: slam) · K throw · Q Noor · Tab map · Esc pause · T: عربي",
 			"الأسهم/WASD تمشي · مسافة نط · Shift دحرجة · J اضرب (اضغط كتير: تقيلة، ↓ في الهوا: دبّة) · K ارمي · Q نور · Tab الخريطة · Esc استراحة · T: English")
 
 func update_stats(nour, room_name: Array, has_key: bool) -> void:
-	var key_en := " · 🔑 key" if has_key else ""
-	var key_ar := " · 🔑 المفتاح" if has_key else ""
+	var key_en := " · ⚷ key" if has_key else ""
+	var key_ar := " · ⚷ المفتاح" if has_key else ""
 	var seed_txt: String = _seed
 	var money: String = Menus.money(nour.coins)
 	top.text = Lang.t("%s%s · %s · seed %s" % [money, key_en, room_name[0], seed_txt],

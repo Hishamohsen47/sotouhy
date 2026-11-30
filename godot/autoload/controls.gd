@@ -63,3 +63,6 @@ func rumble(weak: float, strong: float, ms: int) -> void:
 		return
 	for p in Input.get_connected_joypads():
 		Input.start_joy_vibration(p, weak, strong, ms / 1000.0)
+	if OS.has_feature("mobile"):   # phones buzz too (short and only for the strong ones)
+		if strong >= 0.5:
+			Input.vibrate_handheld(mini(ms, 200), clampf(strong, 0.0, 1.0))

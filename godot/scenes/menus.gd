@@ -20,6 +20,8 @@ const C_TEXT := Color("f3e6c8")
 const C_DIM := Color("c8b8d8")
 const C_GOLD := Color("ffd36b")
 const StoryArt = preload("res://scenes/story_art.gd")
+## web glyphs that no bundled font has, swapped for close ones DejaVu Sans does have
+const GLYPH_FIX := {"⌒": "◠", "⤓": "↧", "⚿": "⚷"}
 const SC_OF := {mona = "phone", sayed = "sayed", nour = "nour", mansi = "mansi", teta = "notebook", hak = "radio"}
 
 func _ready() -> void:
@@ -134,7 +136,7 @@ func _label(parent: Control, text: String, size := 18, col := C_TEXT, title := f
 func _card(parent: Control, glyph: String, tag: String, name: String, desc: String, cost := "", disabled := false, on_press := Callable(), short := false) -> Button:
 	var b := Button.new()
 	var f: Font = font_ar if Lang.is_ar() else font_en
-	var g := glyph if glyph != "" and f.has_char(glyph.unicode_at(0)) else "•"
+	var g: String = GLYPH_FIX.get(glyph, glyph) if glyph != "" else "•"
 	var lines := "%s  %s%s" % [g, name, ("   ·  " + tag) if tag != "" else ""]
 	if desc != "":
 		lines += "\n" + desc
@@ -253,7 +255,8 @@ func show_workshop(focus_id := "") -> void:
 	_button(box, T("Back", "رجوع"), show_title)
 	if focus_btn and not focus_btn.disabled:
 		await get_tree().process_frame
-		focus_btn.grab_focus()
+		if is_instance_valid(focus_btn):
+			focus_btn.grab_focus()
 	else:
 		_focus_first()
 
@@ -291,7 +294,8 @@ func show_settings(back: Callable, focus_k := "") -> void:
 	_button(box, T("Back", "رجوع"), func(): back.call())
 	if focus_btn:
 		await get_tree().process_frame
-		focus_btn.grab_focus()
+		if is_instance_valid(focus_btn):
+			focus_btn.grab_focus()
 	else:
 		_focus_first()
 
@@ -520,7 +524,8 @@ func _show_card() -> void:
 	var nb := _button(row, T("Yalla", "يلا") if last else T("Next", "اللي بعده"), _story_next)
 	Audio.sfx("blip", 0.7)
 	await get_tree().process_frame
-	nb.grab_focus()
+	if is_instance_valid(nb):   # the card may already be gone (skipped, or closed by the game)
+		nb.grab_focus()
 
 func _story_next() -> void:
 	_story.i += 1

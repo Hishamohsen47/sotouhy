@@ -1,6 +1,6 @@
 # Porting Sotouhy (سطوحي) to Godot 4: the plan
 
-**Status:** Phases 1 (movement), 2 (the seeded maze), 3 (combat), 4 (the run loop), 5 (story), 6 (audio) and 7 (visual polish, except rim light) done, see the [port log](#12-port-log). Engine: **Godot 4.7.2**. Plan written 2026-11-30 against web 0.5.0; web 0.6.0 landed the same day.
+**Status:** Phases 1 (movement), 2 (the seeded maze), 3 (combat), 4 (the run loop), 5 (story), 6 (audio), 7 (visual polish, except rim light) and most of 8 (exports and touch; Android still needs a real phone) done, see the [port log](#12-port-log). Engine: **Godot 4.7.2**. Plan written 2026-11-30 against web 0.5.0; web 0.6.0 landed the same day.
 **Audience:** Hisham (a beginner in game dev) and any AI agent (Claude, Codex, Cursor, Gemini, others) that picks up this work later.
 **This file is self-contained.** You can paste it into a fresh AI chat together with `AI_CONTEXT.md` and continue from the [resume checklist](#11-resume-checklist-for-ai-agents-and-for-hisham).
 
@@ -303,6 +303,19 @@ Godot web builds are about 30–40 MB before audio (the HTML game is about 320 K
 - It must use the Compatibility renderer (the default in this plan).
 - Keep the HTML game as the main web version (small, instant, works offline from a double-click). Publish the Godot web build as a demo, e.g. on itch.io, if wanted.
 
+### How to make a build (step by step, for beginners)
+The presets are already in the repo (`godot/export_presets.cfg`), so you only install the templates once.
+1. In Godot: **Editor → Manage Export Templates → Download and Install**. It downloads about 1 GB once.
+2. **Project → Export…** You'll see four presets: Windows, Linux, Web, Android.
+3. Pick **Windows**, press **Export Project…**, untick "Export With Debug", and save. The default path is `build/windows/Sotouhy.exe` (next to the `godot` folder). That one `.exe` is the whole game; zip it to share.
+4. **Web:** pick Web and export to `build/web/index.html`. To try it, the folder must be served (double-clicking won't work): from `build/web`, run `python -m http.server 8000` and open http://localhost:8000. For itch.io, zip the folder's contents and upload as an HTML game.
+5. **Android** needs three things first:
+   - **OpenJDK 17** (e.g. from adoptium.net) and **Android Studio** (open its SDK Manager once so it downloads the SDK).
+   - In Godot: **Editor → Editor Settings → Export → Android**: set "Java SDK Path" and "Android SDK Path".
+   - A **release keystore** (your signing key; keep it forever, Google Play needs the same key for every update): run `keytool -genkeypair -v -keystore sotouhy.keystore -alias sotouhy -keyalg RSA -validity 10000` and fill in Project → Export → Android → Keystore → Release. Never commit the keystore or its password.
+   Then export `build/android/Sotouhy.apk`, copy it to the phone and open it (allow "install unknown apps").
+From the command line (what the AI uses): `godot --headless --export-release "Windows"` from `godot/` (also "Linux", "Web", "Android").
+
 ### Later: consoles and iOS
 - iOS needs a Mac and a US$99/year Apple account. Skip until there is demand.
 - Xbox, PlayStation and Switch need developer approval and a porting partner (Godot can't export to consoles directly for licensing reasons). Keep it in mind; it's a "game did well on Steam" problem.
@@ -402,7 +415,7 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] Notebook (12 pages, all unlock conditions from the web) on the title screen; radio lines at the kiosk, Mona's call when a district starts, Am Sayed or Mona on the death receipt
 - [x] Pad glyphs (Xbox / PlayStation) in hints and HUD slots
 - [ ] Remappable controls screen
-- [ ] Touch controls (with the Android export, Phase 8)
+- [x] Touch controls (`scenes/touch_pad.gd`, Phase 8): shown only on touch screens; each button presses the same input action as the keyboard
 - [ ] Native Egyptian speaker review done (the lines are the web's, already in Masri)
 
 ### Phase 6: audio
@@ -428,9 +441,12 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [ ] 60 fps on a mid-range Android phone
 
 ### Phase 8: export
-- [ ] Windows + Linux presets and builds
-- [ ] Web build (threads off) tested on GitHub Pages or itch.io
-- [ ] Android build tested on a real phone
+- [x] Export presets for Windows, Linux, Web and Android (`godot/export_presets.cfg`, builds go to `build/`, which git ignores)
+- [x] Windows + Linux builds export; the Linux build was run and screenshotted here (the Windows exe still needs a run on a Windows PC)
+- [x] Web build (threads off) exports and runs in Chromium here. Arabic and symbols needed a font fallback (DejaVu Sans Bold, set in `Lang._font_fallbacks()`), because the web has no system fonts
+- [ ] Web build tested on GitHub Pages or itch.io
+- [x] Touch controls, Android back button = pause, phone vibration on strong hits, landscape lock, ETC2/ASTC textures, light graphics by default on phones
+- [ ] Android build tested on a real phone (needs JDK 17, the Android SDK and a keystore on Hisham's PC; see §9)
 - [x] `.github/workflows/godot.yml` (headless tests, runs only on `godot/**` changes)
 - [ ] Real Xbox and PS pads tested on PC
 
@@ -454,3 +470,4 @@ Add one line per work session, newest at the bottom: date, who (Hisham / which A
 | 2026-11-30 | Claude | **Phase 6 done** (baked mix, no radio stations yet). `tools/render_audio.js` renders the web's own synth to `godot/audio/` (11 music loops, 20 sfx). `autoload/audio.gd` plays them: district explore/fight stems in sync, boss/title/kiosk tracks, sfx with pitch spread, volumes from settings. Sounds hooked in `nour.gd` (jump, double jump, roll, bounce), `combat.gd` (swing, hit, kill, throw, boom, tell, fire, crate, orb, boop) and `main.gd`/`menus.gd` (land, hurt, coin, pick, deliver, blip). Test: every sound the code asks for has a file. 54 unit + 23 flow checks. | Phase 7: visual polish (facades and room art, the sketched story art, lamps, pigeons, parallax, particles, light). |
 | 2026-11-30 | Claude | **Phase 7, part 1.** The city behind the roofs and painted rooms. New `scripts/backdrop.gd` (parallax sky and skylines per district, fog, rays, motes, vignette; layer −1 under the world and a "Front" layer 1 over it), `scripts/cell_art.gd` (buildCell + roomArt, one node per room so only visible rooms draw), `scripts/lights.gd` (darkness by district and room kind with eased transitions, point lights, additive glow). `room.gd` now draws kiosks, chests, key, locks, lamps, doors like the web. Setting "Light graphics" added (`Save.settings.light`). Fixes: `--district` screenshots always showed Downtown (new_run reset it); smoke afreet lunge crashed on `_ov(box, P)` (Nour is a node, now handled). Screenshot flag `--room=in|under`. Gotcha: a `ColorRect` shader in a scaled CanvasLayer inside the SubViewport got wrong `UV`; use `SCREEN_UV` for screen-space effects. 56 unit + 23 flow checks. | Phase 7, part 2: cinematics (intro/deliver cards, iris, deliver zoom, speed lines), the sketched story art, rim light, pigeons and cables, grain. Then Phase 8 (exports, touch, Android). |
 | 2026-11-30 | Claude | **Phase 7, part 2.** New `scenes/cine.gd` (letterbox, iris shader, speed lines) in the HUD; district and deliver cards rebuilt like `drawCine` (name, other-language name in orange, subtitle, warning); camera push-in/zoom and door pan in `main.gd`. `scenes/story_art.gd` rewritten as a port of the web sketches. Pigeons in `combat.gd`. Story art is 600×250 (the web's 360×150 scaled ×1.67) so washes clip like the web canvas. Screenshot flag `--menu=deliver`. 59 unit + 23 flow checks. | Rim light (optional), then Phase 8: export presets (Windows, Linux, web, Android), touch controls, 60 fps on a phone. |
+| 2026-11-30 | Claude | **Phase 8 (most of it).** `godot/export_presets.cfg` (Windows, Linux, Web with threads off, Android arm64 `io.github.hishamohsen47.sotouhy` 0.7.0). Builds go to `build/` (git-ignored). Linux, Web and Windows exported here; Linux and Web run. New `scenes/touch_pad.gd` (on-screen buttons, only on touch screens; `--touch` forces them for screenshots). Android back = pause, `Input.vibrate_handheld` on strong hits, landscape lock, ETC2/ASTC, light graphics by default on phones. Fix: the web build had no Arabic or symbol glyphs (no system fonts on the web), so `fonts/DejaVuSans-Bold.ttf` is a fallback for every theme font. Gotcha: adding Baloo as a fallback for English made lines taller, so English falls back to DejaVu only. Gotcha: a TouchScreenButton's children still draw when the button hides itself, so the whole pad hides instead. 59 unit + 24 flow checks. | Hisham: export Android and try it on a phone, run the Windows exe, try a real pad. Then Phase 9 (itch.io page) with Hisham's go-ahead. Optional: rim light, remappable controls, radio. |

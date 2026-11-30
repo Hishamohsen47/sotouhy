@@ -41,6 +41,7 @@ The web game in `../game/` is still the main version and is untouched by this fo
 - Music and sound (Phase 6): the web game's maqam music and sound effects, rendered from its own synth into `audio/` by `node tools/render_audio.js`. Each district has an explore stem and a fight stem that crossfade when afareet are near; the boss, title and kiosk have their own tracks.
 - Saves in `user://save.json` (on Windows: `%APPDATA%\Godot\app_userdata\Sotouhy\`).
 - The art (Phase 7): each district's evening city in parallax behind the roofs (the Downtown tower, Islamic Cairo's domes and minarets, the Nile in Zamalek, the Giza pyramids), painted rooms with their set pieces, fog, light rays, dust, darkness indoors and underground with lamps and lanterns lighting it, cinematic district and delivery cards with an iris wipe and letterbox, pigeons, and a "Light graphics" setting for slow machines.
+- Builds and phones (Phase 8): export presets for Windows, Linux, web and Android (Project → Export; step by step in `docs/GODOT_PORT.md` §9), on-screen touch buttons that only appear on touch screens, the Android back button pauses, phones vibrate on big hits and start in light graphics.
 
 ## Folders
 | Path | What |
@@ -52,7 +53,7 @@ The web game in `../game/` is still the main version and is untouched by this fo
 | `data/` | JSON exported from the web game by `node tools/export_data.js` (and `maze_reference.json` by `tools/export_maze_reference.js`). Don't edit by hand |
 | `sprites/` | Copied from `game/sprites/` by `node tools/sync_godot_assets.js`. Edit the originals |
 | `audio/` | Music loops and sounds made by `node tools/render_audio.js` from the web game's synth. Don't edit by hand |
-| `fonts/` | Comic Neue, Bangers, Baloo Bhaijaan 2, Lalezar (SIL Open Font License, licences included) |
+| `fonts/` | Comic Neue, Bangers, Baloo Bhaijaan 2, Lalezar (SIL Open Font License), DejaVu Sans Bold as the fallback for Arabic and symbols in web and phone builds (licences included) |
 | `tests/` | `run_tests.gd`, headless tests |
 
 ## Tests
@@ -67,5 +68,5 @@ CI runs the same tests (`.github/workflows/godot.yml`) whenever `godot/` changes
 
 Screenshot for checking visuals (needs a display; on a Linux server wrap it in `xvfb-run`):
 ```bash
-godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --district=1 --seed=7 --lang=ar --run   # add --map for the map, --boss for the Giza boss, --menu=title|kiosk|over|workshop|story|notebook for a menu, --frames=N to wait longer
+godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --district=1 --seed=7 --lang=ar --run   # add --map for the map, --boss for the Giza boss, --menu=title|kiosk|over|workshop|story|notebook for a menu, --frames=N to wait longer, --touch to show the touch buttons
 ```

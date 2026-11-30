@@ -634,6 +634,14 @@ func _show_over(won: bool) -> void:
 
 # ---------------------------------------------------------------- buttons
 
+## Android's back button (or gesture) acts like the pause key instead of closing the game
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		var ev := InputEventAction.new()
+		ev.action = "pause"
+		ev.pressed = true
+		Input.parse_input_event(ev)
+
 func _unhandled_input(e: InputEvent) -> void:
 	if state != "play":
 		return
@@ -746,7 +754,7 @@ func _apply_cam() -> void:
 	cam.zoom = Vector2(0.5, 0.5) * zoom
 
 # ---------------------------------------------------------------- screenshots for AIs and CI
-## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--frames=90]` saves a
+## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--frames=90]` saves a
 ## screenshot after --frames rendered frames (about 1.5 s) and quits. --boss starts in Giza next to the Great Afreet (needs a display; on Linux servers use xvfb-run). --run holds right.
 var _shot := ""
 var _shot_frames := 0
@@ -773,6 +781,9 @@ func _parse_args() -> void:
 			di = 3
 		elif a.begins_with("--menu="):
 			_menu_for_shot = a.substr(7)
+		elif a == "--touch":   # show the on-screen buttons even without a touch screen
+			hud.pad.force = true
+			hud._refresh()
 		elif a.begins_with("--room="):
 			_room_for_shot = a.substr(7)
 		elif a.begins_with("--frames="):
