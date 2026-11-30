@@ -16,25 +16,29 @@ The web game in `../game/` is still the main version and is untouched by this fo
 | Jump (hold for higher) | Space / W / ↑ / Z | A | ✕ |
 | Roll | Shift / L | B or RT | ○ or R2 |
 | Drop through a plank, fast-fall | S / ↓ | Down | Down |
-| Next strip (roofs → inside → underground) | N | RB | R1 |
-| English / عربي | T | View | Create |
+| Map | Tab | View | Create |
+| Travel (standing at a found kiosk) | S / ↓, then ← → and jump | Down, then ← → and A | Down, then ← → and ✕ |
+| New night (new seed) | N | RB | R1 |
+| Jump to a district (testing) | 1 2 3 4 | | |
+| English / عربي | T | | |
 | Back to the start | R | Y | △ |
 
-## What's in it (Phase 1)
+## What's in it (Phases 1 and 2)
 - Nour's movement, ported line by line from `step()` in the web game: run, variable jump, coyote time, jump buffer, wall slide, wall climb and cross jump, roll, ledge mantle, fast-fall, one-way planks, springy clotheslines, satellite dishes, pulley planks, rebar and pits.
-- Three strips built from the real room templates (`data/rooms.json`): all 14 rooftops, 11 interiors and 7 underground rooms, side by side.
+- The real seeded district mazes (`scripts/maze.gd`, a port of `genMaze`): the same seed builds exactly the same maze as the web game. Exit doors take you along the route (Downtown → Islamic Cairo or Zamalek → Giza → the next night).
+- Teta's key, the locked vault, chests, kiosks and kiosk travel, a minimap and a map screen.
 - The web camera (look-ahead and easing), screen shake and rumble.
 - A full-resolution HUD in English or Masri with a right-to-left layout and the game's fonts.
-- Placeholder flat art for the rooms. The 2.5D buildings and lighting come later.
+- Flat placeholder art in each district's colours. No enemies yet (Phase 3).
 
 ## Folders
 | Path | What |
 |---|---|
 | `project.godot` | Project settings (960×540, Compatibility renderer, 120 physics ticks, nearest filtering) |
 | `autoload/` | Always-loaded scripts: `lang.gd` (English/Masri), `controls.gd` (input actions, pad type, rumble), `rng.gd` (the web's seeded random) |
-| `scenes/` | `main.tscn` (world viewport + HUD), `nour.tscn`, and their scripts |
-| `scripts/` | `nour.gd` (movement), `room.gd` (tiles → collision and drawing) |
-| `data/` | JSON exported from the web game by `node tools/export_data.js`. Don't edit by hand |
+| `scenes/` | `main.tscn` (world viewport + HUD), `nour.tscn`, `hud.gd`, `map_view.gd` (minimap and map) |
+| `scripts/` | `nour.gd` (movement), `maze.gd` (seeded maze generator), `room.gd` (draws the level, answers collision questions) |
+| `data/` | JSON exported from the web game by `node tools/export_data.js` (and `maze_reference.json` by `tools/export_maze_reference.js`). Don't edit by hand |
 | `sprites/` | Copied from `game/sprites/` by `node tools/sync_godot_assets.js`. Edit the originals |
 | `fonts/` | Comic Neue, Bangers, Baloo Bhaijaan 2, Lalezar (SIL Open Font License, licences included) |
 | `tests/` | `run_tests.gd`, headless tests |
@@ -50,5 +54,5 @@ CI runs the same tests (`.github/workflows/godot.yml`) whenever `godot/` changes
 
 Screenshot for checking visuals (needs a display; on a Linux server wrap it in `xvfb-run`):
 ```bash
-godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --strip=1 --lang=ar --run
+godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --district=1 --seed=7 --lang=ar --run   # add --map for the map
 ```

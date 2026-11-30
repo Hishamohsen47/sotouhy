@@ -13,9 +13,10 @@ func _ready() -> void:
 	_add("move_down", [KEY_DOWN, KEY_S], [JOY_BUTTON_DPAD_DOWN], [[JOY_AXIS_LEFT_Y, 1.0]])
 	_add("jump", [KEY_SPACE, KEY_UP, KEY_W, KEY_Z], [JOY_BUTTON_A], [])
 	_add("dash", [KEY_SHIFT, KEY_L], [JOY_BUTTON_B], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]])
-	# slice-only helpers (not in the web game)
-	_add("next_strip", [KEY_N], [JOY_BUTTON_RIGHT_SHOULDER], [])
-	_add("toggle_lang", [KEY_T], [JOY_BUTTON_BACK], [])
+	_add("map", [KEY_TAB], [JOY_BUTTON_BACK], [])
+	# testing helpers (not in the web game)
+	_add("new_night", [KEY_N], [JOY_BUTTON_RIGHT_SHOULDER], [])
+	_add("toggle_lang", [KEY_T], [], [])
 	_add("respawn", [KEY_R], [JOY_BUTTON_Y], [])
 
 func _add(action: String, keys: Array, buttons: Array, axes: Array) -> void:

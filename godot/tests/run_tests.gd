@@ -8,6 +8,7 @@ extends SceneTree
 const Rng = preload("res://autoload/rng.gd")
 const RoomScript = preload("res://scripts/room.gd")
 const NourScript = preload("res://scripts/nour.gd")
+const MazeGen = preload("res://scripts/maze.gd")
 const DT := 1.0 / 120.0
 
 var fails := 0
@@ -24,6 +25,8 @@ func _initialize() -> void:
 	test_mantle()
 	test_fall_respawn()
 	test_strips_spawn()
+	test_maze_parity()
+	test_maze_play()
 	print("\n%d passed, %d failed" % [passes, fails])
 	quit(1 if fails else 0)
 
@@ -238,4 +241,82 @@ func test_strips_spawn() -> void:
 		nour.place(room.spawn_point())
 		run(nour, 1.0)
 		check(nour.ground and nour.hp == 100, "%s strip (%d rooms): standing at the start" % [kind, room.cells.size()])
+		room.queue_free(); nour.queue_free()
+
+func game_data() -> Dictionary:
+	return {rooms = load_json("res://data/rooms.json"), districts = load_json("res://data/districts.json"), sizes = load_json("res://data/maze_sizes.json")}
+
+## compares two values loosely (numbers within 0.002, arrays item by item); returns "" or where they differ
+func diff_of(a, b, where: String) -> String:
+	if (a is float or a is int) and (b is float or b is int):
+		return "" if absf(float(a) - float(b)) < 0.002 else "%s: web %s, godot %s" % [where, a, b]
+	if a is Array and b is Array:
+		if a.size() != b.size():
+			return "%s: web has %d, godot %d" % [where, a.size(), b.size()]
+		for i in a.size():
+			var d := diff_of(a[i], b[i], "%s[%d]" % [where, i])
+			if d != "":
+				return d
+		return ""
+	if a == null and b == null:
+		return ""
+	return "" if str(a) == str(b) else "%s: web %s, godot %s" % [where, a, b]
+
+func r3(v) -> float:
+	return roundf(float(v) * 1000.0) / 1000.0
+
+func test_maze_parity() -> void:
+	print("Maze parity: the same seeds build the same mazes as the web (data/maze_reference.json)")
+	var data := game_data()
+	var refs: Array = load_json("res://data/maze_reference.json")
+	var ok_count := 0
+	for ref in refs:
+		var lv: Dictionary = MazeGen.new().generate(int(ref.di), int(ref.loop), int(ref.seed), data)
+		var m: Dictionary = lv.maze
+		var mine := {
+			cells = m.cells.map(func(c): return [c.tpl, 1 if c.flip else 0, c.col]),
+			exits = m.exits.map(func(e): return [e.cell, e.to]), vault = m.vault, key = m.key_cell, kiosks = m.kiosk_cells,
+			tiles = m.tiles.map(func(row): return "".join(row)),
+			doors = lv.exits.map(func(d): return [r3(d.x), r3(d.y)]),
+			kioskSpots = lv.kiosks.map(func(k): return [r3(k.x), r3(k.y), k.cell]),
+			chests = lv.chests.map(func(c): return [r3(c.x), r3(c.y), 1 if c.big else 0, c.cell]),
+			keySpot = [r3(lv.key.x), r3(lv.key.y)] if lv.key else null,
+			locks = lv.locks.map(func(l): return [r3(l.x), r3(l.y), r3(l.w), r3(l.h)]),
+			enemies = lv.enemies.map(func(e): return [e.type, r3(e.x), r3(e.y), 1 if e.get("elite", false) else 0, e.get("trait", ""), r3(e.anim)]),
+			dogs = lv.dogs.map(func(d): return [r3(d.x), r3(d.y), r3(d.vx)]),
+			crates = lv.crates.map(func(c): return [r3(c.x), r3(c.y)]),
+			birds = lv.birds.map(func(b): return [r3(b.x), r3(b.y), r3(b.vx)]),
+			lamps = lv.lamps.size(), coins = lv.coins.size(),
+			spawn = [r3(lv.spawn.x), r3(lv.spawn.y)], solids = lv.solids.size(),
+		}
+		var problem := ""
+		for k in mine:
+			problem = diff_of(ref[k], mine[k], k)
+			if problem != "":
+				break
+		if problem == "":
+			ok_count += 1
+		else:
+			check(false, "district %d loop %d seed %d: %s" % [ref.di, ref.loop, ref.seed, problem])
+	check(ok_count == refs.size(), "%d of %d mazes identical to the web" % [ok_count, refs.size()])
+
+func test_maze_play() -> void:
+	print("Playing the mazes")
+	var data := game_data()
+	for d in 4:
+		var room = RoomScript.new()
+		root.add_child(room)
+		room.load_level(MazeGen.new().generate(d, 0, 4242, data))
+		var nour = NourScript.new()
+		root.add_child(nour)
+		nour.room = room
+		nour.place(room.spawn_point())
+		run(nour, 1.0)
+		var lv: Dictionary = room.lv
+		check(nour.ground and nour.hp == 100, "district %d: Nour stands at the spawn point" % d)
+		check(lv.kiosks.size() >= 1 and lv.kiosks[0].on and lv.exits.size() >= 1, "district %d: has a starting kiosk and %d exit(s)" % [d, lv.exits.size()])
+		# opening the vault: a lock is a solid until it opens
+		if lv.locks.size() > 0:
+			var lk: Dictionary = lv.locks[0]
+			check(lv.solids.has(lk), "district %d: the vault lock blocks the way" % d)
 		room.queue_free(); nour.queue_free()

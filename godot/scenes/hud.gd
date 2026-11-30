@@ -1,12 +1,23 @@
 extends CanvasLayer
-## Full-resolution text layer: life, coins, room name and the controls hint, in English or Masri.
-## Arabic uses Baloo Bhaijaan 2 and flips the layout right-to-left, like :root[lang=ar] on the web.
+## Full-resolution text layer: district card, life, coins, room name, key, messages, the minimap,
+## the map screen and the controls hint, in English or Masri.
+## Arabic uses Baloo Bhaijaan 2 / Lalezar and flips the layout right-to-left, like :root[lang=ar] on the web.
+
+const MapView = preload("res://scenes/map_view.gd")
 
 var root: Control
+var title: Label
+var sub: Label
 var top: Label
 var hint: Label
-var strip_label: Label
-var _strip := ["", "", 0]
+var msg: Label
+var map_title: Label
+var map_mini: Control
+var map_full: Control
+var _card := {}
+var _card_t := 0.0
+var _msg_t := 0.0
+var _msg := ["", ""]
 var font_en: Font = preload("res://fonts/ComicNeue-Bold.ttf")
 var font_ar: Font = preload("res://fonts/BalooBhaijaan2.ttf")
 var font_title_en: Font = preload("res://fonts/Bangers-Regular.ttf")
@@ -17,48 +28,122 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	strip_label = _label(30, Vector2(24, 14))
-	top = _label(20, Vector2(24, 54))
-	hint = _label(16, Vector2(24, 492))
+	map_mini = _map(false)
+	top = _label(20, 18, 24, true)
+	hint = _label(15, 500, 24)
+	msg = _label(24, 400, 24)
+	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title = _label(54, 180, 60)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub = _label(22, 250, 32)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	map_full = _map(true)
+	map_full.visible = false
+	map_title = _label(30, 22, 40)
+	map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	map_title.visible = false
 	Lang.changed.connect(_refresh)
 	_refresh()
 
-func _label(size: int, pos: Vector2) -> Label:
+func setup(room, nour) -> void:
+	for m in [map_mini, map_full]:
+		m.room = room
+		m.nour = nour
+
+func _map(full: bool) -> Control:
+	var m := MapView.new()
+	m.full = full
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(m)
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# the map is a picture, not text: keep it the same way round in Arabic
+	m.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	return m
+
+## a label stretched across the screen (anchors, not position, so it mirrors cleanly in RTL)
+func _label(size: int, y: float, margin: float, narrow := false) -> Label:
 	var l := Label.new()
 	root.add_child(l)
-	# stretch across the top with a 24 px margin each side; anchors (not position) mirror cleanly in RTL
 	l.anchor_left = 0.0; l.anchor_right = 1.0
-	l.offset_left = pos.x; l.offset_right = -pos.x
-	l.offset_top = pos.y; l.offset_bottom = pos.y + 40
+	l.offset_left = margin; l.offset_right = -margin - (230 if narrow else 0)
+	l.offset_top = y; l.offset_bottom = y + size * 1.8
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", Color("f3e6c8"))
 	l.add_theme_color_override("font_outline_color", Color("1a1222"))
-	l.add_theme_constant_override("outline_size", 6)
+	l.add_theme_constant_override("outline_size", 7)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
-func set_strip(en: String, ar: String, n: int) -> void:
-	_strip = [en, ar, n]
+func _process(dt: float) -> void:
+	_card_t -= dt
+	_msg_t -= dt
+	var a := clampf(_card_t, 0.0, 1.0)
+	title.modulate.a = a
+	sub.modulate.a = a
+	msg.modulate.a = clampf(_msg_t * 2, 0.0, 1.0)
+
+## the district intro card (cine.text on the web)
+func district_card(D: Dictionary, loop: int, seed_value: int) -> void:
+	_card = {D = D, loop = loop, seed = seed_value}
+	_card_t = 3.2
 	_refresh()
+
+func say(en: String, ar: String, secs: float) -> void:
+	_msg = [en, ar]
+	_msg_t = secs
+	msg.text = Lang.t(en, ar)
+
+func open_map(travel: bool) -> void:
+	map_full.travel = travel
+	map_full.sel = 0
+	if travel:
+		var ks: Array = map_full.kiosk_list()
+		for i in ks.size():
+			if ks[i].get("here", false):
+				map_full.sel = i
+	_card_t = 0.0
+	map_full.visible = true
+	map_title.visible = true
+	map_mini.visible = false
+	_refresh()
+
+func close_map() -> void:
+	map_full.visible = false
+	map_title.visible = false
+	map_mini.visible = true
 
 func _refresh() -> void:
 	var ar := Lang.is_ar()
-	# with an RTL layout, Godot right-aligns and mirrors the labels by itself
 	root.layout_direction = Control.LAYOUT_DIRECTION_RTL if ar else Control.LAYOUT_DIRECTION_LTR
-	for l in [top, hint]:
+	for l in [top, hint, msg, sub]:
 		l.add_theme_font_override("font", font_ar if ar else font_en)
-	strip_label.add_theme_font_override("font", font_title_ar if ar else font_title_en)
-	strip_label.text = Lang.t("%s · %d rooms" % [_strip[0], _strip[2]], "%s · %d أوض" % [_strip[1], _strip[2]])
+	for l in [title, map_title]:
+		l.add_theme_font_override("font", font_title_ar if ar else font_title_en)
+	if not _card.is_empty():
+		var D: Dictionary = _card.D
+		var night := "" if _card.loop == 0 else Lang.t(" · night %d" % (_card.loop + 1), " · الليلة %d" % (_card.loop + 1))
+		title.text = Lang.t(D.name, D.ar)
+		sub.text = Lang.t(D.sub, D.get("subA", D.sub)) + night
+	msg.text = Lang.t(_msg[0], _msg[1])
+	if map_full.travel:
+		map_title.text = Lang.t("Travel: ← → pick a kiosk, jump to go", "تنقّل: ← → اختار كشك، ونط عشان تروح")
+	else:
+		map_title.text = Lang.t("Map", "الخريطة")
 	var pad: String = Controls.pad_kind()
 	if pad == "sony":
-		hint.text = Lang.t("✕ jump · ○ roll · R1 next strip · △ restart · Create: عربي", "✕ نط · ○ دحرجة · R1 اللي بعده · △ من الأول · Create: English")
+		hint.text = Lang.t("✕ jump · ○ roll · Create map · ↓ at a kiosk: travel · R1 new night · △ restart", "✕ نط · ○ دحرجة · Create الخريطة · ↓ عند الكشك: تنقّل · R1 ليلة جديدة · △ من الأول")
 	elif pad == "xbox":
-		hint.text = Lang.t("A jump · B roll · RB next strip · Y restart · View: عربي", "A نط · B دحرجة · RB اللي بعده · Y من الأول · View: English")
+		hint.text = Lang.t("A jump · B roll · View map · ↓ at a kiosk: travel · RB new night · Y restart", "A نط · B دحرجة · View الخريطة · ↓ عند الكشك: تنقّل · RB ليلة جديدة · Y من الأول")
 	else:
-		hint.text = Lang.t("Arrows/WASD move · Space jump · Shift roll · N next strip · R restart · T: عربي", "الأسهم/WASD تمشي · مسافة نط · Shift دحرجة · N اللي بعده · R من الأول · T: English")
+		hint.text = Lang.t("Arrows/WASD move · Space jump · Shift roll · Tab map · ↓ at a kiosk: travel · N new night · 1–4 district · T: عربي",
+			"الأسهم/WASD تمشي · مسافة نط · Shift دحرجة · Tab الخريطة · ↓ عند الكشك: تنقّل · N ليلة جديدة · 1–4 المنطقة · T: English")
 
-func update_stats(nour, room_name: Array) -> void:
-	top.text = Lang.t("Life %d/%d · Coins %d · %s" % [nour.hp, nour.max_hp, nour.coins, room_name[0]],
-		"الصحة %d/%d · فلوس %d · %s" % [nour.hp, nour.max_hp, nour.coins, room_name[1]])
+func update_stats(nour, room_name: Array, has_key: bool) -> void:
+	var key_en := " · 🔑 key" if has_key else ""
+	var key_ar := " · 🔑 المفتاح" if has_key else ""
+	var seed_txt: String = str(_card.get("seed", ""))
+	top.text = Lang.t("Life %d/%d · Coins %d%s · %s · seed %s" % [nour.hp, nour.max_hp, nour.coins, key_en, room_name[0], seed_txt],
+		"الصحة %d/%d · فلوس %d%s · %s · رقم الليلة %s" % [nour.hp, nour.max_hp, nour.coins, key_ar, room_name[1], seed_txt])
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_IN and root:

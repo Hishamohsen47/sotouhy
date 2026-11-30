@@ -98,5 +98,37 @@
  "arena": [
   "The last roof",
   "آخر سطح"
+ ],
+ "r_kites": [
+  "Kite roof",
+  "سطح الطيارات الورق"
+ ],
+ "r_wedding": [
+  "Wedding roof",
+  "سطح الفرح"
+ ],
+ "r_domes": [
+  "Dome roof",
+  "سطح القباب"
+ ],
+ "r_houseboat": [
+  "Houseboat roof",
+  "سطح العوّامة"
+ ],
+ "i_tentmakers": [
+  "Tentmakers' hall",
+  "وكالة الخيامية"
+ ],
+ "i_library": [
+  "Old library",
+  "المكتبة القديمة"
+ ],
+ "i_bakery": [
+  "Bakery",
+  "الفرن"
+ ],
+ "u_aqueduct": [
+  "Old aqueduct",
+  "سور مجرى العيون"
  ]
 }

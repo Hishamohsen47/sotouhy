@@ -9,8 +9,8 @@ const out = path.join(root, 'godot/data');
 fs.mkdirSync(out, { recursive: true });
 
 // find `const NAME=` and return the balanced [...] or {...} literal after it
-function literal(name) {
-  const m = new RegExp('const ' + name + '=([\\[{])').exec(src);
+function literal(name, prefix) {
+  const m = new RegExp((prefix || 'const ' + name + '=') + '([\\[{])').exec(src);
   if (!m) throw new Error('table not found: ' + name);
   let i = m.index + m[0].length - 1, depth = 0, q = null;
   for (let j = i; j < src.length; j++) {
@@ -23,9 +23,11 @@ function literal(name) {
   throw new Error('unbalanced literal: ' + name);
 }
 
-const TABLES = { ROOMS: 'rooms', ROOM_NAMES: 'room_names' };
+const TABLES = { ROOMS: 'rooms', ROOM_NAMES: 'room_names', DISTRICTS: 'districts', MAZE: 'maze_sizes' };
 for (const [name, file] of Object.entries(TABLES)) {
   const val = vm.runInNewContext('(' + literal(name) + ')', {});
+  // tables that later code extends with Object.assign(NAME,{...})
+  if (src.includes('Object.assign(' + name + ',')) Object.assign(val, vm.runInNewContext('(' + literal(name, 'Object\\.assign\\(' + name + ',') + ')', {}));
   fs.writeFileSync(path.join(out, file + '.json'), JSON.stringify(val, null, 1) + '\n');
   console.log(file + '.json', Array.isArray(val) ? val.length + ' entries' : Object.keys(val).length + ' keys');
 }
