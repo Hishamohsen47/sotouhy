@@ -447,6 +447,7 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 		if randf() < 0.5:
 			lv.coins.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0 - 10, taken = false})
 		if lv.get("event", "") == "wedding":   # the wedding guests' "nuqta": money for every afreet
+			sfx("party", 0.7)
 			for i in 2:
 				lv.coins.append({x = e.x + e.w / 2.0 + R(-14, 14), y = e.y + e.h / 2.0 - 18 - i * 10, taken = false})
 			for i in 10:
@@ -701,6 +702,7 @@ func _upd_enemies(dt: float) -> void:
 		# sounds from what the enemy just started: a wind-up "tell", a lunge, a fireball
 		if e.state != was:
 			if e.state == "wind": sfx("tell")
+			elif e.state == "drop" and e.type == "wraith": sfx("flap")
 			elif e.state == "lunge" or e.state == "dive" or e.state == "drop": sfx("dash", 0.7)
 		for k in range(nproj, lv.proj.size()):
 			if lv.proj[k].kind == "fire":
@@ -850,6 +852,7 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 				e.state = "rec"; e.t = 0.0
 				lv.proj.append({kind = "spark", x = ecx + e.face * 14, y = e.y + e.h, vx = e.face * (300.0 if e.get("elite", false) else 250.0), t = 0.0})
 				sparks(ecx + e.face * 12, e.y + e.h - 6, e.face, 6, Color("9fe8ff"))
+				sfx("zap")
 		elif e.state == "rec":
 			e.vx *= 0.85
 			if e.t > 0.8: e.state = "chase"; e.t = 0.0; e.cd = 2.4
@@ -1505,7 +1508,7 @@ func _upd_watch(e: Dictionary, dt: float, pcx: float) -> void:
 						lv.enemies.append(w)
 						puff(wx + 14, e.top - 214, 12, Color(0.95, 0.94, 0.9, 0.8), 100, -40, 4, 0.6)
 					float_text(ecx, e.y - 20, T("*whistle*", "*صفّارة*"), "#e8f0ff")
-					sfx("tell", 1.2)
+					sfx("whistle")
 					e.state = "rec"
 		"sweep":
 			var box := {x = ecx if e.face > 0 else ecx - 100, y = e.y + 8, w = 100, h = e.h - 8}
@@ -1522,6 +1525,7 @@ func _upd_watch(e: Dictionary, dt: float, pcx: float) -> void:
 				e.y = e.top - e.h; e.vy = 0.0; e.vx = 0.0; e.state = "rec"; e.t = 0.0
 				sfx("boom"); shake(11); rumble(0.8, 0.5, 250)
 				puff(ecx, e.top, 26, "#c8aa82", 240, 100, 4, 0.6)
+				sfx("zap")
 				for d in [-1.0, 1.0]:
 					lv.proj.append({kind = "spark", x = ecx + d * 20, y = e.top, vx = d * (240.0 if e.phase == 1 else 300.0), t = 0.0})
 				if P.ground and absf(pcx - ecx) < 80 and absf(P.y + P.H - e.top) < 12:

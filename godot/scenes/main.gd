@@ -445,7 +445,7 @@ func _upd_maze() -> void:
 	# El-Ghaffir steps out when you reach the delivery door's building in the second district (Godot only)
 	if lv.get("mid_pending", false) and ci == lv.door.cell and absf(nour.x - lv.door.x) < 420 and absf(nour.y + nour.H - lv.door.bld.top) < 200:
 		combat.spawn_watchman()
-		Audio.song("boss")
+		Audio.song("mid")
 		if not Save.meta.get("ghaffirSeen", 0) and _shot == "":   # the first time: his story cards
 			Save.meta.ghaffirSeen = 1
 			Save.save_meta()

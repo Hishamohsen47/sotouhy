@@ -214,6 +214,7 @@ func _ready() -> void:
 	main.combat.lv.proj.append({kind = "spark", x = P.x + 10, y = P.y + P.H, vx = 0.0, t = 0.0})
 	main.combat._upd_proj(1.0 / 120)
 	check(P.hp < hp0, "a spark running along the floor hurts")
+	check(["zap", "whistle", "flap", "party"].all(func(n): return ResourceLoader.exists("res://audio/sfx/%s.ogg" % n)) and ResourceLoader.exists("res://audio/music/mid.ogg"), "the new sounds and El-Ghaffir's fight music are there")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])

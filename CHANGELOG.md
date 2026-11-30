@@ -19,6 +19,7 @@
 - **Low life and hits (Godot only):** the screen edge beats red like a heart when your life is under 30%, and flashes red when you're hit (softer with Reduced flashing).
 - **Pause screen:** shows how the run is going (night, district, time, money, afareet, rooms) and the perks you have.
 - **Show FPS** setting, and faster drawing in big fights: off-screen afareet and dogs aren't drawn, and particles are capped.
+- **New sounds (Godot only):** a crackling zap for the spark afreet, a cloth flap for the laundry wraith, El-Ghaffir's whistle, and a wedding jingle with a darbuka. El-Ghaffir has his own fight music, the boss style playing the Islamic Cairo tune in maqam saba. All are made with the same synth as the 0.4 music (`tools/render_audio.js`).
 - The boss bar shows the name of whoever you're fighting, and messages move up out of its way.
 - **Fix:** breaking the first cracked wall in a district now counts as a secret on the receipt and in the score, as it does on the web.
 
