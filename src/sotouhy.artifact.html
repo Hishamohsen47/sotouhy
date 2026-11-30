@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Handjet:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Handjet:wght@400;500;600;700;800&family=Jersey+10&family=Rakkas&display=swap">
 <style>
 /* Layout: one-screen arcade cabinet. A letterboxed 16:9 stage, with HTML overlays for title, kiosk upgrades and run results. Deliberately single dark theme: Cairo at night. */
 :root{
@@ -15,12 +15,13 @@
   --rose:#e0566b;       /* danger */
   --line:#33283f;
   --veil:rgba(14,11,22,.86);
-  --display:'Pixelify Sans','Handjet',system-ui,sans-serif;
+  --display:'Jersey 10','Pixelify Sans','Handjet',system-ui,sans-serif;
   --body:'Pixelify Sans','Handjet',system-ui,sans-serif;
   --mono:'Pixelify Sans','Handjet',ui-monospace,monospace;
   color-scheme:dark;
 }
-:root[lang=ar]{--body:'Handjet','Pixelify Sans',Tahoma,sans-serif;--mono:'Handjet','Pixelify Sans',Tahoma,sans-serif;--display:'Handjet','Pixelify Sans',Tahoma,sans-serif}
+:root[lang=ar]{--body:'Handjet','Pixelify Sans',Tahoma,sans-serif;--mono:'Handjet','Pixelify Sans',Tahoma,sans-serif;--display:'Rakkas','Handjet',Tahoma,sans-serif}
+h1,h2,.btn,.perk b,#stWho,.page b{font-weight:400!important}h1{letter-spacing:.01em}:root[lang=ar] h1{line-height:1.05}
 :root[lang=ar] .btn{font-size:21px}:root[lang=ar] .perk b{font-size:26px}:root[lang=ar] .perk span{font-size:18px}:root[lang=ar] .fine,:root[lang=ar] .eyebrow,:root[lang=ar] .perk small,:root[lang=ar] .stat span,:root[lang=ar] .card h3{font-size:16px}
 :root[lang=ar] .keys{font-size:18px}:root[lang=ar] .receipt{font-size:17px}:root[lang=ar] #bar,:root[lang=ar] #bar button{font-size:15px}:root[lang=ar] h2{font-size:clamp(40px,7vw,64px)}
 /* pixel-art UI: square corners, hard drop shadows */
@@ -89,6 +90,21 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
 .perk[disabled]{opacity:.45;cursor:default;transform:none}
 .perk .cost{font:600 12px var(--mono);color:var(--brass)}
 .perk small{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--teal)}
+.radio{display:flex;flex-direction:column;gap:10px}
+.radio>div{background:#120e1c;border:2px solid var(--line);border-inline-start:4px solid var(--teal);padding:12px 14px;box-shadow:4px 4px 0 rgba(0,0,0,.5)}
+.radio b{display:block;font:400 18px var(--display);color:var(--teal);margin-bottom:4px}.radio span{font-size:16px;line-height:1.55}
+.radio>div.sayed{border-inline-start-color:var(--brass)}.radio>div.sayed b{color:var(--brass)}
+:root[lang=ar] .radio b{font-size:20px}:root[lang=ar] .radio span{font-size:20px}
+#story{background:linear-gradient(180deg,#000 0 13%,rgba(10,7,16,.92) 13% 87%,#000 87%);display:flex;align-items:center}
+#story .sheet{width:100%;max-width:760px}
+#stWho{font:400 24px var(--display);letter-spacing:.04em;text-transform:none}
+#stText{margin:0;font-size:24px;line-height:1.55;min-height:3em}#stText.narr{color:#e6d6bb;font-style:italic}
+:root[lang=ar] #stText{font-size:30px;line-height:1.6}:root[lang=ar] #stText.narr{font-style:normal}:root[lang=ar] #stWho{font-size:28px}
+.pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.page{background:#efe2c4;color:#2a1c10;border:2px solid #b89a6a;padding:16px 18px;box-shadow:4px 4px 0 rgba(0,0,0,.5);background-image:repeating-linear-gradient(180deg,transparent 0 27px,rgba(70,100,160,.12) 27px 28px)}
+.page b{font:400 22px var(--display);color:#8a2e1c;display:block;margin-bottom:6px}.page p{margin:0;font-size:15px;line-height:1.85}
+.page.locked{background:#221b2c;color:var(--dim);border-color:var(--line);background-image:none}.page.locked b{color:var(--dim)}
+:root[lang=ar] .page p{font-size:19px}:root[lang=ar] .page b{font-size:26px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
 .stat b{display:block;font:700 30px var(--display);font-variant-numeric:tabular-nums}
@@ -109,7 +125,7 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
   </div>
   <div id="bar">
     <span class="kb" data-ar="<kbd>←</kbd><kbd>→</kbd> جري"><kbd>←</kbd><kbd>→</kbd> run</span>
-    <span class="kb" data-ar="<kbd>Space</kbd> نط (دوس كتير = أعلى)"><kbd>Space</kbd> jump (hold = higher)</span>
+    <span class="kb" data-ar="<kbd>Space</kbd> نط (دوس مطوّل = أعلى)"><kbd>Space</kbd> jump (hold = higher)</span>
     <span class="kb" data-ar="<kbd>J</kbd>/كليك ضرب"><kbd>J</kbd>/click attack</span>
     <span class="kb" data-ar="<kbd>K</kbd> رمي"><kbd>K</kbd> throw</span>
     <span class="kb" data-ar="&lt;kbd&gt;Q&lt;/kbd&gt; مهارة"><kbd>Q</kbd> skill</span>
@@ -135,8 +151,8 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
         <h3 data-ar="التحكم">Controls</h3>
         <div class="keys">
           <kbd>← → / A D</kbd><span data-ar="جري">Run</span>
-          <kbd>Space / ↑ / W</kbd><span data-ar="نط. دوس كتير عشان تنط أعلى">Jump. Hold for a higher jump</span>
-          <kbd>J / X / click</kbd><span data-ar="ضرب. دوس تاني عشان تكمّل الكومبو. اضغط كتير وسيب عشان ضربة تقيلة">Attack. Tap again to chain a combo. Hold, then let go, for a heavy hit</span>
+          <kbd>Space / ↑ / W</kbd><span data-ar="نط. دوس مطوّل عشان تنط أعلى">Jump. Hold for a higher jump</span>
+          <kbd>J / X / click</kbd><span data-ar="ضرب. دوس تاني عشان تكمّل الكومبو. دوس مطوّل وبعدين سيب عشان ضربة تقيلة">Attack. Tap again to chain a combo. Hold, then let go, for a heavy hit</span>
           <kbd>K / C</kbd><span data-ar="ارمي السلاح التاني">Throw your secondary</span>
           <kbd>Q / I / V</kbd><span data-ar="مهارة نور: بتاكل من المانا">Noor skill: costs mana</span>
           <kbd>Shift / L</kbd><span data-ar="تدحرج. محدش يقدر يضربك وانت بتتدحرج">Dodge roll. You can't be hit while rolling</span>
@@ -150,7 +166,7 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
         <h3 data-ar="على السطوح">On the roofs</h3>
         <ul>
           <li data-ar="الدشات اللي بتلمع بتطيّرك لفوق">Satellite dishes with a glint launch you high</li>
-          <li data-ar="لو لزقت في حيطة وانت نازل، هتتزحلق عليها. نط عشان تتشقلب منها (مرتين في النطة)">Push into a wall while falling to slide down it. Jump to kick off (twice per jump)</li>
+          <li data-ar="لو لزقت في حيطة وانت نازل هتتزحلق عليها. نط وانت ماسك ناحية الحيطة عشان تطلع عليها، أو نط بعيد عنها عشان تتنطط للحيطة اللي قصادك">Slide down walls. Jump while holding toward the wall to climb it, or away from it to leap to the opposite wall</li>
           <li data-ar="حبال الغسيل بتتنطط، استعملها فوق الفتحات الواسعة">Laundry lines are springy, so use them over wide gaps</li>
           <li data-ar="الحديد المصدّي بيعوّر. نط فوقه">Rusty rebar hurts. Jump it</li>
           <li data-ar="العفاريت بتنوّر أحمر قبل ما تضرب. اتدحرج من خلالها، أو اضربها وهي منوّرة عشان تعمل ضربة مرتدّة">Afareet flash red before they strike. Roll through it, or hit them during the flash for a counter</li>
@@ -178,6 +194,7 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
       <button class="btn" id="startBtn" type="button" data-ar="يلا نبدأ الوردية">Start the shift</button>
       <button class="btn ghost" id="dailyBtn" type="button" data-ar="مدينة النهارده">Daily city</button>
       <button class="btn ghost" id="langBtn" type="button">عربي · Arabic</button>
+      <button class="btn ghost" id="nbBtn" type="button" data-ar="كشكول تيتا">Teta's notebook</button>
       <button class="btn ghost" id="setBtn2" type="button" data-ar="⚙ الإعدادات">⚙ Settings</button>
       <button class="btn ghost" id="padSound" type="button" hidden data-ar="دوس هنا عشان تشغّل الصوت">Click to turn on sound</button>
       <p class="fine" id="bestLine">Original music generated live: sha'bi, mahraganat and takht stations. Press N or use the Radio button to switch.</p>
@@ -195,12 +212,32 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
     <p class="eyebrow" id="kEyebrow">Delivered · Kiosk stop</p>
     <h2 id="kTitle" data-ar="استراحة شاي عند الكشك">Tea break at the koshk</h2>
     <p class="lede" id="kLede" data-ar="صاحب الكشك صبّلك كوباية شاي. رجعتلك شوية صحة والمانا كلها. اختار حاجة للطريق.">The kiosk owner pours you a glass of shai. You get back some life and all your mana. Pick one thing for the road.</p>
+    <div class="radio" id="kRadio"></div>
     <div class="perks" id="perkList"></div>
     <div id="routeBox" hidden>
       <p class="eyebrow" style="margin-bottom:12px" data-ar="اختار طريقك للجيزة">Choose your route to Giza</p>
       <div class="perks" id="routeList"></div>
     </div>
     <p class="fine" id="kStats"></p>
+  </div>
+</section>
+
+<section id="story" class="overlay" hidden>
+  <div class="sheet">
+    <p class="eyebrow" id="stWho"></p>
+    <p id="stText"></p>
+    <div class="row"><button class="btn" id="stNext" type="button">Next</button><button class="btn ghost" id="stSkip" type="button" data-ar="فوّت">Skip</button><span class="fine" id="stCount"></span></div>
+  </div>
+</section>
+
+<section id="notebook" class="overlay" hidden>
+  <div class="sheet">
+    <p class="eyebrow" data-ar="كشكول تيتا زينب">Teta Zeinab's notebook</p>
+    <h2 data-ar="صفحات من فوق السطوح">Pages from the roofs</h2>
+    <p class="lede" data-ar="كل صفحة بتفتح لما تعمل حاجة في الجولات. لمّهم كلهم عشان النهاية الحقيقية.">Each page unlocks when you do something across your runs. Find them all for the true ending.</p>
+    <p class="fine" id="pageCount"></p>
+    <div class="pages" id="pageList"></div>
+    <div class="row"><button class="btn" id="nbBack" type="button" data-ar="رجوع">Back</button><button class="btn ghost" id="nbIntro" type="button" data-ar="اتفرّج على البداية تاني">Watch the prologue again</button></div>
   </div>
 </section>
 
@@ -218,6 +255,8 @@ h2{font-family:var(--display);font-weight:700;font-size:clamp(34px,6vw,54px);lin
   <div class="sheet">
     <p class="eyebrow" id="oEyebrow">Order cancelled</p>
     <h2 id="oTitle">The package didn't make it</h2>
+    <div class="radio" id="oRadio"></div>
+    <p class="fine" id="oPages" hidden></p>
     <div class="stats" id="oStats"></div>
     <div class="receipt" id="receipt"></div>
     <div class="row">
@@ -245,7 +284,8 @@ cv.width=W*DPR;cv.height=H*DPR;
 let rng=Math.random;
 let lang='en';try{lang=localStorage.getItem('sotouhy.lang')==='ar'?'ar':'en'}catch(e){}
 const tr=(en,ar)=>lang==='ar'?ar:en;
-const FM=()=>lang==='ar'?'"Handjet","Pixelify Sans",sans-serif':'"Pixelify Sans","Handjet",sans-serif',FD=FM;
+const FM=()=>lang==='ar'?'"Handjet","Pixelify Sans",sans-serif':'"Pixelify Sans","Handjet",sans-serif';
+const FD=()=>lang==='ar'?'"Rakkas","Handjet",sans-serif':'"Jersey 10","Pixelify Sans","Rakkas",sans-serif';
 const nm=o=>lang==='ar'&&o.an?o.an:o.name, dsc=o=>lang==='ar'&&o.dA?o.dA:o.d;
 const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const R=(a,b)=>a+rng()*(b-a), RI=(a,b)=>Math.floor(R(a,b+1));
@@ -270,22 +310,22 @@ function saveSet(){store.set('sotouhy.settings',JSON.stringify(SET))}
 const DISTRICTS=[
  {name:'Downtown',ar:'وسط البلد',sub:'Wust El Balad · 6:40 PM',subA:'وسط البلد · الساعة ٦:٤٠ المغرب',len:6400,diff:0,
   sky:['#2a1d45','#9a4560','#f39a52'],orb:{c:'#ffd27e',x:.72,y:.62,r:44,glow:'rgba(255,170,90,.55)'},stars:0,
-  far:'#6a3a55',mid:'#41273f',bld:['#8a6450','#7c5a4a','#94705a','#6f5246','#a07a5e'],win:'#ffc46b',haze:'rgba(255,140,90,.18)',
-  rim:'255,196,140',fog:'255,170,140',maqam:'bayati',bpm:100,style:'shaabi',signs:['كشري','صيدلية','عصير قصب','بقالة','مكتبة'],dark:0},
+  far:'#6e3654',mid:'#432540',bld:['#a07658','#8e6a52','#b4885f','#7c5c4a','#c29a6c'],win:'#ffcf6e',haze:'rgba(255,140,90,.16)',
+  rim:'255,196,140',fog:'255,170,140',maqam:'bayati',bpm:100,style:'shaabi',signs:['كشري','صيدلية','عصير قصب','بقالة','مكتبة','حلواني','استوديو تصوير','كبدة وسجق','أحذية','مكوجي'],dark:0},
  {name:'Islamic Cairo',ar:'القاهرة الإسلامية',sub:'Near Khan el-Khalili · 7:55 PM',subA:'جنب خان الخليلي · الساعة ٧:٥٥ بالليل',len:7400,diff:1,
   sky:['#12163a','#3e2a63','#b4587c'],orb:{c:'#ffb38a',x:.2,y:.78,r:30,glow:'rgba(220,110,140,.4)'},stars:60,
-  far:'#3b2d5a',mid:'#2a2042',bld:['#6e5a52','#7a6250','#5f4f4c','#857060','#6a5048'],win:'#ffb457',haze:'rgba(190,90,140,.16)',
-  rim:'255,180,210',fog:'200,150,210',maqam:'hijaz',bpm:108,style:'takht',signs:['فول وطعمية','عطارة','قهوة','فوانيس','نحاس'],dark:.16},
+  far:'#33295a',mid:'#241c40',bld:['#7a6450','#8a7058','#6a5648','#957a5c','#705a48'],win:'#ffbf5a',haze:'rgba(190,90,140,.14)',mash:true,
+  rim:'255,180,210',fog:'200,150,210',maqam:'hijaz',bpm:108,style:'takht',signs:['فول وطعمية','عطارة','قهوة','فوانيس','نحاس','خيامية','بخور وعطور','سبح','تمر هندي','فطاطري'],dark:.16},
  {name:'Zamalek',ar:'الزمالك',sub:'By the Nile · 8:40 PM',subA:'على النيل · الساعة ٨:٤٠ بالليل',warnA:'ألواح البكر بتعدّيك الفتحات الواسعة. استنى لما ييجي واحد ونط عليه.',len:7800,diff:2,river:true,
   sky:['#071628','#14375a','#3d6c88'],orb:{c:'#fff2d0',x:.16,y:.24,r:20,glow:'rgba(180,220,255,.3)'},stars:90,
-  far:'#203050',mid:'#152340',bld:['#6a6a72','#5e6470','#77707a','#5a5a66','#807888'],win:'#ffe0a0',haze:'rgba(80,160,200,.12)',
-  rim:'190,222,255',fog:'140,190,230',maqam:'saba',bpm:112,style:'takht',signs:['كافيه','مكوجي','ورد','جيلاتي','كشك'],dark:.28,
+  far:'#1a3448',mid:'#11263a',bld:['#5e7068','#52645e','#6c7c72','#4a5a56','#7a887c'],win:'#ffe2a6',haze:'rgba(70,170,180,.12)',
+  rim:'190,222,255',fog:'140,190,230',maqam:'saba',bpm:112,style:'takht',signs:['كافيه','مكوجي','ورد','جيلاتي','كشك','جاليري','كتب قديمة','بيطري','مخبز فرنساوي','بوتيك'],dark:.28,
   warn:'Pulley planks carry you across the widest gaps. Wait for one, then hop on.'},
  {name:'Giza',ar:'الجيزة',sub:'Pyramids Road · 9:20 PM',subA:'طريق الهرم · الساعة ٩:٢٠ بالليل',warnA:'عاصفة خماسين جاية من الصحرا. متقفش.',len:8400,diff:3,storm:true,dark:.4,
   warn:'A khamaseen sandstorm is rolling in from the desert. Keep moving.',
   sky:['#05081a','#121c44','#2c3a72'],orb:{c:'#f2f0e0',x:.78,y:.2,r:22,glow:'rgba(200,210,255,.25)'},stars:140,
-  far:'#1b2348',mid:'#141a36',bld:['#5a5266','#4c4a5e','#625a6a','#544c58','#6a6070'],win:'#ffd88a',haze:'rgba(90,110,200,.14)',
-  rim:'205,212,255',fog:'170,175,235',maqam:'nahawand',bpm:120,style:'mahraganat',signs:['كافيه','موبايلات','شاورما','مخبز','سوبر ماركت']},
+  far:'#2a2048',mid:'#1c1634',bld:['#8a4a36','#7a4232','#9a5842','#6e3c2e','#a8644c'],win:'#ffc070',haze:'rgba(140,100,190,.14)',brick:true,
+  rim:'205,212,255',fog:'170,175,235',maqam:'nahawand',bpm:120,style:'mahraganat',signs:['كافيه','موبايلات','شاورما','مخبز','سوبر ماركت','حواوشي','كوافير','سايبر','عصير','زينة وأفراح']},
 ];
 
 /* ============ audio: generated maqam music ============ */
@@ -449,6 +489,7 @@ function schedule(){
 function sfx(name){
   if(!AC||muted)return;const t=AC.currentTime;
   const tone=(f1,f2,dur,type,vol)=>{const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(g).connect(sfxBus);o.start(t);o.stop(t+dur+0.02)};
+  if(name==='blip'){for(let i=0;i<4;i++){const o=AC.createOscillator(),g=AC.createGain(),st=t+i*0.055,f=240+Math.random()*280;o.type='square';o.frequency.setValueAtTime(f,st);g.gain.setValueAtTime(0.0001,st);g.gain.linearRampToValueAtTime(0.045,st+0.01);g.gain.exponentialRampToValueAtTime(0.001,st+0.05);o.connect(g).connect(sfxBus);o.start(st);o.stop(st+0.06)}}
   if(name==='jump')tone(320,620,0.12,'square',0.06);
   if(name==='djump')tone(480,900,0.12,'square',0.06);
   if(name==='land')noise(t,0.08,'lowpass',500,0.7,0.25,sfxBus);
@@ -626,7 +667,7 @@ function genLevel(di,loop){
   const mids=lv.blds.filter(b=>!b.first&&!b.last&&b.w>240);for(let k=0;k<2&&mids.length;k++){const b=mids.splice(Math.floor(rng()*mids.length),1)[0];lv.crates.push({x:b.x+b.w*0.5-15,y:b.top-26,w:30,h:26,broken:false})}
   rng=Math.random;
   const last=blds[blds.length-1];
-  lv.door={x:last.x+last.w-170,y:last.top-70,w:42,h:70,bld:last};lv.doorZone={x:last.x+last.w-205,y:last.top-260,w:200,h:260};lv.solids.push({x:last.x+last.w-12,y:last.top-400,w:12,h:400,endwall:true});
+  lv.door={x:last.x+last.w-170,y:last.top-70,w:42,h:70,bld:last};lv.doorZone={x:last.x+last.w-205,y:last.top-260,w:200,h:260};lv.solids.push({x:last.x+last.w-12,y:last.top-1200,w:12,h:1200,endwall:true});{const b0=lv.blds[0];lv.solids.push({x:b0.x-12,y:b0.top-1200,w:12,h:3200,startwall:true})}
   lv.solids.push({x:last.x+last.w-200,y:last.top-96,w:110,h:26,roof:true});
   lv.bossPending=!!D.storm;
   lv.decor.push({type:'room',x:last.x+last.w-205,y:last.top-96,w:120,h:96});
@@ -660,6 +701,85 @@ const SKILLS={
  bolts:{name:'Swallow sparks',ar:'شرار السنونو',cost:30,cd:0.5,dmg:18,d:'Three homing sparks that chase the nearest afareet.',dA:'تلات شرارات بيطاردوا أقرب العفاريت لوحدهم.'},
  ward:{name:'Blue eye ward',ar:'عين زرقا',cost:40,cd:1,d:'A blue-eye shield that blocks hits for 4 seconds.',dA:'درع الخرزة الزرقا بيصدّ الضرب ٤ ثواني.'},
 };
+/* ============ story ============ */
+// Story text: see docs/STORY.md. Cards are [speaker, English, Arabic]; '' = narration.
+const WHO={mona:['Mona · Tayyara dispatch','منى · تشغيل طيّارة'],sayed:['Am Sayed','عم سيد'],nour:['Nour','نور'],mansi:['Al-Mansi','المنسي'],teta:['Teta Zeinab','تيتا زينب'],hak:['Hakawati','الحكواتي']};
+const STORY={
+ prologue:[
+  ['','Cairo, 6:40 PM. Twenty million people, and above them a second city nobody looks at: the roofs.','القاهرة، الساعة ٦:٤٠ المغرب. عشرين مليون بني آدم، وفوقهم مدينة تانية محدش بيبصّلها: السطوح.'],
+  ['mona','Nour, you there? One order. No sender, no tip. Pickup: your grandmother\'s roof. Drop-off: "the last roof in Giza". Before dawn.','نور، معايا؟ عندك أوردر واحد: من غير راسل ومن غير بقشيش. الاستلام: من على سطح تيتك. التسليم: «آخر سطح في الجيزة». قبل الفجر.'],
+  ['','On Teta Zeinab\'s roof, under the pigeon tower, a box is waiting. Inside: her old wooden radio. On the lid, in her handwriting: "Don\'t let the night forget."','على سطح تيتا زينب، تحت الغيّة، فيه كرتونة مستنية. جوّاها الراديو الخشب القديم بتاعها. وعلى الغطا، بخط إيدها: «ماتسيبش الليل ينسى».'],
+  ['nour','Teta\'s been gone two years. Who sent this?','تيتا ماتت من سنتين. مين اللي باعت ده؟'],
+  ['sayed','The roofs did, ya Nour. Tonight the afareet are out: everything this city ever forgot, back and hungry. Carry that radio across the roofs. And don\'t stop.','السطوح هي اللي باعتاه يا نور. الليلة دي العفاريت طالعة: كل حاجة البلد دي نسيتها رجعت جعانة. شيل الراديو ده وعدّي بيه السطوح. وماتقفش.'],
+  ['','If you fall, the night starts again. It always starts again.','ولو وقعت، الليلة هتبتدي من الأول. هي دايماً بتبتدي من الأول.']],
+ ending:[
+  ['','The Great Afreet falls to its knees on the last roof in Giza. Up close it is made of old things: broken antennas, unsent letters, birdcages, a thousand faded photographs.','العفريت الكبير وقع على ركبه على آخر سطح في الجيزة. من قريب، باين إنه معمول من حاجات قديمة: إريالات مكسورة، وجوابات عمرها ما اتبعتت، وأقفاص عصافير، وألف صورة باهتة.'],
+  ['mansi','...Nobody... talks to me anymore.','...محدش... بيكلّمني خلاص.'],
+  ['','Nour opens the box and turns on the radio. Teta\'s voice crackles out, telling a story: the same one she told every night on the roof.','نور فتح الكرتونة وشغّل الراديو. صوت تيتا طلع مشوّش، بتحكي حدوتة: نفس الحدوتة اللي كانت بتحكيها كل ليلة على السطح.'],
+  ['mansi','I remember. I was the one who told the stories, before the roofs went quiet.','أنا فاكر. أنا كنت اللي بيحكي الحواديت، قبل ما السطوح تسكت.'],
+  ['','Below, Cairo\'s lights come back, one window at a time.','تحت، أنوار القاهرة بترجع، شبّاك ورا شبّاك.'],
+  ['sayed','Order delivered. But the city forgets, ya Nour. Tomorrow night it\'ll forget again. Somebody has to keep carrying the radio.','الأوردر وصل. بس البلد بتنسى يا نور. بكره بالليل هتنسى تاني. ولازم حد يفضل شايل الراديو.'],
+  ['nour','Then I\'ll take the night shift.','يبقى أنا هاخد وردية الليل.'],
+  ['','And that\'s how Nour became the sotouhy: the one whose home is the roofs.','وكده نور بقى السطوحي: اللي بيته السطوح.']],
+ truend:[
+  ['','This time, Nour reads Teta\'s last notebook page aloud.','المرة دي، نور قرا آخر صفحة في كشكول تيتا بصوت عالي.'],
+  ['teta','If you\'re reading this, the radio found you. Al-Mansi was my friend, the storyteller of the roofs. When people stopped listening, he forgot his own name. Tell him his name is Hakawati.','لو بتقرا ده، يبقى الراديو لقاك. المنسي كان صاحبي، حكواتي السطوح. لما الناس بطّلت تسمع، نسي اسمه. قوله: اسمك حكواتي.'],
+  ['hak','...Hakawati. Yes. Sit down, Nour. It\'s a long night, and I have a story for you.','...حكواتي. أيوه. اقعد يا نور. الليل طويل، وعندي ليك حدوتة.']],
+ epilogue:[
+  ['mona','Another night, another impossible order. Same address. Still no tip.','ليلة كمان وأوردر مستحيل كمان. نفس العنوان. ولسه مفيش بقشيش.'],
+  ['mansi','Come back tomorrow. Bring the radio. I like the part about the pigeons.','تعالى بكره. وهات الراديو. أنا بحب الحتة بتاعة الحمام.'],
+  ['sayed','Shai\'s ready. It\'s always ready. Same time tomorrow, ya sotouhy?','الشاي جاهز. هو دايماً جاهز. بكره نفس المعاد يا سطوحي؟']],
+ kioskFirst:['sayed','Shai? Sit. Yes, it\'s me again. Every kiosk on every roof is mine tonight. Don\'t ask how.','شاي؟ اقعد. أيوه أنا تاني. كل كشك على كل سطح الليلة دي بتاعي. ماتسألش إزاي.'],
+ kiosk:[
+  ['sayed','The afareet aren\'t evil. They\'re forgotten. That\'s worse.','العفاريت مش أشرار. دول منسيين. ودي أوحش.'],
+  ['sayed','Your Teta used to sit right here, feeding the pigeons with one hand and writing with the other.','تيتك كانت بتقعد هنا بالظبط، بإيد بتأكّل الحمام وبالإيد التانية بتكتب.'],
+  ['sayed','Every light you pick up is somebody\'s memory. Bank it before you lose it.','كل نور بتلمّه ده ذكرى حد. شيله قبل ما يضيع منك.'],
+  ['sayed','Sugar? You look like a two-spoons kind of night.','سكر؟ شكلها ليلة معلقتين.'],
+  ['sayed','Twenty years I\'ve poured tea up here. You\'re the first courier who keeps coming back.','عشرين سنة بصبّ شاي هنا. إنت أول دليفري يفضل يرجع.'],
+  ['sayed','Mind the dogs. They bark, but they\'re on our side.','خلّي بالك من الكلاب. بتهوهو، بس هما في صفّنا.']],
+ monaRoute:['mona','Two ways to Giza. The old city, tight and full of lanterns, or along the Nile through Zamalek. The app says both are "fine". The app lies.','فيه طريقين للجيزة: البلد القديمة، ضيقة ومليانة فوانيس، أو على النيل من الزمالك. الأبلكيشن بيقول الاتنين «تمام». الأبلكيشن بيكدب.'],
+ monaGiza:['mona','GPS just died. Last ping says Giza, a roof facing the pyramids. There\'s a sandstorm on the radar... wait. It\'s moving toward you.','الـGPS فصل. آخر إشارة بتقول الجيزة، سطح قصاد الهرم. فيه عاصفة رملة على الرادار... استنى. دي جاية ناحيتك.'],
+ sayedGiza:['sayed','Khamaseen in Giza tonight. Run, and don\'t look back at the sand.','فيه خماسين في الجيزة الليلة. اجري، وماتبصّش ورا على الرملة.'],
+ death:[
+  ['sayed','6:40 again. Drink your tea, the night\'s waiting.','الساعة ٦:٤٠ تاني. اشرب الشاي، الليل مستنيك.'],
+  ['sayed','Fell? Everyone falls. Your Teta fell a hundred times.','وقعت؟ كله بيقع. تيتك وقعت ميت مرة.'],
+  ['sayed','The radio\'s still warm. Go again.','الراديو لسه دافي. يلا تاني.'],
+  ['mona','Order cancelled... and reopened. The night isn\'t done with you.','الأوردر اتلغى... واتفتح تاني. الليل لسه مخلصش معاك.']],
+};
+// Masri shouts that pop up on big moments (diegetic, like the shop signs)
+const SHOUTS=['عاش!','جامد!','يا سلام!','حلوة دي!','خُد دي!','إيه الحلاوة دي!','يا معلّم!','بالراحة عليه!'];
+const PAGES=[
+ {id:'city',n:'The second city',nA:'المدينة التانية',h:'Start your first shift',hA:'ابدأ أول وردية',t:'Cairo has two cities. The one in the street, which shouts, and the one on the roofs, which remembers. I\'ve lived in the second one my whole life. — Z.',tA:'القاهرة فيها مدينتين: واحدة في الشارع وبتزعّق، وواحدة فوق السطوح وبتفتكر. أنا عشت عمري كله في التانية. — ز.'},
+ {id:'downtown',n:'Downtown, 1974',nA:'وسط البلد، ١٩٧٤',h:'Deliver in Downtown',hA:'وصّل في وسط البلد',t:'I met him on a roof above Emad El-Din Street. A tall shadow with a voice like an old record. He told stories to the pigeons, and the pigeons stayed to listen.',tA:'قابلته على سطح فوق شارع عماد الدين. ضل طويل وصوته زي الأسطوانة القديمة. كان بيحكي حواديت للحمام، والحمام كان بيقعد يسمع.'},
+ {id:'lanterns',n:'The lanterns',nA:'الفوانيس',h:'Deliver in Islamic Cairo',hA:'وصّل في القاهرة الإسلامية',t:'The fanous lanterns aren\'t wicked. They\'re the ones nobody lit again after Ramadan, left on roofs for years. Of course they burn. Wouldn\'t you?',tA:'الفوانيس مش وحشة. دي اللي محدش ولّعها تاني بعد رمضان، واتسابت على السطوح سنين. طبيعي تولّع. لو كنت مكانها مكنتش هتعمل كده؟'},
+ {id:'river',n:'The river',nA:'النيل',h:'Deliver in Zamalek',hA:'وصّل في الزمالك',t:'The bawabs of Zamalek built those pulley planks to pass trays of food between buildings. The Nile carries away what the city drops, and at night it brings a little of it back.',tA:'بوابين الزمالك عملوا ألواح البكر دي عشان يعدّوا صواني الأكل بين العماير. والنيل بياخد اللي البلد بتوقّعه، وبالليل بيرجّع شوية منه.'},
+ {id:'khamaseen',n:'Khamaseen',nA:'الخماسين',h:'Reach Giza',hA:'اوصل الجيزة',t:'The khamaseen is the desert reaching into the city for what it lost. Don\'t fight the sand. Outrun it.',tA:'الخماسين دي الصحرا بتمد إيدها جوّه البلد تدوّر على اللي ضاع منها. ماتحاربش الرملة. اسبقها.'},
+ {id:'mansi',n:'Al-Mansi',nA:'المنسي',h:'Beat the Great Afreet',hA:'اغلب العفريت الكبير',t:'They call him Al-Mansi now, the Forgotten One. He was never a monster. He was a voice, and the city stopped listening.',tA:'بقوا يسمّوه المنسي. عمره ما كان وحش. كان صوت، والبلد بطّلت تسمع.'},
+ {id:'sayed',n:'Am Sayed',nA:'عم سيد',h:'Fall 3 times',hA:'اقع ٣ مرات',t:'Sayed has poured tea on these roofs since before I was born, and he hasn\'t aged a day. I stopped asking. Some kindness doesn\'t want questions.',tA:'سيد بيصبّ شاي على السطوح دي من قبل ما أتولد، ومكبرش ولا يوم. بطّلت أسأل. فيه طيبة مش عايزة أسئلة.'},
+ {id:'noor',n:'Noor',nA:'النور',h:'Bank 150 noor in total',hA:'شيل ١٥٠ نور على بعض',t:'Every light the afareet drop is a memory someone lost: a first song, a mother\'s laugh, a phone number. Keep them safe. That\'s the whole job.',tA:'كل نور العفاريت بتوقّعه ده ذكرى حد ضاعت منه: أول أغنية، ضحكة أم، نمرة تليفون. خلّي بالك منهم. هي دي الشغلانة كلها.'},
+ {id:'repeat',n:'The night repeats',nA:'الليلة بتتعاد',h:'Reach Night 2',hA:'اوصل لليلة التانية',t:'Did you notice? The night starts again every time someone falls. It will keep starting again until the radio is delivered. And then the city forgets, and it starts again anyway.',tA:'خدت بالك؟ الليلة بتبتدي من الأول كل ما حد يقع. وهتفضل تبتدي لحد ما الراديو يوصل. وبعدين البلد بتنسى، وبتبتدي تاني برضه.'},
+ {id:'dogs',n:'Roof dogs',nA:'كلاب السطوح',h:'Boop 15 roof dogs in total',hA:'دلّع ١٥ كلب سطح على بعض',t:'Every roof dog in Cairo knows me. They bark at the afareet, at the postman and at me, but only out of love.',tA:'كل كلب سطح في القاهرة يعرفني. بيهوهو على العفاريت، وعلى البوسطجي، وعليّا، بس من الحب.'},
+ {id:'daily',n:'Same city, different night',nA:'نفس المدينة، ليلة تانية',h:'Finish a Daily city',hA:'خلّص مدينة النهارده',t:'Everyone in Cairo walks the same roofs tonight, and nobody walks them the same way.',tA:'كل الناس في القاهرة ماشيين على نفس السطوح الليلة، ومحدش ماشي عليها بنفس الطريقة.'},
+ {id:'name',n:'His name',nA:'اسمه',h:'Find the other 11 pages',hA:'لاقي الـ١١ صفحة التانيين',t:'If the radio finds you, read this to him: your name is not Al-Mansi. Your name is Hakawati, and I never forgot you. — Zeinab',tA:'لو الراديو لقاك، اقراله الكلام ده: اسمك مش المنسي. اسمك حكواتي، وأنا عمري ما نسيتك. — زينب'},
+];
+
+function unlockPage(id){if(!meta.story)meta.story=[];if(meta.story.includes(id))return;meta.story.push(id);
+  const pg=PAGES.find(p=>p.id===id);if(run){(run.newPages=run.newPages||[]).push(id)}saveMeta();sfx('pick');
+  floatScreen(tr('New notebook page: ','صفحة جديدة في الكشكول: ')+tr(pg.n,pg.nA));
+  if(id!=='name'&&PAGES.every(p=>p.id==='name'||meta.story.includes(p.id)))setTimeout(()=>unlockPage('name'),2600)}
+let storyQ=null;
+function playStory(cards,done){storyQ={cards,i:0,done};$('story').hidden=false;showCard()}
+function showCard(){const c=storyQ.cards[storyQ.i],w=WHO[c[0]];$('stWho').hidden=!w;if(w)$('stWho').textContent=tr(w[0],w[1]);
+  const t=$('stText');t.textContent=tr(c[1],c[2]);t.className=w?'':'narr';$('stCount').textContent=(storyQ.i+1)+' / '+storyQ.cards.length;
+  $('stNext').textContent=storyQ.i<storyQ.cards.length-1?tr('Next','اللي بعده'):tr('Yalla','يلا');sfx('blip');setTimeout(()=>$('stNext').focus(),20)}
+function storyNext(){if(!storyQ)return;storyQ.i++;if(storyQ.i>=storyQ.cards.length)storyEnd();else showCard()}
+function storyEnd(){if(!storyQ)return;const d=storyQ.done;storyQ=null;$('story').hidden=true;d&&d()}
+function sayLine(el,c){const w=WHO[c[0]];el.textContent='';const b=document.createElement('b');b.textContent=tr(w[0],w[1]);const sp=document.createElement('span');sp.textContent=tr(c[1],c[2]);el.append(b,sp)}
+function renderNotebook(){const box=$('pageList');box.textContent='';const got=meta.story||[];$('pageCount').textContent=got.length+' / '+PAGES.length;
+  PAGES.forEach((p,i)=>{const d=document.createElement('div');const has=got.includes(p.id);d.className='page'+(has?'':' locked');
+    const b=document.createElement('b');b.textContent=(i+1)+'. '+(has?tr(p.n,p.nA):tr('???','؟؟؟'));const t=document.createElement('p');t.textContent=has?tr(p.t,p.tA):tr('Locked. ','مقفولة. ')+tr(p.h,p.hA);d.append(b,t);box.append(d)})}
+function openNotebook(){$('title').hidden=true;renderNotebook();$('notebook').hidden=false;setTimeout(()=>$('nbBack').focus(),30)}
+function closeNotebook(){$('notebook').hidden=true;$('title').hidden=false;setTimeout(()=>$('nbBtn').focus(),30)}
 let meta={noor:0,lv:{}};
 try{meta=Object.assign({noor:0,lv:{}},JSON.parse(localStorage.getItem('sotouhy.meta')||'{}'))}catch(e){}
 const ml=id=>meta.lv[id]||0;
@@ -679,16 +799,16 @@ function pool(kind){return kind==='w'?['stick'].concat(ml('tray')?['tray']:[],ml
 
 /* ============ state ============ */
 let state='title',di=0,loop=0,paused=false,hitstop=0;
-const P={x:0,y:0,w:20,h:34,vx:0,vy:0,ground:false,face:1,coyote:0,buffer:0,air:0,dashT:0,dashCd:0,canDash:true,inv:0,hp:100,max:100,trail:100,hpFlash:0,hpHold:0,mana:60,manaMax:100,manaFlash:0,skill:'nova',skillCd:0,ward:0,anim:0,sx:1,sy:1,safe:null,safeT:0,glide:false,chg:-1,wallT:0,wallDir:0,wallJ:0,wallLock:0,sliding:false};
+const P={x:0,y:0,w:20,h:34,vx:0,vy:0,ground:false,face:1,coyote:0,buffer:0,air:0,dashT:0,dashCd:0,canDash:true,inv:0,hp:100,max:100,trail:100,hpFlash:0,hpHold:0,mana:60,manaMax:100,manaFlash:0,skill:'nova',skillCd:0,ward:0,anim:0,sx:1,sy:1,safe:null,safeT:0,glide:false,chg:-1,wallT:0,wallDir:0,wallJ:0,wallAll:0,wallS:null,wallLock:0,sliding:false};
 let perks,run,storm=null,cam={x:0,y:0,shake:0,z:1},iris={v:1,t:1},parts=[],ghosts=[],floaters=[],cine={bars:0,text:null,t:0},slowmo=1,fade=0,Tg=0,dTime=0;
 function newRun(seed,daily){
   perks={regen:0,double:false,dash:false,glide:false,magnet:false,spring:0,charm:false,mult:1,dmg:0,cdMul:1,feast:false};
-  run={coins:0,boops:0,delivered:0,time:0,score:0,districtTimes:[],hits:0,teas:0,seed:seed||((Math.random()*1e9)|0),daily:!!daily,noor:0,banked:0,kills:0,offroof:0,route:[0,null,3],stage:0};
+  run={newPages:[],coins:0,boops:0,delivered:0,time:0,score:0,districtTimes:[],hits:0,teas:0,seed:seed||((Math.random()*1e9)|0),daily:!!daily,noor:0,banked:0,kills:0,offroof:0,route:[0,null,3],stage:0};
   P.max=100+25*ml('soles');P.hp=P.trail=P.max;P.manaMax=100+20*ml('well');P.mana=Math.round(P.manaMax*0.6);P.skill='nova';P.skillCd=0;P.ward=0;di=0;loop=0;P.weapon='stick';P.sec=ml('slipper')?'slipper':null;P.secCd=0;P.atk=null;P.rollCd=0;
 }
 function startDistrict(){
   const D=DISTRICTS[di];
-  L=genLevel(di,loop);genLayers(D);setSong(D);
+  L=genLevel(di,loop);genLayers(D);setSong(D);if(D.storm)unlockPage('khamaseen');
   Object.assign(P,{x:100,y:L.blds[0].top-34,vx:0,vy:0,ground:true,face:1,dashT:0,inv:0,air:0,safe:{x:100,y:L.blds[0].top-34}});
   cam.x=P.x-W*0.35;cam.y=P.y-H*0.6;cam.z=1.22;iris.v=0;iris.t=1;parts=[];ghosts=[];floaters=[];dTime=0;P.on=null;
   storm=D.storm?{x:P.x-760,on:false}:null;P.atk=null;P.secCd=0;hitstop=0;
@@ -707,6 +827,8 @@ addEventListener('keydown',e=>{
   if(ATK.includes(e.code))onAttack();
   if(SEC.includes(e.code))onSecondary();
   if(SKL.includes(e.code))onSkill();
+  if(e.code==='Escape'&&!$('story').hidden){storyEnd();return}
+  if(e.code==='Escape'&&!$('notebook').hidden){closeNotebook();return}
   if(e.code==='Escape'&&!$('settings').hidden){closeSettings();return}
   if(e.code==='KeyO'){if($('settings').hidden)openSettings();else closeSettings();return}
   if(e.code==='KeyP'||e.code==='Escape')togglePause();
@@ -716,7 +838,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{K[e.code]=false;if(JUMP.includes(e.code))onJumpUp()});
 addEventListener('blur',()=>{for(const k in K)K[k]=false;if(state==='play'&&!paused)togglePause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play'&&!paused)togglePause()});
-function isOverlayOpen(){return !$('title').hidden||!$('kiosk').hidden||!$('over').hidden||!$('settings').hidden}
+function isOverlayOpen(){return ['title','kiosk','over','settings','story','notebook'].some(id=>!$(id).hidden)}
 const padIn={l:false,r:false,j:false,a:false};
 const atkHeld=()=>ATK.some(k=>K[k])||touch.a||padIn.a||mouseA;
 const left=()=>K.ArrowLeft||K.KeyA||touch.l||padIn.l, right=()=>K.ArrowRight||K.KeyD||touch.r||padIn.r, jumpHeld=()=>JUMP.some(k=>K[k])||touch.j||padIn.j;
@@ -731,7 +853,7 @@ addEventListener('gamepadconnected',e=>{Pad.name=e.gamepad.id;Pad.kind=isSony(e.
 addEventListener('gamepaddisconnected',()=>{if(!getPad()){padUI(false);padIn.l=padIn.r=padIn.j=false;if(state==='play'&&!paused)togglePause()}});
 function padUI(on){Pad.active=on;document.body.classList.toggle('pad',on);padHints();$('padStatus').textContent=on?tr(`${lbl('name')} controller ready: ${lbl('jump')} to select, d-pad to move.`,`دراع ${lbl('name')} جاهز: ${lbl('jump')} للاختيار، والأسهم للتنقّل.`):tr('Plug in an Xbox, XInput or PlayStation (DualShock 4 / DualSense) controller and press any button.','وصّل دراع Xbox أو XInput أو PlayStation (DualShock 4 / DualSense) ودوس أي زرار.')}
 function rumble(strong,weak,ms){if(!SET.rumble)return;try{const p=getPad();if(Pad.active&&p&&p.vibrationActuator&&p.vibrationActuator.playEffect)p.vibrationActuator.playEffect('dual-rumble',{duration:ms,strongMagnitude:strong,weakMagnitude:weak}).catch(()=>{})}catch(e){}}
-function openOverlay(){return ['settings','title','kiosk','over'].map($).find(o=>!o.hidden)}
+function openOverlay(){return ['story','settings','notebook','title','kiosk','over'].map($).find(o=>!o.hidden)}
 function menuMove(d){const ov=openOverlay();if(!ov)return;const bs=[...ov.querySelectorAll('button')].filter(b=>!b.hidden&&!b.disabled&&b.offsetParent!==null);if(!bs.length)return;let i=bs.indexOf(document.activeElement);i=i<0?0:(i+d+bs.length)%bs.length;bs[i].focus();bs[i].scrollIntoView({block:'nearest'})}
 function pollPad(dt){
   const gp=getPad();if(!gp){padIn.l=padIn.r=padIn.j=padIn.a=false;return}
@@ -755,7 +877,7 @@ function pollPad(dt){
   const ov=openOverlay();
   if(ov){
     padIn.l=padIn.r=padIn.j=padIn.a=false;
-    if(pr('B')&&ov.id==='settings')closeSettings();
+    if(pr('B')){if(ov.id==='settings')closeSettings();else if(ov.id==='story')storyEnd();else if(ov.id==='notebook')closeNotebook()}
     const dir=(c.R||c.D)?1:(c.L||c.U)?-1:0;
     if(dir&&(!(Pad.prev.R||Pad.prev.D||Pad.prev.L||Pad.prev.U)||Pad.rep<=0)){menuMove(dir);Pad.rep=(Pad.prev.R||Pad.prev.D||Pad.prev.L||Pad.prev.U)?0.14:0.35}
     Pad.rep-=dt;
@@ -783,7 +905,10 @@ function onJumpUp(){if(P.vy<-260&&!P.bounced)P.vy=-260}
 function onDash(){if(state!=='play'||paused||P.dashT>0||P.rollCd>0)return;if(!P.ground&&!(perks.dash&&P.canDash))return;
   if(!P.ground)P.canDash=false;P.dashT=0.3;P.rollCd=0.45;P.atk=null;P.chg=-1;P.vy=P.ground?0:Math.min(P.vy,0);P.face=left()?-1:right()?1:P.face;P.vx=P.face*450;sfx('dash');rumble(0.2,0.4,110)}
 function onAttack(){if(state!=='play'||paused||P.dashT>0)return;P.chg=0;if(!P.atk)startSwing(0);else if(!P.atk.heavy)P.atk.queue=true}
+const pick2=a=>a[(Math.random()*a.length)|0]; // cosmetic pick (not seeded)
 const CHARGE=0.42;
+// wall jump tuning: same = jumps per wall, total = per airtime, grace = seconds you can still jump after leaving the wall
+const WALL={same:3,total:8,grace:0.16,slide:120,climbVx:150,crossVx:430};
 function heavyOf(Wp){return Object.assign({},Wp,{reach:Wp.reach*1.4,h:Wp.h*1.3,wind:0.08,act:0.14,rec:0.32,kb:Wp.kb*2.2,combo:1,dmg:[Math.max(...Wp.dmg)*2]})}
 const curW=a=>a&&a.heavy?heavyOf(WEAPONS[P.weapon]):WEAPONS[P.weapon];
 function startHeavy(){P.atk={i:0,t:0,ph:'wind',hit:new Set(),queue:false,heavy:true};sfx('swing');rumble(0.3,0.5,120)}
@@ -828,7 +953,7 @@ function hurt(fromX,why,dmg){
 }
 function windSet(v){if(!AC)return;if(!Music.wind){ensureNoise();const s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=480;f.Q.value=0.5;const g=AC.createGain();g.gain.value=0;s.connect(f).connect(g).connect(sfxBus);s.start();Music.wind=g}
   Music.wind.gain.setTargetAtTime(muted?0:v*0.5,AC.currentTime,0.2)}
-function die(why){windSet(0);state='dying';rumble(1,1,600);slowmo=0.25;fade=0;run.cause=why;Music.intensity=0.1;setTimeout(()=>{if(state==='dying')showOver(false)},1300)}
+function die(why){meta.deaths=(meta.deaths||0)+1;saveMeta();if(meta.deaths>=3)unlockPage('sayed');windSet(0);state='dying';rumble(1,1,600);slowmo=0.25;fade=0;run.cause=why;Music.intensity=0.1;setTimeout(()=>{if(state==='dying')showOver(false)},1300)}
 function atkBox(Wp){return {x:P.face>0?P.x+P.w-6:P.x+6-Wp.reach,y:P.y+P.h/2-Wp.h/2-4,w:Wp.reach,h:Wp.h}}
 function damageEnemy(e,dmg,kb,crit,label){
   if(e.dead)return;e.hp-=dmg;e.flash=0.12;
@@ -840,11 +965,11 @@ function damageEnemy(e,dmg,kb,crit,label){
   if(e.hp<=0)killEnemy(e,true);
 }
 function killEnemy(e,drops){
-  e.dead=true;run.kills++;sfx('kill');
+  e.dead=true;run.kills++;sfx('kill');if(Math.random()<0.28||e.type==='ghoul')floaters.push({x:P.x+10,y:P.y-30,txt:pick2(SHOUTS),col:'#ffe08a',t:1.1,big:true});
   puff(e.x+e.w/2,e.y+e.h/2,22,e.type==='lantern'?'#ffb347':'rgba(70,40,90,.9)',140,-40,5,0.8);
   if(drops){const n=e.type==='ghoul'?7:e.type==='lantern'?3:2;for(let i=0;i<n;i++)L.orbs.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:R(-140,140),vy:R(-320,-160),t:0});
     if(rng()<0.5)L.coins.push({x:e.x+e.w/2,y:e.y+e.h/2-10,t:0,taken:false})}
-  if(e.type==='boss'){run.boss=(run.boss||0)+1;slowmo=0.3;cam.shake=16;rumble(1,1,800);for(let i=0;i<25;i++)L.orbs.push({x:e.x+32,y:e.y+40,vx:R(-260,260),vy:R(-420,-160),t:0});
+  if(e.type==='boss'){run.boss=(run.boss||0)+1;unlockPage('mansi');slowmo=0.3;cam.shake=16;rumble(1,1,800);for(let i=0;i<25;i++)L.orbs.push({x:e.x+32,y:e.y+40,vx:R(-260,260),vy:R(-420,-160),t:0});
     for(const m of L.enemies)if(!m.dead&&m!==e){m.dead=true;puff(m.x+12,m.y+20,10,'rgba(70,40,90,.9)',100,-40,4,0.6)}
     puff(e.x+32,e.y+48,60,'rgba(90,30,60,.9)',300,-60,7,1.2);floatScreen(tr('The Great Afreet is beaten. Deliver the order!','العفريت الكبير اتهزم. وصّل الأوردر!'));setSong(L.D,false)}
   P.mana=Math.min(P.manaMax,P.mana+6);if(perks.feast&&run.kills%10===0)heal(20,P.x,P.y-24,tr('Ful medames','فول مدمس'),'#ffb36b');
@@ -1016,14 +1141,16 @@ function step(dt){
   const jv=-680*(1+perks.spring*0.12);
   if(P.buffer>0){
     if(P.coyote>0){P.vy=jv;P.coyote=0;P.buffer=0;P.air=perks.double?1:0;P.bounced=false;sfx('jump');P.sx=0.8;P.sy=1.25;puff(P.x+10,P.y+P.h,5,'rgba(220,200,180,.7)',60,100,2.5,0.35)}
-    else if(P.wallT>0&&P.wallJ<2){P.vy=jv*0.92;P.vx=-P.wallDir*340;P.face=-P.wallDir;P.wallLock=0.16;P.wallT=0;P.wallJ++;P.buffer=0;P.bounced=false;sfx('jump');rumble(0.2,0.3,80);P.sx=0.8;P.sy=1.2;puff(P.x+(P.wallDir>0?P.w:0),P.y+P.h*0.6,8,'rgba(220,200,180,.8)',70,60,2.5,0.4)}
+    else if(P.wallT>0&&P.wallJ<WALL.same&&P.wallAll<WALL.total){const cross=want===-P.wallDir;
+      if(cross){P.vy=jv*0.98;P.vx=-P.wallDir*WALL.crossVx;P.wallLock=0.2}else{P.vy=jv;P.vx=-P.wallDir*WALL.climbVx;P.wallLock=0.07}
+      P.face=-P.wallDir;P.wallT=0;P.wallJ++;P.wallAll++;P.buffer=0;P.bounced=false;P.sliding=false;sfx(cross?'djump':'jump');rumble(0.2,0.3,80);P.sx=0.8;P.sy=1.2;puff(P.x+(P.wallDir>0?P.w:0),P.y+P.h*0.6,8,'rgba(220,200,180,.8)',70,60,2.5,0.4)}
     else if(P.air>0){P.vy=jv*0.9;P.air--;P.buffer=0;P.bounced=false;sfx('djump');puff(P.x+10,P.y+P.h,8,'rgba(255,230,190,.8)',90,50,2.5,0.4)}
   }
   if(P.dashT<=0){
     P.vy+=1900*dt;if(P.atk&&!P.ground&&P.vy>0)P.vy*=0.92;
     P.glide=perks.glide&&jumpHeld()&&P.vy>0;
-    P.sliding=P.wallT>0&&P.vy>0&&want===P.wallDir&&P.wallJ<2;
-    const maxFall=P.sliding?170:P.glide?150:950;if(P.vy>maxFall)P.vy=maxFall;
+    P.sliding=P.wallT>0&&P.vy>0&&want!==-P.wallDir&&P.wallJ<WALL.same&&P.wallAll<WALL.total;
+    const maxFall=P.sliding?WALL.slide:P.glide?150:950;if(P.vy>maxFall)P.vy=maxFall;
     if(P.sliding&&Math.random()<0.25)parts.push({x:P.x+(P.wallDir>0?P.w:0),y:P.y+R(0,P.h),vx:-P.wallDir*20,vy:-20,g:0,life:0.3,max:0.3,col:'rgba(220,200,170,.7)',s:2});
   }
   // move & collide
@@ -1031,15 +1158,16 @@ function step(dt){
   for(const o of L.oneway){if(!o.mover)continue;const m=o.mover;let nx=o.x;
     if(m.wait>0)m.wait-=dt;else{nx=clamp(o.x+m.dir*m.sp*dt,m.x0,m.x1);if(nx===m.x0||nx===m.x1){m.dir*=-1;m.wait=0.7}}
     const dx=nx-o.x;o.x=nx;if(P.on===o){P.x+=dx}}
-  P.x+=P.vx*dt;let hitW=0;if(P.wallT>0)P.wallT-=dt;
-  for(const s of L.solids){if(s.x>P.x+60||s.x+s.w<P.x-60)continue;if(overlap(P,s)){if(P.vx>0){P.x=s.x-P.w;hitW=1}else if(P.vx<0){P.x=s.x+s.w;hitW=-1}P.vx=0}}
-  if(hitW&&!P.ground&&P.dashT<=0&&want===hitW){P.wallT=0.14;P.wallDir=hitW}
+  if(P.sliding&&!want&&P.wallLock<=0)P.vx=P.wallDir*60;
+  P.x+=P.vx*dt;let hitW=0,hitS=null;if(P.wallT>0)P.wallT-=dt;
+  for(const s of L.solids){if(s.x>P.x+60||s.x+s.w<P.x-60)continue;if(overlap(P,s)){if(P.vx>0){P.x=s.x-P.w;hitW=1;hitS=s}else if(P.vx<0){P.x=s.x+s.w;hitW=-1;hitS=s}P.vx=0}}
+  if(hitW&&!P.ground&&P.dashT<=0&&(want===hitW||(!want&&P.sliding))){if(hitS!==P.wallS||hitW!==P.wallDir){P.wallJ=0;P.wallS=hitS}P.wallT=WALL.grace;P.wallDir=hitW}
   const prevBottom=P.y+P.h;P.y+=P.vy*dt;P.ground=false;P.on=null;let landedOn=null;
   for(const s of L.solids){if(s.x>P.x+60||s.x+s.w<P.x-60)continue;if(overlap(P,s)){if(P.vy>0){P.y=s.y-P.h;P.vy=0;P.ground=true;landedOn=s}else if(P.vy<0){P.y=s.y+s.h;P.vy=0}}}
   if(P.vy>=0)for(const o of L.oneway){if(P.x+P.w>o.x&&P.x<o.x+o.w&&prevBottom<=o.y+2&&P.y+P.h>=o.y){P.y=o.y-P.h;if(o.springy){P.vy=-560*(1+perks.spring*0.12);P.bounced=true;sfx('bounce');o.wob=1;puff(P.x+10,o.y,6,'#fff',70,150,2,0.4)}else{P.vy=0;P.ground=true;P.on=o}}}
   // dishes
   for(const d of L.dishes){if(P.vy>=0&&P.x+P.w>d.x+6&&P.x<d.x+d.w-6&&P.y+P.h>=d.y&&prevBottom<=d.y+16){P.y=d.y-P.h;P.vy=-1120*(1+perks.spring*0.12);P.bounced=true;P.ground=false;P.air=perks.double?1:0;sfx('bounce');rumble(0.5,0.3,140);d.glint=1;cam.shake=5;puff(d.x+23,d.y,10,'#e8f4ff',100,200,2.5,0.5)}}
-  if(P.ground){P.canDash=true;P.wallJ=0;P.wallT=0;P.sliding=false;if(!wasGround){if(prevVy>500){sfx('land');rumble(0.25,0.35,90);P.sx=1.25;P.sy=0.78;puff(P.x+10,P.y+P.h,8,'rgba(220,200,170,.8)',90,120,3,0.45)}P.air=perks.double?1:0}
+  if(P.ground){P.canDash=true;P.wallJ=0;P.wallAll=0;P.wallS=null;P.wallT=0;P.sliding=false;if(!wasGround){if(prevVy>500){sfx('land');rumble(0.25,0.35,90);P.sx=1.25;P.sy=0.78;puff(P.x+10,P.y+P.h,8,'rgba(220,200,170,.8)',90,120,3,0.45)}P.air=perks.double?1:0}
     if(landedOn&&landedOn.bld){P.safeT+=dt;if(P.safeT>0.25){const b=landedOn.bld;if(P.x<b.x+b.w-130||P.x<b.x+60)P.safe={x:clamp(P.x,b.x+20,b.x+b.w-40),y:b.top-P.h}}}}
   else P.safeT=0;
   P.sx=lerp(P.sx,1,dt*10);P.sy=lerp(P.sy,1,dt*10);
@@ -1068,7 +1196,7 @@ function step(dt){
       if(Math.abs(g.vx)>5)g.face=Math.sign(g.vx);
     }
     if(overlap(P,g)){
-      if(P.vy>0&&prevBottom<=g.y+10&&g.stun<=0){P.vy=-560;P.bounced=true;g.stun=1.8;run.boops++;sfx('boop');floatText(g.x+10,g.y-16,tr('boop +25','دلّعته +25'),'#ffd27e');cam.shake=3;puff(g.x+17,g.y,6,'#fff',60,100,2,0.4)}
+      if(P.vy>0&&prevBottom<=g.y+10&&g.stun<=0){P.vy=-560;P.bounced=true;g.stun=1.8;run.boops++;meta.boops=(meta.boops||0)+1;if(meta.boops>=15)unlockPage('dogs');sfx('boop');floatText(g.x+10,g.y-16,tr('boop +25','دلّعته +25'),'#ffd27e');cam.shake=3;puff(g.x+17,g.y,6,'#fff',60,100,2,0.4)}
       else if(g.stun<=0)hurt(g.x+g.w/2,'Chased by a roof dog',10);
     }
   }
@@ -1110,11 +1238,14 @@ function step(dt){
 function deliver(){
   state='deliver';cine.t=0;run.delivered++;run.districtTimes.push(dTime);sfx('deliver');rumble(0.3,0.7,320);windSet(0);
   const bonus=Math.max(0,Math.round((L.len/270*1.6-dTime)*5));run.timeBonus=(run.timeBonus||0)+bonus;
-  const nb=run.noor;meta.noor+=nb;run.banked+=nb;run.noor=0;saveMeta();
+  const nb=run.noor;meta.noor+=nb;meta.noorAll=(meta.noorAll||0)+nb;run.banked+=nb;run.noor=0;saveMeta();
+  {const pid=['downtown','lanterns','river'][di];if(pid)unlockPage(pid);if(meta.noorAll>=150)unlockPage('noor')}
   cine.text=lang==='ar'?{a:'تم التوصيل',b:'Order delivered',c:`${dTime.toFixed(1)} ث · بونص سرعة +${bonus} · ${nb} نور اتشال`}:{a:'Order delivered',b:'تم التوصيل',c:`${dTime.toFixed(1)} s · speed bonus +${bonus} · ${nb} noor banked`};
   puff(L.door.x+21,L.door.y+30,30,'#ffd36b',160,120,3,1);
   Music.intensity=0.3;
-  setTimeout(()=>{if(state==='deliver'){if(run.stage<run.route.length-1)showKiosk();else showOver(true)}},2500);
+  setTimeout(()=>{if(state==='deliver'){if(run.stage<run.route.length-1)showKiosk();else{const first=!meta.wins;meta.wins=(meta.wins||0)+1;if(run.daily)unlockPage('daily');saveMeta();
+    const cards=(first?STORY.ending:[pick(STORY.epilogue)]).concat((meta.story||[]).includes('name')&&(first||!meta.trueSeen)?STORY.truend:[]);if((meta.story||[]).includes('name'))meta.trueSeen=1;saveMeta();
+    playStory(cards,()=>showOver(true))}}},2500);
 }
 function score(){return (run.boss||0)*1500+run.coins*10+run.delivered*500+run.boops*25+run.kills*30+run.offroof*20+(run.timeBonus||0)+loop*1000}
 
@@ -1146,6 +1277,9 @@ function showKiosk(){
     b.append(g,t,n,d);b.addEventListener('click',()=>{p.apply();sfx('pick');if(run.stage===0)showRoutes();else advance()});list.append(b)});
   $('kEyebrow').textContent=tr(`Delivered ${run.delivered} of ${run.route.length} · Kiosk stop`,`وصّلت ${run.delivered} من ${run.route.length} · وقفة الكشك`);
   {const nx=run.stage===0?tr('you choose','انت تختار'):tr(DISTRICTS[run.route[run.stage+1]].name,DISTRICTS[run.route[run.stage+1]].ar);$('kStats').textContent=tr(`Life ${Math.ceil(P.hp)}/${P.max} · Noor banked ${meta.noor} · Score ${score()} · Next: ${nx}`,`الصحة ${Math.ceil(P.hp)}/${P.max} · النور المتشال ${meta.noor} · السكور ${score()} · الجاية: ${nx}`)}
+  {const kr=$('kRadio');kr.textContent='';const add=c=>{const d=document.createElement('div');d.className=c[0];sayLine(d,c);kr.append(d)};
+   if(run.stage===0){add(meta.kioskSeen?pick2(STORY.kiosk):STORY.kioskFirst);add(STORY.monaRoute)}else{add(STORY.monaGiza);add(STORY.sayedGiza)}
+   if(!meta.kioskSeen){meta.kioskSeen=1;saveMeta()}sfx('blip')}
   $('kiosk').hidden=false;setTimeout(()=>list.firstChild&&list.firstChild.focus(),50);
 }
 function advance(){$('kiosk').hidden=true;run.stage++;di=run.route[run.stage];startDistrict()}
@@ -1159,9 +1293,9 @@ function showRoutes(){$('perkList').hidden=true;$('routeBox').hidden=false;const
 function showOver(won){
   state='over';windSet(0);run.lost=run.noor;run.noor=0;const s=score();renderShop();const bk=run.daily?'sotouhy.daily.'+todayKey():'sotouhy.best';const best=+(store.get(bk)||0);const isBest=s>best;if(isBest)store.set(bk,String(s));
   $('oEyebrow').textContent=won?tr(`Night ${loop+1} complete`,`الليلة ${loop+1} خلصت`):tr('Order cancelled','الأوردر اتلغى');
-  $('oTitle').textContent=won?tr('Every order delivered','كل الأوردرات وصلت'):(run.cause?tr(run.cause,CAUSE_AR[run.cause]||run.cause):tr('The package didn\'t make it','الشحنة موصلتش'));
+  $('oTitle').textContent=won?tr('Every order delivered','كل الأوردرات وصلت يا كبير'):(run.cause?tr(run.cause,CAUSE_AR[run.cause]||run.cause):tr('The package didn\'t make it','الشحنة موصلتش'));
   const st=$('oStats');st.textContent='';
-  [[s,tr('Score','السكور')],[run.delivered+'/'+run.route.length,tr('Delivered','اتوصّل')],[run.kills,tr('Afareet beaten','عفاريت اتضربت')],[run.banked,tr('Noor banked','نور اتشال')+(run.lost?tr(` · ${run.lost} lost`,` · ${run.lost} ضاع`):'')],[Math.max(best,s),(run.daily?tr('Daily ','النهارده · '):'')+(isBest?tr('new best','رقم جديد!'):tr('best','أحسن سكور'))]].forEach(([v,l])=>{const d=document.createElement('div');d.className='stat';const b=document.createElement('b');b.textContent=v;const sp=document.createElement('span');sp.textContent=l;d.append(b,sp);st.append(d)});
+  [[s,tr('Score','السكور')],[run.delivered+'/'+run.route.length,tr('Delivered','اتوصّل')],[run.kills,tr('Afareet beaten','عفاريت اتضربت')],[run.banked,tr('Noor banked','نور اتشال')+(run.lost?tr(` · ${run.lost} lost`,` · ${run.lost} ضاع`):'')],[Math.max(best,s),(run.daily?tr('Daily ','النهارده · '):'')+(isBest?tr('new best','رقم جديد يا معلّم!'):tr('best','أحسن سكور'))]].forEach(([v,l])=>{const d=document.createElement('div');d.className='stat';const b=document.createElement('b');b.textContent=v;const sp=document.createElement('span');sp.textContent=l;d.append(b,sp);st.append(d)});
   const rc=$('receipt');rc.textContent='';
   const ln=(a,b)=>{const d=document.createElement('div');d.className='ln';const x=document.createElement('span');x.textContent=a;const y=document.createElement('span');y.textContent=b;d.append(x,y);rc.append(d)};
   const hr=()=>rc.append(document.createElement('hr'));
@@ -1169,17 +1303,23 @@ function showOver(won){
   run.districtTimes.forEach((t,i)=>ln(tr(DISTRICTS[run.route[i]].name,DISTRICTS[run.route[i]].ar),t.toFixed(1)+tr(' s',' ث')));
   if(!won)ln(tr(DISTRICTS[di].name,DISTRICTS[di].ar),tr('not delivered','موصلش'));
   hr();ln(tr('Coins × 10','الفلوس × 10'),String(run.coins*10));ln(tr('Deliveries × 500','التوصيلات × 500'),String(run.delivered*500));ln(tr('Speed bonus','بونص السرعة'),String(run.timeBonus||0));ln(tr('Afareet × 30','العفاريت × 30'),String(run.kills*30));if(run.boss)ln(tr('Great Afreet × 1500','العفريت الكبير × 1500'),String(run.boss*1500));ln(tr('Off the roof × 20','وقّعتهم من السطح × 20'),String(run.offroof*20));ln(tr('Dog boops × 25','دلّعت الكلاب × 25'),String(run.boops*25));if(loop)ln(tr('Night bonus','بونص الليل'),String(loop*1000));hr();ln(tr('TOTAL','الإجمالي'),String(s));
+  {const orr=$('oRadio');orr.textContent='';if(!won){const d=document.createElement('div');const c=pick2(STORY.death);d.className=c[0];sayLine(d,c);orr.append(d)}
+   const np=(run.newPages||[]);$('oPages').hidden=!np.length;$('oPages').textContent=tr('New notebook pages: ','صفحات جديدة في الكشكول: ')+np.map(id=>{const pg=PAGES.find(p=>p.id===id);return tr(pg.n,pg.nA)}).join(' · ')}
   $('loopBtn').hidden=!won;$('replayBtn').textContent=run.daily?tr('Retry the daily city','عيد مدينة النهارده'):tr('Replay this city','عيد نفس المدينة');
   $('over').hidden=false;setTimeout(()=>$(won?'loopBtn':'againBtn').focus(),50);
   Music.intensity=0.15;
 }
 function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const dailySeed=()=>+todayKey().replace(/-/g,'');
-$('startBtn').addEventListener('click',()=>{audioInit();droneTo();$('title').hidden=true;newRun();startDistrict()});
-$('dailyBtn').addEventListener('click',()=>{audioInit();droneTo();$('title').hidden=true;newRun(dailySeed(),true);startDistrict()});
+function go(seed,daily){if(!meta.intro){meta.intro=1;saveMeta();playStory(STORY.prologue,()=>{newRun(seed,daily);unlockPage('city');startDistrict()})}else{newRun(seed,daily);unlockPage('city');startDistrict()}}
+$('startBtn').addEventListener('click',()=>{audioInit();droneTo();$('title').hidden=true;go()});
+$('dailyBtn').addEventListener('click',()=>{audioInit();droneTo();$('title').hidden=true;go(dailySeed(),true)});
+$('stNext').addEventListener('click',()=>storyNext());$('stSkip').addEventListener('click',()=>storyEnd());$('stText').addEventListener('click',()=>storyNext());
+$('nbBtn').addEventListener('click',()=>{audioInit();openNotebook()});$('nbBack').addEventListener('click',()=>closeNotebook());
+$('nbIntro').addEventListener('click',()=>{audioInit();$('notebook').hidden=true;playStory(STORY.prologue,()=>{renderNotebook();$('notebook').hidden=false;setTimeout(()=>$('nbBack').focus(),30)})});
 $('againBtn').addEventListener('click',()=>{audioInit();$('over').hidden=true;newRun();startDistrict()});
 $('replayBtn').addEventListener('click',()=>{audioInit();const sd=run.seed,dl=run.daily;$('over').hidden=true;newRun(sd,dl);startDistrict()});
-$('loopBtn').addEventListener('click',()=>{$('over').hidden=true;loop++;di=0;run.stage=0;run.route=[0,null,3];P.hp=P.trail=Math.min(P.max,P.hp+25);startDistrict()});
+$('loopBtn').addEventListener('click',()=>{$('over').hidden=true;loop++;run.newPages=[];unlockPage('repeat');di=0;run.stage=0;run.route=[0,null,3];P.hp=P.trail=Math.min(P.max,P.hp+25);startDistrict()});
 $('shopBtn').addEventListener('click',()=>{$('over').hidden=true;renderShop();$('title').hidden=false;setTimeout(()=>$('startBtn').focus(),30)});
 renderShop();
 function bestLine(){const b=+(store.get('sotouhy.best')||0);$('bestLine').textContent=(b?tr(`Your best score: ${b}. `,`أحسن سكور ليك: ${b}. `):'')+tr("Original sha'bi, mahraganat and takht music, generated live. Press N or use the Radio button to switch.",'مزيكا أصلية بتتعمل لايف: محطات شعبي ومهرجانات وتخت. دوس N أو زرار الراديو عشان تغيّر.')}
@@ -1204,7 +1344,7 @@ function renderSettings(focusK){const box=$('setList');box.textContent='';
     b.append(t,n,d);b.addEventListener('click',()=>{audioInit();it.f();saveSet();applySet();sfx('pick');renderSettings(it.k)});box.append(b)}
   const fb=focusK&&box.querySelector(`[data-k="${focusK}"]`);if(fb)fb.focus()}
 let setFrom=null;
-function openSettings(){if(!$('settings').hidden)return;if(state==='play'&&!paused)paused=true;setFrom=['title','kiosk','over'].map($).find(o=>!o.hidden)||null;if(setFrom)setFrom.hidden=true;renderSettings();$('settings').hidden=false;const f=$('setList').querySelector('button');if(f)f.focus()}
+function openSettings(){if(!$('settings').hidden||state==='intro'||state==='deliver'||state==='dying'||($('story')&&!$('story').hidden))return;if(state==='play'&&!paused)paused=true;setFrom=['title','kiosk','over','notebook'].map($).find(o=>!o.hidden)||null;if(setFrom)setFrom.hidden=true;renderSettings();$('settings').hidden=false;const f=$('setList').querySelector('button');if(f)f.focus()}
 function closeSettings(){$('settings').hidden=true;if(setFrom){setFrom.hidden=false;const b=setFrom.querySelector('button:not([disabled])');if(b)b.focus()}setFrom=null}
 $('setBtn').addEventListener('click',e=>{e.currentTarget.blur();openSettings()});
 $('setBtn2').addEventListener('click',()=>openSettings());
@@ -1248,6 +1388,20 @@ function box3d(x,y,w,h,col,roof){
   else if(x>VX){const a=bk(x,y),c=bk(x,bot);poly([[x,y],a,c,[x,bot]]);const g=ctx.createLinearGradient(x,0,a[0],0);g.addColorStop(0,shade(col,-0.42));g.addColorStop(1,shade(col,-0.62));ctx.fillStyle=g;ctx.fill()}
   const t0=bk(x,y),t1=bk(x+w,y);poly([[x,y],[x+w,y],t1,t0]);const g=ctx.createLinearGradient(0,y,0,t0[1]);g.addColorStop(0,shade(roof||col,0.12));g.addColorStop(1,shade(roof||col,-0.3));ctx.fillStyle=g;ctx.fill();
   return [t0,t1]}
+const LAUND=['#e0566b','#f2a541','#2fb7a6','#f6ead8','#5f7fd8','#9a6ad0'];
+// cosmetic Cairo facade detail, chosen by a hash of the window position (never touches rng())
+function facade(w,wx,wy){const h=((w.x*73856093)^(w.y*19349663))>>>0,r=(h%1000)/1000,D=L.D;
+  if(D.mash&&r<0.22&&!w.lit){ctx.fillStyle='#4a3424';ctx.fillRect(SN(wx-2),SN(wy-2),18,24);ctx.fillStyle='#2a1a10';for(let i=0;i<4;i++)for(let j=0;j<5;j++)if((i+j)%2===0)ctx.fillRect(SN(wx+i*4),SN(wy+j*4),2,2);return}
+  if(r>0.8){const ax=SN(wx+(h&1?16:-14)),ay=SN(wy+8);ctx.fillStyle='#c9c4b8';ctx.fillRect(ax,ay,12,8);ctx.fillStyle='#8a867c';ctx.fillRect(ax,ay+6,12,2);ctx.fillRect(ax+2,ay+2,8,1);ctx.fillRect(ax+2,ay+4,8,1);
+    if(r>0.9){ctx.fillStyle='rgba(20,14,30,.35)';ctx.fillRect(ax+5,ay+8,2,18)}}
+  else if(r<0.07){ctx.fillStyle='#d8d4cc';ctx.fillRect(SN(wx+16),SN(wy+2),2,10);ctx.beginPath();ctx.arc(SN(wx+20),SN(wy+4),5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#8a867c';ctx.fillRect(SN(wx+19),SN(wy+3),2,2)}
+  if(w.bal&&r>0.3&&r<0.62){for(let k=0;k<3;k++){ctx.fillStyle=LAUND[(h>>(k*3))%LAUND.length];ctx.fillRect(SN(wx-4+k*8),SN(wy+22),6,8+((h>>k)&3)*2)}}
+}
+function brickFace(b,x,y){if(!L.D.brick)return;ctx.fillStyle='rgba(0,0,0,.12)';const yb=Math.max(y+10,-20);
+  for(let yy=yb;yy<H;yy+=6){const off=((yy-y)/6|0)%2?6:0;ctx.fillRect(x,SN(yy),b.w,1);for(let xx=x+off;xx<x+b.w;xx+=12)ctx.fillRect(SN(xx),SN(yy),1,6)}
+  ctx.fillStyle='rgba(200,196,186,.55)';for(let xx=x+4;xx<x+b.w-6;xx+=96){ctx.fillRect(SN(xx),y+8,8,H-y);ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(SN(xx+6),y+8,2,H-y);ctx.fillStyle='rgba(200,196,186,.55)'}
+  for(let yy=y+70;yy<H;yy+=84)ctx.fillRect(x,SN(yy),b.w,5);
+  ctx.fillStyle='#9a9690';for(let xx=x+4;xx<x+b.w-6;xx+=96){ctx.fillRect(SN(xx+2),y-10,1,10);ctx.fillRect(SN(xx+5),y-12,1,12)}}
 function drawBuilding(b){
   const x=b.x-cam.x,y=b.top-cam.y;if(x>W+80||x+b.w<-80)return;
   {const [t0,t1]=box3d(x,y,b.w,H-y+10,b.color,'#5a4e56');const d=y-t0[1];
@@ -1257,6 +1411,7 @@ function drawBuilding(b){
   // facade shading
   const sh=ctx.createLinearGradient(x,0,x+b.w,0);sh.addColorStop(0,'rgba(0,0,0,.25)');sh.addColorStop(0.15,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,0,.35)');ctx.fillStyle=sh;ctx.fillRect(x,y,b.w,H-y+10);
   const fall=ctx.createLinearGradient(0,y,0,y+360);fall.addColorStop(0,'rgba(0,0,0,0)');fall.addColorStop(1,'rgba(10,6,20,.6)');ctx.fillStyle=fall;ctx.fillRect(x,y,b.w,H-y+10);
+  brickFace(b,x,y);
   // parapet
   ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(x,y,b.w,3);ctx.fillStyle='rgba(0,0,0,.25)';ctx.fillRect(x,y+3,b.w,5);
   for(const w of b.wins){
@@ -1267,9 +1422,10 @@ function drawBuilding(b){
     else{ctx.fillStyle='rgba(15,10,25,.55)';ctx.fillRect(wx,wy,14,20)}
     ctx.fillStyle='rgba(0,0,0,.38)';ctx.fillRect(wx,wy,14,3);ctx.fillRect(wx,wy,2,20)}
     if(w.shut){ctx.fillStyle='#3d5a48';ctx.fillRect(wx-5,wy,5,20);ctx.fillRect(wx+14,wy,5,20)}
+    facade(w,wx,wy);
     if(w.bal){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(wx-6,wy+20,26,3);ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=1;for(let k=0;k<5;k++){ctx.beginPath();ctx.moveTo(wx-5+k*6,wy+20);ctx.lineTo(wx-5+k*6,wy+12);ctx.stroke()}}
   }
-  if(b.sign){const s=b.sign,sx=x+b.w*0.5,sy=s.y-cam.y;ctx.save();ctx.font='700 20px '+FD();const tw=ctx.measureText(s.text).width;
+  if(b.sign){const s=b.sign,sx=x+b.w*0.5,sy=s.y-cam.y;ctx.save();ctx.font='700 20px '+FM();const tw=ctx.measureText(s.text).width;
     ctx.fillStyle='rgba(10,8,18,.85)';ctx.fillRect(sx-tw/2-10,sy-18,tw+20,28);
     const flick=Math.sin(Tg*13+b.seed*40)>0.97?0.3:1;ctx.globalAlpha=flick;ctx.shadowColor=s.hue;ctx.shadowBlur=14;ctx.fillStyle=s.hue;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s.text,sx,sy-3);ctx.restore()}
   if(b.rebarDecor){ctx.strokeStyle='#6a4a3a';ctx.lineWidth=2;for(let k=0;k<4;k++){const rx=x+b.w-30+k*6;ctx.beginPath();ctx.moveTo(rx,y);ctx.lineTo(rx+1,y-12);ctx.stroke()}}
@@ -1593,7 +1749,7 @@ function drawHUD(){
   ctx.textAlign='right';ctx.fillStyle='#f6ead8';ctx.fillText(`${score()}`,W-24,22);
   ctx.fillStyle='rgba(246,234,216,.6)';ctx.font='500 11px '+FM();ctx.fillText(`${dTime.toFixed(1)} `+tr('s','ث'),W-24,40);
   if(L.boss&&!L.boss.dead){const bw=420,bx=W/2-bw/2;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(bx,H-34,bw,10);ctx.fillStyle=L.boss.phase===2?'#ff3a4a':'#b06cff';ctx.fillRect(bx,H-34,bw*clamp(L.boss.hp/L.boss.max,0,1),10);
-    ctx.textAlign='center';ctx.font='700 13px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText('العفريت الكبير  ·  The Great Afreet',W/2,H-44)}
+    ctx.textAlign='center';ctx.font='700 13px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(tr('Al-Mansi, the Great Afreet  ·  المنسي','المنسي، العفريت الكبير  ·  Al-Mansi'),W/2,H-44)}
   // route progress
   const px=W/2-150,pw=300,prog=clamp(P.x/L.door.x,0,1);
   ctx.textAlign='center';ctx.font='700 14px '+FD();ctx.fillStyle='#f6ead8';ctx.fillText(lang==='ar'?`${D.ar}  ·  ${D.name}`:`${D.name}  ·  ${D.ar}`,W/2,16);
@@ -1606,7 +1762,7 @@ function drawHUD(){
   ctx.restore();
 }
 function drawBossCard(dt){if(bossCard<=0)return;bossCard-=dt||0.016;const al=clamp(Math.min((3.2-bossCard)*2,bossCard),0,1);ctx.save();ctx.globalAlpha=al;ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,H*0.3,W,130);ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='700 46px '+FD();ctx.fillStyle='#ff6b7a';ctx.fillText('العفريت الكبير',W/2,H*0.3+48);ctx.font='600 16px '+FM();ctx.fillStyle='#f6ead8';ctx.fillText(tr('THE GREAT AFREET OF THE PYRAMIDS ROAD','عفريت طريق الهرم'),W/2,H*0.3+96);ctx.restore()}
+  ctx.font='700 46px '+FD();ctx.fillStyle='#ff6b7a';ctx.fillText(lang==='ar'?'المنسي':'AL-MANSI',W/2,H*0.3+48);ctx.font='600 16px '+FM();ctx.fillStyle='#f6ead8';ctx.fillText(tr('THE FORGOTTEN ONE · THE GREAT AFREET OF THE PYRAMIDS ROAD','العفريت الكبير بتاع طريق الهرم · اللي البلد نسيته'),W/2,H*0.3+96);ctx.restore()}
 function drawCine(dt){drawBossCard(dt);
   const target=(state==='intro'||state==='deliver'||state==='dying')?1:0;
   cine.bars=lerp(cine.bars,target,dt*3);
