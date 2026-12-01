@@ -38,6 +38,7 @@ var WHO: Dictionary = {}
 var PAGES: Array = []
 var _call_t := 0.0      # Mona's radio call a moment after each district starts
 var _goal_t := 0.0      # match night: seconds to Egypt's next goal (Godot only)
+var _side_t := 0.0      # Mona's call about the side order, a few seconds into the district (Godot only)
 var _iftar_t := 0.0     # Ramadan night: seconds to the next boom of the iftar cannon (Godot only)
 var _event_t := 0.0     # then her warning about tonight's district event, if there is one (Godot only)
 var _boops_seen := 0
@@ -243,7 +244,7 @@ func new_run(seed: int, daily: bool) -> void:
 	nour.reset_perks()
 	nour.combo = 0; nour.combo_t = 0.0
 	run = {coins = 0, boops = 0, delivered = 0, time = 0.0, district_times = [], seed = seed, daily = daily, banked = 0,
-		route = [0, -1, 3], stage = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
+		route = [0, -1, 3], stage = 0, sides = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
 	nour.max_hp = 100 + 25 * ml("soles"); nour.hp = nour.max_hp; nour.trail = nour.max_hp
 	nour.mana_max = 100.0 + 20 * ml("well"); nour.mana = roundf(nour.mana_max * 0.6)
 	nour.skill = "nova"; nour.skill_cd = 0.0; nour.ward = 0.0
@@ -464,6 +465,7 @@ func start_district() -> void:
 	combat.goals = 0; combat.iftars = 0; combat.freeze = 0.0; combat.fireworks.clear()
 	_goal_t = randf_range(16.0, 26.0)
 	_iftar_t = 22.0
+	_setup_side()
 	if room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
@@ -558,10 +560,57 @@ func _physics_process(dt: float) -> void:
 	cam_tl.y = _clamp_y(lerpf(cam_tl.y, t.y, dt * 3))
 	shake = maxf(0.0, shake - dt * 30)
 
+## Mona's side orders (Godot only): a parcel waits somewhere in the district, and it goes to one of Am Sayed's
+## other kiosks. Both are marked on the map. Optional: a bonus in money, noor and score.
+func _setup_side() -> void:
+	var lv: Dictionary = room.lv
+	lv.side = {}
+	_side_t = 0.0
+	if not lv.has("maze") or lv.kiosks.size() < 2 or lv.coins.is_empty() or data.districts[di].get("storm", false):
+		return
+	var rr := RandomNumberGenerator.new()
+	rr.seed = seed_value * 31 + di * 977 + loop * 7919 + 5
+	var ki := rr.randi_range(1, lv.kiosks.size() - 1)
+	var k: Dictionary = lv.kiosks[ki]
+	var far: Array = lv.coins.filter(func(c): return room.cell_of(c.x, c.y) != 0 and room.cell_of(c.x, c.y) != k.cell)
+	if far.is_empty():
+		return
+	var c: Dictionary = far[rr.randi_range(0, far.size() - 1)]
+	lv.side = {x = c.x, y = c.y - 4, got = false, done = false, k = ki}
+	_side_t = 13.0
+
+func _upd_side(dt: float) -> void:
+	var sd: Dictionary = room.lv.get("side", {})
+	if sd.is_empty() or sd.done:
+		return
+	if _side_t > 0:
+		_side_t -= dt
+		if _side_t <= 0:
+			hud.say("Mona: Side order! Someone left a parcel in this district. It's on your map. Take it to Am Sayed's other kiosk for a tip.", "منى: أوردر جانبي! حد ساب طرد في الحتة دي. هتلاقيه على الخريطة. وصّله لكشك عم سيد التاني وخد بقشيش.", 5.0)
+	if not sd.got:
+		if Vector2(nour.x + 10 - sd.x, nour.y + 17 - sd.y).length() < 26:
+			sd.got = true
+			Audio.sfx("pick")
+			Controls.rumble(0.3, 0.4, 140)
+			hud.say("Side order picked up. Take it to the kiosk marked on your map.", "خدت الطرد. وصّله للكشك اللي متعلّم على الخريطة.", 3.5)
+		return
+	var k: Dictionary = room.lv.kiosks[sd.k]
+	if nour._overlap(k):
+		sd.done = true
+		run.sides = int(run.get("sides", 0)) + 1
+		nour.coins += 25
+		nour.noor += 12
+		Save.meta.sides = int(Save.meta.get("sides", 0)) + 1
+		Audio.sfx("deliver", 0.7)
+		shake = 4.0
+		combat.float_text(nour.x + 10, nour.y - 30, Lang.t("Side order delivered! +25 · +12 noor", "الأوردر الجانبي وصل! +25 · +12 نور"), "#ffd36b", true, 2.0)
+		if int(Save.meta.sides) >= 5: _ach("sides5")
+
 ## updMaze on the web: rooms seen, the key, locks, chests, kiosks, and the exit doors
 func _upd_maze() -> void:
 	var lv: Dictionary = room.lv
 	var m: Dictionary = lv.maze
+	_upd_side(get_physics_process_delta_time())
 	var ci: int = room.cell_of(nour.x + 10, nour.y + 17)
 	if not m.seen[ci]:
 		m.seen[ci] = 1
@@ -874,6 +923,7 @@ const GODOT_CAUSES_AR := {
 	"Buried under old photographs": "الصور القديمة دفنتك",
 	"Fried by a satellite dish beam": "شعاع الدش شوّحك",
 	"Stomped by Abu Rigl Maslukha": "أبو رجل مسلوخة داس عليك",
+	"Pecked by a haunted pigeon": "حمامة ملبوسة نقرتك",
 	"Drawn in by En-Nadaha": "النداهة شدّتك",
 	"Swept away by En-Nadaha's mist": "شبورة النداهة جرفتك",
 	"Pulled under by En-Nadaha's water": "مية النداهة سحبتك",
@@ -981,7 +1031,7 @@ func score() -> int:
 ## the score before Teta's challenges multiply it
 func base_score() -> int:
 	return combat.boss_kills * 1500 + (nour.coins + run.spent) * 10 + run.delivered * 500 + combat.boops * 25 + combat.kills * 30 \
-		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400 + combat.nadaha_kills * 1500
+		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400 + combat.nadaha_kills * 1500 + int(run.get("sides", 0)) * 300
 
 ## showOver(won) + logRun: the receipt, the best score and one row in the run log
 func _show_over(won: bool) -> void:
@@ -1026,6 +1076,8 @@ func _show_over(won: bool) -> void:
 		receipt.append([Lang.t("Elites × 150", "المعلّمين × 150"), str(combat.elites * 150)])
 	if combat.nadaha_kills:
 		receipt.append([Lang.t("En-Nadaha × 1500", "النداهة × 1500"), str(combat.nadaha_kills * 1500)])
+	if run.get("sides", 0):
+		receipt.append([Lang.t("Side orders × 300", "الأوردرات الجانبية × 300"), str(int(run.sides) * 300)])
 	if combat.mid_kills:
 		receipt.append([Lang.t("El-Ghaffir × 400", "الغفير × 400"), str(combat.mid_kills * 400)])
 	receipt.append([Lang.t("Dog boops × 25", "دلّعت الكلاب × 25"), str(combat.boops * 25)])
@@ -1042,7 +1094,7 @@ func _show_over(won: bool) -> void:
 	var t := Time.get_datetime_dict_from_system()
 	Save.log_run({date = "%04d-%02d-%02d %02d:%02d" % [t.year, t.month, t.day, t.hour, t.minute], seed = run.seed, daily = 1 if run.daily else 0,
 		night = loop + 1, route = " > ".join(names), delivered = run.delivered, kills = combat.kills, banked = run.banked, coins = nour.coins,
-		score = sc, heat = run.get("heat", []).size(), time = roundi(run.time), rooms = run.rooms, chests = run.chests, secrets = run.secrets, elites = combat.elites,
+		score = sc, heat = run.get("heat", []).size(), sides = int(run.get("sides", 0)), time = roundi(run.time), rooms = run.rooms, chests = run.chests, secrets = run.secrets, elites = combat.elites,
 		result = "won" if won else (run.cause if run.cause != "" else "quit"), diedIn = "" if won else data.districts[di].name})
 	Save.meta.boops = int(Save.meta.get("boops", 0)) + combat.boops
 	_bank_beasts()
@@ -1080,6 +1132,7 @@ func _check_totals(won: bool) -> void:
 	if int(beasts.get("wraith", 0)) >= 15: _ach("laundry15")
 	if int(beasts.get("dish", 0)) >= 10: _ach("dish10")
 	if int(beasts.get("rigl", 0)) >= 5: _ach("bogeyman")
+	if int(beasts.get("tower", 0)) >= 10: _ach("coop10")
 	if int(Save.meta.get("burnKills", 0)) >= 30: _ach("kettle30")
 	if won and run.daily: _ach("twist")
 	if won and run.get("heat", []).size() >= 3: _ach("teta3")
@@ -1262,6 +1315,19 @@ func _process(dt: float) -> void:
 			_rigl_e.state = "wind" if _rigl_for_shot == "wind" else ("rec" if _rigl_for_shot == "rec" else "leap"); _rigl_e.t = 0.2
 			if _rigl_for_shot == "leap":
 				_rigl_e.y -= 70; _rigl_e.ground = false; _rigl_e.vy = -100.0
+		if (_tower_for_shot or _flock_for_shot) and _shot_frames == _shot_at - 60:
+			var fy: float = nour.y + nour.H
+			nour.face = 1
+			if _tower_for_shot:
+				room.lv.enemies.append({type = "tower", x = nour.x + 230, y = fy - 56, w = 34, h = 56, hp = 50.0, max = 50.0, vx = 0.0, vy = 0.0, face = -1, state = "idle", t = 0.0,
+					cd = 0.0, min_x = nour.x, max_x = nour.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+			if _flock_for_shot:
+				for k in 3:
+					room.lv.enemies.append({type = "smoke", x = nour.x + 140 + k * 90, y = fy - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
+						cd = 9.0, min_x = nour.x, max_x = nour.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+		if _flock_for_shot and _shot_frames == _shot_at - 14:
+			nour.skill = "flock"; nour.skill_cd = 0.0; nour.mana = nour.mana_max
+			combat.on_skill()
 		if _ball_for_shot and _shot_frames == _shot_at - 12:   # kick the football just before the shot
 			nour.sec = "ball"; nour.sec_cd = 0.0; nour.face = 1
 			combat.on_secondary()
@@ -1332,6 +1398,8 @@ var _event_for_shot := ""
 var _lowhp_for_shot := false
 var _kettle_for_shot := false
 var _fanous_for_shot := false
+var _tower_for_shot := false
+var _flock_for_shot := false
 var _rigl_for_shot := ""
 var _rigl_e = null
 var _cb_for_shot := false
@@ -1371,6 +1439,10 @@ func _parse_args() -> void:
 			_event_for_shot = a.substr(8)
 		elif a == "--kettle":
 			_kettle_for_shot = true
+		elif a == "--tower":   # a haunted pigeon tower in front of Abu Saree, its pigeons diving
+			_tower_for_shot = true
+		elif a == "--flock":   # cast Teta's flock just before the shot
+			_flock_for_shot = true
 		elif a == "--fanous":
 			_fanous_for_shot = true
 		elif a.begins_with("--rigl="):   # Abu Rigl Maslukha in front of Abu Saree: wind (crouch), leap or rec

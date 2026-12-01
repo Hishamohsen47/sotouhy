@@ -57,6 +57,7 @@ func _init() -> void:
 	WEAPONS.fanous = {name = "Teta's fanous", ar = "فانوس تيتا", dmg = [12, 12, 22], combo = 3, reach = 54, h = 40, wind = 0.06, act = 0.1, rec = 0.2, kb = 220, col = "#ffb347", stun = true, light = true}   # Godot only
 	SECONDS.ball = {name = "Football", ar = "كورة", cd = 2.8, dmg = 18}   # Godot only
 	SKILLS = _json("res://data/skills.json")
+	SKILLS.flock = {name = "Teta's flock", ar = "حمام تيتا", cost = 45, cd = 1.0, dmg = 16, d = "Teta's pigeons sweep across the roof in front of you, hitting every afreet in their way.", dA = "حمام تيتا بيكنس السطح اللي قدامك، وبيضرب كل عفريت في سكته."}   # Godot only
 	SHOUTS = _json("res://data/shouts.json")
 	for k in SHEET:
 		sheets[k] = load("res://sprites/%s.png" % k)
@@ -258,6 +259,12 @@ func on_skill() -> void:
 		for k in 3:
 			lv.proj.append({kind = "bolt", x = cx, y = cy - 6, vx = P.face * R(160, 260), vy = -260.0 + k * 130, t = k * -0.06})
 		rumble(0.2, 0.5, 120)
+	elif P.skill == "flock":   # Teta's flock (Godot only): a wave of pigeons from behind you, across the roof ahead
+		sfx("flap", 1.2)
+		rumble(0.3, 0.4, 200)
+		for k in 9:
+			lv.proj.append({kind = "flock", x = cx - P.face * (80 + R(0, 60)), y = cy - 50 + k * 13 + R(-5, 5), vx = P.face * R(520, 640), vy = 0.0,
+				t = -k * 0.05, ph = R(0, TAU), hit = []})
 	elif P.skill == "ward":
 		P.ward = 4.0
 		lv.fx.append({kind = "ring", x = cx, y = cy, r = 6.0, max = 60.0, t = 0.0, col = Color(0.29, 0.66, 1.0)})
@@ -481,7 +488,7 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 	e.hp -= dmg
 	e.flash = 0.12
 	sfx("hit", 1.2 if crit else 1.0)
-	var armored: bool = e.type == "boss" or e.type == "watch" or e.type == "nadaha" or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
+	var armored: bool = e.type == "boss" or e.type == "watch" or e.type == "nadaha" or e.type == "tower" or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
 	if not armored:
 		e.vx = kb * (0.4 if e.type == "ghoul" else 1.0)
 		e.kb_t = 0.2
@@ -533,7 +540,7 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 			for i in 4:
 				lv.coins.append({x = e.x + e.w / 2.0 + R(-20, 20), y = e.y + e.h / 2.0 - 10 - i * 8, taken = false})
 	if drops:
-		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite", "spark", "wraith", "dish"] else (4 if e.type == "rigl" else 2))) * (3 if e.get("elite", false) else 1)
+		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite", "spark", "wraith", "dish", "tower"] else (4 if e.type == "rigl" else 2))) * (3 if e.get("elite", false) else 1)
 		for i in n:
 			lv.orbs.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = R(-140, 140), vy = R(-320, -160), t = 0.0})
 		if randf() < 0.5:
@@ -1041,6 +1048,25 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 				e.turn_t = 0.0
 			if same and adx < 420 and dir == e.face and e.cd <= 0:
 				e.state = "wind"; e.t = 0.0
+	elif e.type == "tower":   # the haunted pigeon tower (Godot only): stands still, coos, and sends two pigeons diving at you
+		e.vx = 0.0
+		var near: bool = adx < 440 and absf(P.y - e.y) < 280
+		if e.state == "wind":
+			if e.t > (0.55 if e.get("elite", false) else 0.75):
+				e.state = "rec"; e.t = 0.0
+				sfx("flap", 0.9)
+				for k in (3 if e.get("elite", false) else 2):
+					var sx: float = ecx + (k - 0.5) * 14
+					var ang := atan2(P.y + 14 - (e.y - 10), P.x + 10 - sx)
+					lv.proj.append({kind = "dive", x = sx, y = e.y - 4, vx = cos(ang) * 60.0, vy = -170.0, t = -k * 0.18, aim = ang, ph = R(0, TAU)})
+		elif e.state == "rec":
+			if e.t > 2.6: e.state = "idle"; e.t = 0.0; e.cd = 0.6
+		elif e.state == "hurt":
+			if e.t > 0.25: e.state = "idle"; e.t = 0.0
+		else:
+			e.face = dir
+			if near and e.cd <= 0:
+				e.state = "wind"; e.t = 0.0
 	elif e.type == "rigl":   # Abu Rigl Maslukha (Godot only): crouches, leaps at you and stomps where you stood
 		if e.state == "hurt":
 			e.vx *= 0.85
@@ -1270,6 +1296,25 @@ func _upd_proj(dt: float) -> void:
 				if p.t > 2.4 or absf(gt - p.y) > 8 or room.tile_at(p.x + signf(p.vx) * 6, p.y - 8) == "#" or _in_wall(p.x, p.y - 8):
 					p.dead = true
 					puff(p.x, p.y - 6, 6, "#bfefff", 90, 100, 2, 0.3)
+			"dive":   # a haunted pigeon from the tower: it climbs, then dives along a line it picks then (roll or jump aside)
+				if p.t < 0:
+					continue
+				if p.t < 0.35:
+					p.vy = lerpf(p.vy, -60.0, dt * 4); p.vx *= 0.98
+				else:
+					if not p.get("locked", false):   # it picks its line once, when the dive starts: step out of it
+						p.locked = true
+						p.aim = atan2(P.y + 14 - p.y, P.x + 10 - p.x)
+						sfx("tell", 0.6)
+					var spd := 380.0
+					p.vx = lerpf(p.vx, cos(p.aim) * spd, dt * 6); p.vy = lerpf(p.vy, sin(p.aim) * spd, dt * 6)
+				p.x += p.vx * dt; p.y += p.vy * dt
+				if _ov(hb, {x = p.x - 6, y = p.y - 5, w = 12, h = 10}):
+					p.dead = true; hurt(p.x, "Pecked by a haunted pigeon", 10)
+					puff(p.x, p.y, 8, "#d8d8e0", 100, 60, 2, 0.4)
+				elif p.t > 2.4 or _in_wall(p.x, p.y) or room.tile_at(p.x, p.y) == "#":
+					p.dead = true
+					puff(p.x, p.y, 6, "#d8d8e0", 80, 60, 2, 0.3)
 			"lamp":   # El-Ghaffir's thrown lantern: an arc, then a pool of fire where it lands
 				p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt
 				if _ov(hb, {x = p.x - 7, y = p.y - 7, w = 14, h = 14}):
@@ -1412,6 +1457,25 @@ func _upd_proj(dt: float) -> void:
 						var d := Vector2(e.x + e.w / 2.0 - p.x, e.y + e.h / 2.0 - p.y).length()
 						if d < 85:
 							damage_enemy(e, SECONDS.cracker.dmg * mul(), signf(e.x + e.w / 2.0 - p.x if e.x + e.w / 2.0 != p.x else 1.0) * 320, true, "")
+	# Teta's flock: each pigeon flies straight on and hits every afreet it passes once
+	for p in lv.proj:
+		if p.get("dead", false) or p.kind != "flock":
+			continue
+		p.t += dt
+		if p.t < 0:
+			continue
+		p.x += p.vx * dt
+		p.y += sin(p.t * 9 + p.ph) * 40 * dt
+		for e in lv.enemies:
+			if e.dead or _has(p.hit, e):
+				continue
+			if _ov({x = p.x - 8, y = p.y - 6, w = 16, h = 12}, e):
+				p.hit.append(e)
+				damage_enemy(e, SKILLS.flock.dmg * mul(), signf(p.vx) * 160, false, "")
+				for k in 3:
+					parts.append({x = p.x, y = p.y, vx = R(-60, 60), vy = R(-80, 0), g = 200.0, life = 0.6, max = 0.6, col = Color("e8e8f0"), s = 2.0})
+		if p.t > 1.6:
+			p.dead = true
 	# homing sparks (the bolts skill)
 	for p in lv.proj:
 		if p.get("dead", false) or p.kind != "bolt":
@@ -1542,6 +1606,21 @@ func _draw() -> void:
 			draw_rect(Rect2(it.x - 10, it.y - 10, 20, 20), Color("2a6fd6"))
 	for o in lv.orbs:
 		draw_circle(Vector2(o.x, o.y), 4, Color("9fe8ff"))
+	var sd: Dictionary = lv.get("side", {})   # Mona's side order (Godot only): the parcel, then a box over the kiosk it goes to
+	if not sd.is_empty() and not sd.done:
+		var px: float = sd.x
+		var py: float = sd.y + sin(t * 3) * 2
+		if sd.got:
+			var tk: Dictionary = lv.kiosks[sd.k]
+			px = tk.x + 30; py = tk.y - 26 + sin(t * 4) * 4
+			draw_colored_polygon(PackedVector2Array([Vector2(px - 6, py + 12), Vector2(px + 6, py + 12), Vector2(px, py + 20)]), Color("ff9f43"))
+		else:
+			draw_circle(Vector2(px, py), 20, Color(1, 0.62, 0.26, 0.16 + 0.08 * sin(t * 5)))
+		draw_rect(Rect2(px - 10, py - 8, 20, 16), Color("2a1e22"))
+		draw_rect(Rect2(px - 9, py - 7, 18, 14), Color("c8894a"))
+		draw_rect(Rect2(px - 1.5, py - 7, 3, 14), Color("ff5f6d"))
+		draw_rect(Rect2(px - 9, py - 1.5, 18, 3), Color("ff5f6d"))
+		draw_rect(Rect2(px + 2, py + 2, 5, 3), Color("f4ecd8"))
 	# pigeons on the huts (drawPerch) and flying flocks (drawBird)
 	for b in lv.get("perch", []):
 		var X := roundf(b.x / 2) * 2
@@ -1598,6 +1677,8 @@ func _draw() -> void:
 			_draw_dish(e, t)
 		elif e.type == "rigl":
 			_draw_rigl(e, t)
+		elif e.type == "tower":
+			_draw_tower(e, t)
 		elif e.type == "nadaha":
 			_draw_nadaha(e, t)
 		else:
@@ -1689,7 +1770,7 @@ func _item_icon(it: Dictionary) -> int:
 	match it.kind:
 		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, kettle = 100, fanous = 103}.get(it.id, -1)
 		"s": return {slipper = 3, cracker = 4, ball = 102}.get(it.id, 4)
-		_: return {nova = 5, bolts = 6, ward = 7}.get(it.id, -1)
+		_: return {nova = 5, bolts = 6, ward = 7, flock = 101}.get(it.id, -1)
 
 func _draw_front() -> void:
 	if lv.is_empty():
@@ -1752,6 +1833,25 @@ func _draw_front() -> void:
 			"bolt":
 				if p.t >= 0:
 					_front.draw_circle(Vector2(p.x, p.y), 4, Color("bfe9ff"))
+			"dive":
+				if p.t >= 0:
+					var d := signf(p.vx) if p.vx != 0 else 1.0
+					var o := Vector2(p.x, p.y)
+					var fl := sin(p.t * 34 + p.ph)
+					_front.draw_colored_polygon(Room2.ell_pts(o, 7, 4), Color("6a5a7a"))
+					_front.draw_circle(o + Vector2(6 * d, -3), 3, Color("6a5a7a"))
+					_front.draw_rect(Rect2(o.x + 6 * d - 1, o.y - 4, 2, 2), Color("ff4a3a"))
+					_front.draw_colored_polygon(PackedVector2Array([o + Vector2(2 * d, -1), o + Vector2(-6 * d, -1 - fl * 10), o + Vector2(-8 * d, 1)]), Color("4a3a5a"))
+			"flock":
+				if p.t >= 0:
+					var d := signf(p.vx)
+					var o := Vector2(p.x, p.y)
+					var fl := sin(p.t * 30 + p.ph)
+					_front.draw_colored_polygon(Room2.ell_pts(o, 7, 4), Color("a8acbc"))
+					_front.draw_circle(o + Vector2(6 * d, -3), 3, Color("a8acbc"))
+					_front.draw_rect(Rect2(o.x + (8.5 if d > 0 else -11.5), o.y - 3.5, 3, 1.5), Color("e8a33a"))
+					_front.draw_colored_polygon(PackedVector2Array([o + Vector2(2 * d, -1), o + Vector2(-6 * d, -1 - fl * 10), o + Vector2(-8 * d, 1)]), Color("7f8393"))
+					_front.draw_line(o + Vector2(-8 * d, 0), o + Vector2(-30 * d, 0), Color(1, 1, 1, 0.15), 2)
 			"lamp":
 				_front.draw_line(Vector2(p.x, p.y - 9), Vector2(p.x, p.y - 5), Color("2a2030"), 1.5)
 				_front.draw_rect(Rect2(p.x - 4, p.y - 5, 8, 10), Color("ffb347"))
@@ -2209,6 +2309,52 @@ func _draw_rigl(e: Dictionary, t: float) -> void:
 	if e.state == "rec":   # catching his breath
 		for k in 2:
 			draw_circle(hc + Vector2(f * 9 + k * f * 4, -2 - k * 4 - fmod(t * 8, 4)), 1.5 + k, Color(1, 1, 1, 0.35))
+
+## the haunted pigeon tower (برج الحمام الملبوس): a wooden lattice coop on stilts, with a flag, red eyes in the
+## gaps, and pigeons on the roof until it sends them diving
+func _draw_tower(e: Dictionary, t: float) -> void:
+	var fl: bool = e.flash > 0
+	var cx: float = e.x + e.w / 2.0
+	var by: float = e.y + e.h
+	var wood := (Color("fff2d8") if not soft_flash() else Color("e0d0b0")) if fl else (Color("c89a4a") if e.get("elite", false) else Color("8a6a4a"))
+	var dark := Color("2a1e22")
+	var shiver: float = sin(t * 40) * 1.5 if e.state == "wind" else 0.0
+	# stilts and a cross brace
+	for s2 in [-1, 1]:
+		draw_line(Vector2(cx + s2 * 12, by), Vector2(cx + s2 * 9, by - 18), dark, 3)
+	draw_line(Vector2(cx - 11, by - 4), Vector2(cx + 10, by - 16), dark, 1)
+	draw_line(Vector2(cx + 11, by - 4), Vector2(cx - 10, by - 16), dark, 1)
+	# the lattice box
+	var bx: float = cx - 16 + shiver
+	var top: float = e.y + 14
+	var hh: float = by - 18 - top
+	draw_rect(Rect2(bx - 1, top - 1, 34, hh + 2), dark)
+	draw_rect(Rect2(bx, top, 32, hh), wood.darkened(0.45))
+	for k in 5:   # slats
+		draw_line(Vector2(bx + 3 + k * 6.5, top), Vector2(bx + 3 + k * 6.5, top + hh), wood, 2)
+	for k in 3:
+		draw_line(Vector2(bx, top + 4 + k * hh / 3.0), Vector2(bx + 32, top + 4 + k * hh / 3.0), wood, 1)
+	# eyes glowing in the gaps
+	var eye := Color("ff4a3a") if e.state in ["wind", "rec"] else Color("ffcf4a")
+	for k in 2:
+		draw_rect(Rect2(bx + 9 + k * 11, top + hh * 0.45, 3, 2), eye)
+	# the roof cap and the flag on its pole
+	draw_colored_polygon(PackedVector2Array([Vector2(bx - 4, top), Vector2(bx + 36, top), Vector2(cx + shiver, top - 10)]), dark)
+	draw_colored_polygon(PackedVector2Array([Vector2(bx - 2, top - 1), Vector2(bx + 34, top - 1), Vector2(cx + shiver, top - 8)]), wood)
+	draw_line(Vector2(cx + shiver, top - 9), Vector2(cx + shiver, e.y - 6), dark, 1)
+	var wave: float = sin(t * 6) * 2
+	draw_colored_polygon(PackedVector2Array([Vector2(cx + shiver, e.y - 6), Vector2(cx + 10 + shiver, e.y - 3 + wave), Vector2(cx + shiver, e.y)]), Color("d84a4a"))
+	# pigeons perched on the cap while it's calm
+	if e.state == "idle" or e.state == "hurt":
+		for k in 2:
+			var px: float = bx + 6 + k * 18
+			var py: float = top - 3 - k * 2
+			draw_colored_polygon(Room2.ell_pts(Vector2(px, py), 4, 2.5), Color("9a9ca8"))
+			draw_circle(Vector2(px + (3 if k == 0 else -3), py - 2), 1.8, Color("9a9ca8"))
+	elif e.state == "wind":   # cooing: little notes
+		for k in 2:
+			var ny: float = top - 14 - fmod(t * 30 + k * 8, 16)
+			draw_circle(Vector2(cx + (k * 2 - 1) * 8, ny), 1.5, Color(1, 1, 1, 0.6))
 
 func _draw_wraith(e: Dictionary, t: float) -> void:
 	var fl: bool = e.flash > 0

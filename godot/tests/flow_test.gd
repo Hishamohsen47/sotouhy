@@ -302,7 +302,7 @@ func _ready() -> void:
 	C2.lv.enemies.clear()
 	check(["Zapped by a spark afreet", "Wrapped up by a laundry wraith", "Stomped by the watchman"].all(func(k): return main.causes_ar.get(k, k) != k), "the new death causes have Masri text")
 	main.menus.show_stats()
-	check(main.menus.BEASTS.size() == 12, "the stats page shows the afareet guide")
+	check(main.menus.BEASTS.size() == 13, "the stats page shows the afareet guide")
 	# round 13: the satellite dish afreet
 	main.new_run(79, false)
 	main.start_district()
@@ -517,6 +517,55 @@ func _ready() -> void:
 	check(main.state == "kiosk" and Save.meta.story.has("abusaree"), "then the kiosk opens, with Teta's page about the name")
 	main.menus.close()
 	main.state = "play"
+	main.run.live = false
+	# round 20: Teta's flock, the haunted pigeon tower, Mona's side orders
+	var towers := 0
+	for sd in range(1, 41):
+		var lvt: Dictionary = main.MazeGen.new().generate(1, 0, sd, main.data)
+		main.Extras.apply(lvt, 1, 0, sd, main.data.districts[1])
+		towers += lvt.enemies.filter(func(e): return e.type == "tower").size()
+	check(towers >= 8, "haunted pigeon towers turn up (%d in 40 cities)" % towers)
+	main.new_run(93, false)
+	main.start_district()
+	main.state = "play"
+	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0; P.ward = 0.0; C2.loop = 0; P.ground = true
+	var fy20: float = P.y + P.H
+	var tw := {type = "tower", x = P.x + 220, y = fy20 - 56, w = 34, h = 56, hp = 50.0, max = 50.0, vx = 0.0, vy = 0.0, face = -1, state = "idle", t = 0.0,
+		cd = 0.0, min_x = P.x - 300, max_x = P.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
+	C2.lv.enemies = [tw]
+	C2.lv.proj.clear()
+	var tx0: float = tw.x
+	var dived := false
+	for i in 200:
+		C2._upd_enemies(1.0 / 60); C2._upd_proj(1.0 / 60)
+		if C2.lv.proj.any(func(q): return q.kind == "dive"): dived = true
+	check(dived and P.hp < P.max_hp and tw.x == tx0, "the pigeon tower stays put and its pigeons dive at you (hp %d)" % P.hp)
+	C2.damage_enemy(tw, 10, 300, false)
+	check(tw.x == tx0, "and knockback doesn't move it")
+	C2.lv.proj.clear()
+	var f1 := {type = "smoke", x = P.x + 120, y = fy20 - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 99999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
+	var f2 := f1.duplicate(); f2.x = P.x + 260
+	C2.lv.enemies = [f1, f2]
+	P.skill = "flock"; P.skill_cd = 0.0; P.mana = P.mana_max; P.face = 1
+	C2.on_skill()
+	for i in 90:
+		C2._upd_proj(1.0 / 60)
+	check(f1.hp < 99.0 and f2.hp < 99.0 and P.mana < P.mana_max, "Teta's flock sweeps the roof and hits every afreet in its way")
+	P.skill = "nova"
+	C2.lv.enemies.clear()
+	var sdo: Dictionary = main.room.lv.get("side", {})
+	if sdo.is_empty():   # this city has no side order: make one by hand
+		main.room.lv.side = {x = P.x + 300, y = P.y + 10, got = false, done = false, k = 1 if main.room.lv.kiosks.size() > 1 else 0}
+		sdo = main.room.lv.side
+	check(main.room.lv.kiosks.size() >= 1, "the district has kiosks for side orders")
+	var c0: int = P.coins
+	P.x = sdo.x - 10; P.y = sdo.y - 17
+	main._upd_side(0.016)
+	var kk: Dictionary = main.room.lv.kiosks[sdo.k]
+	P.x = kk.x + 20; P.y = kk.y + kk.h - P.H
+	main._upd_side(0.016)
+	check(sdo.got and sdo.done and P.coins == c0 + 25 and main.run.sides == 1, "a side order is picked up and delivered to its kiosk for a tip")
+	check(main.score() >= main.base_score() and main.base_score() >= 300, "side orders count for the score")
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))

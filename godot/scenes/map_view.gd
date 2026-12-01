@@ -1,7 +1,8 @@
 extends Control
 ## The minimap (top right) and the full map screen (Tab / View / Back), drawn at full resolution.
 ## Port of drawMinimap / drawMapScreen: rooms you've seen are solid, rooms next to them show "?",
-## found kiosks, exits, chests and the key are marked, and the room you're in blinks.
+## found kiosks, exits, chests and the key are marked, and the room you're in blinks. Mona's side order
+## (the parcel, then its kiosk) is an orange square you can always see (Godot only).
 ## In travel mode (stand at a found kiosk and press down), left/right picks a kiosk and jump travels.
 ## Otherwise the arrows move a cursor over the rooms you know and jump sets a waypoint there (MAP.cur, MAP.wp,
 ## setWaypoint, wpPath, wpAim and drawWpPath on the web): a dashed route on the map and a guide arrow by Abu Saree.
@@ -173,6 +174,17 @@ func _draw() -> void:
 	var key = room.lv.key
 	if key and not key.got and m.seen[key.cell]:
 		_dot(origin, key.x, key.y, cw, ch, s * 0.8, C_HERE)
+	var sd: Dictionary = room.lv.get("side", {})   # Mona's side order: the parcel, then the kiosk it goes to (Godot only)
+	if not sd.is_empty() and not sd.done:
+		var sp: Vector2
+		if not sd.got:
+			sp = _pos(origin, sd.x, sd.y, cw, ch)
+		else:
+			var tk: Dictionary = room.lv.kiosks[sd.k]
+			sp = _pos(origin, tk.x + 30, tk.y + 40, cw, ch)
+		var rs := (6.0 if full else 2.5) + sin(t * 6) * (1.5 if full else 0.6)
+		draw_rect(Rect2(sp - Vector2(rs, rs), Vector2(rs * 2, rs * 2)), Color("ff9f43"))
+		draw_rect(Rect2(sp - Vector2(rs, rs), Vector2(rs * 2, rs * 2)), Color.WHITE, false, 1.0)
 	var ks := kiosk_list()
 	for n in ks.size():
 		var k: Dictionary = ks[n]
