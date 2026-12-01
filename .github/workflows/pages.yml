@@ -1,0 +1,67 @@
+name: pages
+# Publishes the game at https://hishamohsen47.github.io/sotouhy/ on every push to main:
+# the latest Godot web build at the root, and the frozen 0.6 web game at /classic/ (kept as an archive).
+# One-time setup: repo Settings > Pages > Build and deployment > Source: "GitHub Actions".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+env:
+  GODOT_VERSION: 4.7.2
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        run: |
+          curl -sSL -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+      - name: Cache the web export templates
+        id: tpl
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-web-templates-${{ env.GODOT_VERSION }}
+      - name: Install the web export templates (only the two web files from the big .tpz)
+        if: steps.tpl.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL -o tpl.tpz https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          D=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p $D
+          unzip -j -o tpl.tpz templates/web_nothreads_release.zip templates/web_nothreads_debug.zip templates/version.txt -d $D
+          rm tpl.tpz
+      - name: Import the project
+        working-directory: godot
+        run: godot --headless --import || true
+      - name: Export the web build
+        working-directory: godot
+        run: |
+          mkdir -p ../build/web
+          godot --headless --export-release "Web" ../build/web/index.html
+          test -f ../build/web/index.pck
+      - name: Assemble the site
+        run: |
+          mkdir -p _site/classic
+          cp -r build/web/. _site/
+          cp -r game/. _site/classic/
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

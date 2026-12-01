@@ -85,6 +85,7 @@
   - **Maadi rooftop pools (حمام السباحة):** stand in the water to heal slowly, 1 life at a time, up to 15 per pool. Splash and ripples.
   - **El-Shobak haystacks (كومة القش):** land on one to bounce higher than a spring, with straw flying. Hit it once and it spills coins.
   - New sounds (steam, splash), a tip, the guide's "Nights and districts" section rewritten (it still said four districts), and the achievement "Local knowledge" for using all three (43 achievements now).
+- **Play online, always up to date:** https://hishamohsen47.github.io/sotouhy/ now runs the Godot version. A new GitHub Actions workflow (`.github/workflows/pages.yml`) exports the web build and publishes it on every merge to `main`. The old web 0.6 stays online at `/classic/` as an archive. The 0.6 and 0.7.0 itch.io builds are kept only for the record.
 ## Godot 0.7.0 (2026-11-30): the first Godot release
 The game now runs on Godot 4.7.2 (`godot/`), with downloadable Windows and Linux builds and a web build for itch.io. It plays like the web 0.6.0: the same seeded mazes (identical per seed), combat, enemies, boss, kiosk and stall, perks, workshop, story, notebook, music and both languages.
 - **New in the Godot version:**
