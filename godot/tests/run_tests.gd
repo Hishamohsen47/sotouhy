@@ -163,7 +163,11 @@ func test_roll() -> void:
 	check(nour.dash_t <= 0 and nour.vx < 250, "roll ends and slows down")
 	nour.on_jump(); nour.step(DT); run(nour, 0.1)
 	nour.on_dash()
-	check(nour.dash_t <= 0, "no roll in the air without the Tuk-tuk perk")
+	check(nour.dash_t > 0 and nour.air_dashes == 1, "one free dash in the air (Godot round 22)")
+	run(nour, 0.5)
+	if not nour.ground:
+		nour.on_dash()
+		check(nour.dash_t <= 0, "no second air dash without the Tuk-tuk perk")
 	free_world(w)
 
 func test_wall_slide_and_jump() -> void:

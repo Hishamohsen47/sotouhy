@@ -183,6 +183,11 @@ func land_dust(x: float, y: float, hard: bool) -> void:
 func on_attack() -> void:
 	var P := nour
 	if P.dash_t > 0:
+		if P.atk == null:   # a dash strike (Godot only): attack during a dash ends it with a strong swing
+			P.dash_t = 0.0
+			P.vx = P.face * 300.0
+			start_swing(0)
+			P.atk.dash = true
 		return
 	if not P.ground and P.inp.down and not P.slam:
 		P.slam = true
@@ -409,6 +414,9 @@ func _upd_attack(dt: float) -> void:
 				dmg *= 1.6; crit = true; label = T("COUNTER", "مرتدّة!")
 			elif a.get("heavy", false):
 				crit = true; label = T("HEAVY", "تقيلة!")
+			elif a.get("dash", false):
+				dmg *= 1.5; crit = true; label = T("DASH", "زقّة!")
+				lv.fx.append({kind = "ring", x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, r = 8.0, max = 70.0, t = 0.0, col = Color(1, 0.86, 0.5)})
 			elif W.get("critLast", false) and a.i == W.combo - 1:
 				dmg *= 1.5; crit = true
 			damage_enemy(e, dmg, P.face * W.kb * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
@@ -658,7 +666,7 @@ func slam_step(_prev_bottom: float) -> void:
 		if e.dead or not P._overlap(e):
 			continue
 		damage_enemy(e, 22 * mul() * (2 if P.perks.pogo else 1), 0, true, T("SLAM", "دبّة!"))
-		P.vy = -640; P.slam = false; P.inv = maxf(P.inv, 0.3); P.can_dash = true; P.air = 0
+		P.vy = -640; P.slam = false; P.inv = maxf(P.inv, 0.3); P.can_dash = true; P.air_dashes = 0; P.air = 0
 		shake(7)
 		puff(P.x + 10, P.y + P.H, 12, "#ffd36b", 140, 100, 3, 0.4)
 		break
@@ -1631,6 +1639,7 @@ func _draw() -> void:
 	if lv.is_empty():
 		return
 	var t: float = nour.time if nour else 0.0
+	_draw_tags(t)
 	# dogs (drawDog on the web)
 	for g in lv.dogs:
 		if main == null or absf(g.x - main.cam_tl.x - 480) < 700:
@@ -1760,6 +1769,49 @@ func _rline(a: Vector2, b: Vector2, c: Color, w: float) -> void:   # a round-cap
 	draw_circle(a, w / 2, c); draw_circle(b, w / 2, c)
 
 ## a roof dog, a port of drawDog(): legs that swing as it runs, curled tail, ears; stunned it lies down with stars
+## Godot round 22: graffiti walls (main._setup_tags). A blank one is a pale plaster patch with a spray
+## can bobbing in front of it; a sprayed one is a cloud of paint, a Masri slogan in Lalezar with a dark
+## outline, and paint drips that run down for a couple of seconds. Sprayed tags fade in over 0.4 s.
+var font_tag: Font = preload("res://fonts/Lalezar-Regular.ttf")
+const TAG_W := 150.0
+const TAG_H := 58.0
+
+func _draw_tags(t: float) -> void:
+	for tg in lv.get("tags", []):
+		var x: float = tg.x; var y: float = tg.y
+		var r := Rect2(x - TAG_W / 2, y - TAG_H / 2, TAG_W, TAG_H)
+		if not tg.done:
+			draw_rect(r, Color(0.86, 0.8, 0.68, 0.22))
+			draw_rect(r, Color(0.95, 0.9, 0.8, 0.35), false, 2.0)
+			var by := y + sin(t * 3 + x) * 3
+			draw_circle(Vector2(x, by), 16, Color(1, 1, 1, 0.08 + 0.06 * sin(t * 5)))
+			draw_rect(Rect2(x - 5, by - 8, 10, 18), Color("d94b6a"))
+			draw_rect(Rect2(x - 5, by - 2, 10, 4), Color("f4ecd8"))
+			draw_rect(Rect2(x - 3, by - 12, 6, 4), Color("9aa0aa"))
+			draw_rect(Rect2(x - 1, by - 14, 2, 2), Color("2a2a30"))
+			continue
+		var cols: Array = main.TAG_COLS[tg.c] if main else [["ff5f9e", "ffe14d"]][0]
+		var ca := Color(cols[0]); var cb := Color(cols[1])
+		var a: float = clampf(tg.t / 0.4, 0, 1)
+		var rr := RandomNumberGenerator.new(); rr.seed = tg.seed
+		for k in 9:   # the spray cloud behind the letters
+			draw_circle(Vector2(x + rr.randf_range(-62, 62), y + rr.randf_range(-14, 14)), rr.randf_range(14, 26), Color(ca, 0.22 * a))
+		var txt: String = main.TAG_WORDS[tg.w][0] if main else "سطوحي"
+		var fs := 36 if txt.length() < 12 else (30 if txt.length() < 17 else 26)
+		var tw := font_tag.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var tp := Vector2(x - tw / 2, y + fs * 0.32)
+		draw_string_outline(font_tag, tp + Vector2(2, 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0.05, 0.03, 0.08, 0.7 * a))
+		draw_string_outline(font_tag, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Color(ca.darkened(0.5), a))
+		draw_string(font_tag, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(cb, a))
+		for k in 4:   # drips run down, then stop
+			var dx := x + rr.randf_range(-tw / 2, tw / 2)
+			var ln := rr.randf_range(6, 18) * clampf(tg.t / 2.0, 0, 1)
+			draw_line(Vector2(dx, y + 10), Vector2(dx, y + 10 + ln), Color(cb, 0.85 * a), 2.0)
+			draw_circle(Vector2(dx, y + 11 + ln), 1.8, Color(cb, 0.85 * a))
+		if rr.randf() < 0.5:   # Abu Saree's mark: a little lightning bolt
+			var mx := x + tw / 2 + 8; var my := y - 10
+			draw_colored_polygon(PackedVector2Array([Vector2(mx, my), Vector2(mx + 7, my), Vector2(mx + 2, my + 7), Vector2(mx + 8, my + 7), Vector2(mx - 2, my + 18), Vector2(mx + 1, my + 9), Vector2(mx - 4, my + 9)]), Color(cb, a))
+
 func _draw_dog(g: Dictionary, t: float) -> void:
 	var col := Color("b98a5a")
 	var dk := Color("8a6440")

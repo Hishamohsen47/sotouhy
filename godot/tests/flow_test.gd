@@ -613,6 +613,60 @@ func _ready() -> void:
 	check(blocked > 2 and blocked < 25 and P.perks.runner, "Khamsa stops about one hit in six (%d of 60)" % blocked)
 	P.perks.khamsa = false; P.perks.runner = false
 	P.hp = P.max_hp; P.inv = 0.0
+	# round 22: controller buttons in menus, the air dash, the dash strike and graffiti
+	var pad_a := InputMap.action_get_events("ui_accept").any(func(e): return e is InputEventJoypadButton and e.button_index == JOY_BUTTON_A)
+	var pad_b := InputMap.action_get_events("ui_cancel").any(func(e): return e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B)
+	check(pad_a and pad_b, "a controller's A confirms and B goes back in every menu (ui_accept / ui_cancel)")
+	P.perks.dash = false
+	P.place(main.room.spawn_point())
+	for i in 240: P.step(1.0 / 120)
+	P.roll_cd = 0.0; P.on_jump()
+	for i in 12: P.step(1.0 / 120)
+	P.on_dash()
+	var first22: bool = P.dash_t > 0 and not P.ground
+	for i in 50: P.step(1.0 / 120)
+	P.roll_cd = 0.0
+	if not P.ground: P.on_dash()
+	check(first22 and P.dash_t <= 0, "one air dash per jump without the Tuk-tuk perk, no second")
+	P.perks.dash = true
+	P.place(main.room.spawn_point())
+	for i in 240: P.step(1.0 / 120)
+	P.on_jump()
+	for i in 10: P.step(1.0 / 120)
+	P.roll_cd = 0.0; P.on_dash()
+	for i in 40: P.step(1.0 / 120)
+	P.roll_cd = 0.0; P.dash_t = 0.0
+	var second22 := false
+	if not P.ground:
+		P.on_dash(); second22 = P.dash_t > 0
+	check(second22 and P.air_dashes == 2, "with Tuk-tuk burst you get a second air dash")
+	P.perks.dash = false
+	P.place(main.room.spawn_point())
+	for i in 240: P.step(1.0 / 120)
+	var fy22: float = P.y + P.H
+	var wd22 := {type = "smoke", x = P.x + 40, y = fy22 - 40, w = 24, h = 40, hp = 999.0, max = 999.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 99999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
+	C2.lv.enemies = [wd22]
+	P.face = 1; P.atk = null; P.roll_cd = 0.0; P.inp.right = false
+	P.on_dash()
+	for i in 3: P.step(1.0 / 120)
+	C2.on_attack()
+	var dash_atk: bool = P.atk != null and P.atk.get("dash", false)
+	for i in 60:
+		C2.update(1.0 / 120); P.step(1.0 / 120)
+	check(dash_atk and wd22.hp < 999.0, "attacking during a dash does a dash strike (%.0f damage)" % (999.0 - wd22.hp))
+	C2.lv.enemies.clear()
+	main.room.lv.tags = []
+	main._setup_tags()
+	check(main.room.lv.tags.size() == 2, "each maze district has two blank walls for graffiti")
+	var tg22: Dictionary = main.room.lv.tags[0]
+	var tags0 := int(main.run.get("tags", 0)); var noor0: int = P.noor
+	P.place(Vector2(tg22.x - 10, tg22.y - 17)); P.dash_t = 0.0; P.atk = null
+	main._upd_tags(0.01)
+	check(not tg22.done, "walking past a blank wall does not spray it")
+	P.dash_t = 0.2
+	main._upd_tags(0.01)
+	check(tg22.done and int(main.run.tags) == tags0 + 1 and P.noor == noor0 + 6, "dashing through a blank wall sprays a tag (+6 noor)")
+	P.dash_t = 0.0
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))

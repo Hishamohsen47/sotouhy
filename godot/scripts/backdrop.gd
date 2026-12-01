@@ -29,6 +29,8 @@ var rain: Array = []     # rain night (Godot only): falling streaks over everyth
 var flash := 0.0         # lightning: a white flash that fades (softer with Reduced flashing)
 var soft := false        # the "Reduced flashing" setting
 var _rain: Node2D
+var sky_life: Array = []  # Godot round 22: pigeon flocks wheeling past, shooting stars and a blinking plane (cosmetic, randf)
+var _sky_cd := 1.5
 
 var _root: Node2D
 var _sky: Sprite2D
@@ -323,6 +325,7 @@ func setup(district: Dictionary, seed_value: int) -> void:
 	# sky: a gradient quantised with a 4×4 Bayer pattern, for that dithered pixel-art banding
 	_sky.texture = ImageTexture.create_from_image(_sky_image(D.sky))
 	stars.clear()
+	sky_life.clear(); _sky_cd = 1.5
 	for i in int(D.stars):
 		stars.append([randf_range(0, W), randf_range(0, H * 0.55), randf_range(0.4, 1.4), randf_range(0, 6)])
 	_haze.color = css(D.haze)
@@ -399,6 +402,7 @@ func follow(cam: Vector2, dt: float, deep: bool) -> void:
 		m.y += sin(t + m.p) * 0.2
 		if m.x < 0:
 			m.x = W
+	_sky_life_step(dt)
 	_sky_fx.queue_redraw()
 	_rays.queue_redraw()
 	_motes.queue_redraw()
@@ -429,6 +433,53 @@ func _draw_sky_fx() -> void:
 	var r: float = o.r
 	_sky_fx.draw_texture_rect(_orb_glow, Rect2(p - Vector2(r, r) * 5, Vector2(r, r) * 10), false, css(o.glow))
 	_sky_fx.draw_circle(p, r, Color(o.c))
+	_draw_sky_life()
+
+## Godot round 22: the sky is alive. A flock of pigeons wheels past (Cairo's rooftop pigeon towers),
+## stars shoot on clear nights, and now and then a plane blinks its way across, high up.
+func _sky_life_step(dt: float) -> void:
+	_sky_cd -= dt
+	if _sky_cd <= 0 and sky_life.size() < 3:
+		_sky_cd = randf_range(3.5, 8.0)
+		var r := randf()
+		var dir := -1.0 if randf() < 0.5 else 1.0
+		if r < 0.55 and event != "rain":
+			var f := {kind = "flock", x = -60.0 if dir > 0 else W + 60.0, y = randf_range(50, 190), v = dir * randf_range(55, 85), b = [], t = 0.0}
+			for i in randi_range(6, 13):
+				f.b.append(Vector3(randf_range(-50, 50), randf_range(-22, 22), randf_range(0, TAU)))
+			sky_life.append(f)
+		elif r < 0.85 and stars.size() > 20 and event != "rain":
+			sky_life.append({kind = "star", x = randf_range(W * 0.2, W * 1.1), y = randf_range(10, 120), v = randf_range(380, 520), life = 0.8, t = 0.0})
+		else:
+			sky_life.append({kind = "plane", x = -20.0 if dir > 0 else W + 20.0, y = randf_range(30, 80), v = dir * randf_range(14, 22), t = 0.0})
+	for s in sky_life:
+		s.t += dt
+		if s.kind == "star":
+			s.x -= s.v * dt; s.y += s.v * 0.38 * dt
+		else:
+			s.x += s.v * dt
+	sky_life = sky_life.filter(func(s): return (s.t < s.life) if s.kind == "star" else (s.x > -120 and s.x < W + 120))
+
+func _draw_sky_life() -> void:
+	var ink := Color(D.far).darkened(0.45) if D.has("far") else Color(0.08, 0.06, 0.12)
+	for s in sky_life:
+		if s.kind == "flock":
+			for b in s.b:   # each pigeon loops gently around the flock's centre, wings flapping
+				var bx: float = s.x + b.x + sin(s.t * 1.3 + b.z) * 14
+				var by: float = s.y + b.y + cos(s.t * 1.1 + b.z) * 8
+				var fl := sin(s.t * 11 + b.z * 3) * 3.5
+				_sky_fx.draw_polyline(PackedVector2Array([Vector2(bx - 5, by - fl), Vector2(bx, by + 1.5), Vector2(bx + 5, by - fl)]), Color(ink, 0.9), 2.0)
+		elif s.kind == "star":
+			var a: float = 1.0 - s.t / s.life
+			var hd := Vector2(s.x, s.y)
+			_sky_fx.draw_line(hd, hd + Vector2(1, -0.38).normalized() * 70 * a, Color(1, 0.97, 0.85, 0.55 * a), 2.0)
+			_sky_fx.draw_circle(hd, 2.2, Color(1, 1, 0.95, a))
+		else:
+			_sky_fx.draw_rect(Rect2(s.x - 3, s.y - 1, 6, 2), Color(ink, 0.8))
+			if fmod(s.t, 1.2) < 0.12:
+				_sky_fx.draw_circle(Vector2(s.x + (3 if s.v > 0 else -3), s.y), 2.0, Color(1, 0.3, 0.25))
+			elif fmod(s.t + 0.6, 1.2) < 0.1:
+				_sky_fx.draw_circle(Vector2(s.x, s.y), 1.6, Color(1, 1, 1, 0.9))
 
 func _draw_rays() -> void:
 	# drawRays(): seven soft beams fanning from the sun or moon toward the street

@@ -36,7 +36,8 @@ var buffer := 0.0
 var air := 0
 var dash_t := 0.0
 var roll_cd := 0.0
-var can_dash := true
+var can_dash := true   # kept for the web port's slam bounce; air dashes are counted in air_dashes
+var air_dashes := 0     # dashes used since leaving the ground (Godot: one free air dash per jump, two with "Tuk-tuk burst")
 var dodged := false
 var inv := 0.0
 var hp := 100
@@ -101,6 +102,7 @@ var inp := {left = false, right = false, down = false, jump = false, attack = fa
 @onready var sprite: Sprite2D = get_node_or_null("Sprite")
 
 func place(p: Vector2) -> void:
+	ghosts.clear()
 	x = p.x; y = p.y; vx = 0; vy = 0; safe = p; wrap = 0.0; rush = 0.0
 	ground = false; dash_t = 0; wall_t = 0; sliding = false; on = null
 
@@ -113,13 +115,19 @@ func on_jump_up() -> void:
 	if vy < -260 and not bounced:
 		vy = -260
 
+## how many dashes you get in the air before you land: one always, two with the "Tuk-tuk burst" kiosk perk
+func air_dash_max() -> int:
+	return 2 if perks.dash else 1
+
 func on_dash() -> void:
 	if dash_t > 0 or roll_cd > 0:
 		return
-	if not ground and not (perks.dash and can_dash):
+	if not ground and air_dashes >= air_dash_max():
 		return
 	if not ground:
+		air_dashes += 1
 		can_dash = false
+		sx = 1.3; sy = 0.75   # a stretch for the burst
 	dodged = false
 	_sfx("dash")
 	dash_t = 0.3
@@ -302,7 +310,7 @@ func step(dt: float) -> void:
 			d.glint = 1.0
 			_rumble(0.5, 0.3, 140)
 	if ground:
-		can_dash = true; slam = false; wall_j = 0; wall_all = 0; wall_s = null; wall_t = 0; sliding = false
+		can_dash = true; air_dashes = 0; slam = false; wall_j = 0; wall_all = 0; wall_s = null; wall_t = 0; sliding = false
 		if not was_ground:
 			if prev_vy > 500:
 				sx = 1.25; sy = 0.78
@@ -425,10 +433,43 @@ func _hazard_near() -> bool:
 
 # ---------------------------------------------------------------- drawing (drawCourier on the web)
 
+## afterimages: while dashing, a fading copy of the current frame is dropped every 35 ms (cyan on the
+## ground, gold in the air, warm white for the dash strike). They stay where they were left in the world.
+func _ghost_step(dt: float) -> void:
+	var dashing: bool = dash_t > 0 or (atk != null and atk.get("dash", false))
+	_ghost_t -= dt
+	if dashing and _ghost_t <= 0 and sprite.visible:
+		_ghost_t = 0.035
+		var col := Color(1.0, 0.95, 0.8) if atk != null else (Color(0.45, 0.85, 1.0) if air_dashes == 0 else Color(1.0, 0.78, 0.3))
+		ghosts.append({p = Vector2(x, y), f = sprite.frame, fl = sprite.flip_h, sc = sprite.scale, a = 0.55, col = col})
+		if ghosts.size() > 7:
+			ghosts.pop_front()
+	for g in ghosts:
+		g.a -= dt * 2.6
+	ghosts = ghosts.filter(func(g): return g.a > 0)
+	if not ghosts.is_empty() or dashing:
+		queue_redraw()
+
+func _draw() -> void:
+	if sprite == null or sprite.texture == null or ghosts.is_empty():
+		return
+	var tex: Texture2D = sprite.texture
+	var fw: float = tex.get_width() / float(sprite.hframes)
+	var fh: float = tex.get_height()
+	for g in ghosts:
+		draw_set_transform(g.p - position + sprite.position, 0.0, g.sc)
+		var dst := Rect2(sprite.offset.x + (fw if g.fl else 0.0), sprite.offset.y, -fw if g.fl else fw, fh)
+		draw_texture_rect_region(tex, dst, Rect2(g.f * fw, 0, fw, fh), Color(g.col, g.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+var ghosts: Array = []   # Godot round 22: afterimages left behind by a dash (and the dash strike)
+var _ghost_t := 0.0
+
 func _process(_dt: float) -> void:
 	position = Vector2(x, y)
 	if sprite == null:
 		return
+	_ghost_step(_dt)
 	# frames, per docs/SPRITES.md: 0–1 idle · 2–7 run · 8 jump · 9 fall · 10–13 roll · 14–15 attack
 	var f := 0
 	var fc := face

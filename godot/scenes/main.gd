@@ -75,6 +75,10 @@ func _ready() -> void:
 	META_DEF = _load_json("res://data/meta_def.json")
 	META_DEF.append_array(GODOT_META)
 	PERKS = _load_json("res://data/perks.json")
+	for p in PERKS:   # Godot: everyone has one air dash, so the perk gives a second one
+		if p.id == "dash":
+			p.d = "A second dash in mid-air, so you can dash twice before you land."
+			p.dA = "زقّة تانية في الهوا، يعني تقدر تزق مرتين قبل ما تنزل."
 	PERKS.append_array(GODOT_PERKS)
 	SHOP = _load_json("res://data/shop.json")
 	SHOP.append_array(GODOT_SHOP)   # Godot-only additions live here, so re-exporting the web tables never drops them
@@ -245,7 +249,7 @@ func new_run(seed: int, daily: bool) -> void:
 	nour.reset_perks()
 	nour.combo = 0; nour.combo_t = 0.0
 	run = {coins = 0, boops = 0, delivered = 0, time = 0.0, district_times = [], seed = seed, daily = daily, banked = 0,
-		route = [0, -1, 3], stage = 0, sides = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
+		route = [0, -1, 3], stage = 0, sides = 0, tags = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
 	nour.max_hp = 100 + 25 * ml("soles"); nour.hp = nour.max_hp; nour.trail = nour.max_hp
 	nour.mana_max = 100.0 + 20 * ml("well"); nour.mana = roundf(nour.mana_max * 0.6)
 	nour.skill = "nova"; nour.skill_cd = 0.0; nour.ward = 0.0
@@ -468,6 +472,7 @@ func start_district() -> void:
 	_iftar_t = 22.0
 	_bolt_t = 6.0
 	_setup_side()
+	_setup_tags()
 	if room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
@@ -618,11 +623,72 @@ func _upd_side(dt: float) -> void:
 		combat.float_text(nour.x + 10, nour.y - 30, Lang.t("Side order delivered! +25 · +12 noor", "الأوردر الجانبي وصل! +25 · +12 نور"), "#ffd36b", true, 2.0)
 		if int(Save.meta.sides) >= 5: _ach("sides5")
 
+## Godot round 22: graffiti. Each maze district has two blank wall patches (lv.tags). Dash through one
+## (on the ground, in the air, or with the dash strike) and Abu Saree sprays a tag in Masri on it.
+## +6 noor and +100 score each; the art is drawn by combat._draw_tags().
+const TAG_WORDS := [
+	["أبو سريع عدّى من هنا", "Abu Saree passed by here"],
+	["السطوح بتاعتنا", "The roofs are ours"],
+	["الشاي جاهز؟", "Is the tea ready?"],
+	["حاسب العفاريت", "Watch out for the afareet"],
+	["القاهرة ما بتنامش", "Cairo never sleeps"],
+	["ارفع راسك لفوق", "Keep your head up high"],
+	["سطوحي", "Sotouhy"],
+	["الأوردر وصل", "Order delivered"],
+	["يا ساتر يا رب", "Lord, keep us safe"],
+	["الحمام بيطير أعلى", "The pigeons fly higher"],
+]
+const TAG_COLS := [["ff5f9e", "ffe14d"], ["4dd6ff", "ff8a3d"], ["7dff6b", "b25cff"], ["ffd34d", "ff4d4d"], ["ff9f43", "45f0c8"]]
+
+func _setup_tags() -> void:
+	var lv: Dictionary = room.lv
+	lv.tags = []
+	if not lv.has("maze") or lv.coins.size() < 6:
+		return
+	var rr := RandomNumberGenerator.new()
+	rr.seed = seed_value * 53 + di * 613 + loop * 4049 + 11
+	var used := [0]
+	var sd: Dictionary = lv.get("side", {})
+	if not sd.is_empty():
+		used.append(room.cell_of(sd.x, sd.y))
+	for i in 2:
+		var pool: Array = lv.coins.filter(func(c): return not used.has(room.cell_of(c.x, c.y)))
+		if pool.is_empty():
+			break
+		var c: Dictionary = pool[rr.randi_range(0, pool.size() - 1)]
+		used.append(room.cell_of(c.x, c.y))
+		lv.tags.append({x = c.x, y = c.y - 6, done = false, t = 0.0, w = rr.randi_range(0, TAG_WORDS.size() - 1), c = rr.randi_range(0, TAG_COLS.size() - 1), seed = rr.randi()})
+
+func _upd_tags(dt: float) -> void:
+	for tg in room.lv.get("tags", []):
+		if tg.done:
+			tg.t += dt
+			continue
+		var dashing: bool = nour.dash_t > 0 or (nour.atk != null and nour.atk.get("dash", false))
+		var d := Vector2(nour.x + 10 - tg.x, nour.y + 17 - tg.y)
+		if not Save.meta.get("tagHint", 0) and d.length() < 90:
+			Save.meta.tagHint = 1
+			hud.say("A blank wall! Dash through it to spray a tag.", "حيطة فاضية! زق فيها عشان ترسم جرافيتي.", 3.5)
+		if dashing and absf(d.x) < 64 and absf(d.y) < 38:
+			tg.done = true; tg.t = 0.0
+			run.tags = int(run.get("tags", 0)) + 1
+			Save.meta.tags = int(Save.meta.get("tags", 0)) + 1
+			nour.noor += 6
+			Audio.sfx("spray")
+			Controls.rumble(0.25, 0.2, 160)
+			var cols: Array = TAG_COLS[tg.c]
+			for k in 26:
+				combat.parts.append({x = tg.x + randf_range(-40, 40), y = tg.y + randf_range(-14, 14), vx = randf_range(-40, 40), vy = randf_range(-50, 10), g = 160.0, life = randf_range(0.3, 0.7), max = 0.7, col = Color(cols[k % 2]), s = randf_range(2, 4)})
+			var wd: Array = TAG_WORDS[tg.w]
+			combat.float_text(tg.x, tg.y - 34, Lang.t("Tag: \"%s\" +6 noor" % wd[1], "جرافيتي: «%s» +6 نور" % wd[0]), "#" + str(cols[1]), true, 2.2)
+			if int(Save.meta.tags) >= 12: _ach("tags12")
+
 ## updMaze on the web: rooms seen, the key, locks, chests, kiosks, and the exit doors
 func _upd_maze() -> void:
 	var lv: Dictionary = room.lv
 	var m: Dictionary = lv.maze
 	_upd_side(get_physics_process_delta_time())
+	_upd_tags(get_physics_process_delta_time())
 	var ci: int = room.cell_of(nour.x + 10, nour.y + 17)
 	if not m.seen[ci]:
 		m.seen[ci] = 1
@@ -1047,7 +1113,7 @@ func score() -> int:
 ## the score before Teta's challenges multiply it
 func base_score() -> int:
 	return combat.boss_kills * 1500 + (nour.coins + run.spent) * 10 + run.delivered * 500 + combat.boops * 25 + combat.kills * 30 \
-		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400 + combat.nadaha_kills * 1500 + int(run.get("sides", 0)) * 300
+		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400 + combat.nadaha_kills * 1500 + int(run.get("sides", 0)) * 300 + int(run.get("tags", 0)) * 100
 
 ## showOver(won) + logRun: the receipt, the best score and one row in the run log
 func _show_over(won: bool) -> void:
@@ -1094,6 +1160,8 @@ func _show_over(won: bool) -> void:
 		receipt.append([Lang.t("En-Nadaha × 1500", "النداهة × 1500"), str(combat.nadaha_kills * 1500)])
 	if run.get("sides", 0):
 		receipt.append([Lang.t("Side orders × 300", "الأوردرات الجانبية × 300"), str(int(run.sides) * 300)])
+	if run.get("tags", 0):
+		receipt.append([Lang.t("Graffiti tags × 100", "الجرافيتي × 100"), str(int(run.tags) * 100)])
 	if combat.mid_kills:
 		receipt.append([Lang.t("El-Ghaffir × 400", "الغفير × 400"), str(combat.mid_kills * 400)])
 	receipt.append([Lang.t("Dog boops × 25", "دلّعت الكلاب × 25"), str(combat.boops * 25)])
@@ -1349,6 +1417,16 @@ func _process(dt: float) -> void:
 				for k in 3:
 					room.lv.enemies.append({type = "smoke", x = nour.x + 140 + k * 90, y = fy - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
 						cd = 9.0, min_x = nour.x, max_x = nour.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+		if _tags_for_shot and _shot_frames == _shot_at - 60:   # round 22: a sprayed tag and a blank one, the sky busy, then an air dash
+			room.lv.tags = [{x = nour.x + 150, y = nour.y - 40, done = true, t = 3.0, w = 0, c = 0, seed = 7}, {x = nour.x + 380, y = nour.y - 40, done = false, t = 0.0, w = 1, c = 1, seed = 9}]
+			if true:
+				backdrop.sky_life.append({kind = "flock", x = 300.0, y = 110.0, v = 60.0, b = [Vector3(0, 0, 0), Vector3(-30, 10, 1), Vector3(24, -8, 2), Vector3(-12, -16, 3), Vector3(40, 14, 4), Vector3(-44, -4, 5), Vector3(10, 18, 6)], t = 0.0})
+				backdrop.sky_life.append({kind = "star", x = 760.0, y = 40.0, v = 420.0, life = 3.0, t = 0.3})
+				backdrop.sky_life.append({kind = "plane", x = 560.0, y = 50.0, v = 18.0, t = 0.0})
+		if _tags_for_shot and _shot_frames == _shot_at - 26:
+			nour.face = 1; nour.inp.right = true; nour.on_jump()
+		if _tags_for_shot and _shot_frames == _shot_at - 16:
+			nour.on_dash()
 		if _flock_for_shot and _shot_frames == _shot_at - 14:
 			nour.skill = "flock"; nour.skill_cd = 0.0; nour.mana = nour.mana_max
 			combat.on_skill()
@@ -1424,6 +1502,7 @@ var _kettle_for_shot := false
 var _fanous_for_shot := false
 var _tower_for_shot := false
 var _flock_for_shot := false
+var _tags_for_shot := false
 var _qulla_for_shot := false
 var _rigl_for_shot := ""
 var _rigl_e = null
@@ -1468,6 +1547,8 @@ func _parse_args() -> void:
 			_tower_for_shot = true
 		elif a == "--qulla":   # throw the clay pot at a smoke afreet just before the shot
 			_qulla_for_shot = true
+		elif a == "--tags":   # round 22: graffiti walls, a busy sky and an air dash with afterimages
+			_tags_for_shot = true
 		elif a == "--flock":   # cast Teta's flock just before the shot
 			_flock_for_shot = true
 		elif a == "--fanous":
