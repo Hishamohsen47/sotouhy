@@ -10,6 +10,7 @@ signal jumped
 signal landed(hard: bool)
 signal hurt(amount: int, cause: String)
 signal fell(amount: int)
+signal reached_street
 signal coin
 
 const TS := 30
@@ -109,6 +110,11 @@ func place(p: Vector2) -> void:
 # ---------------------------------------------------------------- button presses (onJump, onJumpUp, onDash)
 
 func on_jump() -> void:
+	if room and ground and is_equal_approx(y + H, room.street_y()):
+		var return_point := safe
+		x = return_point.x; y = return_point.y - 4
+		vx = 0; vy = 0; ground = false; buffer = 0.0; inv = maxf(inv, 0.6)
+		return
 	buffer = BUFFER
 
 func on_jump_up() -> void:
@@ -299,6 +305,13 @@ func step(dt: float) -> void:
 					_sfx("bounce", 0.7)
 				else:
 					vy = 0; ground = true; on = o
+	var street: float = room.street_y()
+	if not ground and vy >= 0 and y + H >= street:
+		y = street - H; vy = 0; ground = true
+		if prev_bottom < street - 0.1:
+			reached_street.emit()
+	if is_equal_approx(y + H, street):
+		x = clampf(x, room.bounds.x0, room.bounds.x1 - W)
 	# down-slam: bounce off whatever you land on
 	if slam and combat:
 		combat.slam_step(prev_bottom)
@@ -328,15 +341,13 @@ func step(dt: float) -> void:
 	anim += dt * (absf(vx) / 270.0 if ground else 0.5)
 	if inv > 0:
 		inv -= dt
-	# fall into the street (or a pit)
+	# Surface gaps lead to lower floors or the street. Underground cisterns are still hazards.
 	var in_pit := false
-	var pit_y := 0.0
 	for p in room.pits:
-		if _overlap(p):
+		if p.y > room.CH and _overlap(p):
 			in_pit = true
-			pit_y = p.y
 			break
-	if y > room.bounds.y1 + 100 or in_pit:
+	if in_pit:
 		var fd := 20 if combat == null else maxi(1, roundi(20 * combat.assist_mul()))   # the assist setting covers falls too
 		hp -= fd
 		if hp <= 0 and perks.charm:
@@ -347,7 +358,7 @@ func step(dt: float) -> void:
 		if hp <= 0:
 			if combat:
 				hp = 0
-				combat.died.emit("Fell into an old cistern" if in_pit and pit_y > room.CH else "Fell into the street")
+				combat.died.emit("Fell into an old cistern")
 				return
 			hp = max_hp   # movement-only tests: no death
 		x = safe.x; y = safe.y - 4; vx = 0; vy = 0; inv = 1.6

@@ -287,7 +287,8 @@ func show_workshop(focus_id := "") -> void:
 		"النور اللي بتشيله لما توصّل بيشتري حاجات بتفضل معاك في كل جولة. النور المتشال: %d" % Save.meta.noor), 18, C_TEXT, false, true)
 	var g := _grid(box, 2)
 	var focus_btn: Button = null
-	var gear := preload("res://scripts/workshop_gear.gd").GEAR
+	var catalog := preload("res://scripts/workshop_gear.gd")
+	var gear := catalog.GEAR
 	var section := ""
 	for m in main.META_DEF:
 		if gear.has(m.id):
@@ -308,6 +309,11 @@ func show_workshop(focus_id := "") -> void:
 				Audio.sfx("pick")
 				main.check_workshop()
 				show_workshop(def.id))
+		if gear.has(m.id):
+			b.icon = catalog.icon_texture(m.id)
+			b.add_theme_constant_override("icon_max_width", 40)
+			b.expand_icon = true
+			b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if m.id == focus_id:
 			focus_btn = b
 	_button(box, T("Back", "رجوع"), show_title)

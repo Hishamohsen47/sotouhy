@@ -108,6 +108,7 @@ func _ready() -> void:
 		run.secrets += 1
 		_ach("secret"))
 	nour.fell.connect(func(_d): shake = 8.0; Audio.sfx("hurt"))
+	nour.reached_street.connect(func(): hud.say("At street level. Press jump to take the stairs back up.", "إنت في الشارع. دوس نط عشان تطلع السلم تاني.", 5.0))
 	nour.hurt.connect(func(_d, _c): shake = 12.0; Audio.sfx("hurt"))
 	nour.landed.connect(func(hard):
 		Audio.sfx("land", 1.0 if hard else 0.45)
@@ -1965,7 +1966,7 @@ func _clamp_x(v: float) -> float:
 	return clampf(v, room.bounds.x0, maxf(room.bounds.x0, room.bounds.x1 - VIEW_W))
 
 func _clamp_y(v: float) -> float:
-	return clampf(v, room.bounds.y0, room.bounds.y1 - VIEW_H)
+	return clampf(v, room.bounds.y0, room.street_y() + 92.0 - VIEW_H)
 
 func _apply_cam() -> void:
 	var s := Vector2.ZERO

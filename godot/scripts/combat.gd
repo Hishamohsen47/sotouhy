@@ -2473,8 +2473,18 @@ func _draw_front() -> void:
 		return
 	var P := nour
 	if WorkshopGear.GEAR.has(P.weapon) and main and main.state in ["play", "deliver", "kiosk"]:
-		var hand := Vector2(P.x + 10 + P.face * 15, P.y + 15)
-		_front.draw_set_transform(hand, 0.0, Vector2(P.face, 1))
+		var hand := Vector2(P.x + 10 + P.face * 14, P.y + 15 + sin(P.time * 8.0))
+		var angle := 0.0
+		if P.atk:
+			var gear := cur_w(P.atk)
+			if gear.get("pulse", false):
+				hand.x += P.face * (5 if P.atk.ph == "act" else -2)
+			else:
+				match P.atk.ph:
+					"wind": angle = -0.85
+					"act": angle = lerpf(-0.85, 0.8, clampf(P.atk.t / gear.act, 0.0, 1.0))
+					"rec": angle = lerpf(0.8, 0.0, clampf(P.atk.t / gear.rec, 0.0, 1.0))
+		_front.draw_set_transform(hand.round(), angle * P.face, Vector2(P.face, 1))
 		WorkshopGear.draw_icon(_front, P.weapon, Vector2.ZERO, 2.0)
 		_front.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if P.weapon == "fanous" and main and main.state in ["play", "deliver", "kiosk"]:   # Teta's fanous, swinging from Abu Saree's hand

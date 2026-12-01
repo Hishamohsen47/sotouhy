@@ -228,14 +228,17 @@ func test_fall_respawn() -> void:
 	run(nour, 0.5)
 	var safe: Vector2 = nour.safe
 	nour.inp.right = true
-	var fell := false
 	for i in 400:
 		nour.step(DT)
-		if nour.hp < 100:
-			fell = true
+		if nour.ground and is_equal_approx(nour.y + nour.H, w[0].street_y()):
 			break
-	check(fell and nour.hp == 80, "falling in a pit costs 20 life (hp %d)" % nour.hp)
-	check(nour.x < 13 * 30, "and puts Abu Saree back on a safe spot")
+	check(nour.ground and is_equal_approx(nour.y + nour.H, w[0].street_y()), "a surface gap leads to the street")
+	check(nour.hp == 100, "a surface fall costs no life")
+	nour.inp.right = false
+	nour.x = 400; nour.y = w[0].CH + 9
+	w[0].pits = [{x = 390.0, y = w[0].CH + 12.0, w = 120.0, h = 30.0}]
+	nour.step(DT)
+	check(nour.hp == 80 and nour.x < 390, "an underground cistern still costs life and returns you to a safe spot")
 	free_world(w)
 
 func test_strips_spawn() -> void:

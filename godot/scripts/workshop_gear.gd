@@ -24,13 +24,39 @@ static func unlocks() -> Array:
 		entries.append({id = id, g = "◇", name = gear.name, an = gear.ar, d = gear.d, dA = gear.dA, max = 1, cost = [gear.cost]})
 	return entries
 
-static func draw_icon(canvas: CanvasItem, id: String, center: Vector2, pixel: float) -> void:
+static var _textures: Dictionary = {}
+
+static func icon_texture(id: String) -> Texture2D:
+	if _textures.has(id):
+		return _textures[id]
 	var gear: Dictionary = GEAR[id]
 	var accent := Color(gear.col)
-	var colors := [accent.darkened(0.26), accent.lightened(0.42), Color("633e4c")]
-	var origin := center - Vector2(4, 3) * pixel
+	var grip := Color("633e4c")
+	match id:
+		"kanzaya": grip = Color("307858")
+		"maqroota", "ali": grip = Color("3d4858")
+		"bricks": grip = Color("a16f55")
+		"molotov": grip = Color("75477f")
+		"pepsi": grip = Color("bcc8d1")
+	var colors := [accent.darkened(0.24), accent.lightened(0.55), grip]
+	var image := Image.create_empty(10, 8, false, Image.FORMAT_RGBA8)
+	var ink := Color("1a1124")
 	for y in gear.art.size():
 		var row: String = gear.art[y]
 		for x in row.length():
 			if row[x] != ".":
-				canvas.draw_rect(Rect2(origin + Vector2(x, y) * pixel, Vector2.ONE * pixel), colors[int(row[x]) - 1])
+				var point := Vector2i(x + 1, y + 1)
+				for edge in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+					image.set_pixelv(point + edge, ink)
+	for y in gear.art.size():
+		var row: String = gear.art[y]
+		for x in row.length():
+			if row[x] != ".":
+				image.set_pixel(x + 1, y + 1, colors[int(row[x]) - 1])
+	var texture := ImageTexture.create_from_image(image)
+	_textures[id] = texture
+	return texture
+
+static func draw_icon(canvas: CanvasItem, id: String, center: Vector2, pixel: float) -> void:
+	var extent := Vector2(10, 8) * pixel
+	canvas.draw_texture_rect(icon_texture(id), Rect2(center - extent / 2, extent), false)

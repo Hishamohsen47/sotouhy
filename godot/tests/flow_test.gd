@@ -933,6 +933,8 @@ func _ready() -> void:
 		var def: Dictionary = main.META_DEF.filter(func(m): return m.id == id).front()
 		Save.meta.noor = 100
 		check(not Save.pool(kind).has(id) and Save.buy(def) and Save.pool(kind).has(id), "%s unlocks into its loot pool" % id)
+		var icon := preload("res://scripts/workshop_gear.gd").icon_texture(id)
+		check(icon.get_size() == Vector2(10, 8) and icon.get_image().get_used_rect().has_area(), "%s has a visible inventory icon" % id)
 	P.place(main.room.spawn_point())
 	P.face = 1; P.mark = ""; P.dash_t = 0.0
 	for id in gear31:
@@ -965,6 +967,30 @@ func _ready() -> void:
 				C30.start_swing(1)
 				C30._upd_attack(0.2)
 				check(enemy.hp < 999.0 and enemy.vx < 0, "Motaaded's second hit sweeps behind Abu Saree")
+	# Round 32: a roof gap lets the player land on a lower floor or the street.
+	var roof_x: float = 150.0
+	var street: float = main.room.street_y()
+	main.room.solids = [{x = roof_x - 90, y = 95.0, w = 90.0, h = 18.0}, {x = roof_x, y = 260.0, w = 200.0, h = 20.0}]
+	main.room.oneway = []; main.room.dishes = []; main.room.hazards = []
+	main.room.pits = [{x = roof_x, y = 110.0, w = 250.0, h = 38.0}]
+	P.place(Vector2(roof_x - P.W - 8, 95.0 - P.H))
+	P.hp = 12; P.slam = false; P.atk = null
+	P.inp = {left = false, right = true, down = false, jump = false, attack = false}
+	for tick in 120:
+		P.step(1.0 / 120.0)
+		if P.ground and is_equal_approx(P.y + P.H, 260.0):
+			break
+	check(P.ground and is_equal_approx(P.y + P.H, 260.0) and P.hp == 12, "Walking off a roof lands on a lower floor without damage")
+	var roof_return: Vector2 = P.safe
+	main.room.solids.clear()
+	P.inp.right = false
+	for tick in 480:
+		P.step(1.0 / 120.0)
+		if P.ground and is_equal_approx(P.y + P.H, street):
+			break
+	check(P.ground and is_equal_approx(P.y + P.H, street) and P.hp == 12, "An open fall reaches street level without damage or a respawn")
+	P.on_jump()
+	check(P.y < street - P.H and is_equal_approx(P.x, roof_return.x) and P.hp == 12, "The street stairs return the player to the safe rooftop")
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
