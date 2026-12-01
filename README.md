@@ -8,7 +8,7 @@ The whole thing is one HTML file. It uses no libraries, and its music is generat
 
 > Version 0.6.0 · 2026-11-30 · **Combos, elite traits and a third boss phase:** chain hits for up to +40% damage, elites that are quick, armoured or fiery, Al-Mansi's photograph storm, hit sparks, pigeons and more Masri. Since 0.5.0, **new rooms and tunes:** 8 new hand-made rooms (a kite roof, a wedding roof, a houseboat, a bakery, an old library and more), the wild kite afreet that dives from the sky, the umbrella, 3 new perks, 2 workshop upgrades, a title theme, a kiosk tune and the Hadra Nights radio station. Since 0.4.0, **new music and sketched cutscenes:** original tunes for every district that change key and instruments as they play, a real mix with reverb and controlled bass, new sound effects, and hand-sketched cutscenes with new story scenes in English and Masri. Since 0.3.0, **moves and map:** ledge mantle, fast-fall, perfect dodge, map waypoints with a guide arrow, room names, and new comic-book fonts. Since 0.2.0, **deeper mazes:** 25 hand-made rooms (9 belong to one district, like the old cinema, the minaret roof and the hammam), elite afareet guarding treasure, and fairer placement. Since 0.1.0, **the maze update:** every district is now a seeded maze of hand-made rooms (roofs, flats and old cisterns) with secrets, keys, vaults, kiosk teleports and a map. · Everything in it is original: the code, the pixel art, the music and the characters.
 
-**▶ Play in your browser:** https://hishamohsen47.github.io/sotouhy/
+**▶ Play in your browser:** https://hishamohsen47.github.io/sotouhy/ (the latest **Godot** version, rebuilt automatically every time something is merged into `main`). The old web version 0.6 is kept as an archive at https://hishamohsen47.github.io/sotouhy/classic/.
 
 **🤖 Building with an AI?** Point any AI model or coding agent at this repo. It should read [`AGENTS.md`](AGENTS.md) first (Claude Code reads [`CLAUDE.md`](CLAUDE.md), which points to it). For a chat AI, paste [`AI_CONTEXT.md`](AI_CONTEXT.md) as the first message and attach `game/index.html`.
 
@@ -16,11 +16,13 @@ The whole thing is one HTML file. It uses no libraries, and its music is generat
 
 ## Play it right now
 
-**Option A (online):** open https://hishamohsen47.github.io/sotouhy/
+**Option A (online):** open https://hishamohsen47.github.io/sotouhy/ for the latest Godot version. It is built from `godot/` and published by `.github/workflows/pages.yml` on every merge to `main`.
 
-**Option B (offline):** double-click `game/index.html`. It opens in your browser and the game runs. You don't need an install. Keep the `sprites` folder next to it, because that's where the pixel art lives. Without internet, the pixel fonts fall back to system fonts.
+**Option B (Godot, offline):** open `godot/project.godot` in Godot 4.7.2 and press F5, or export a build (see `godot/README.md`).
 
-**Option C (local server, recommended while developing):**
+**Option C (the archived web 0.6, offline):** double-click `game/index.html`. It opens in your browser and the game runs. You don't need an install. Keep the `sprites` folder next to it, because that's where the pixel art lives. Without internet, the pixel fonts fall back to system fonts.
+
+**Option D (web 0.6 on a local server):**
 ```bash
 npm install        # once, installs the test tools
 npm start          # serves game/ at http://localhost:8080

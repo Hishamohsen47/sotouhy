@@ -1,6 +1,6 @@
 # Project handoff: سطوحي (Sotouhy). Paste this as the first message to any AI.
 
-You are continuing development of **Sotouhy (سطوحي)**, an original browser game. The code lives at https://github.com/Hishamohsen47/sotouhy (playable at https://hishamohsen47.github.io/sotouhy/). If you can read the repo, read `AGENTS.md` and the files it lists. Otherwise I will attach the current source file (`game/index.html`, or `src/sotouhy.artifact.html` for claude.ai Artifacts). Read this whole brief before you change anything.
+You are continuing development of **Sotouhy (سطوحي)**, an original browser game. The code lives at https://github.com/Hishamohsen47/sotouhy (playable at https://hishamohsen47.github.io/sotouhy/: the latest Godot web build, published on every merge to `main`; the frozen web 0.6 is archived at `/classic/`). If you can read the repo, read `AGENTS.md` and the files it lists. Otherwise I will attach the current source file (`game/index.html`, or `src/sotouhy.artifact.html` for claude.ai Artifacts). Read this whole brief before you change anything.
 
 ## What the game is
 - A **cinematic 2D action roguelike platformer** set on the rooftops of **present-day Cairo**. The atmosphere is evening into night: satellite dishes, water tanks, laundry lines, minarets, the Nile and the Pyramids on the horizon.
