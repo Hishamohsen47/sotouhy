@@ -296,6 +296,7 @@ func update(dt: float) -> void:
 		if streak_t <= 0:
 			streak = 0
 	_upd_attack(dt)
+	_upd_gas(dt)
 	_upd_enemies(dt * (1.2 if heat.has("rush") else 1.0))   # "Rush hour": the afareet move 20% faster
 	_upd_proj(dt)
 	_upd_items()
@@ -453,6 +454,9 @@ func _upd_attack(dt: float) -> void:
 		for c in lv.crates:
 			if not c.broken and _ov(hb, c):
 				break_crate(c)
+		for g in lv.get("gas", []):   # round 27: hitting a gas cylinder sets it hissing
+			if g.st == "idle" and _ov(hb, gas_box(g)):
+				ignite(g)
 		for s in lv.solids.duplicate():
 			if s.get("crack", false) and not _has(a.hit, s) and _ov(hb, s):
 				a.hit.append(s)
@@ -1720,6 +1724,7 @@ func _draw() -> void:
 	_draw_express(t)
 	_draw_cats(t)
 	_draw_arena(t)
+	_draw_gas(t)
 	# dogs (drawDog on the web)
 	for g in lv.dogs:
 		if main == null or absf(g.x - main.cam_tl.x - 480) < 700:
@@ -2017,6 +2022,89 @@ func _draw_express(t: float) -> void:
 		var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string_outline(f, Vector2(cc.x - tw / 2, Y - 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.05, 0.03, 0.08, 0.9))
 		draw_string(f, Vector2(cc.x - tw / 2, Y - 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+## round 27: gas cylinders (أنبوبة بوتاجاز), placed by main._setup_gas(). Hit one (or let an afreet's fire
+## touch it) and it hisses for about a second, then blows: 40 damage (more on later nights) to every
+## afreet within 110 px, 18 to Abu Saree within 80 px unless he's dashing, and it sets off any other
+## cylinder close by. Three afareet in one blast earns "Butagaz!".
+func gas_box(g: Dictionary) -> Dictionary:
+	return {x = g.x - 9, y = g.y - 28, w = 18, h = 28}
+
+func ignite(g: Dictionary, fuse := 1.1) -> void:
+	if g.st != "idle":
+		return
+	g.st = "hiss"; g.t = 0.0; g.fuse = fuse
+	sfx("fire", 0.6)
+	float_text(g.x, g.y - 40, T("Hsss…", "فسسس…"), "#e8f4ff", false, 0.9)
+
+func _upd_gas(dt: float) -> void:
+	for g in lv.get("gas", []):
+		if g.st == "idle":
+			for q in lv.proj:
+				if q.kind == "fire" and absf(q.x - g.x) < 14 and absf(q.y - (g.y - 14)) < 18:
+					ignite(g)
+			continue
+		if g.st != "hiss":
+			continue
+		g.t += dt
+		if randf() < 0.6:
+			parts.append({x = g.x + 3, y = g.y - 30, vx = R(-30, 30), vy = R(-90, -50), g = -20.0, life = 0.4, max = 0.4, col = Color(0.92, 0.95, 1.0, 0.6), s = R(2.0, 3.5)})
+		if g.t >= g.fuse:
+			_gas_blast(g)
+
+func _gas_blast(g: Dictionary) -> void:
+	g.st = "gone"
+	var cx: float = g.x; var cy: float = g.y - 14
+	var killed := 0
+	for e in lv.enemies:
+		if e.dead:
+			continue
+		var d := Vector2(e.x + e.w / 2.0 - cx, e.y + e.h / 2.0 - cy).length()
+		if d < 110:
+			damage_enemy(e, 40.0 * (1 + 0.25 * loop), signf(e.x + e.w / 2.0 - cx) * 380.0, true, T("BOOM", "بووم!"))
+			if e.dead:
+				killed += 1
+	var P := nour
+	if P and Vector2(P.x + 10 - cx, P.y + P.H / 2.0 - cy).length() < 80:
+		hurt(cx, "Caught in a gas blast", 18)
+	for c in lv.crates:
+		if not c.broken and absf(c.x + c.w / 2.0 - cx) < 100 and absf(c.y - cy) < 80:
+			break_crate(c)
+	for o in lv.get("gas", []):
+		if o.st == "idle" and absf(o.x - cx) < 130 and absf(o.y - g.y) < 80:
+			ignite(o, 0.35)
+	sfx("boom")
+	shake(14); hitstop(0.08); rumble(1.0, 0.8, 350)
+	lv.fx.append({kind = "pop", x = cx, y = cy, r = 60.0, max = 16.0, t = 0.0, col = Color(1, 0.9, 0.6, 0.9)})
+	lv.fx.append({kind = "ring", x = cx, y = cy, r = 12.0, max = 120.0, t = 0.0, col = Color("ffb347")})
+	puff(cx, cy, 30, "#ff7a2a", 260, -60, 6, 0.7)
+	puff(cx, cy, 20, "#ffd36b", 180, -40, 4, 0.5)
+	puff(cx, cy - 10, 18, Color(0.25, 0.22, 0.26, 0.7), 90, -120, 9, 1.4)
+	for k in 6:   # scraps of the cylinder flying off
+		parts.append({x = cx, y = cy, vx = R(-260, 260), vy = R(-420, -180), g = 900.0, life = 0.9, max = 0.9, col = Color("2f6db5") if k % 2 else Color("9aa0aa"), s = 3.0})
+	if killed >= 3 and main:
+		main._ach("gasboom")
+		float_text(cx, cy - 60, T("Butagaz! ×%d" % killed, "بوتاجاز! ×%d" % killed), "#ffb347", true, 1.6)
+
+func _draw_gas(t: float) -> void:
+	for g in lv.get("gas", []):
+		if g.st == "gone":
+			continue
+		var hiss: bool = g.st == "hiss"
+		var X: float = g.x + (sin(t * 60) * 1.5 if hiss else 0.0); var Y: float = g.y
+		draw_rect(Rect2(X - 9, Y - 24, 18, 24), Color("1e4a80"))
+		draw_rect(Rect2(X - 8, Y - 25, 16, 24), Color("2f6db5"))
+		draw_rect(Rect2(X - 8, Y - 18, 16, 2), Color("1e4a80"))
+		draw_rect(Rect2(X - 8, Y - 8, 16, 2), Color("1e4a80"))
+		draw_rect(Rect2(X - 6, Y - 23, 3, 18), Color(1, 1, 1, 0.18))
+		draw_rect(Rect2(X - 4, Y - 29, 8, 4), Color("9aa0aa"))
+		draw_rect(Rect2(X + 2, Y - 31, 4, 3), Color("c9a24a"))
+		draw_rect(Rect2(X - 9, Y - 2, 18, 2), Color("15335a"))
+		if hiss:
+			var q: float = g.t / g.fuse
+			if fmod(t, 0.2 - q * 0.12) < 0.06:
+				draw_circle(Vector2(X, Y - 12), 22, Color(1, 0.3, 0.2, 0.25 + 0.3 * q))
+			draw_circle(Vector2(X, Y - 12), 110 * q, Color(1, 0.4, 0.2, 0.06))
 
 ## round 26: the rooftop arena (main._setup_arena): a patterned rug, two lamp posts at the edges, and
 ## while the fight is on a shimmering curtain of light between them and the ground.

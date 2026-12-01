@@ -145,7 +145,7 @@ Done since the old roadmap: the ledge mantle (0.3), the down-slam (v9), volume s
 5. ~~More stall items and a stall discount~~: done in Godot.
 6. **A native Masri review** of all lines.
 7. ~~Packaging for itch.io~~: done with the Godot 0.7.0 release (`docs/itch/`).
-8. **Godot 4 port:** done through Phase 9 (0.7.0), plus upgrade rounds 2–26 (see CHANGELOG "next version"). Next in Godot: package 0.8.0 for itch.io once Hisham has played the upgrades, an Android build tested on a phone, a fifth district, and Steam (GodotSteam, achievements already have stable ids). Do new features in `godot/`, never in `game/`.
+8. **Godot 4 port:** done through Phase 9 (0.7.0), plus upgrade rounds 2–27 (see CHANGELOG "next version"). Next in Godot: package 0.8.0 for itch.io once Hisham has played the upgrades, an Android build tested on a phone, a fifth district, and Steam (GodotSteam, achievements already have stable ids). Do new features in `godot/`, never in `game/`.
 
 ## Files in the package
 `README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `docs/STORY.md`, `docs/HANDOFF.md` (how to pick up this project and release a version), `docs/GODOT_PORT.md` (Godot 4 port plan and resume checklist), `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).

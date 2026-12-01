@@ -791,6 +791,30 @@ func _ready() -> void:
 	main._upd_arena(0.1)
 	check(main.room.lv.arena.st == "lost", "leaving the lamp posts forfeits the arena")
 	C2.lv.enemies.clear(); C2.lv.items.clear(); C2.lv.fx.clear(); main.room.lv.arena = {}
+	# round 27: gas cylinders
+	main._setup_gas()
+	check(main.room.lv.gas.size() <= 3, "a district has up to 3 gas cylinders (%d here)" % main.room.lv.gas.size())
+	P.place(main.room.spawn_point())
+	for i in 240: P.step(1.0 / 120)
+	var fy27: float = P.y + P.H
+	var g27 := {x = P.x + 200, y = fy27, st = "idle", t = 0.0, fuse = 1.1}
+	var g27b := {x = P.x + 300, y = fy27, st = "idle", t = 0.0, fuse = 1.1}
+	main.room.lv.gas = [g27, g27b]
+	var es27: Array = []
+	for k in 3:
+		var e27 := {type = "smoke", x = P.x + 180 + k * 20, y = fy27 - 40, w = 24, h = 40, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 99999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
+		es27.append(e27)
+	C2.lv.enemies = es27
+	Save.meta.ach = {}
+	C2.ignite(g27)
+	check(g27.st == "hiss", "hitting a gas cylinder sets it hissing")
+	var hp27: int = P.hp
+	for i in 20: C2._upd_gas(0.1)
+	check(g27.st == "gone" and es27.all(func(e): return e.dead), "it blows up, taking out the afareet around it")
+	check(g27b.st != "idle", "the blast sets off the cylinder next to it")
+	check(P.hp >= hp27, "Abu Saree is safe at 200 px (%d -> %d, curse %d)" % [hp27, P.hp, P.curse])
+	check(Save.has_ach("gasboom"), "three afareet in one blast earns Butagaz!")
+	C2.lv.enemies.clear(); C2.lv.fx.clear(); main.room.lv.gas = []
 	main.room.lv.cats = []
 	main._setup_cats()
 	check(main.room.lv.cats.size() <= 3, "a district has up to 3 cats (%d here)" % main.room.lv.cats.size())

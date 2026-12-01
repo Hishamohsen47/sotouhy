@@ -478,6 +478,7 @@ func start_district() -> void:
 	_setup_express()
 	_setup_cats()
 	_setup_arena()
+	_setup_gas()
 	if room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
@@ -891,6 +892,32 @@ func _upd_arena(dt: float) -> void:
 	combat.float_text(ar.x, ar.y - 90, Lang.t("Arena cleared! +%s · +20 noor · a crafted weapon" % Menus.money(n), "الحلبة خلصت! +%s · +20 نور · سلاح صنعة" % Menus.money(n)), "#ffd36b", true, 2.6)
 	if int(Save.meta.arenas) >= 3: _ach("arena3")
 
+## Godot round 27: gas cylinders (combat.gd ignites and blows them). 1 to 3 per district, stood on roofs
+## away from the start, with their own rng stream so nothing else moves.
+func _setup_gas() -> void:
+	var lv: Dictionary = room.lv
+	lv.gas = []
+	if lv.coins.size() < 4:
+		return
+	var rr := RandomNumberGenerator.new()
+	rr.seed = seed_value * 131 + di * 577 + loop * 1931 + 53
+	var sp: Dictionary = lv.get("spawn", {x = 0.0, y = 0.0})
+	var n := rr.randi_range(1, 3)
+	for i in n:
+		var c: Dictionary = lv.coins[rr.randi_range(0, lv.coins.size() - 1)]
+		var fx: float = c.x + rr.randf_range(-40, 40); var fy: float = c.y
+		if Vector2(fx - sp.x, fy - sp.y).length() < 300:
+			continue
+		var ok := false
+		for k in 12:
+			if room.tile_at(fx, fy + 14) == "#":
+				ok = true; break
+			fy += 30
+		if not ok or room.tile_at(fx, fy - 20) == "#":
+			continue
+		fy = floorf((fy + 14) / 30.0) * 30.0
+		lv.gas.append({x = fx, y = fy, st = "idle", t = 0.0, fuse = 1.1})
+
 ## Godot round 25: rooftop cats (قطط السطوح). A few sit on the roofs. Stand still next to one for a
 ## moment to pet it (+3 life, a purr and hearts; once per cat). Run, dash or fight near them and they bolt.
 func _setup_cats() -> void:
@@ -1271,6 +1298,7 @@ const GODOT_STORY := {
 }
 ## death causes the web game doesn't have (merged into causes_ar, so the receipt and stats show them in Masri)
 const GODOT_CAUSES_AR := {
+	"Caught in a gas blast": "الأنبوبة فرقعت فيك",
 	"The hex caught up with you": "العمل لحقك",
 	"Zapped by a spark afreet": "عفريت الكهربا كهربك",
 	"Wrapped up by a laundry wraith": "عفريت الغسيل لفّك",
@@ -1701,6 +1729,13 @@ func _process(dt: float) -> void:
 				for k in 3:
 					room.lv.enemies.append({type = "smoke", x = nour.x + 140 + k * 90, y = fy - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
 						cd = 9.0, min_x = nour.x, max_x = nour.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+		if _gas_for_shot and _shot_frames >= _shot_at - 60 and nour.ground and room.lv.get("gas", []).filter(func(g): return g.get("shot", false)).is_empty():   # round 27: three afareet by a gas cylinder, and Abu Saree hitting it
+			var fy27: float = nour.y + nour.H
+			room.lv.gas = [{x = nour.x + 60, y = fy27, st = "idle", t = 0.0, fuse = 1.1, shot = true}]
+			for k in 3:
+				combat.lv.enemies.append({type = "smoke", x = nour.x + 90 + k * 30, y = fy27 - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
+					cd = 9.0, min_x = nour.x, max_x = nour.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+			combat.ignite(room.lv.gas[0], 0.7)
 		if _arena_for_shot and _shot_frames >= _shot_at - 50 and nour.ground and room.lv.get("arena", {}).get("st", "") != "fight":   # round 26: a rooftop arena right here, the first wave stepping out of its portals
 			var fy26: float = nour.y + nour.H
 			room.lv.arena = {x = nour.x + 10, y = fy26, st = "idle", wave = 0, t = 0.0, l = nour.x - 160.0, r = nour.x + 180.0, msg = true}
@@ -1816,6 +1851,7 @@ var _hex_for_shot := false
 var _mark_for_shot := ""
 var _cats_for_shot := false
 var _arena_for_shot := false
+var _gas_for_shot := false
 var _qulla_for_shot := false
 var _rigl_for_shot := ""
 var _rigl_e = null
@@ -1860,6 +1896,8 @@ func _parse_args() -> void:
 			_tower_for_shot = true
 		elif a == "--qulla":   # throw the clay pot at a smoke afreet just before the shot
 			_qulla_for_shot = true
+		elif a == "--gas":   # round 27: a gas cylinder blowing up next to three afareet
+			_gas_for_shot = true
 		elif a == "--arena":   # round 26: a rooftop arena with its first wave coming out
 			_arena_for_shot = true
 		elif a == "--cats":   # round 25: rooftop cats, an express chest about to shut
