@@ -221,7 +221,9 @@ func show_title() -> void:
 	col.add_theme_constant_override("separation", 10)
 	box.add_child(col)
 	_button(col, T("Start a run", "ابدأ جولة"), func(): main.start_run(false))
-	_button(col, T("Daily city", "مدينة النهارده"), func(): main.start_run(true))
+	var rule: Dictionary = main.daily_rule()
+	_button(col, T("Daily city · " + rule.n[0], "مدينة النهارده · " + rule.n[1]), func(): main.start_run(true))
+	_label(col, T(rule.d[0], rule.d[1]), 15, C_DIM, false, true)
 	_button(col, T("Workshop (%d noor)" % Save.meta.noor, "الورشة (%d نور)" % Save.meta.noor), show_workshop)
 	_button(col, T("Teta's notebook (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()], "كشكول تيتا (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()]), show_notebook)
 	_button(col, T("Your stats and achievements (%d / %d)" % [Save.meta.get("ach", {}).size(), Save.ACH.size()], "إحصائياتك وإنجازاتك (%d / %d)" % [Save.meta.get("ach", {}).size(), Save.ACH.size()]), show_stats)
@@ -281,6 +283,7 @@ func show_settings(back: Callable, focus_k := "") -> void:
 		["rumble", T("Controller rumble", "اهتزاز الدراع"), on.call(S.rumble), T("Vibration on Xbox and PlayStation pads.", "الاهتزاز في دراعات Xbox وPlayStation."), func():
 			S.rumble = not S.rumble
 			if S.rumble: Controls.rumble(0.4, 0.4, 150)],
+		["tips", T("Tips", "نصايح"), on.call(S.tips), T("Short tips the first time a move or a new afreet matters. Each shows once.", "نصايح قصيرة أول مرة حركة أو عفريت جديد يفرق. كل واحدة بتظهر مرة واحدة."), func(): S.tips = not S.tips],
 		["tells", T("Attack warnings", "تحذير الضربات"), on.call(S.tells), T("A ! over an afreet that's about to attack.", "علامة ! فوق العفريت اللي هيضرب."), func(): S.tells = not S.tells],
 		["cb", T("Colour-blind friendly", "مناسب لعمى الألوان"), on.call(S.cb), T("Bars and warnings in colours that stay clear with red-green colour blindness, and a white ring round an afreet about to attack.", "البارات والتحذيرات بألوان واضحة لو عندك عمى ألوان أحمر وأخضر، ودايرة بيضا حوالين العفريت اللي هيضرب."), func(): S.cb = not S.cb],
 		["fps", T("Show FPS", "اعرض الـFPS"), on.call(S.fps), T("Frames per second in the corner, to check how smooth it runs.", "عدد الفريمات في الثانية في الركن، عشان تشوف اللعبة ناعمة قد إيه."), func(): S.fps = not S.fps],

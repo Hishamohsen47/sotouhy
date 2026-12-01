@@ -11,6 +11,8 @@ extends Node
 
 const MazeGen = preload("res://scripts/maze.gd")
 const Extras = preload("res://scripts/extras.gd")
+const Tips = preload("res://scenes/tips.gd")
+var tips = Tips.new()
 const Menus = preload("res://scenes/menus.gd")
 const VIEW_W := 960.0
 const VIEW_H := 540.0
@@ -217,6 +219,22 @@ func new_run(seed: int, daily: bool) -> void:
 	_boops_seen = 0
 	combat.kills = 0; combat.elites = 0; combat.offroof = 0; combat.boops = 0; combat.boss_kills = 0; combat.mid_kills = 0
 	di = 0; loop = 0
+	run.rule = daily_rule().id if daily else ""   # the daily city's twist (Godot only)
+	combat.rule = run.rule
+	if run.rule == "pigeons": nour.perks.pigeon = true
+	if run.rule == "payday": nour.perks.mult = 2
+
+## the daily city's twist: one rule per day, the same for everyone on that date (Godot only)
+const DAILY_RULES := [
+	{id = "wedding", n = ["Wedding night", "ليلة فرح"], d = ["Every district has a wedding: afareet drop coins.", "فيه فرح في كل حتة: العفاريت بتوقّع فلوس."]},
+	{id = "power", n = ["Blackout", "الكهربا قاطعة"], d = ["A power cut in every district.", "الكهربا قاطعة في كل الحتت."]},
+	{id = "glass", n = ["Glass courier", "دليفري قزاز"], d = ["You and the afareet hit twice as hard.", "إنت والعفاريت بتضربوا الضعف."]},
+	{id = "pigeons", n = ["Teta's flock", "حمام تيتا"], d = ["You start with Teta's pigeon.", "بتبدأ ومعاك حمامة تيتا."]},
+	{id = "payday", n = ["Payday", "يوم القبض"], d = ["Every coin you pick up counts double.", "كل فلوس بتلمّها بتتحسب الضعف."]},
+]
+
+func daily_rule() -> Dictionary:
+	return DAILY_RULES[_daily_seed() % DAILY_RULES.size()]
 
 ## the button on the title or receipt screens
 func start_run(daily: bool) -> void:
@@ -303,6 +321,8 @@ func start_district() -> void:
 	Audio.district_song(di)
 	var lvd: Dictionary = MazeGen.new().generate(di, loop, seed_value, data)
 	Extras.apply(lvd, di, loop, seed_value, data.districts[di], run.get("stage", -1))   # Godot-only enemies and the mid-boss
+	if run.get("rule", "") in ["wedding", "power"]:   # the daily twist makes every district's event the same
+		lvd.event = run.rule
 	room.load_level(lvd)
 	backdrop.setup(data.districts[di], seed_value)
 	combat.reset(room.lv, loop)
@@ -353,6 +373,8 @@ func _physics_process(dt: float) -> void:
 	run.time += dt
 	d_time += dt
 	_music_combat()
+	if _shot == "":
+		tips.update(self, dt)   # first-time tips (scenes/tips.gd)
 	if _call_t > 0:
 		_call_t -= dt
 		if _call_t <= 0 and di < STORY.calls.size():

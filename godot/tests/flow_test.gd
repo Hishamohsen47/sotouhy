@@ -244,6 +244,22 @@ func _ready() -> void:
 	C2.hurt(P.x + 40, "test", 10)
 	check(P.hp == P.max_hp - 14, "patience: a perfect dodge heals 6")
 	P.perks.erase("sugar"); P.perks.erase("sabr"); P.dash_t = 0.0
+	# round 10: first-time tips and the daily twist
+	Save.meta.tips = []
+	main.tips._cool = 0.0
+	C2.lv.enemies = [{type = "smoke", x = P.x + 60, y = P.y, w = 24, h = 40, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = -1, state = "wind", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false}]
+	main.tips.update(main, 0.01)
+	var first_tip: bool = Save.meta.tips.has("counter") and main.hud._msg[0].begins_with("Tip:")
+	main.tips._cool = 0.0
+	main.tips.update(main, 0.01)
+	check(first_tip and Save.meta.tips.count("counter") == 1, "a tip shows the first time its moment comes, and only once")
+	var rule: Dictionary = main.daily_rule()
+	check(main.DAILY_RULES.has(rule) and main.daily_rule() == rule, "the daily city has one twist per day")
+	main.new_run(77, false)
+	var plain: float = main.combat.mul()
+	main.run.rule = "glass"; main.combat.rule = "glass"
+	check(is_equal_approx(main.combat.mul(), plain * 2), "Glass courier doubles your damage")
+	main.combat.rule = ""
 	check(["zap", "whistle", "flap", "party"].all(func(n): return ResourceLoader.exists("res://audio/sfx/%s.ogg" % n)) and ResourceLoader.exists("res://audio/music/mid.ogg"), "the new sounds and El-Ghaffir's fight music are there")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
