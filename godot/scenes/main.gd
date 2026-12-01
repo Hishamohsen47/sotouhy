@@ -793,6 +793,7 @@ const GODOT_PERKS := [
 
 const GODOT_META := [
 	{id = "kettle", g = "♨", name = "Unlock: Brass kettle", an = "افتح: البرّاد النحاس", d = "Teta's old kettle. Its hits leave the afareet burning for a moment. Appears in crates.", dA = "برّاد تيتا القديم. ضربته بتسيب العفريت محروق شوية. بيظهر في الصناديق.", max = 1, cost = [65]},
+	{id = "ball", g = "◍", name = "Unlock: Football", an = "افتح: الكورة", d = "A football to throw instead of the shibshib. It bounces off floors and walls and can hit several afareet in a row. On match night it's ready twice as fast. Appears in crates.", dA = "كورة ترميها بدل الشبشب. بتنط على الأرض والحيطان وممكن تخبط كذا عفريت ورا بعض. في ليلة الماتش بتجهز في نص الوقت. بتظهر في الصناديق.", max = 1, cost = [55]},
 	{id = "friend", g = "☕", name = "Am Sayed's friend", an = "صاحب عم سيد", d = "Everything at the stall costs 10% less per level.", dA = "كل حاجة في الفرشة أرخص ١٠٪ في كل مستوى.", max = 2, cost = [45, 90]},
 ]
 
@@ -1123,6 +1124,9 @@ func _process(dt: float) -> void:
 					cam_tl = _cam_target(); _apply_cam()
 					_dish_e = e
 					break
+		if _ball_for_shot and _shot_frames == _shot_at - 12:   # kick the football just before the shot
+			nour.sec = "ball"; nour.sec_cd = 0.0; nour.face = 1
+			combat.on_secondary()
 		if _take_for_shot and _shot_frames == _shot_at - 30:   # photo mode saves a photo (checks the saving works)
 			photo.take()
 		if _goal_for_shot and _shot_frames == _shot_at - 80:
@@ -1231,6 +1235,8 @@ func _parse_args() -> void:
 			di = 1
 		elif a == "--fight":
 			_fight_for_shot = true
+		elif a == "--ball":   # the football in the throwable slot, kicked just before the shot
+			_ball_for_shot = true
 		elif a == "--take":   # with --menu=photo: take a photo before the screenshot
 			_take_for_shot = true
 		elif a == "--goal":   # match night, a goal just before the shot (fireworks, frozen afareet)
@@ -1252,6 +1258,7 @@ var _fight_for_shot := false
 var _dish_for_shot := ""
 var _goal_for_shot := false
 var _take_for_shot := false
+var _ball_for_shot := false
 var _dish_e = null
 var _no_card_for_shot := false
 var _no_hud_for_shot := false

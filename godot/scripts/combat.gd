@@ -51,6 +51,7 @@ func _init() -> void:
 	WEAPONS = _json("res://data/weapons.json")
 	WEAPONS.kettle = {name = "Brass kettle", ar = "برّاد نحاس", dmg = [15, 15, 24], combo = 3, reach = 52, h = 40, wind = 0.08, act = 0.1, rec = 0.22, kb = 240, col = "#d0a040", burn = true}   # Godot only
 	SECONDS = _json("res://data/seconds.json")
+	SECONDS.ball = {name = "Football", ar = "كورة", cd = 2.8, dmg = 18}   # Godot only
 	SKILLS = _json("res://data/skills.json")
 	SHOUTS = _json("res://data/shouts.json")
 	for k in SHEET:
@@ -207,6 +208,10 @@ func on_secondary() -> void:
 	sfx("throw")
 	if P.sec == "slipper":
 		lv.proj.append({kind = "slip", x = P.x + 10 + P.face * 12, y = P.y + 14, vx = P.face * 560.0, vy = 0.0, t = 0.0, ret = false, hit = [], spin = 0.0})
+	elif P.sec == "ball":   # the football (Godot only): bounces off floors and walls, can hit several afareet
+		lv.proj.append({kind = "ball", x = P.x + 10 + P.face * 10, y = P.y + 22, vx = P.face * 430 + P.vx * 0.3, vy = -170.0, t = 0.0, hit = [], hitn = 0, bounces = 0, spin = 0.0})
+		if lv.get("event", "") == "match":   # match night: everyone's in the mood, so it's ready twice as fast
+			P.sec_cd *= 0.5
 	else:
 		lv.proj.append({kind = "crack", x = P.x + 10, y = P.y + 8, vx = P.face * 320 + P.vx * 0.3, vy = -400.0, t = 0.0})
 
@@ -1232,6 +1237,37 @@ func _upd_proj(dt: float) -> void:
 						continue
 					p.hit.append(e)
 					damage_enemy(e, SECONDS.slipper.dmg * mul(), signf(e.x - p.x if e.x != p.x else 1.0) * 130, false, "")
+			"ball":
+				p.spin += p.vx * dt / 6.0
+				p.vy += 1200 * dt
+				var nx: float = p.x + p.vx * dt
+				if room.tile_at(nx + signf(p.vx) * 6, p.y) == "#" or _in_wall(nx + signf(p.vx) * 6, p.y):   # off a wall
+					p.vx = -p.vx * 0.85; p.bounces += 1; p.hit.clear()
+					sfx("land", 0.5)
+				else:
+					p.x = nx
+				var prev_b: float = p.y + 6
+				p.y += p.vy * dt
+				var gt := _ground_top(p.x, prev_b, p.y + 6)
+				if p.vy > 0 and p.y + 6 >= gt and prev_b <= gt + 10:   # off the floor
+					p.y = gt - 6
+					if p.vy > 120:
+						p.bounces += 1; p.hit.clear()
+						sfx("land", 0.4)
+					p.vy = -p.vy * 0.62 if p.vy > 120 else 0.0
+					p.vx *= 0.97
+				for e in lv.enemies:
+					if e.dead or _has(p.hit, e) or not _ov({x = p.x - 6, y = p.y - 6, w = 12, h = 12}, e):
+						continue
+					p.hit.append(e)
+					p.hitn += 1
+					damage_enemy(e, SECONDS.ball.dmg * mul(), signf(p.vx if p.vx != 0 else 1.0) * 220, false, "")
+					p.vy = -260.0; p.vx *= 0.85
+					if p.hitn >= 3 and main and main.has_method("_ach"):
+						main._ach("golazo")
+				if p.t > 2.6 or p.bounces > 5 or p.y > room.bounds.y1 + 60:
+					p.dead = true
+					puff(p.x, p.y, 6, "#f4f0e6", 60, 0, 2, 0.3)
 			"crack":
 				p.vy += 1200 * dt; p.x += p.vx * dt; p.y += p.vy * dt
 				if randf() < 0.7:
@@ -1532,7 +1568,7 @@ func _draw_kite(e: Dictionary, t: float) -> void:
 func _item_icon(it: Dictionary) -> int:
 	match it.kind:
 		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, kettle = 100}.get(it.id, -1)
-		"s": return 3 if it.id == "slipper" else 4
+		"s": return {slipper = 3, cracker = 4, ball = 102}.get(it.id, 4)
 		_: return {nova = 5, bolts = 6, ward = 7}.get(it.id, -1)
 
 func _draw_front() -> void:
@@ -1580,6 +1616,12 @@ func _draw_front() -> void:
 				_front.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 			"crack":
 				_front.draw_rect(Rect2(p.x - 3, p.y - 6, 6, 12), Color("e0566b"))
+			"ball":
+				_front.draw_circle(Vector2(p.x, p.y), 6.5, Color("1e1a28"))
+				_front.draw_circle(Vector2(p.x, p.y), 5.5, Color("f4f0e6"))
+				for k in 3:   # patches that turn as it rolls
+					var a: float = p.spin + k * TAU / 3
+					_front.draw_circle(Vector2(p.x + cos(a) * 3, p.y + sin(a) * 3), 1.6, Color("1e1a28"))
 			"bolt":
 				if p.t >= 0:
 					_front.draw_circle(Vector2(p.x, p.y), 4, Color("bfe9ff"))
