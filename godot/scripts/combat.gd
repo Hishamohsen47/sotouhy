@@ -207,7 +207,7 @@ func on_attack() -> void:
 		sfx("dash")
 		rumble(0.2, 0.3, 80)
 		return
-	P.chg = 0
+	P.chg = -1 if P.weapon == "motaaded" else 0
 	if P.atk == null:
 		start_swing(0)
 	elif not P.atk.get("heavy", false):
@@ -409,9 +409,17 @@ func _upd_birds(dt: float) -> void:
 
 func atk_box(W: Dictionary) -> Dictionary:
 	var P := nour
-	if W.get("back_sweep", false) and P.atk and P.atk.i == W.combo - 1:
-		return {x = P.x + P.W / 2.0 - W.reach, y = P.y + P.H / 2.0 - W.h / 2.0 - 4, w = W.reach * 2.0, h = W.h}
-	return {x = P.x + P.W - 6 if P.face > 0 else P.x + 6 - W.reach, y = P.y + P.H / 2 - W.h / 2.0 - 4, w = W.reach, h = W.h}
+	var origin: float = P.x + P.W / 2.0 + P.face * (P.W / 2.0 - 6)
+	var center: float = P.y + P.H / 2.0 - 4
+	var reach: float = W.reach
+	if W.get("pulse", false):
+		for solid in room.solids:
+			if center <= solid.y or center >= solid.y + solid.h:
+				continue
+			var distance: float = solid.x - origin if P.face > 0 else origin - (solid.x + solid.w)
+			if distance >= 0:
+				reach = minf(reach, distance)
+	return {x = origin if P.face > 0 else origin - reach, y = center - W.h / 2.0, w = reach, h = W.h}
 
 func _upd_attack(dt: float) -> void:
 	var P := nour
@@ -424,18 +432,35 @@ func _upd_attack(dt: float) -> void:
 	a.t += dt
 	if a.ph == "wind" and a.t >= W.wind:
 		a.ph = "act"; a.t = 0.0
-		if P.ground:
+		if P.ground and not W.get("pulse", false):
 			P.vx += P.face * (260 if a.get("heavy", false) else 90)
 		if a.get("heavy", false):
 			shake(5)
 			puff(P.x + 10 + P.face * 30, P.y + P.H, 8, "#dcc8aa", 90, 120, 3, 0.4)
 	if a.ph == "act":
 		var hb := atk_box(W)
+		if W.get("pulse", false):
+			if a.t >= W.act:
+				a.ph = "rec"; a.t = 0.0
+				return
+			if a.t < a.get("next_pulse", 0.0):
+				return
+			a.next_pulse = a.t + W.get("cadence", W.act)
+			a.pulse_t = a.t
+			a.hit.clear()
+			if P.weapon == "maqroota":
+				sfx("boom", 0.55)
+			else:
+				sfx("fire", 0.36 if W.has("cadence") else 0.55)
+			if W.has("cadence"):
+				rumble(0.17, 0.24, 55)
 		for e in lv.enemies:
-			if e.dead or _has(a.hit, e) or not _ov(hb, e):
+			if hb.w <= 0 or e.dead or _has(a.hit, e) or not _ov(hb, e):
 				continue
 			a.hit.append(e)
 			var dmg: float = W.dmg[a.i] * mul() * combo_hit()
+			if W.get("falloff", false):
+				dmg *= lerpf(1.0, 0.48, clampf((absf(e.x + e.w / 2.0 - P.x - P.W / 2.0) - 35.0) / W.reach, 0, 1))
 			var crit := false
 			var label := ""
 			if e.state == "wind":
@@ -457,8 +482,7 @@ func _upd_attack(dt: float) -> void:
 					dmg *= 1.1; kbm = 1.5
 				"thirsty":
 					P.mana = minf(P.mana_max, P.mana + 2.5)
-			var away := signf(e.x + e.w / 2.0 - P.x - P.W / 2.0) if W.get("back_sweep", false) and a.i == W.combo - 1 else float(P.face)
-			damage_enemy(e, dmg, away * W.kb * kbm * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
+			damage_enemy(e, dmg, P.face * W.kb * kbm * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
 			if a.i == W.combo - 1 and W.has("slow") and not e.dead and not is_boss(e):
 				e.slow = maxf(e.get("slow", 0.0), W.slow)
 			if a.i == W.combo - 1 and W.get("shock", false) and not a.get("shock_done", false):
@@ -496,7 +520,7 @@ func _upd_attack(dt: float) -> void:
 				else:
 					c.open = true
 		for p in lv.proj:
-			if p.kind == "ring" and not p.get("dead", false) and p.t >= 0 and _ov(hb, {x = p.x - p.r, y = p.y - p.r, w = p.r * 2, h = p.r * 2}):
+			if not W.get("pulse", false) and p.kind == "ring" and not p.get("dead", false) and p.t >= 0 and _ov(hb, {x = p.x - p.r, y = p.y - p.r, w = p.r * 2, h = p.r * 2}):
 				p.dead = true
 				puff(p.x, p.y, 10, "#dcd7eb", 90, -30, 3, 0.5)
 		for p in lv.proj:
@@ -506,7 +530,7 @@ func _upd_attack(dt: float) -> void:
 				float_text(p.x, p.y - 10, T("Clang!", "طاااخ!"), "#9fe8ff")
 				hitstop(0.07); rumble(0.4, 0.6, 120)
 				continue
-			if p.kind == "fire" and not p.get("dead", false) and _ov(hb, {x = p.x - 7, y = p.y - 7, w = 14, h = 14}):
+			if not W.get("pulse", false) and p.kind == "fire" and not p.get("dead", false) and _ov(hb, {x = p.x - 7, y = p.y - 7, w = 14, h = 14}):
 				p.dead = true
 				puff(p.x, p.y, 10, "#ffb347", 120, 0, 3, 0.4)
 				float_text(p.x, p.y - 10, T("Parried", "صدّيتها"), "#bff3ea")
@@ -1839,7 +1863,15 @@ func _draw() -> void:
 			continue
 		var icon := _item_icon(it)
 		var mk: String = it.get("mark", "")
-		draw_circle(Vector2(it.x, it.y), 18, Color(Color(MARKS[mk].col) if mk != "" else Color(1, 0.9, 0.5), 0.18 + 0.08 * sin(t * 5)))
+		var pickup_col := Color("ffdd8a") if it.kind == "w" else (Color("7be8d9") if it.kind == "s" else Color("b7afff"))
+		draw_circle(Vector2(it.x, it.y), 18, Color(Color(MARKS[mk].col) if mk != "" else pickup_col, 0.18 + 0.08 * sin(t * 5)))
+		var base := Vector2(it.x, it.y + 17)
+		draw_line(base - Vector2(9, 0), base + Vector2(9, 0), Color("1a1423"), 5)
+		draw_line(base - Vector2(7, 0), base + Vector2(7, 0), pickup_col, 2)
+		if it.kind == "s":
+			draw_line(base - Vector2(4, 3), base + Vector2(4, 3), pickup_col, 2)
+		elif it.kind != "w":
+			draw_line(base - Vector2(0, 4), base + Vector2(0, 4), pickup_col, 2)
 		if mk != "":
 			draw_arc(Vector2(it.x, it.y), 20 + sin(t * 4) * 2, t * 2, t * 2 + 4.2, 16, Color(MARKS[mk].col), 2)
 		if WorkshopGear.GEAR.has(it.id):
@@ -1907,6 +1939,7 @@ func _draw() -> void:
 	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
 	var tells: bool = sv == null or sv.settings.get("tells", true)
 	var cb: bool = sv != null and sv.settings.get("cb", false)
+	var soft_flash: bool = sv != null and sv.settings.get("flash", false)
 	_draw_shadows(view)
 	for e in lv.enemies:
 		if e.dead or not view.has_point(Vector2(e.x, e.y)):
@@ -1959,7 +1992,9 @@ func _draw() -> void:
 		if tells and e.state == "wind":   # attack warning: a ! that pops over the afreet (Settings → Attack warnings)
 			var wx: float = e.x + e.w / 2.0
 			var wy: float = e.y - (24 if e.get("elite", false) else 14) - minf(e.t * 40, 4)
-			var pop := 1.4 + maxf(0.0, 0.15 - e.t) * 4
+			var pop := 1.4 if soft_flash else 1.4 + maxf(0.0, 0.15 - e.t) * 4
+			draw_line(Vector2(wx - 11, wy + 9), Vector2(wx + 11, wy + 9), Color("2b1630"), 4)
+			draw_line(Vector2(wx - 8, wy + 9), Vector2(wx + 8, wy + 9), Color("ffe3a4"), 2)
 			draw_set_transform(Vector2(wx, wy), 0, Vector2(pop, pop))
 			draw_colored_polygon(PackedVector2Array([Vector2(0, -10), Vector2(8, 4), Vector2(-8, 4)]), Color("1a1222"))
 			draw_colored_polygon(PackedVector2Array([Vector2(0, -8), Vector2(6, 3), Vector2(-6, 3)]), Color("ffd36b"))
@@ -2478,7 +2513,8 @@ func _draw_front() -> void:
 		if P.atk:
 			var gear := cur_w(P.atk)
 			if gear.get("pulse", false):
-				hand.x += P.face * (5 if P.atk.ph == "act" else -2)
+				var recoil: bool = P.atk.ph == "act" and P.atk.t - P.atk.get("pulse_t", -1.0) < 0.04
+				hand.x += P.face * (-3 if recoil else 3)
 			else:
 				match P.atk.ph:
 					"wind": angle = -0.85
@@ -2505,13 +2541,16 @@ func _draw_front() -> void:
 		var rad: float = W.reach + 6
 		var a0 := -1.1 if P.face > 0 else PI - 1.1
 		if W.get("pulse", false):
-			var tip := Vector2(cx + P.face * rad, cy)
-			_front.draw_line(Vector2(cx, cy), tip, c, 5 if P.weapon == "maqroota" else 2)
-			_front.draw_arc(tip, 10, 0, TAU, 12, c, 2)
+			if P.atk.t - P.atk.get("pulse_t", -1.0) < 0.05 and hb.w > 0:
+				var tip := Vector2(hb.x + hb.w if P.face > 0 else hb.x, cy)
+				var start := Vector2(cx + P.face * 8, cy)
+				var spread := 12.0 if P.weapon == "maqroota" else 3.0
+				for line in [-1.0, 0.0, 1.0]:
+					_front.draw_line(start, tip + Vector2(0, spread * line), c, 2.0 if line != 0 else 3.0)
+				_front.draw_circle(start, 5.0, Color(c, 0.6))
 		else:
-			var sweep := TAU if W.get("back_sweep", false) and P.atk.i == W.combo - 1 else 2.2
-			_front.draw_arc(Vector2(cx, cy), rad, a0, a0 + sweep, 20, c, 6 if P.atk.get("heavy", false) else 4)
-		if P.mark != "":   # round 24: the craft mark's colour runs along the inside of the swing
+			_front.draw_arc(Vector2(cx, cy), rad, a0, a0 + 2.2, 20, c, 6 if P.atk.get("heavy", false) else 4)
+		if P.mark != "" and not W.get("pulse", false):
 			var mc := Color(MARKS[P.mark].col)
 			_front.draw_arc(Vector2(cx, cy), rad - 6, a0 + 0.2, a0 + 2.0, 14, Color(mc, 0.8), 3)
 			if P.mark == "hot" and randf() < 0.5:

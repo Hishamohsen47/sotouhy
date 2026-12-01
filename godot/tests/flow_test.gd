@@ -955,18 +955,45 @@ func _ready() -> void:
 		else:
 			P.weapon = id
 			C30.start_swing(gear31[id].combo - 1)
-			C30._upd_attack(0.2)
+			C30._upd_attack(gear31[id].wind + 0.01)
 			check(enemy.hp < 999.0, "%s lands its finisher" % id)
 			if id == "matwa":
 				check(enemy.get("slow", 0.0) > 0, "Matwa's finisher slows the target")
 			elif id == "tanaya":
 				check(enemy.vx < 0, "Tanaya pulls a target toward Abu Saree")
 			elif id == "motaaded":
-				enemy.x = P.x - 40
-				enemy.hp = 999.0
-				C30.start_swing(1)
+				var behind := enemy.duplicate()
+				behind.x = P.x - 45; behind.hp = 999.0
+				C30.lv.enemies.append(behind)
+				var first_hit: float = enemy.hp
+				for tick in 50:
+					C30._upd_attack(0.01)
+				check(enemy.hp < first_hit - 16 and behind.hp == 999.0, "Motaaded repeatedly hits the forward lane without sweeping behind")
 				C30._upd_attack(0.2)
-				check(enemy.hp < 999.0 and enemy.vx < 0, "Motaaded's second hit sweeps behind Abu Saree")
+				check(P.atk != null and P.atk.ph == "rec", "Motaaded has a recovery window after the burst")
+				var saved_solids: Array = main.room.solids
+				main.room.solids = [{x = P.x + 45, y = P.y - 20, w = 30, h = 80}]
+				enemy.x = P.x + 100; enemy.hp = 999.0
+				C30.start_swing(0)
+				C30._upd_attack(gear31[id].wind + 0.01)
+				check(enemy.hp == 999.0, "A wall blocks Motaaded's lane")
+				main.room.solids = saved_solids
+	var weapon_solids: Array = main.room.solids
+	main.room.solids = []
+	for weapon_id in ["maqroota", "ali", "motaaded"]:
+		var targets := []
+		for distance in [25, 100, 160]:
+			var target := e24.duplicate()
+			target.x = P.x + distance; target.y = P.y
+			target.hp = 999.0; target.dead = false; target.state = "chase"
+			targets.append(target)
+		C30.lv.enemies = targets
+		P.weapon = weapon_id
+		C30.start_swing(0)
+		C30._upd_attack(gear31[weapon_id].wind + 0.01)
+		check(targets[0].hp < 999.0 and (targets[1].hp < 999.0) == (weapon_id != "maqroota")
+			and (targets[2].hp < 999.0) == (weapon_id == "motaaded"), "%s has its own forward range against the same targets" % weapon_id)
+	main.room.solids = weapon_solids
 	# Round 32: a roof gap lets the player land on a lower floor or the street.
 	var roof_x: float = 150.0
 	main.room.solids = [{x = roof_x - 90, y = 95.0, w = 90.0, h = 18.0}, {x = roof_x, y = 260.0, w = 200.0, h = 20.0}]

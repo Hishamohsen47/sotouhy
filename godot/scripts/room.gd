@@ -159,6 +159,13 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	if tiles.is_empty():
 		return
+	for pit in pits:
+		if not pit.get("surface", false) or not lv.maze.get("drops", {}).has(cell_of(pit.x + 1, pit.y)):
+			continue
+		var lip := Vector2(pit.x + pit.w / 2.0, pit.y - 13.0)
+		var color := Color("a9e4d9")
+		draw_polyline(PackedVector2Array([lip + Vector2(-8, -4), lip + Vector2(0, 4), lip + Vector2(8, -4)]), Color("182a34"), 5.0)
+		draw_polyline(PackedVector2Array([lip + Vector2(-7, -4), lip + Vector2(0, 3), lip + Vector2(7, -4)]), color, 2.0)
 	for z in hazards:
 		for k in z.n:
 			var bx: float = z.x + k * 10 + 5
