@@ -4,7 +4,7 @@ extends Control
 ## found kiosks, exits, chests and the key are marked, and the room you're in blinks.
 ## In travel mode (stand at a found kiosk and press down), left/right picks a kiosk and jump travels.
 ## Otherwise the arrows move a cursor over the rooms you know and jump sets a waypoint there (MAP.cur, MAP.wp,
-## setWaypoint, wpPath, wpAim and drawWpPath on the web): a dashed route on the map and a guide arrow by Nour.
+## setWaypoint, wpPath, wpAim and drawWpPath on the web): a dashed route on the map and a guide arrow by Abu Saree.
 
 var room: Node2D
 var nour: Node2D
@@ -38,7 +38,7 @@ func known(i: int) -> bool:
 			return true
 	return false
 
-## the shortest route through rooms you know, from Nour's room to the waypoint (wpPath), or [] if there is none yet
+## the shortest route through rooms you know, from Abu Saree's room to the waypoint (wpPath), or [] if there is none yet
 func wp_path() -> Array:
 	var m: Dictionary = room.lv.maze
 	if wp < 0 or m.is_empty():
@@ -205,7 +205,7 @@ func _draw() -> void:
 		var f: Font = get_theme_default_font()
 		var tw := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		draw_string(f, Vector2(cr.get_center().x - tw / 2, cr.end.y + 18), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, C_WP)
-	# Nour
+	# Abu Saree
 	var np := _pos(origin, nour.x + 10, nour.y + 17, cw, ch)
 	draw_circle(np, 5.0 if full else 2.5, Color("e8643a"))
 

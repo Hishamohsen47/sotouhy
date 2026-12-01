@@ -49,7 +49,7 @@ func check(ok: bool, what: String) -> void:
 func load_json(path: String):
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
-## a world from template rows (32 chars × 18), plus Nour standing at the spawn point
+## a world from template rows (32 chars × 18), plus Abu Saree standing at the spawn point
 func make_world(rows: Array, kind := "in") -> Array:
 	var room = RoomScript.new()
 	root.add_child(room)
@@ -106,7 +106,7 @@ func test_jump_height() -> void:
 	var nour = w[1]
 	nour.place(Vector2(15 * 30, 16 * 30 - 34))
 	run(nour, 0.3)
-	check(nour.ground, "Nour stands on the floor")
+	check(nour.ground, "Abu Saree stands on the floor")
 	var y0: float = nour.y
 	nour.inp.jump = true
 	nour.on_jump()
@@ -210,7 +210,7 @@ func test_mantle() -> void:
 	nour.on_jump()
 	run(nour, 1.0)
 	check(nour.mantles >= 1, "a jump into a 120 px ledge mantles up onto it")
-	check(nour.y + nour.H <= 12 * 30 + 0.5 and nour.ground, "Nour ends up standing on top")
+	check(nour.y + nour.H <= 12 * 30 + 0.5 and nour.ground, "Abu Saree ends up standing on top")
 	free_world(w)
 
 func test_fall_respawn() -> void:
@@ -231,11 +231,11 @@ func test_fall_respawn() -> void:
 			fell = true
 			break
 	check(fell and nour.hp == 80, "falling in a pit costs 20 life (hp %d)" % nour.hp)
-	check(nour.x < 13 * 30, "and puts Nour back on a safe spot")
+	check(nour.x < 13 * 30, "and puts Abu Saree back on a safe spot")
 	free_world(w)
 
 func test_strips_spawn() -> void:
-	print("Every room strip builds and Nour can stand at the start")
+	print("Every room strip builds and Abu Saree can stand at the start")
 	var rooms: Array = load_json("res://data/rooms.json")
 	for kind in ["roof", "in", "under"]:
 		var room = RoomScript.new()
@@ -319,7 +319,7 @@ func test_maze_play() -> void:
 		nour.place(room.spawn_point())
 		run(nour, 1.0)
 		var lv: Dictionary = room.lv
-		check(nour.ground and nour.hp == 100, "district %d: Nour stands at the spawn point" % d)
+		check(nour.ground and nour.hp == 100, "district %d: Abu Saree stands at the spawn point" % d)
 		check(lv.kiosks.size() >= 1 and lv.kiosks[0].on and lv.exits.size() >= 1, "district %d: has a starting kiosk and %d exit(s)" % [d, lv.exits.size()])
 		# opening the vault: a lock is a solid until it opens
 		if lv.locks.size() > 0:
@@ -329,7 +329,7 @@ func test_maze_play() -> void:
 
 # ---------------------------------------------------------------- combat (Phase 3)
 
-## a real district with Nour on the ground at the spawn and combat wired up (no main scene)
+## a real district with Abu Saree on the ground at the spawn and combat wired up (no main scene)
 func combat_world(d: int) -> Array:
 	var room = RoomScript.new()
 	root.add_child(room)
@@ -358,7 +358,7 @@ func test_combat() -> void:
 	var nour = w[1]
 	var c = w[2]
 	var W: Dictionary = c.WEAPONS.stick
-	check(nour.ground and nour.hp == 100, "combat world: Nour on the ground with full life")
+	check(nour.ground and nour.hp == 100, "combat world: Abu Saree on the ground with full life")
 	# a plain swing
 	var e := smoke_at(nour, 30)
 	c.lv.enemies.append(e)
@@ -501,7 +501,7 @@ func test_pigeons() -> void:
 	c.lv.birds = [{x = nour.x + 60, y = by, base_y = by, w = 18, h = 12, vx = -80.0, phase = 0.0}]
 	nour.inv = 0.0
 	run(nour, 1.2)
-	check(nour.hp == 92 and c.lv.birds[0].get("scat", 0.0) > 0, "a flock flying into Nour hurts for 8 and scatters (hp %d)" % nour.hp)
+	check(nour.hp == 92 and c.lv.birds[0].get("scat", 0.0) > 0, "a flock flying into Abu Saree hurts for 8 and scatters (hp %d)" % nour.hp)
 	nour.hp = 100; nour.inv = 0.0
 	nour.place(w[0].spawn_point()); run(nour, 1.0); nour.face = 1; nour.roll_cd = 0.0
 	by = nour.y + 10
@@ -511,4 +511,4 @@ func test_pigeons() -> void:
 	check(nour.hp == 100 and c.lv.birds[0].get("scat", 0.0) > 0, "rolling through a flock scatters it with no damage (hp %d, dash %.2f, bird x %.0f vs %.0f)" % [nour.hp, nour.dash_t, c.lv.birds[0].x, nour.x])
 	c.lv.perch = [{x = nour.x + 50, y = nour.y, t = 0.0}]
 	run(nour, 0.5)
-	check(c.lv.perch.is_empty() or c.lv.perch[0].get("st", 0) == 1, "a pigeon on a hut takes off when Nour comes close")
+	check(c.lv.perch.is_empty() or c.lv.perch[0].get("st", 0) == 1, "a pigeon on a hut takes off when Abu Saree comes close")

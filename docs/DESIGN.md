@@ -3,13 +3,13 @@
 *"Sotouhy" is Egyptian slang for "someone of the rooftops" (from سطح, roof).*
 
 ## 0. Story
-See `docs/STORY.md`. Nour carries Teta Zeinab's radio to Al-Mansi, the Forgotten One. The night repeats each time Nour falls. There are 12 notebook pages and a true ending.
+See `docs/STORY.md`. Abu Saree carries Teta Zeinab's radio to Al-Mansi, the Forgotten One. The night repeats each time Abu Saree falls. There are 12 notebook pages and a true ending.
 
 ## 1. Pitch
 A night courier sprints across the rooftops of today's Cairo with one package and one deadline. The roofs are full of satellite dishes, water tanks, laundry lines and pigeon towers. Tonight they are also haunted by afareet. It's a cinematic, fast 2D roguelike run, scored by generated sha'bi, mahraganat and takht music.
 
 ## 2. Player fantasy
-- You are **Nour** (نور, "light"): quick, resourceful, armed with whatever a Cairo roof offers.
+- You are **Abu Saree** (أبو سريع, "the quick one", a courier's street nickname; called Nour in the frozen web 0.6): quick, resourceful, armed with whatever a Cairo roof offers.
 - You **move like a parkour runner** and **fight like a tahtib player** (the traditional Egyptian stick martial art).
 - **Noor** (the light orbs left behind by afareet you defeat) is literally what you collect. Your name and your currency echo each other.
 

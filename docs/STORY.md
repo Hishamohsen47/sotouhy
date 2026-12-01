@@ -25,33 +25,33 @@ The afareet eat **noor** (نور, light). Every orb of noor is a piece of somebo
 
 | Character | Who they are | Voice |
 |---|---|---|
-| **Nour** (نور) | A night-shift courier for *Tayyara* (طيّارة), a small Cairo delivery app. Raised by Teta Zeinab on a Downtown roof. Fast, stubborn, a little lonely. | Short lines, dry humour. |
-| **Teta Zeinab** (تيتا زينب) | Nour's grandmother, who died two years ago. She kept pigeons and wrote in a school notebook (كشكول). She knew the roofs better than anyone. | Warm, poetic, signs her notes «ز». Heard only through her notebook and the radio. |
-| **Am Sayed** (عم سيد) | Runs the kiosk where Nour stops between districts. Somehow it's the same Am Sayed at every kiosk, on every roof, every night. He has poured tea up here for longer than anyone remembers. | Calm, funny, kind, knows more than he says. Always offers shai. |
-| **Mona** (منى) | Tayyara's night dispatcher, heard only on the radio. She fights the app on Nour's behalf. | Fast, sarcastic, secretly caring. |
+| **Abu Saree** (أبو سريع, "the quick one": the street nickname the other couriers gave him. Called Nour in the frozen web version 0.6) | A night-shift courier for *Tayyara* (طيّارة), a small Cairo delivery app. Raised by Teta Zeinab on a Downtown roof. Fast, stubborn, a little lonely. | Short lines, dry humour. |
+| **Teta Zeinab** (تيتا زينب) | Abu Saree's grandmother, who died two years ago. She kept pigeons and wrote in a school notebook (كشكول). She knew the roofs better than anyone. | Warm, poetic, signs her notes «ز». Heard only through her notebook and the radio. |
+| **Am Sayed** (عم سيد) | Runs the kiosk where Abu Saree stops between districts. Somehow it's the same Am Sayed at every kiosk, on every roof, every night. He has poured tea up here for longer than anyone remembers. | Calm, funny, kind, knows more than he says. Always offers shai. |
+| **Mona** (منى) | Tayyara's night dispatcher, heard only on the radio. She fights the app on Abu Saree's behalf. | Fast, sarcastic, secretly caring. |
 | **Al-Mansi** (المنسي, "the Forgotten One"), the Great Afreet | A giant spirit made of broken antennas, birdcages, unsent letters and a thousand faded photographs. It waits on the last roof in Giza, facing the pyramids. | Barely speaks. Every word is an effort. |
 
 ## 3. Why the run repeats: the roguelike loop inside the story
 
-- **The night repeats.** Each time Nour falls, the order is "cancelled" and the night starts again at 6:40 PM in Downtown. The city rebuilds itself slightly differently each time, because Cairo never remembers itself the same way twice. That is the procedural generation.
+- **The night repeats.** Each time Abu Saree falls, the order is "cancelled" and the night starts again at 6:40 PM in Downtown. The city rebuilds itself slightly differently each time, because Cairo never remembers itself the same way twice. That is the procedural generation.
 - **Banked noor = memories given back.** Delivering keeps the memories safe. Dying spills what you carry back into the dark.
-- **The workshop is Teta's roof room.** Nour uses the saved noor to fix and improve gear between nights, just as Teta used to fix everything with wire and patience.
+- **The workshop is Teta's roof room.** Abu Saree uses the saved noor to fix and improve gear between nights, just as Teta used to fix everything with wire and patience.
 - **"Another night":** even after the radio is delivered, the city forgets again by the next night. Someone has to keep carrying the radio, so the loops get harder.
-- **The radio is the radio.** The in-game radio stations (sha'bi, mahraganat, takht) are Teta's wooden radio, playing in Nour's delivery box the whole way.
+- **The radio is the radio.** The in-game radio stations (sha'bi, mahraganat, takht) are Teta's wooden radio, playing in Abu Saree's delivery box the whole way.
 
 ## 4. The story, beat by beat
 
 ### Prologue: 6:40 PM, Teta's roof (first shift; can be replayed from the notebook)
 1. *Narration:* Cairo, 6:40 PM. Twenty million people, and above them a second city nobody looks at: the roofs.
-2. *Mona:* "Nour, you there? One order. No sender, no tip. Pickup: your grandmother's roof. Drop-off: 'the last roof in Giza.' Before dawn."
+2. *Mona:* "Abu Saree, you there? One order. No sender, no tip. Pickup: your grandmother's roof. Drop-off: 'the last roof in Giza.' Before dawn."
 3. *Narration:* On Teta Zeinab's roof, under the pigeon tower, a box is waiting. Inside is her old wooden radio. On the lid, in her handwriting: "Don't let the night forget."
-4. *Nour:* "Teta's been gone two years. Who sent this?"
-5. *Am Sayed:* "The roofs did, ya Nour. Tonight the afareet are out: everything this city ever forgot, back and hungry. Carry that radio across the roofs. And don't stop."
+4. *Abu Saree:* "Teta's been gone two years. Who sent this?"
+5. *Am Sayed:* "The roofs did, ya Abu Saree. Tonight the afareet are out: everything this city ever forgot, back and hungry. Carry that radio across the roofs. And don't stop."
 6. *Narration:* If you fall, the night starts again. It always starts again.
 
 ### Downtown (وسط البلد): sunset
 - This is the tutorial district.
-- Nour leaves Teta's roof with the box.
+- Abu Saree leaves Teta's roof with the box.
 - The first afareet are confused and slow, as if they've just woken up.
 
 ### Kiosk 1: the choice
@@ -65,11 +65,11 @@ The afareet eat **noor** (نور, light). Every orb of noor is a piece of somebo
 **First-visit cutscenes (0.4.0).** The first time you reach each district, a short sketched scene plays. In each one, Teta's voice breaks through the radio with a piece of Al-Mansi's past:
 - **Islamic Cairo:**
   - *Narration:* The old city. A thousand minarets, and on every roof a lantern somebody forgot after Ramadan.
-  - *Nour:* "Teta used to bring me here for fiteer. She knew every roof between the mosques by name."
+  - *Abu Saree:* "Teta used to bring me here for fiteer. She knew every roof between the mosques by name."
   - *Teta (radio):* "...the lanterns only burn because nobody lit them with love..."
 - **Zamalek:**
   - *Narration:* The Nile turns black at night, and the planks still creak.
-  - *Mona:* "Your heart rate is up. Also, the river is... singing? Don't listen to the river, Nour."
+  - *Mona:* "Your heart rate is up. Also, the river is... singing? Don't listen to the river, Abu Saree."
   - *Teta (radio):* "...he sang to the river once, and the river sang back..."
 
 ### Kiosk 2: before the storm
@@ -78,14 +78,14 @@ The afareet eat **noor** (نور, light). Every orb of noor is a piece of somebo
 
 ### Giza (الجيزة): the khamaseen and Al-Mansi
 - **First-visit cutscene:** the desert breathes on the last roofs, and the pyramids watch like old men outside a café.
-  - *Am Sayed:* "He's waiting at the end, Nour. Don't fight him like a monster. Listen like a grandson."
-  - *Nour:* "Listen to what?"
+  - *Am Sayed:* "He's waiting at the end, Abu Saree. Don't fight him like a monster. Listen like a grandson."
+  - *Abu Saree:* "Listen to what?"
   - *Narration:* A voice like an old record starts to hum under the wind.
-- Khamaseen gusts push Nour around on the open roofs.
+- Khamaseen gusts push Abu Saree around on the open roofs.
 - **Boss intro (first time only):**
   - *Narration:* Antennas bend, birdcages rattle, and photographs lift off like startled pigeons.
   - *Al-Mansi:* "Another... courier. Another box. Nobody sends me anything... but the dark."
-  - *Nour:* "This one's from Zeinab."
+  - *Abu Saree:* "This one's from Zeinab."
   - *Al-Mansi:* "...Zeinab? NO. Everyone who remembered me is GONE!"
 - On the final roof, facing the pyramids, the Great Afreet rises: **Al-Mansi**.
 - Below half its strength it rages (غضبان!), because being forgotten hurts.
@@ -93,14 +93,14 @@ The afareet eat **noor** (نور, light). Every orb of noor is a piece of somebo
 ### Ending (first victory)
 1. *Narration:* The Great Afreet falls to its knees on the last roof in Giza. Up close, it's made of old things: broken antennas, unsent letters, birdcages, a thousand faded photographs.
 2. *Al-Mansi:* "...Nobody... talks to me anymore."
-3. *Narration:* Nour opens the box and turns on the radio. Teta's voice crackles out, telling a story: the same one she told every night on the roof.
+3. *Narration:* Abu Saree opens the box and turns on the radio. Teta's voice crackles out, telling a story: the same one she told every night on the roof.
 4. *Al-Mansi:* "I remember. I was the one who told the stories, before the roofs went quiet."
 5. *Narration:* Below, Cairo's lights come back, one window at a time.
-6. *Nour:* "Am Sayed... you sent the box, didn't you?"
-7. *Am Sayed:* "Your Teta left it with me twenty years ago. She said: 'When Nour is ready, the roofs will ask for it.' Tonight they asked."
-8. *Am Sayed* (with a tray of tea, of course): "Order delivered. But the city forgets, ya Nour. Tomorrow night it'll forget again. Somebody has to keep carrying the radio."
-9. *Nour:* "Then I'll take the night shift."
-10. *Narration:* And that's how Nour became the sotouhy: the one whose home is the roofs.
+6. *Abu Saree:* "Am Sayed... you sent the box, didn't you?"
+7. *Am Sayed:* "Your Teta left it with me twenty years ago. She said: 'When Abu Saree is ready, the roofs will ask for it.' Tonight they asked."
+8. *Am Sayed* (with a tray of tea, of course): "Order delivered. But the city forgets, ya Abu Saree. Tomorrow night it'll forget again. Somebody has to keep carrying the radio."
+9. *Abu Saree:* "Then I'll take the night shift."
+10. *Narration:* And that's how Abu Saree became the sotouhy: the one whose home is the roofs.
 
 ### Later victories
 A short epilogue line, for example:
@@ -109,15 +109,15 @@ A short epilogue line, for example:
 
 ### True ending (all 11 other notebook pages found, then a victory)
 After the normal ending:
-1. *Narration:* This time, Nour reads Teta's last notebook page aloud.
+1. *Narration:* This time, Abu Saree reads Teta's last notebook page aloud.
 2. *Teta (the page):* "If you're reading this, the radio found you. Al-Mansi was my friend, the storyteller of the roofs. When people stopped listening, he forgot his own name. Tell him his name is Hakawati."
-3. *Al-Mansi, now Hakawati:* "...Hakawati. Yes. Sit down, Nour. It's a long night, and I have a story for you."
+3. *Al-Mansi, now Hakawati:* "...Hakawati. Yes. Sit down, Abu Saree. It's a long night, and I have a story for you."
 
 ## 4a. Sketched cutscenes (0.4.0)
-Every card has a pencil-and-ink drawing on paper. The drawing is sketched in stroke by stroke, and its lines gently wobble like a hand-drawn cartoon. There are 15 scenes: the skyline, Mona's phone, the box under the pigeon tower, Nour, Am Sayed's kiosk, the 6:40 clock, Downtown, Islamic Cairo, Zamalek, Giza, Al-Mansi, Teta's radio, the city lights coming back, two glasses of tea at dawn, and Teta's notebook. A card names its scene in a 4th field. Without one, the speaker picks the scene.
+Every card has a pencil-and-ink drawing on paper. The drawing is sketched in stroke by stroke, and its lines gently wobble like a hand-drawn cartoon. There are 15 scenes: the skyline, Mona's phone, the box under the pigeon tower, Abu Saree, Am Sayed's kiosk, the 6:40 clock, Downtown, Islamic Cairo, Zamalek, Giza, Al-Mansi, Teta's radio, the city lights coming back, two glasses of tea at dawn, and Teta's notebook. A card names its scene in a 4th field. Without one, the speaker picks the scene.
 
 ## 4b. Teta's radio
-The radio in Nour's box picks up stations that went off the air decades ago, and Am Sayed says the roofs still remember them:
+The radio in Abu Saree's box picks up stations that went off the air decades ago, and Am Sayed says the roofs still remember them:
 - Radio Zahma (the taxi tapes of the 70s and 80s)
 - Mawwal FM
 - Nostalgia 90

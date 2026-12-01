@@ -1,6 +1,6 @@
 extends Node
 ## Random play: starts every district on many seeds (with each district event and El-Ghaffir), then mashes
-## random inputs for a while and checks nothing breaks: no script errors (the run aborts on one), Nour stays
+## random inputs for a while and checks nothing breaks: no script errors (the run aborts on one), Abu Saree stays
 ## inside the level, and the state is one the game knows. Run from godot/:  godot --headless res://tests/fuzz_test.tscn
 ## Uses user://test_save.json, never your real save. Exits 0 when everything passes, 1 otherwise.
 
@@ -70,7 +70,7 @@ func _ready() -> void:
 						main.menus.close()
 						main.state = "play"
 				var b: Dictionary = main.room.lv.bounds
-				check(P.x > b.x0 - 50 and P.x < b.x1 + 50 and P.y < b.y1 + 200, where + ": Nour stays inside the level (%d, %d)" % [P.x, P.y])
+				check(P.x > b.x0 - 50 and P.x < b.x1 + 50 and P.y < b.y1 + 200, where + ": Abu Saree stays inside the level (%d, %d)" % [P.x, P.y])
 				check(STATES.has(main.state), where + ": a known state")
 				var bad: Array = main.combat.lv.enemies.filter(func(e): return not e.dead and (is_nan(e.x) or is_nan(e.y)))
 				check(bad.is_empty(), where + ": no afreet with a broken position")
