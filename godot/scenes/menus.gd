@@ -348,19 +348,19 @@ var _waiting := ""   # the action waiting for a new key, or ""
 func show_controls(back: Callable, focus_a := "") -> void:
 	var box := _open("controls", func(): show_controls(back, focus_a), func(): back.call())
 	_label(box, T("Controls", "التحكم"), 44, C_GOLD, true, true)
-	_label(box, T("Pick an action, then press the new key. Esc cancels. Pads keep the standard buttons.", "اختار حركة، وبعدين دوس الزرار الجديد. Esc يلغي. الدراعات بتفضل على الزراير العادية."), 16, C_DIM, false, true)
+	_label(box, T("Pick an action, then press the new key or pad button. Esc cancels.", "اختار حركة، وبعدين دوس الزرار الجديد في الكيبورد أو الدراع. Esc يلغي."), 16, C_DIM, false, true)
 	var g := _grid(box, 2)
 	var focus_btn: Button = null
 	for a in Controls.REBINDABLE:
 		var act: String = a
 		var nm: Array = Controls.ACTION_NAME[a]
-		var key := T("Press a key…", "دوس زرار…") if _waiting == a else Controls.key_name(a)
+		var key := T("Press a key or button…", "دوس زرار…") if _waiting == a else Controls.key_name(a) + T("  ·  pad: ", "  ·  الدراع: ") + Controls.button_name(a)
 		var b := _card(g, "", key, T(nm[0], nm[1]), "", "", false, func():
 			_waiting = act
 			show_controls(back, act))
 		if a == focus_a:
 			focus_btn = b
-	_button(box, T("Reset to the standard keys", "رجّع الزراير الأصلية"), func():
+	_button(box, T("Reset to the standard keys and buttons", "رجّع الزراير الأصلية"), func():
 		Controls.reset_keys()
 		Audio.sfx("blip")
 		show_controls(back))
@@ -374,12 +374,17 @@ func show_controls(back: Callable, focus_a := "") -> void:
 
 ## while an action waits for its key, the next key press is the new key (before the buttons see it)
 func _input(e: InputEvent) -> void:
-	if _waiting == "" or page != "controls" or not (e is InputEventKey) or not e.pressed or e.echo:
+	if _waiting == "" or page != "controls" or not e.is_pressed() or e.is_echo():
+		return
+	if not (e is InputEventKey or e is InputEventJoypadButton):
 		return
 	get_viewport().set_input_as_handled()
 	var a := _waiting
 	_waiting = ""
-	if e.physical_keycode != KEY_ESCAPE:
+	if e is InputEventJoypadButton:
+		Controls.rebind_button(a, e.button_index)
+		Audio.sfx("pick")
+	elif e.physical_keycode != KEY_ESCAPE:
 		Controls.rebind(a, e.physical_keycode)
 		Audio.sfx("pick")
 	_redraw.call()

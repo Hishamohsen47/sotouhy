@@ -7,7 +7,8 @@ extends Node
 ## Q/I/V or RB / R1 / the left trigger casts the Noor skill.
 
 const DEADZONE := 0.3
-## the actions the player can rebind in Settings → Controls (keyboard only; pads keep the standard layout).
+## the actions the player can rebind in Settings → Controls, on the keyboard and on a pad (buttons only;
+## the sticks, the d-pad moves and the triggers stay as they are).
 ## A rebind replaces the action's main key (its first key); the other keys stay as spares, except a key taken
 ## by another action, which that action loses. Saved in user://settings.cfg under [keys].
 const REBINDABLE := ["move_left", "move_right", "move_down", "jump", "attack", "secondary", "skill", "dash", "map", "pause", "radio"]
@@ -17,12 +18,14 @@ const ACTION_NAME := {
 	"skill": ["Noor skill", "مهارة النور"], "dash": ["Roll", "دحرجة"], "map": ["Map", "الخريطة"], "pause": ["Pause", "استراحة"],
 	"radio": ["Radio station", "محطة الراديو"]}
 var _defaults := {}   # action -> its first key at start-up, for "reset"
+var _pad_defaults := {}   # action -> its first pad button at start-up
 signal keys_changed
 
 func _ready() -> void:
 	_setup()
 	for a in REBINDABLE:
 		_defaults[a] = main_key(a)
+		_pad_defaults[a] = main_button(a)
 	_load_keys()
 
 func _setup() -> void:
@@ -54,6 +57,40 @@ func main_key(action: String) -> int:
 func key_name(action: String) -> String:
 	var k := main_key(action)
 	return OS.get_keycode_string(k) if k != KEY_NONE else "—"
+
+## the action's main pad button, or -1
+func main_button(action: String) -> int:
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadButton:
+			return e.button_index
+	return -1
+
+const BTN_XBOX := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Back", 6: "Start", 7: "L3", 8: "R3", 9: "LB", 10: "RB", 11: "D-pad up", 12: "D-pad down", 13: "D-pad left", 14: "D-pad right"}
+const BTN_SONY := {0: "✕", 1: "○", 2: "□", 3: "△", 4: "Share", 6: "Options", 7: "L3", 8: "R3", 9: "L1", 10: "R1", 11: "D-pad up", 12: "D-pad down", 13: "D-pad left", 14: "D-pad right"}
+
+## the main pad button's name for the connected pad (Xbox names when none is connected)
+func button_name(action: String) -> String:
+	var b := main_button(action)
+	if b < 0:
+		return "—"
+	return (BTN_SONY if pad_kind() == "sony" else BTN_XBOX).get(b, "Button %d" % b)
+
+## make `button` the action's main pad button; any other action that used it loses it
+func rebind_button(action: String, button: int, save := true) -> void:
+	for a in REBINDABLE:
+		for e in InputMap.action_get_events(a):
+			if e is InputEventJoypadButton and e.button_index == button:
+				InputMap.action_erase_event(a, e)
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadButton:
+			InputMap.action_erase_event(action, e)
+			break
+	var ne := InputEventJoypadButton.new()
+	ne.button_index = button
+	InputMap.action_add_event(action, ne)
+	if save:
+		_save_keys()
+	keys_changed.emit()
 
 ## make `key` the action's main key; any other action that used it loses it
 func rebind(action: String, key: int, save := true) -> void:
@@ -96,20 +133,28 @@ func _cfg_path() -> String:
 func _save_keys() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(_cfg_path())
-	if cfg.has_section("keys"):
-		cfg.erase_section("keys")
+	for sec in ["keys", "pad"]:
+		if cfg.has_section(sec):
+			cfg.erase_section(sec)
 	for a in REBINDABLE:
 		if main_key(a) != _defaults.get(a, KEY_NONE):
 			cfg.set_value("keys", a, main_key(a))
+		if main_button(a) != _pad_defaults.get(a, -1):
+			cfg.set_value("pad", a, main_button(a))
 	cfg.save(_cfg_path())
 
 func _load_keys() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(_cfg_path()) != OK or not cfg.has_section("keys"):
+	if cfg.load(_cfg_path()) != OK:
 		return
-	for a in cfg.get_section_keys("keys"):
-		if a in REBINDABLE:
-			rebind(a, int(cfg.get_value("keys", a)), false)
+	if cfg.has_section("keys"):
+		for a in cfg.get_section_keys("keys"):
+			if a in REBINDABLE:
+				rebind(a, int(cfg.get_value("keys", a)), false)
+	if cfg.has_section("pad"):
+		for a in cfg.get_section_keys("pad"):
+			if a in REBINDABLE and int(cfg.get_value("pad", a)) >= 0:
+				rebind_button(a, int(cfg.get_value("pad", a)), false)
 
 func _add(action: String, keys: Array, buttons: Array, axes: Array) -> void:
 	if InputMap.has_action(action):
