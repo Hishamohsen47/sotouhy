@@ -297,6 +297,7 @@ func update(dt: float) -> void:
 			streak = 0
 	_upd_attack(dt)
 	_upd_gas(dt)
+	_upd_props(dt)
 	_upd_enemies(dt * (1.2 if heat.has("rush") else 1.0))   # "Rush hour": the afareet move 20% faster
 	_upd_proj(dt)
 	_upd_items()
@@ -454,6 +455,13 @@ func _upd_attack(dt: float) -> void:
 		for c in lv.crates:
 			if not c.broken and _ov(hb, c):
 				break_crate(c)
+		for o in lv.get("props", []):   # round 30: a haystack spills coins the first time you hit it
+			if o.kind == "hay" and not o.used and _ov(hb, {x = o.x - o.w / 2, y = o.y - 30, w = o.w, h = 30}):
+				o.used = true; o.wob = 1.0
+				nour.coins += 4 * nour.perks.mult
+				float_text(o.x, o.y - 40, "+%d" % (4 * nour.perks.mult), "#ffd36b")
+				sfx("coin"); puff(o.x, o.y - 16, 16, "#e8c870", 160, 300, 3, 0.6)
+				_prop_used("hay")
 		for g in lv.get("gas", []):   # round 27: hitting a gas cylinder sets it hissing
 			if g.st == "idle" and _ov(hb, gas_box(g)):
 				ignite(g)
@@ -1760,6 +1768,7 @@ func _draw() -> void:
 	_draw_cats(t)
 	_draw_arena(t)
 	_draw_gas(t)
+	_draw_props(t)
 	# dogs (drawDog on the web)
 	for g in lv.dogs:
 		if main == null or absf(g.x - main.cam_tl.x - 480) < 700:
@@ -2059,6 +2068,121 @@ func _draw_express(t: float) -> void:
 		var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string_outline(f, Vector2(cc.x - tw / 2, Y - 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.05, 0.03, 0.08, 0.9))
 		draw_string(f, Vector2(cc.x - tw / 2, Y - 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+## round 30: the new districts' props (main._setup_props). A steam vent puffs for 0.9 s every 3.2 s and
+## launches whoever is over it (afareet get knocked up too); a pool heals 4 a second (up to 15 per pool)
+## (a slow, safe heal); a haystack bounces you higher than a spring and softens a slam.
+const VENT_CYCLE := 3.2
+const VENT_ON := 0.9
+func _upd_props(dt: float) -> void:
+	var P := nour
+	if P == null:
+		return
+	var pcx: float = P.x + P.W / 2
+	for o in lv.get("props", []):
+		o.wob = maxf(0.0, o.wob - dt * 2.5)
+		var over: bool = absf(pcx - o.x) < o.w / 2 + 4
+		match o.kind:
+			"vent":
+				o.t += dt
+				var ph: float = fmod(o.t, VENT_CYCLE)
+				var was: bool = o.on
+				o.on = ph > VENT_CYCLE - VENT_ON
+				if o.on and not was and main and absf(pcx - o.x) < 500:
+					sfx("steam", 0.8)
+				if o.on:
+					if randf() < 0.9:
+						parts.append({x = o.x + R(-8, 8), y = o.y - 6, vx = R(-20, 20), vy = R(-420, -260), g = -40.0, life = 0.7, max = 0.7, col = Color(0.92, 0.9, 0.88, 0.55), s = R(3.0, 6.0)})
+					if over and P.y + P.H > o.y - 200 and P.y + P.H <= o.y + 6 and P.vy > -700:
+						P.vy = -900.0; P.ground = false; P.air_dashes = 0
+						if not o.used:
+							o.used = true; _prop_used("vent")
+					for e in lv.enemies:
+						if not e.dead and absf(e.x + e.w / 2.0 - o.x) < o.w / 2 + 6 and absf(e.y + e.h - o.y) < 30 and e.type in ["smoke", "spark", "rigl", "tuktuk", "lantern", "shisha", "ghoul"]:
+							damage_enemy(e, 6.0, 0.0, false, T("STEAM", "بخار"))
+							e.vy = -420.0
+			"pool":
+				var inside: bool = over and absf(P.y + P.H - o.y) < 6 and P.ground
+				if inside and not o.on:
+					puff(pcx, o.y - 2, 12, "#9ff4ff", 140, 400, 3, 0.5); sfx("splash", 0.8)
+				o.on = inside
+				if inside:
+					if P.hp < P.max_hp and o.t < 15.0:
+						o.wob += dt * 4
+						var before: float = o.t
+						o.t = minf(15.0, o.t + 4.0 * dt)
+						if int(o.t) > int(before):
+							P.hp = mini(P.max_hp, P.hp + 1); P.trail = maxf(P.trail, P.hp)
+							float_text(pcx, P.y - 6, "+1", "#9ff4ff")
+						if not o.used:
+							o.used = true; _prop_used("pool")
+			"hay":
+				if over and P.vy > 120 and P.y + P.H >= o.y - 30 and P.y + P.H <= o.y - 18:
+					P.y = o.y - 30 - P.H
+					P.vy = -720.0; P.ground = false; P.air_dashes = 0
+					o.wob = 1.0
+					sfx("bounce", 0.6); puff(o.x, o.y - 30, 10, "#e8c870", 120, 300, 3, 0.5)
+					if not o.on:
+						o.on = true; _prop_used("hay")
+
+## an achievement for using all three kinds (Save.meta.props: vent, pool, hay)
+func _prop_used(kind: String) -> void:
+	if main == null:
+		return
+	var sv := main.get_node_or_null("/root/Save")
+	if sv == null:
+		return
+	var got: Dictionary = sv.meta.get("props", {})
+	got[kind] = true
+	sv.meta.props = got
+	if got.size() >= 3:
+		main._ach("local")
+
+func _draw_props(t: float) -> void:
+	for o in lv.get("props", []):
+		if main and absf(o.x - main.cam_tl.x - 480) > 700:
+			continue
+		var X: float = o.x; var Y: float = o.y; var w: float = o.w
+		match o.kind:
+			"vent":   # a rusty grate with a pipe; it glows and shakes just before it blows
+				var ph: float = fmod(o.t, VENT_CYCLE)
+				var warn: bool = ph > VENT_CYCLE - VENT_ON - 0.6 and not o.on
+				var sh: float = sin(t * 60) * 1.5 if warn else 0.0
+				draw_rect(Rect2(X - w / 2 + sh, Y - 8, w, 8), Color("4a3a32"))
+				for k in 4:
+					draw_rect(Rect2(X - w / 2 + 3 + k * 6 + sh, Y - 7, 3, 6), Color("1e1614"))
+				draw_rect(Rect2(X - 4 + sh, Y - 16, 8, 8), Color("6a5446"))
+				if warn or o.on:
+					draw_rect(Rect2(X - w / 2 + sh, Y - 9, w, 2), Color(1, 0.55, 0.3, 0.6 + 0.4 * sin(t * 20)))
+				if o.on:
+					for k in 5:
+						var r: float = 8.0 + k * 6.0
+						draw_circle(Vector2(X + sin(t * 7 + k) * 4, Y - 20 - k * 34 - fmod(t * 120, 34.0)), r, Color(0.94, 0.92, 0.9, 0.34 - k * 0.05))
+			"pool":   # a small rooftop pool: tiles, glowing water with ripples, a ladder
+				draw_rect(Rect2(X - w / 2 - 4, Y - 12, w + 8, 12), Color("e8e2d4"))
+				draw_rect(Rect2(X - w / 2, Y - 9, w, 9), Color("3fc6d8"))
+				draw_rect(Rect2(X - w / 2, Y - 9, w, 2), Color("bff8ff"))
+				for k in 4:
+					var rx: float = X - w / 2 + fmod(t * 18 + k * w / 4.0, w)
+					draw_line(Vector2(rx, Y - 5), Vector2(minf(X + w / 2, rx + 10), Y - 5), Color(1, 1, 1, 0.45), 1)
+				draw_rect(Rect2(X + w / 2 - 10, Y - 26, 2, 16), Color("c8ccd2")); draw_rect(Rect2(X + w / 2 - 4, Y - 26, 2, 16), Color("c8ccd2"))
+				draw_rect(Rect2(X + w / 2 - 10, Y - 22, 8, 1.5), Color("c8ccd2")); draw_rect(Rect2(X + w / 2 - 10, Y - 16, 8, 1.5), Color("c8ccd2"))
+				var gl: float = 0.18 + 0.08 * sin(t * 2) + (0.15 if o.on else 0.0)
+				draw_circle(Vector2(X, Y - 6), w * 0.6, Color(0.4, 0.95, 1.0, gl * 0.4))
+			"hay":   # a haystack, squashing when you land on it; flattened once you've raided it
+				var sq: float = sin(o.wob * PI * 3) * o.wob * 5
+				var hh: float = (20.0 if o.used else 30.0) - sq
+				var pts := PackedVector2Array()
+				for k in 13:
+					var a := PI + k * PI / 12.0
+					pts.append(Vector2(X + cos(a) * (w / 2 + sq * 0.5), Y + sin(a) * hh))
+				draw_colored_polygon(pts, Color("c9a24e"))
+				for k in 7:
+					var sx: float = X - w / 2 + 6 + k * (w - 12) / 6.0
+					draw_line(Vector2(sx, Y - 2), Vector2(sx + 3, Y - hh * 0.8), Color("8a6a2a"), 1)
+				draw_line(Vector2(X - w / 2, Y - 1), Vector2(X + w / 2, Y - 1), Color("8a6a2a"), 2)
+				if not o.used and sin(t * 3 + X) > 0.9:
+					draw_rect(Rect2(X + 6, Y - hh * 0.6, 2, 2), Color("ffe08a"))
 
 ## round 29: a hanging sign over each of Downtown's two delivery doors, naming the district it leads to
 func _draw_door_signs(t: float) -> void:
