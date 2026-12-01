@@ -428,7 +428,19 @@ func _upd_attack(dt: float) -> void:
 				lv.fx.append({kind = "ring", x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, r = 8.0, max = 70.0, t = 0.0, col = Color(1, 0.86, 0.5)})
 			elif W.get("critLast", false) and a.i == W.combo - 1:
 				dmg *= 1.5; crit = true
-			damage_enemy(e, dmg, P.face * W.kb * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
+			var kbm := 1.0
+			match P.mark:   # round 24: craft marks
+				"sharp":
+					P.mark_n += 1
+					if P.mark_n % 3 == 0 and not crit:
+						dmg *= 1.5; crit = true
+				"heavy":
+					dmg *= 1.1; kbm = 1.5
+				"thirsty":
+					P.mana = minf(P.mana_max, P.mana + 2.5)
+			damage_enemy(e, dmg, P.face * W.kb * kbm * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
+			if P.mark == "hot" and not e.dead:
+				e.burn = maxf(e.get("burn", 0.0), 1.5)
 			if W.get("burn", false) and not e.dead:   # the kettle: the afreet burns for 2 s
 				e.burn = 2.0
 			if W.get("stun", false) and a.i == W.combo - 1 and not e.dead and not is_boss(e):   # the fanous: the last hit dazzles
@@ -578,6 +590,8 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 			lv.orbs.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = R(-140, 140), vy = R(-320, -160), t = 0.0})
 		if randf() < 0.5:
 			lv.coins.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0 - 10, taken = false})
+		if nour.mark == "lucky" and randf() < 0.6:   # round 24: a Lucky weapon
+			lv.coins.append({x = e.x + e.w / 2.0 + R(-12, 12), y = e.y + e.h / 2.0 - 18, taken = false})
 		if lv.get("event", "") == "wedding":   # the wedding guests' "nuqta": money for every afreet
 			sfx("party", 0.7)
 			for i in 2:
@@ -813,9 +827,32 @@ func hit_crack(s: Dictionary, n: int) -> void:
 			float_text(s.x + 15, s.y - 12, T("Secret!", "سرّ!"), "#bff3ea")
 			secret_found.emit()
 
+## Godot round 24: craft marks (صنعة). Weapons found on the roofs often carry one, from whichever
+## workshop made them. The mark goes with the weapon when you swap, and shows as a coloured glow.
+const MARKS := {
+	hot = {n = "Hot", a = "حامية", col = "ff7a3d", d = ["Hits set afareet burning.", "الضرب بيولّع في العفاريت."]},
+	sharp = {n = "Sharp", a = "مسنونة", col = "dff3ff", d = ["Every third hit is a critical.", "كل ضربة تالتة بتبقى قاضية."]},
+	heavy = {n = "Heavy", a = "تقيلة", col = "c8a070", d = ["10% more damage and much more knockback.", "بتوجع 10% أكتر وبتزق العفاريت أبعد."]},
+	lucky = {n = "Lucky", a = "مبروكة", col = "7dff9b", d = ["Afareet drop more money.", "العفاريت بتوقّع فلوس أكتر."]},
+	thirsty = {n = "Thirsty", a = "عطشانة", col = "6fa8ff", d = ["Every hit fills a little mana.", "كل ضربة بتملا شوية مانا."]},
+}
+
+static func roll_mark(r: float, k: float) -> String:
+	if r > 0.6:
+		return ""
+	var ks := MARKS.keys()
+	return ks[int(k * ks.size()) % ks.size()]
+
+func weapon_label(id: String, mark: String) -> String:
+	var W: Dictionary = WEAPONS[id]
+	if mark == "" or not MARKS.has(mark):
+		return T(W.name, W.ar)
+	var M: Dictionary = MARKS[mark]
+	return T("%s %s" % [M.n, W.name], "%s · صنعة %s" % [W.ar, M.a])
+
 func item_name(it: Dictionary) -> String:
 	match it.kind:
-		"w": return T(WEAPONS[it.id].name, WEAPONS[it.id].ar)
+		"w": return weapon_label(it.id, it.get("mark", ""))
 		"s": return T(SECONDS[it.id].name, SECONDS[it.id].ar)
 		_: return T(SKILLS[it.id].name, SKILLS[it.id].ar)
 
@@ -824,6 +861,8 @@ func _upd_items() -> void:
 	for it in lv.items:
 		if it.gone:
 			continue
+		if it.kind == "w" and not it.has("mark"):   # after generation, so not seeded (like the chests' money)
+			it.mark = roll_mark(randf(), randf())
 		var on: bool = P._overlap({x = it.x - 14, y = it.y - 14, w = 28, h = 28})
 		if not on:
 			it.block = false
@@ -836,8 +875,12 @@ func _upd_items() -> void:
 			float_text(it.x, it.y - 24, item_name({kind = "k", id = P.skill}), "#bfe9ff")
 		elif it.kind == "w":
 			var old: String = P.weapon
+			var oldm: String = P.mark
 			P.weapon = it.id; it.id = old; P.atk = null
-			float_text(it.x, it.y - 24, item_name({kind = "w", id = P.weapon}), "#ffd36b")
+			P.mark = it.get("mark", ""); it.mark = oldm
+			float_text(it.x, it.y - 24, item_name({kind = "w", id = P.weapon, mark = P.mark}), "#" + MARKS[P.mark].col if P.mark != "" else "#ffd36b")
+			if P.mark != "":
+				float_text(it.x, it.y - 44, T(MARKS[P.mark].d[0], MARKS[P.mark].d[1]), "#e8dcc8", false, 2.2)
 		else:
 			var old: String = P.sec
 			P.sec = it.id; P.sec_cd = 0
@@ -1683,7 +1726,10 @@ func _draw() -> void:
 		if it.gone:
 			continue
 		var icon := _item_icon(it)
-		draw_circle(Vector2(it.x, it.y), 18, Color(1, 0.9, 0.5, 0.18 + 0.08 * sin(t * 5)))
+		var mk: String = it.get("mark", "")
+		draw_circle(Vector2(it.x, it.y), 18, Color(Color(MARKS[mk].col) if mk != "" else Color(1, 0.9, 0.5), 0.18 + 0.08 * sin(t * 5)))
+		if mk != "":
+			draw_arc(Vector2(it.x, it.y), 20 + sin(t * 4) * 2, t * 2, t * 2 + 4.2, 16, Color(MARKS[mk].col), 2)
 		if icon >= 100:   # Godot-only icons (sprites/icons_godot.png)
 			draw_texture_rect_region(tex_icons2, Rect2(it.x - 14, it.y - 14 + sin(t * 3) * 2, 28, 28), Rect2((icon - 100) * 14, 0, 14, 14))
 		elif icon >= 0:
@@ -1747,6 +1793,7 @@ func _draw() -> void:
 	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
 	var tells: bool = sv == null or sv.settings.get("tells", true)
 	var cb: bool = sv != null and sv.settings.get("cb", false)
+	_draw_shadows(view)
 	for e in lv.enemies:
 		if e.dead or not view.has_point(Vector2(e.x, e.y)):
 			continue
@@ -1890,6 +1937,33 @@ func Save_meta_add(k: String, n: int) -> void:
 	if sv:
 		sv.meta[k] = int(sv.meta.get(k, 0)) + n
 
+## round 24: soft contact shadows under Abu Saree and every afreet standing on something, so you can
+## read where they are at a glance. In the air, his shadow shrinks with the height above the floor below.
+func _draw_shadows(view: Rect2) -> void:
+	var P := nour
+	if P:
+		var fy: float = P.y + P.H
+		var h := 0.0
+		if not P.ground and room_ref():
+			for k in 10:
+				if room_ref().tile_at(P.x + 10, fy + k * 16) in ["#", "w", "="]:
+					break
+				h += 16
+		if P.ground or h < 160:
+			_ellipse(Vector2(P.x + 10, fy + h), 13.0 * (1.0 - h / 220.0), Color(0, 0, 0, 0.32 * (1.0 - h / 170.0)))
+	for e in lv.enemies:
+		if e.dead or not e.get("ground", false) or not view.has_point(Vector2(e.x, e.y)) or e.type in ["kite", "lantern", "wraith", "tower"]:
+			continue
+		_ellipse(Vector2(e.x + e.w / 2.0, e.y + e.h), e.w * 0.6, Color(0, 0, 0, 0.28))
+
+func _ellipse(c: Vector2, r: float, col: Color) -> void:
+	draw_set_transform(c, 0, Vector2(1, 0.28))
+	draw_circle(Vector2.ZERO, r, col)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+func room_ref():
+	return nour.room if nour else null
+
 func _draw_dog(g: Dictionary, t: float) -> void:
 	var col := Color("b98a5a")
 	var dk := Color("8a6440")
@@ -1970,6 +2044,12 @@ func _draw_front() -> void:
 		var rad: float = W.reach + 6
 		var a0 := -1.1 if P.face > 0 else PI - 1.1
 		_front.draw_arc(Vector2(cx, cy), rad, a0, a0 + 2.2, 16, c, 6 if P.atk.get("heavy", false) else 4)
+		if P.mark != "":   # round 24: the craft mark's colour runs along the inside of the swing
+			var mc := Color(MARKS[P.mark].col)
+			_front.draw_arc(Vector2(cx, cy), rad - 6, a0 + 0.2, a0 + 2.0, 14, Color(mc, 0.8), 3)
+			if P.mark == "hot" and randf() < 0.5:
+				var aa := a0 + randf() * 2.2
+				parts.append({x = cx + cos(aa) * rad, y = cy + sin(aa) * rad, vx = R(-20, 20), vy = R(-80, -30), g = -30.0, life = 0.35, max = 0.35, col = Color("ffb347"), s = 2.0})
 		_front.draw_rect(Rect2(hb.x, hb.y, hb.w, hb.h), Color(1, 1, 1, 0.05))
 	if P.wrap > 0:   # caught by a laundry wraith: a sheet wrapped round Abu Saree
 		var wy: float = P.y + 6 + sin(P.time * 9) * 1.5

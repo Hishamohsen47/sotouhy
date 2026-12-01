@@ -707,6 +707,25 @@ func _ready() -> void:
 	C2.update(C2.STREAK_T + 0.1)
 	C2.lv.enemies.clear(); C2.lv.fx.clear(); main.room.lv.hex = {}
 	P.hp = P.max_hp; P.inv = 0.0
+	# round 24: craft marks on weapons
+	var marked := 0
+	for k in 100:
+		if C2.roll_mark(k / 100.0, fmod(k * 0.37, 1.0)) != "": marked += 1
+	check(marked > 40 and marked < 80, "about 60% of found weapons carry a craft mark (%d of 100)" % marked)
+	P.weapon = "stick"; P.mark = ""
+	C2.lv.items = [{kind = "w", id = "broom", mark = "hot", x = P.x + 10, y = P.y + 17, gone = false, block = false}]
+	C2._upd_items()
+	check(P.weapon == "broom" and P.mark == "hot" and C2.lv.items[0].id == "stick" and C2.lv.items[0].mark == "", "picking up a weapon takes its mark, and the old weapon is left with yours")
+	check(C2.weapon_label("broom", "hot") != C2.weapon_label("broom", ""), "a marked weapon has its own name")
+	C2.lv.items.clear()
+	var e24 := {type = "smoke", x = P.x + 30, y = P.y, w = 24, h = 40, hp = 999.0, max = 999.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 99999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
+	C2.lv.enemies = [e24]
+	P.face = 1; P.atk = null; P.dash_t = 0.0
+	C2.on_attack()
+	for i in 60: C2.update(1.0 / 120)
+	check(e24.get("burn", 0.0) > 0 and e24.hp < 999.0, "a Hot weapon sets the afreet burning")
+	check("mark" in main.NOUR_KEEP and "curse" in main.NOUR_KEEP, "a saved run keeps the craft mark and the hex")
+	C2.lv.enemies.clear(); P.mark = ""; P.weapon = "stick"
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))

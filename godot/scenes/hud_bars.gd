@@ -110,6 +110,10 @@ func _draw() -> void:
 		if i == 2 and P.skill != "" and P.mana < C.SKILLS[P.skill].cost:
 			draw_rect(r, Color(0.2, 0.3, 0.6, 0.35))
 		_text(Vector2(sx + 2, sy + 54), slots[i][2], 12, Color("c8b8d8"))
+	if P.mark != "" and C.MARKS.has(P.mark):   # round 24: the weapon's craft mark, a gem on its slot
+		var gc := Vector2(x0 + 36, sy + 6)
+		draw_colored_polygon(PackedVector2Array([gc + Vector2(0, -6), gc + Vector2(6, 0), gc + Vector2(0, 6), gc + Vector2(-6, 0)]), Color(C.MARKS[P.mark].col))
+		draw_polyline(PackedVector2Array([gc + Vector2(0, -6), gc + Vector2(6, 0), gc + Vector2(0, 6), gc + Vector2(-6, 0), gc + Vector2(0, -6)]), Color("1a1222"), 1.5)
 	# noor carried (lost if you die before delivering) and the blue eye charm
 	_text(Vector2(x0 + 160, y0 + 30), Lang.t("noor %d" % P.noor, "نور %d" % P.noor), 15, Color("9fe8ff"))
 	if P.perks.get("charm", false):

@@ -254,7 +254,7 @@ func new_run(seed: int, daily: bool) -> void:
 	nour.max_hp = 100 + 25 * ml("soles"); nour.hp = nour.max_hp; nour.trail = nour.max_hp
 	nour.mana_max = 100.0 + 20 * ml("well"); nour.mana = roundf(nour.mana_max * 0.6)
 	nour.skill = "nova"; nour.skill_cd = 0.0; nour.ward = 0.0
-	nour.weapon = "stick"; nour.sec = "slipper" if ml("slipper") else ""; nour.sec_cd = 0.0
+	nour.weapon = "stick"; nour.mark = ""; nour.sec = "slipper" if ml("slipper") else ""; nour.sec_cd = 0.0
 	nour.atk = null; nour.roll_cd = 0.0
 	nour.coins = 0; nour.noor = 0
 	_boops_seen = 0
@@ -362,7 +362,7 @@ func next_night() -> void:
 ## so it is the same district, with the life, money, perks and weapons you had when you walked in.
 ## Losing or finishing the run (_on_died, _show_over) deletes the save.
 
-const NOUR_KEEP := ["hp", "max_hp", "mana", "mana_max", "skill", "weapon", "sec", "coins", "noor", "perks"]
+const NOUR_KEEP := ["hp", "max_hp", "mana", "mana_max", "skill", "weapon", "sec", "coins", "noor", "perks", "mark", "curse"]
 const COMBAT_KEEP := ["kills", "elites", "offroof", "boops", "boss_kills", "mid_kills", "nadaha_kills", "kinds", "seen", "burn_kills", "rule", "heat"]
 
 func _suspend(kiosk := false) -> void:
@@ -1130,8 +1130,8 @@ func shop_buy(it: Dictionary) -> String:
 		"weapon":
 			var o: Array = Save.pool("w").filter(func(w): return w != nour.weapon)
 			nour.weapon = o.pick_random()
-			var W: Dictionary = combat.WEAPONS[nour.weapon]
-			return Lang.t(W.name, W.ar)
+			nour.mark = combat.MARKS.keys().pick_random()   # round 24: Am Sayed's weapons always carry a craft mark
+			return combat.weapon_label(nour.weapon, nour.mark)
 		"reroll":
 			menus.perk_opts = roll_perks()
 		"extra":
@@ -1478,6 +1478,11 @@ func _process(dt: float) -> void:
 				for k in 3:
 					room.lv.enemies.append({type = "smoke", x = nour.x + 140 + k * 90, y = fy - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
 						cd = 9.0, min_x = nour.x, max_x = nour.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+		if _mark_for_shot != "" and _shot_frames == _shot_at - 60:   # round 24: a craft-marked weapon in hand, another on the floor, then a swing
+			nour.weapon = "broom"; nour.mark = _mark_for_shot
+			combat.lv.items.append({kind = "w", id = "pan", mark = "lucky", x = nour.x + 120, y = nour.y + 10, gone = false, block = false})
+		if _mark_for_shot != "" and _shot_frames == _shot_at - 5:
+			nour.face = 1; nour.atk = null; combat.on_attack()
 		if _hex_for_shot and _shot_frames == _shot_at - 60:   # round 23: a hexed parcel ahead, Abu Saree already hexed, a streak going, a spirit rising
 			room.lv.hex = {x = nour.x + 160, y = nour.y + 4, open = false, msg = true}
 			nour.curse = 7
@@ -1572,6 +1577,7 @@ var _tower_for_shot := false
 var _flock_for_shot := false
 var _tags_for_shot := false
 var _hex_for_shot := false
+var _mark_for_shot := ""
 var _qulla_for_shot := false
 var _rigl_for_shot := ""
 var _rigl_e = null
@@ -1616,6 +1622,8 @@ func _parse_args() -> void:
 			_tower_for_shot = true
 		elif a == "--qulla":   # throw the clay pot at a smoke afreet just before the shot
 			_qulla_for_shot = true
+		elif a.begins_with("--mark="):   # round 24: hold a weapon with this craft mark (hot|sharp|heavy|lucky|thirsty) and swing it
+			_mark_for_shot = a.substr(7)
 		elif a == "--hex":   # round 23: the hexed parcel, the hex aura and HUD, a kill streak and a spirit column
 			_hex_for_shot = true
 		elif a == "--tags":   # round 22: graffiti walls, a busy sky and an air dash with afterimages
