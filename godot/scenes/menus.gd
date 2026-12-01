@@ -329,6 +329,7 @@ func show_stats() -> void:
 	sv.causes_ar = main.causes_ar
 	sv.districts = main.data.districts.map(func(d): return [d.name, d.ar])
 	box.add_child(sv)
+	_beast_guide(box)
 	var got: Dictionary = Save.meta.get("ach", {})
 	_label(box, T("Achievements %d / %d" % [got.size(), Save.ACH.size()], "الإنجازات %d / %d" % [got.size(), Save.ACH.size()]), 28, C_GOLD, true, true)
 	var g := _grid(box, 2)
@@ -340,6 +341,42 @@ func show_stats() -> void:
 		_label(v, ("★ " if has else "☆ ") + T(a.n[0], a.n[1]) + (("  ·  " + str(got[a.id])) if has else ""), 19, C_GOLD if has else C_DIM)
 		_label(v, T(a.d[0], a.d[1]), 15, C_TEXT if has else C_DIM)
 	_focus_first()
+
+## the afareet guide (Godot only): every kind you've met, how many you've beaten, and how to fight it.
+## Kills come from Save.meta.beasts, "met" from Save.meta.met (main._bank_beasts fills both when a run ends).
+const BEASTS := [
+	{id = "smoke", n = ["Smoke afreet", "عفريت دخان"], d = ["Paces the roof and lunges when you're close. Roll through the lunge, then hit its back.", "بيلف على السطح ويهجم لما تقرّب. اعمل رول من الهجمة واضربه من ضهره."]},
+	{id = "lantern", n = ["Possessed lantern", "فانوس ملبوس"], d = ["Hangs back in the air and shoots fire at you. Close the gap fast, or use a second weapon.", "بيقف بعيد في الهوا ويضرب عليك نار. قرّب بسرعة، أو استعمل سلاح تاني."]},
+	{id = "shisha", n = ["Shisha afreet", "عفريت شيشة"], d = ["Keeps its distance and blows slow smoke rings that hang in the air. Weave between them.", "بيبعد عنك وينفخ حلقات دخان بطيئة بتفضل في الهوا. اتمايل بينها وقرّب."]},
+	{id = "ghoul", n = ["Tank ghoul", "غول الخزان"], d = ["Winds up and slams the floor, and nothing knocks it back while it does. Back off, then hit it after the slam.", "بيرفع إيده ويخبط الأرض، ومافيش حاجة بتزقّه وهو بيعمل كده. ابعد، واضربه بعد الخبطة."]},
+	{id = "kite", n = ["Possessed kite", "طيارة ورق ملبوسة"], d = ["Shudders in the sky, then dives. Step aside when it shakes, and hit it as it climbs back.", "بتترعش في السما وبعدين تنزل عليك. اتحرك لما تترعش، واضربها وهي طالعة."]},
+	{id = "spark", n = ["Spark afreet", "عفريت الكهربا"], d = ["Tangled power cables that send a spark along the floor. Jump the spark and close in.", "سلوك كهربا متلخبطة بتبعت شرارة على الأرض. نط فوق الشرارة وقرّب."]},
+	{id = "wraith", n = ["Laundry wraith", "عفريت الغسيل"], d = ["A haunted bedsheet that waits above you and drops. Keep moving; if it wraps you, you slow down.", "ملاية ملبوسة بتستناك من فوق وتقع عليك. فضّل متحرك، لو لفّتك هتبطّأ."]},
+	{id = "watch", n = ["El-Ghaffir", "الغفير"], d = ["Guards the door in the middle district. Watch his stick, jump the stomp sparks, and expect him to get angrier at half life.", "واقف على باب الحي اللي في النص. خلّي بالك من العصاية، ونط فوق شرار الدوسة، وهيتعصّب أكتر لما يوصل نص عمره."]},
+	{id = "boss", n = ["The Great Afreet", "العفريت الكبير"], d = ["Waits on the last roof in Giza. Learn each attack's warning; there's always a moment to strike.", "مستني على آخر سطح في الجيزة. اتعلم علامة كل ضربة، دايمًا فيه لحظة تضرب فيها."]},
+]
+
+func _beast_guide(box: Control) -> void:
+	var beasts: Dictionary = Save.meta.get("beasts", {})
+	var met: Dictionary = Save.meta.get("met", {})
+	var n := 0
+	for b in BEASTS:
+		if met.has(b.id) or int(beasts.get(b.id, 0)) > 0:
+			n += 1
+	_label(box, T("Afareet guide %d / %d" % [n, BEASTS.size()], "دليل العفاريت %d / %d" % [n, BEASTS.size()]), 28, C_GOLD, true, true).name = "GuideTitle"
+	var g := _grid(box, 2)
+	for b in BEASTS:
+		var k := int(beasts.get(b.id, 0))
+		var known: bool = met.has(b.id) or k > 0
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_child(v)
+		if known:
+			_label(v, T(b.n[0], b.n[1]) + T("  ·  beaten %d" % k, "  ·  اتغلب %d" % k), 19, C_GOLD)
+			_label(v, T(b.d[0], b.d[1]), 15, C_TEXT)
+		else:
+			_label(v, "???", 19, C_DIM)
+			_label(v, T("Not met yet. Keep climbing.", "لسه ماقابلتوش. كمّل طلوع."), 15, C_DIM)
 
 # ---------------------------------------------------------------- controls (Godot only: rebind the keyboard)
 

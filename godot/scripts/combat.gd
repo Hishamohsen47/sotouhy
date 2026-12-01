@@ -33,6 +33,9 @@ var offroof := 0
 var boops := 0
 var boss_kills := 0
 var mid_kills := 0   # El-Ghaffir beaten this run (Godot only)
+var kinds := {}      # afareet beaten this run by type, and the ones seen (for the afareet guide; Godot only)
+var seen := {}
+var burn_kills := 0  # beaten while burning (the kettle)
 var rule := ""       # the daily city's twist (main.DAILY_RULES); "glass" doubles damage both ways
 
 var _front: Node2D
@@ -481,6 +484,10 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 		boss_kills += 1
 	if e.type == "watch":
 		mid_kills += 1
+	kinds[e.type] = int(kinds.get(e.type, 0)) + 1
+	seen[e.type] = true
+	if e.get("burn", 0.0) > 0:
+		burn_kills += 1
 	if nour.perks.feast and kills % 10 == 0 and nour.hp < nour.max_hp:
 		var a := mini(20, nour.max_hp - nour.hp)
 		nour.hp += a

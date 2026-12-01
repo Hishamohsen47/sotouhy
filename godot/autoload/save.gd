@@ -79,6 +79,10 @@ const ACH := [
 	{id = "daily", n = ["Same city, everyone", "نفس المدينة للكل"], d = ["Play the daily city.", "العب مدينة النهارده."]},
 	{id = "notebook", n = ["Teta's whole notebook", "كشكول تيتا كله"], d = ["Unlock all 12 notebook pages.", "افتح الـ12 صفحة في الكشكول."]},
 	{id = "watchman", n = ["Lights out, Ghaffir", "تصبح على خير يا غفير"], d = ["Beat El-Ghaffir, the watchman who guards the door.", "اغلب الغفير اللي واقف على الباب."]},
+	{id = "sparks20", n = ["Fuse box", "علبة الكهربا"], d = ["Beat 20 spark afareet in total.", "اغلب 20 عفريت كهربا في المجموع."]},
+	{id = "laundry15", n = ["Laundry day", "يوم الغسيل"], d = ["Beat 15 laundry wraiths in total.", "اغلب 15 عفريت غسيل في المجموع."]},
+	{id = "kettle30", n = ["Boiling point", "درجة الغليان"], d = ["Beat 30 afareet while they burn from the brass kettle.", "اغلب 30 عفريت وهما بيولّعوا من البرّاد النحاس."]},
+	{id = "twist", n = ["Whatever the city throws", "مهما المدينة رمت"], d = ["Finish a whole daily city night, twist and all.", "خلّص ليلة كاملة في مدينة النهارده، بالمفاجأة بتاعتها."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
 ]
 

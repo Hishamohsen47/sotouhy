@@ -12,7 +12,7 @@
 - **Achievements (Godot only):** 16 achievements in English and Masri, with a pop-up when you earn one, listed on the stats page. Their ids are stable, so they can become Steam achievements later.
 - **Am Sayed's stall:** two new items, a ful sandwich (fills your mana) and a blue eye bead (saves you once). There's also a new workshop upgrade, Am Sayed's friend, which makes everything at the stall 10% cheaper per level (2 levels).
 - **New afareet (Godot only):** the spark afreet (عفريت الكهربا), a knot of loose power cables that sends a spark along the floor (jump over it), from the second district on; and the laundry wraith (عفريت الغسيل), a haunted bedsheet over the roofs that waits above you and drops. If it catches you, you're wrapped up and slower for a moment.
-- **Mid-boss (Godot only):** El-Ghaffir, the sleepless watchman (الغفير اللي مابينامش), guards the delivery door in the second district. He sweeps with his stick, stomps (two sparks run along the floor), whistles up laundry wraiths and gets faster at half life. The door stays shut until he's beaten. There's a new achievement for it (17 now).
+- **Mid-boss (Godot only):** El-Ghaffir, the sleepless watchman (الغفير اللي مابينامش), guards the delivery door in the second district. He sweeps with his stick, stomps (two sparks run along the floor), whistles up laundry wraiths and gets faster at half life. The door stays shut until he's beaten. There's a new achievement for it.
 - **El-Ghaffir's story (Godot only):** story cards the first time you meet him and the first time you beat him, with new sketches, and a bonus notebook page from Teta about Am Ragab, the watchman. Bonus pages aren't needed for Teta's last page, so the true ending works as before.
 - **District events (Godot only):** from the second district on, some nights bring an event, and Mona warns you on the radio. In a **power cut** everything is darker, the lamps and lit huts are off and Nour's phone light reaches further. At a **wedding** the guests throw money, so every afreet you beat drops coins and confetti.
 - **Attack warnings (Godot only):** a ! pops up over an afreet that's winding up an attack. It's on by default, and you can turn it off in Settings.
@@ -30,6 +30,9 @@
 - **Elite new afareet:** spark afareet and laundry wraiths can now be elites (gold, tougher, with a trait).
 - **Pad buttons can be changed (Godot only):** Settings → Controls now changes the controller button as well as the key for each action, with Xbox or PlayStation names. Reset brings back both.
 - The boss bar shows the name of whoever you're fighting, and messages move up out of its way.
+- **Afareet guide (Godot only):** the stats page lists every kind of afreet with how many you've beaten and a tip on how to fight it. The ones you haven't met yet show as ???.
+- **4 new achievements (21 now):** Fuse box (20 spark afareet), Laundry day (15 laundry wraiths), Boiling point (30 afareet beaten while burning from the kettle) and Whatever the city throws (finish a daily city night).
+- **Fix:** the new ways to die (spark afreet, laundry wraith, El-Ghaffir, paper kite, the Great Afreet's photographs) now show in Masri on the receipt and the stats page in Arabic, not in English.
 - **Fix:** breaking the first cracked wall in a district now counts as a secret on the receipt and in the score, as it does on the web.
 
 ## Godot 0.7.0 (2026-11-30): the first Godot release
