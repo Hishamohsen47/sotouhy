@@ -15,6 +15,11 @@ var sel := 0
 var t := 0.0
 var cur := 0        # the room under the map cursor (MAP.cur)
 var wp := -1        # the waypoint room, or -1 (MAP.wp)
+const LANDMARKS := {
+	vent = ["Steam vent", "فتحة بخار", Color("d3e5ed")],
+	pool = ["Rooftop pool", "حمّام سباحة", Color("69dcf3")],
+	hay = ["Haystack", "كومة قش", Color("edbd63")],
+}
 var namer: Callable # room index -> [en, ar] (main.room_label)
 const C_WP := Color("bff3ea")
 
@@ -168,6 +173,19 @@ func _draw() -> void:
 	for e in room.lv.exits:
 		if m.seen[e.cell]:
 			_dot(origin, e.x + e.w / 2.0, e.y + e.h / 2.0, cw, ch, s, C_EXIT)
+	var landmarks := {}
+	for prop in room.lv.get("props", []):
+		var cell: int = room.cell_of(prop.x, prop.y - 8)
+		if cell < 0 or cell >= m.seen.size() or not m.seen[cell] or landmarks.has(cell):
+			continue
+		var info: Array = LANDMARKS[prop.kind]
+		landmarks[cell] = Lang.t(info[0], info[1])
+		var point := origin + Vector2((cell % cols + 0.8) * cw, (cell / cols + 0.25) * ch)
+		var marker := 5.0 if full else 2.0
+		draw_colored_polygon(PackedVector2Array([
+			point + Vector2(0, -marker), point + Vector2(marker, 0),
+			point + Vector2(0, marker), point - Vector2(marker, 0)
+		]), info[2])
 	for c in room.lv.chests:
 		if c.get("express", false) and not c.open and not c.get("shut", false):   # round 25: the express chest always shows, pulsing gold
 			var ep := _pos(origin, c.x + 16, c.y + 12, cw, ch)
@@ -218,6 +236,8 @@ func _draw() -> void:
 		if m.seen[cur] and namer.is_valid():
 			var lab: Array = namer.call(cur)
 			nm = Lang.t(lab[0], lab[1])
+		if landmarks.has(cur):
+			nm += " · " + landmarks[cur]
 		var f: Font = get_theme_default_font()
 		var tw := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		draw_string(f, Vector2(cr.get_center().x - tw / 2, cr.end.y + 18), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, C_WP)

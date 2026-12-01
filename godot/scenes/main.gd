@@ -76,6 +76,7 @@ func _ready() -> void:
 	add_child(photo)
 	META_DEF = _load_json("res://data/meta_def.json")
 	META_DEF.append_array(GODOT_META)
+	META_DEF.append_array(preload("res://scripts/workshop_gear.gd").unlocks())
 	PERKS = _load_json("res://data/perks.json")
 	for p in PERKS:   # Godot: everyone has one air dash, so the perk gives a second one
 		if p.id == "dash":
@@ -1429,9 +1430,9 @@ const GODOT_CALLS := [
 	["El-Shobak. No signal half the time. If a pigeon tower starts cooing, step out of the line.", "الشوبك. الشبكة بتقطع نص الوقت. لو برج حمام ابتدى يهدل، اطلع من الخط."],
 ]
 const GODOT_ROUTES := [
-	{d = 4, g = "◒", t = "Villas and pools", tA = "فلل وحمامات سباحة", txt = "Maadi. Wide green roofs, pools that glow, and a haunted dish on every villa.", txtA = "المعادي. سطوح واسعة وخضرا، وحمامات سباحة منوّرة، ودش ملبوس فوق كل فيلا."},
-	{d = 5, g = "▥", t = "Factories and brick", tA = "مصانع وطوب أحمر", txt = "Helwan. Tall brick blocks, chimneys, sparking cables and tuk-tuks.", txtA = "حلوان. بيوت طوب عالية، ومداخن، وسلوك بتطق شرار، وتوكاتك."},
-	{d = 6, g = "♣", t = "Palms and fields", tA = "نخل وغيطان", txt = "El-Shobak El-Gharbi. Low mud-brick roofs, pigeon towers and the old village stories.", txtA = "الشوبك الغربي. سطوح طين واطية، وأبراج حمام، وحواديت البلد القديمة."},
+	{d = 4, g = "◒", t = "Villas and pools", tA = "فلل وحمامات سباحة", txt = "Haunted dishes watch the villa roofs. Stop in a rooftop pool to recover life.", txtA = "الدشوش الملبوسة بتراقب سطوح الفلل. اقف شوية في حمّام سباحة عالسطح عشان ترجع دم."},
+	{d = 5, g = "▥", t = "Factories and brick", tA = "مصانع وطوب أحمر", txt = "Watch for phantom tuk-tuks. Catch a burst from a steam vent to launch over the rooftops.", txtA = "خد بالك من التوكاتك المسكونة. استنى دفعة البخار عشان تطير فوق السطوح."},
+	{d = 6, g = "♣", t = "Palms and fields", tA = "نخل وغيطان", txt = "Pigeon towers watch the mud-brick roofs. Land in a haystack for a high bounce, or hit it once for coins.", txtA = "أبراج الحمام بتراقب سطوح الطين. انزل على كومة قش عشان تنط لفوق، أو اضربها مرة عشان تاخد فلوس."},
 ]
 
 const GODOT_PAGES := [

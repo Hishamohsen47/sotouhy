@@ -711,7 +711,7 @@ func _ready() -> void:
 	var marked := 0
 	for k in 100:
 		if C2.roll_mark(k / 100.0, fmod(k * 0.37, 1.0)) != "": marked += 1
-	check(marked > 40 and marked < 80, "about 60% of found weapons carry a craft mark (%d of 100)" % marked)
+	check(marked > 40 and marked < 80, "about 60%% of found weapons carry a craft mark (%d of 100)" % marked)
 	P.weapon = "stick"; P.mark = ""
 	C2.lv.items = [{kind = "w", id = "broom", mark = "hot", x = P.x + 10, y = P.y + 17, gone = false, block = false}]
 	C2._upd_items()
@@ -926,6 +926,45 @@ func _ready() -> void:
 	C30._upd_props(0.01)
 	check(P.vy <= -700.0, "landing on a haystack bounces you up (vy %.0f)" % P.vy)
 	check(Save.has_ach("local"), "a vent, a pool and a haystack earn Local knowledge")
+	# Round 31: every Workshop entry unlocks into the matching loot pool.
+	var gear31 := preload("res://scripts/workshop_gear.gd").GEAR
+	for id in gear31:
+		var kind := "s" if gear31[id].has("cd") else "w"
+		var def: Dictionary = main.META_DEF.filter(func(m): return m.id == id).front()
+		Save.meta.noor = 100
+		check(not Save.pool(kind).has(id) and Save.buy(def) and Save.pool(kind).has(id), "%s unlocks into its loot pool" % id)
+	P.place(main.room.spawn_point())
+	P.face = 1; P.mark = ""; P.dash_t = 0.0
+	for id in gear31:
+		var enemy := e24.duplicate()
+		enemy.x = P.x + 25; enemy.y = P.y; enemy.hp = 999.0; enemy.dead = false; enemy.state = "chase"
+		enemy.erase("burn"); enemy.erase("slow")
+		C30.lv.enemies = [enemy]
+		C30.lv.proj.clear()
+		if gear31[id].has("cd"):
+			P.sec = id; P.sec_cd = 0.0
+			C30.on_secondary()
+			check(C30.lv.proj.size() == (3 if id == "pepsi" else 1), "%s launches its expected projectiles" % id)
+			for tick in 180:
+				C30._upd_proj(1.0 / 120.0)
+				if enemy.hp < 999.0:
+					break
+			check(enemy.hp < 999.0 and (id != "molotov" or enemy.get("burn", 0.0) > 0) and (id != "pepsi" or enemy.get("slow", 0.0) > 0), "%s deals its expected impact" % id)
+		else:
+			P.weapon = id
+			C30.start_swing(gear31[id].combo - 1)
+			C30._upd_attack(0.2)
+			check(enemy.hp < 999.0, "%s lands its finisher" % id)
+			if id == "matwa":
+				check(enemy.get("slow", 0.0) > 0, "Matwa's finisher slows the target")
+			elif id == "tanaya":
+				check(enemy.vx < 0, "Tanaya pulls a target toward Abu Saree")
+			elif id == "motaaded":
+				enemy.x = P.x - 40
+				enemy.hp = 999.0
+				C30.start_swing(1)
+				C30._upd_attack(0.2)
+				check(enemy.hp < 999.0 and enemy.vx < 0, "Motaaded's second hit sweeps behind Abu Saree")
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))

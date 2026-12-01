@@ -287,7 +287,16 @@ func show_workshop(focus_id := "") -> void:
 		"النور اللي بتشيله لما توصّل بيشتري حاجات بتفضل معاك في كل جولة. النور المتشال: %d" % Save.meta.noor), 18, C_TEXT, false, true)
 	var g := _grid(box, 2)
 	var focus_btn: Button = null
+	var gear := preload("res://scripts/workshop_gear.gd").GEAR
+	var section := ""
 	for m in main.META_DEF:
+		if gear.has(m.id):
+			var next_section := "throws" if gear[m.id].has("cd") else "weapons"
+			if section != next_section:
+				section = next_section
+				var heading := T("Rooftop weapons", "أسلحة السطوح") if section == "weapons" else T("Throwables", "رميات")
+				_label(box, heading, 28, C_GOLD, true, true)
+				g = _grid(box, 2)
 		var lv: int = Save.ml(m.id)
 		var maxed: bool = lv >= m.max
 		var cost: int = 0 if maxed else int(m.cost[lv])
