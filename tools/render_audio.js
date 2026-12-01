@@ -66,6 +66,10 @@ function sfx2(name){const t=AC.currentTime;
   if(name==='cannon'){tone(80,26,1.6,'sine',0.5,0);tone(160,40,0.5,'triangle',0.18,0,600);   // the iftar cannon: a deep boom rolling over the roofs
     noise(t,1.4,'lowpass',380,0.7,0.45,sfxBus);noise(t+0.02,0.18,'highpass',1500,0.7,0.12,sfxBus);
     for(const at of [0.5,0.9,1.3])noise(t+at,0.6,'lowpass',220,0.7,0.12,sfxBus)}
+  if(name==='zaghrouta'){for(let i=0;i<30;i++)tone(i%2?1320:1180,i%2?1290:1150,0.045,'triangle',0.2*(i<4?i/4:1)*(i>24?(30-i)/6:1),i*0.04);   // the balcony ululation: a fast high trill, rising in and fading out
+    for(let i=0;i<14;i++)tone(i%2?990:900,i%2?970:880,0.05,'sine',0.1,0.25+i*0.05)}
+  if(name==='hex'){tone(220,110,1.1,'sawtooth',0.22,0,900);tone(233,116,1.1,'sawtooth',0.18,0.02,900);   // a hexed parcel opens: two detuned tones sliding down, a breath of noise
+    tone(660,330,0.8,'sine',0.06,0.1);noise(t,0.9,'bandpass',600,2,0.15,sfxBus)}
   if(name==='spray'){for(const at of [0,0.07,0.14])tone(1900,1500,0.04,'square',0.05,at);   // a spray can: the ball rattles, then the hiss
     noise(t+0.2,0.55,'highpass',4200,0.7,0.3,sfxBus);noise(t+0.22,0.5,'bandpass',7000,1.2,0.14,sfxBus)}
 }
@@ -109,7 +113,7 @@ const MUSIC = {
 const FIGHT = ['downtown', 'islamic', 'zamalek', 'giza', 'ramadan'];
 const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.4, hurt: 0.5, dash: 0.4, boop: 0.3, deliver: 1.6, pick: 0.5,
   swing: 0.3, hit: 0.3, kill: 0.6, tell: 0.3, fire: 0.4, boom: 0.9, throw: 0.3, orb: 0.2, crate: 0.4 };
-const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9, goal: 2.0, cannon: 2.2, thunder: 3.0, spray: 0.85 };   // Godot-only sounds (sfx2 above)
+const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9, goal: 2.0, cannon: 2.2, thunder: 3.0, spray: 0.85, zaghrouta: 1.4, hex: 1.3 };   // Godot-only sounds (sfx2 above)
 
 (async () => {
   const browser = await chromium.launch();

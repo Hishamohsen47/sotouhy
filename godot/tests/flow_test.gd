@@ -667,6 +667,46 @@ func _ready() -> void:
 	main._upd_tags(0.01)
 	check(tg22.done and int(main.run.tags) == tags0 + 1 and P.noor == noor0 + 6, "dashing through a blank wall sprays a tag (+6 noor)")
 	P.dash_t = 0.0
+	# round 23: the hexed parcel and the kill streak
+	var hexes := 0
+	var di23: int = main.di
+	main._setup_hex()
+	check(main.di != 0 or main.loop != 0 or main.room.lv.hex.is_empty(), "no hexed parcel in the very first district")
+	main.di = 1
+	for sd in range(1, 21):
+		main.seed_value = sd
+		main._setup_hex()
+		if not main.room.lv.hex.is_empty(): hexes += 1
+	main.di = di23
+	check(hexes >= 4 and hexes <= 16, "hexed parcels turn up in about half the districts (%d of 20)" % hexes)
+	main.room.lv.hex = {x = P.x + 10, y = P.y + 17, open = false, msg = true}
+	var c23: int = P.coins; var n23: int = P.noor
+	check(main._hex_near(), "standing on a hexed parcel lets you open it")
+	main.open_hex()
+	check(P.curse == main.hex_kills() and P.coins > c23 and P.noor == n23 + 25, "opening it pays a big tip and hexes you")
+	P.inv = 0.0; P.dash_t = 0.0; P.hp = P.max_hp; P.perks.charm = true
+	C2.hurt(P.x + 40, "test", 1)
+	check(P.hp == 1 and not P.perks.charm, "while hexed a 1-damage hit takes all your life (the blue eye charm saved this one)")
+	P.hp = P.max_hp; P.inv = 0.0
+	var dummy23 := {type = "smoke", x = P.x + 300, y = P.y, w = 24, h = 40, hp = 1.0, max = 1.0, dead = false}
+	C2.streak = 0; C2.streak_t = 0.0
+	var curse0: int = P.curse
+	for k in curse0:
+		var d23 := dummy23.duplicate(); C2.lv.enemies.append(d23)
+		C2.kill_enemy(d23, false)
+	check(P.curse == 0 and C2.streak == curse0, "each kill counts down the hex until it lifts, and quick kills chain a streak (×%d)" % C2.streak)
+	var hp23: int = P.max_hp - 30
+	P.hp = hp23
+	for k in 10 - C2.streak:
+		var d23b := dummy23.duplicate(); C2.lv.enemies.append(d23b)
+		C2.kill_enemy(d23b, false)
+	check(C2.streak == 10 and P.hp == hp23 + 10, "a 10-kill streak brings the zaghrouta, which heals 10")
+	P.inv = 0.0; P.dash_t = 0.0
+	C2.hurt(P.x + 40, "test", 5)
+	check(C2.streak == 0, "getting hit breaks the streak")
+	C2.update(C2.STREAK_T + 0.1)
+	C2.lv.enemies.clear(); C2.lv.fx.clear(); main.room.lv.hex = {}
+	P.hp = P.max_hp; P.inv = 0.0
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))

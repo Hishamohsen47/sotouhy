@@ -37,6 +37,10 @@ var nadaha_kills := 0   # En-Nadaha beaten this run (Godot only)
 var kinds := {}      # afareet beaten this run by type, and the ones seen (for the afareet guide; Godot only)
 var seen := {}
 var burn_kills := 0  # beaten while burning (the kettle)
+var streak := 0      # Godot round 23: kills chained within STREAK_T seconds of each other (a hit breaks it)
+var streak_t := 0.0
+var best_streak := 0
+const STREAK_T := 3.0
 var freeze := 0.0    # a goal on match night: the afareet stop to look (Godot only)
 var goals := 0       # goals seen in this district
 var fireworks: Array = []   # bursts still to come: {t, x, y, col}
@@ -85,6 +89,7 @@ func reset(level: Dictionary, night: int) -> void:
 	boss = null
 	parts.clear()
 	floaters.clear()
+	streak = 0; streak_t = 0.0
 	pigeon.on = false; pigeon.tgt = null
 	for e in lv.enemies:
 		_tough(e)
@@ -283,6 +288,10 @@ func on_skill() -> void:
 
 func update(dt: float) -> void:
 	freeze = maxf(0.0, freeze - dt)
+	if streak_t > 0:
+		streak_t -= dt
+		if streak_t <= 0:
+			streak = 0
 	_upd_attack(dt)
 	_upd_enemies(dt * (1.2 if heat.has("rush") else 1.0))   # "Rush hour": the afareet move 20% faster
 	_upd_proj(dt)
@@ -531,6 +540,18 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 		main.unlock_page("rigl")
 	kinds[e.type] = int(kinds.get(e.type, 0)) + 1
 	seen[e.type] = true
+	_soul(e)
+	_streak_kill()
+	if nour.curse > 0:   # a hexed parcel's curse: each afreet you defeat brings it closer to lifting
+		nour.curse -= 1
+		if nour.curse == 0:
+			nour.noor += 15
+			sfx("party", 0.8)
+			float_text(nour.x + 10, nour.y - 44, T("The hex is lifted! +15 noor", "العمل اتفك! +15 نور"), "#c89bff", true, 2.0)
+			puff(nour.x + 10, nour.y + 16, 30, Color("c89bff"), 200, -60, 4, 0.9)
+			if main:
+				Save_meta_add("hexes", 1)
+				main._ach("unhexed")
 	if e.get("burn", 0.0) > 0:
 		burn_kills += 1
 	if nour.perks.feast and kills % 10 == 0 and nour.hp < nour.max_hp:
@@ -631,10 +652,20 @@ func hurt(from_x: float, why: String, dmg: int) -> void:
 		puff(P.x + 10, P.y + 15, 14, "#7fd8ff", 160, 0, 3, 0.5)
 		float_text(P.x + 10, P.y - 22, T("Blocked", "اتصدّت"), "#7fd8ff")
 		return
+	var hexed: bool = P.curse > 0   # hexed: any hit that lands takes all your life (Godot round 23; the blue eye charm still saves you)
+	if hexed:
+		why = "The hex caught up with you"
+		float_text(P.x + 10, P.y - 44, T("The hex!", "العمل!"), "#c89bff", true, 1.2)
+		puff(P.x + 10, P.y + 15, 30, Color("8a4dff"), 200, 0, 4, 0.8)
+	if streak >= 3:
+		float_text(P.x + 10, P.y - 44, T("Streak lost", "السلسلة اتقطعت"), "#c8b8d8")
+	streak = 0; streak_t = 0.0
 	if P.combo >= 5:
 		float_text(P.x + 10, P.y - 30, T("Combo broken", "الكومبو اتقطع"), "#c8b8d8")
 	P.combo = 0; P.combo_t = 0
 	var d := maxi(1, roundi(dmg * (1 + 0.15 * loop) * (2.0 if rule == "glass" else 1.0) * (1.3 if heat.has("hitters") else 1.0) * assist_mul()))
+	if hexed:
+		d = maxi(d, P.hp)
 	P.hp -= d; P.hp_flash = 1; P.hp_hold = 0.55
 	float_text(P.x + 10, P.y - 14, "-%d" % d, "#ff7a7a")
 	P.inv = 1.4; P.chg = -1
@@ -1676,6 +1707,19 @@ func _draw() -> void:
 		draw_rect(Rect2(px - 1.5, py - 7, 3, 14), Color("ff5f6d"))
 		draw_rect(Rect2(px - 9, py - 1.5, 18, 3), Color("ff5f6d"))
 		draw_rect(Rect2(px + 2, py + 2, 5, 3), Color("f4ecd8"))
+	var hx: Dictionary = lv.get("hex", {})   # the hexed parcel (Godot round 23): a dark parcel, an eye seal, violet smoke
+	if not hx.is_empty() and not hx.open:
+		var hy: float = hx.y + sin(t * 2) * 2
+		draw_circle(Vector2(hx.x, hy), 24 + sin(t * 3) * 3, Color(0.45, 0.2, 0.8, 0.14))
+		for k in 4:
+			var q := fmod(t * 0.6 + k * 0.25, 1.0)
+			draw_circle(Vector2(hx.x + sin(t * 2 + k * 1.7) * 8, hy - 8 - q * 28), 3.5 * (1.0 - q) + 1, Color(0.6, 0.35, 1.0, 0.5 * (1.0 - q)))
+		draw_rect(Rect2(hx.x - 12, hy - 9, 24, 18), Color("120a1c"))
+		draw_rect(Rect2(hx.x - 11, hy - 8, 22, 16), Color("3a2350"))
+		draw_line(Vector2(hx.x - 11, hy - 8), Vector2(hx.x + 11, hy + 8), Color("8a6a50"), 1.5)
+		draw_line(Vector2(hx.x + 11, hy - 8), Vector2(hx.x - 11, hy + 8), Color("8a6a50"), 1.5)
+		draw_circle(Vector2(hx.x, hy), 5, Color("c89bff"))
+		draw_circle(Vector2(hx.x, hy), 2, Color("1a0a2a"))
 	# pigeons on the huts (drawPerch) and flying flocks (drawBird)
 	for b in lv.get("perch", []):
 		var X := roundf(b.x / 2) * 2
@@ -1811,6 +1855,40 @@ func _draw_tags(t: float) -> void:
 		if rr.randf() < 0.5:   # Abu Saree's mark: a little lightning bolt
 			var mx := x + tw / 2 + 8; var my := y - 10
 			draw_colored_polygon(PackedVector2Array([Vector2(mx, my), Vector2(mx + 7, my), Vector2(mx + 2, my + 7), Vector2(mx + 8, my + 7), Vector2(mx - 2, my + 18), Vector2(mx + 1, my + 9), Vector2(mx - 4, my + 9)]), Color(cb, a))
+
+## Godot round 23: a kill streak (سلسلة). Kills within 3 s of each other chain up; at 3 a few coins,
+## at 6 noor and mana, at 10 (and every 5 after) a zaghrouta from the neighbours' balconies heals you.
+func _streak_kill() -> void:
+	streak = streak + 1 if streak_t > 0 else 1
+	streak_t = STREAK_T
+	best_streak = maxi(best_streak, streak)
+	if streak == 3:
+		nour.coins += 3 * nour.perks.mult
+		float_text(nour.x + 10, nour.y - 52, T("Streak ×3  +%s" % str(3 * nour.perks.mult), "سلسلة ×3  +%s" % str(3 * nour.perks.mult)), "#ffb347", true, 1.2)
+	elif streak == 6:
+		nour.noor += 8; nour.mana = minf(nour.mana_max, nour.mana + 20); nour.mana_flash = 1
+		float_text(nour.x + 10, nour.y - 52, T("Streak ×6  +8 noor", "سلسلة ×6  +8 نور"), "#ffd36b", true, 1.4)
+	elif streak >= 10 and streak % 5 == 0:
+		var hl := mini(10, nour.max_hp - nour.hp)
+		nour.hp += hl
+		sfx("zaghrouta")
+		float_text(nour.x + 10, nour.y - 56, T("ZAGHROUTA! ×%d  +%d life" % [streak, hl], "زغروطة! ×%d  +%d صحة" % [streak, hl]), "#ff8fd0", true, 1.8)
+		shake(5)
+		if main and streak >= 10:
+			main._ach("zaghrouta")
+
+## a kill sends the afreet's spirit up in a thin column of light, with embers (Godot round 23)
+func _soul(e: Dictionary) -> void:
+	var cx: float = e.x + e.w / 2.0
+	var col := Color(1, 0.7, 0.35) if e.type in ["lantern", "spark"] else (Color(0.55, 0.95, 1.0) if e.type in ["dish", "watch", "nadaha"] else Color(0.8, 0.6, 1.0))
+	lv.fx.append({kind = "pillar", x = cx, y = e.y + e.h, r = 0.0, max = 0.0, t = 0.0, col = col, h = 120.0 + e.h * 2})
+	for k in 12:
+		parts.append({x = cx + R(-e.w / 2.0, e.w / 2.0), y = e.y + R(0, e.h), vx = R(-25, 25), vy = R(-160, -60), g = -40.0, life = R(0.5, 0.9), max = 0.9, col = col.lightened(0.3), s = R(1.5, 3.0)})
+
+func Save_meta_add(k: String, n: int) -> void:
+	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
+	if sv:
+		sv.meta[k] = int(sv.meta.get(k, 0)) + n
 
 func _draw_dog(g: Dictionary, t: float) -> void:
 	var col := Color("b98a5a")
@@ -1989,6 +2067,13 @@ func _draw_front() -> void:
 				_front.draw_circle(Vector2(p.x, p.y - 5), 5, Color(0.6, 0.9, 1.0, 0.45))
 	for f in lv.fx:
 		var c: Color = f.get("col", Color("bfe9ff"))
+		if f.kind == "pillar":   # the spirit's column: thins and fades as it rises
+			var q: float = clampf(f.t / 0.5, 0, 1)
+			var pw: float = 12.0 * (1.0 - q) + 1.0
+			var top: float = f.y - f.h * (0.4 + q)
+			_front.draw_rect(Rect2(f.x - pw / 2, top, pw, f.y - top), Color(c, 0.35 * (1.0 - q)))
+			_front.draw_rect(Rect2(f.x - pw / 6, top, pw / 3, f.y - top), Color(1, 1, 1, 0.5 * (1.0 - q)))
+			continue
 		if f.kind == "pop":
 			if f.t < 0.08:
 				_front.draw_circle(Vector2(f.x, f.y), f.r * (0.6 if soft_flash() else 1.0), Color(c, c.a * (1.0 - f.t / 0.08) * (0.5 if soft_flash() else 1.0)))
