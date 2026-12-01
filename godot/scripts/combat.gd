@@ -1094,6 +1094,25 @@ func _upd_proj(dt: float) -> void:
 				if p.t > 2.4 or absf(gt - p.y) > 8 or room.tile_at(p.x + signf(p.vx) * 6, p.y - 8) == "#" or _in_wall(p.x, p.y - 8):
 					p.dead = true
 					puff(p.x, p.y - 6, 6, "#bfefff", 90, 100, 2, 0.3)
+			"lamp":   # El-Ghaffir's thrown lantern: an arc, then a pool of fire where it lands
+				p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt
+				if _ov(hb, {x = p.x - 7, y = p.y - 7, w = 14, h = 14}):
+					p.dead = true; hurt(p.x, "Hit by the watchman's lantern", 14)
+				var gl := _ground_top(p.x, p.y - 8, p.y + 8)
+				if p.vy > 0 and absf(gl - p.y) < 10:
+					p.dead = true
+					sfx("fire")
+					puff(p.x, gl - 6, 14, "#ffb347", 140, 100, 3, 0.5)
+					lv.proj.append({kind = "pool", x = p.x, y = gl, t = 0.0})
+				elif p.t > 3:
+					p.dead = true
+			"pool":
+				if randf() < 0.6:
+					parts.append({x = p.x + R(-34, 34), y = p.y - 2, vx = R(-10, 10), vy = R(-90, -40), g = 0.0, life = 0.4, max = 0.4, col = Color("ffb347"), s = 3.0})
+				if p.t > 0.25 and _ov(hb, {x = p.x - 36, y = p.y - 14, w = 72, h = 14}):
+					hurt(p.x, "Burned by the watchman's lantern", 8)
+				if p.t > 3.2:
+					p.dead = true
 			"photo":
 				if p.t < 0:
 					continue
@@ -1475,6 +1494,17 @@ func _draw_front() -> void:
 			"bolt":
 				if p.t >= 0:
 					_front.draw_circle(Vector2(p.x, p.y), 4, Color("bfe9ff"))
+			"lamp":
+				_front.draw_line(Vector2(p.x, p.y - 9), Vector2(p.x, p.y - 5), Color("2a2030"), 1.5)
+				_front.draw_rect(Rect2(p.x - 4, p.y - 5, 8, 10), Color("ffb347"))
+				_front.draw_circle(Vector2(p.x, p.y), 9, Color(1, 0.7, 0.3, 0.3))
+			"pool":
+				var fade := clampf(3.2 - p.t, 0, 1)
+				_front.draw_rect(Rect2(p.x - 36, p.y - 4, 72, 4), Color(1, 0.45, 0.15, 0.7 * fade))
+				for k in 6:
+					var fx: float = p.x - 30 + k * 12
+					var fh: float = 8 + sin(p.t * 14 + k * 1.7) * 4
+					_front.draw_colored_polygon(PackedVector2Array([Vector2(fx - 5, p.y), Vector2(fx, p.y - fh), Vector2(fx + 5, p.y)]), Color(1, 0.7, 0.25, 0.85 * fade))
 			"spark":
 				var pts := PackedVector2Array()
 				for k in 6:
@@ -1568,6 +1598,8 @@ func _upd_watch(e: Dictionary, dt: float, pcx: float) -> void:
 			e.cd -= dt * sp
 			if e.cd <= 0:
 				var order := ["sweep", "stomp", "whistle", "sweep", "stomp"] if e.phase >= 2 else ["sweep", "stomp", "sweep", "whistle"]
+				if loop >= 1:   # from night 2 he also throws his lantern, which leaves fire on the floor
+					order.insert(2, "lantern")
 				var a: String = order[e.next % order.size()]
 				e.next += 1
 				if a == "whistle" and lv.enemies.filter(func(x): return not x.dead and x.type == "wraith").size() >= 2:
@@ -1577,11 +1609,16 @@ func _upd_watch(e: Dictionary, dt: float, pcx: float) -> void:
 			e.vx *= 0.8
 			if e.atk != "sweep" or e.t < 0.2:
 				e.face = dir
-			if e.t > {sweep = 0.55, stomp = 0.7, whistle = 0.5}[e.atk] / sp:
+			if e.t > {sweep = 0.55, stomp = 0.7, whistle = 0.5, lantern = 0.6}[e.atk] / sp:
 				e.t = 0.0
 				if e.atk == "sweep":
 					e.state = "sweep"; e.vx = e.face * 170.0
 					sfx("swing", 0.9)
+				elif e.atk == "lantern":
+					var tx: float = clampf(pcx - ecx, -320, 320)
+					lv.proj.append({kind = "lamp", x = ecx + e.face * 20, y = e.y + 10, vx = tx / 0.9, vy = -420.0, t = 0.0, floor = e.top})
+					sfx("throw")
+					e.state = "rec"
 				elif e.atk == "stomp":
 					e.state = "jump"; e.vy = -600.0; e.vx = clampf((pcx - ecx) * 1.3, -240, 240)
 					sfx("jump", 0.8)

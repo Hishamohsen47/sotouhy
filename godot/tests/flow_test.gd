@@ -260,6 +260,31 @@ func _ready() -> void:
 	main.run.rule = "glass"; main.combat.rule = "glass"
 	check(is_equal_approx(main.combat.mul(), plain * 2), "Glass courier doubles your damage")
 	main.combat.rule = ""
+	# round 11: El-Ghaffir's lantern, pad rebinding, elite new afareet
+	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0
+	var floor_y: float = P.y + P.H
+	var home_y: float = P.y
+	P.y = -5000.0   # out of the way while the lantern falls where Nour stands
+	C2.lv.proj = [{kind = "lamp", x = P.x + 10, y = floor_y - 40, vx = 0.0, vy = 300.0, t = 0.0, floor = floor_y}]
+	for i in 30:
+		C2._upd_proj(1.0 / 60)
+	var pooled: bool = C2.lv.proj.any(func(p): return p.kind == "pool")
+	P.y = home_y
+	for i in 30:
+		C2._upd_proj(1.0 / 60)
+	check(pooled and P.hp < P.max_hp, "El-Ghaffir's lantern hurts and leaves fire on the floor")
+	C2.lv.proj.clear()
+	Controls.rebind_button("attack", JOY_BUTTON_Y)
+	check(Controls.main_button("attack") == JOY_BUTTON_Y and Controls.main_button("secondary") != JOY_BUTTON_Y and Controls.button_name("attack") in ["Y", "△"], "a pad button can be rebound, and the old action loses it")
+	Controls.reset_keys()
+	check(Controls.main_button("attack") == JOY_BUTTON_X and Controls.main_button("secondary") == JOY_BUTTON_Y, "reset brings the standard pad buttons back")
+	var elite_new := false
+	for sd in range(1, 30):
+		var lvx: Dictionary = main.MazeGen.new().generate(2, 1, sd, main.data)
+		main.Extras.apply(lvx, 2, 1, sd, main.data.districts[2], 1)
+		if lvx.enemies.any(func(e): return e.get("elite", false) and e.type in ["spark", "wraith"]):
+			elite_new = true
+	check(elite_new, "elite spark afareet and laundry wraiths can appear")
 	check(["zap", "whistle", "flap", "party"].all(func(n): return ResourceLoader.exists("res://audio/sfx/%s.ogg" % n)) and ResourceLoader.exists("res://audio/music/mid.ogg"), "the new sounds and El-Ghaffir's fight music are there")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))

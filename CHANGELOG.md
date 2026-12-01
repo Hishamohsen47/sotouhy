@@ -26,6 +26,9 @@
 - **Fixes and polish (round 9):** El-Ghaffir now waits in the middle district of either route (Zamalek runs never met him before), and he no longer walks over gaps. A laundry wraith only wraps you on a real hit, not one your ward blocked. Teta's pigeon's pecks no longer shake the screen. Beating El-Ghaffir is worth 400 points, with its own line on the receipt. The pause summary sits above the buttons. Balance: laundry wraiths were rare (about 1 per district), now about 2, with some in hallways too. Giza had weddings almost twice as often as other districts, now the same odds. A new random-play test covers every district and event on many seeds and runs in CI.
 - **First-time tips (Godot only):** short tips teach the moves the first time they matter: counters when an afreet winds up, rolling after your first hit, wall jumps, the heavy hit, the map and waypoints, Noor skills, the slam, and the two new afareet. Each tip shows once, using your own keys. You can turn them off in Settings.
 - **Daily twist (Godot only):** the daily city now has a rule of the day, shown on the title screen: Wedding night, Blackout, Glass courier (everyone hits twice as hard), Teta's flock (start with the pigeon) or Payday (coins count double). Everyone gets the same twist on the same date.
+- **El-Ghaffir, night 2 and later (Godot only):** he also throws his lantern in an arc, and it leaves a pool of fire on the floor for about 3 seconds.
+- **Elite new afareet:** spark afareet and laundry wraiths can now be elites (gold, tougher, with a trait).
+- **Pad buttons can be changed (Godot only):** Settings → Controls now changes the controller button as well as the key for each action, with Xbox or PlayStation names. Reset brings back both.
 - The boss bar shows the name of whoever you're fighting, and messages move up out of its way.
 - **Fix:** breaking the first cracked wall in a district now counts as a secret on the receipt and in the score, as it does on the web.
 

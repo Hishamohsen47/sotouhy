@@ -24,9 +24,7 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 	var rng := Rng.new(((seed_value if seed_value != 0 else 1) + di * 7919 + loop * 104729) ^ SALT)
 	var diff: int = int(D.get("diff", di)) + loop * 2
 	var cells: Array = lv.maze.cells if lv.has("maze") else []
-	for e in lv.enemies:
-		if e.get("elite", false):
-			continue
+	for e in lv.enemies:   # elites can turn too: an elite spark afreet or laundry wraith keeps its trait
 		if e.type == "smoke" and diff >= 1 and e.max_x - e.min_x >= 150 and rng.next() < 0.22 + 0.04 * mini(diff, 4):
 			var bottom: float = e.y + e.h
 			e.type = "spark"
