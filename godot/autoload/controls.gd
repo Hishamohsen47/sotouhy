@@ -45,6 +45,10 @@ func _setup() -> void:
 	_add("new_night", [KEY_F2], [], [])
 	_add("toggle_lang", [KEY_T], [], [])
 	_add("respawn", [KEY_R], [], [])
+	# menus: Godot's built-in ui_accept and ui_cancel have no pad buttons, so A (✕) couldn't press a menu button and
+	# B (○) couldn't go back. Add them, so every menu works with a controller.
+	_pad_ui("ui_accept", JOY_BUTTON_A)
+	_pad_ui("ui_cancel", JOY_BUTTON_B)
 
 ## the action's main key (a physical keycode), or KEY_NONE
 func main_key(action: String) -> int:
@@ -155,6 +159,16 @@ func _load_keys() -> void:
 		for a in cfg.get_section_keys("pad"):
 			if a in REBINDABLE and int(cfg.get_value("pad", a)) >= 0:
 				rebind_button(a, int(cfg.get_value("pad", a)), false)
+
+func _pad_ui(action: String, button: int) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action, DEADZONE)
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadButton and e.button_index == button:
+			return
+	var ne := InputEventJoypadButton.new()
+	ne.button_index = button
+	InputMap.action_add_event(action, ne)
 
 func _add(action: String, keys: Array, buttons: Array, axes: Array) -> void:
 	if InputMap.has_action(action):

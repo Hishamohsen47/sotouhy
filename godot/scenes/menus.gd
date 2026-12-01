@@ -90,6 +90,16 @@ func _open(name: String, redraw: Callable, back: Callable) -> VBoxContainer:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 10)
 	sc.add_child(box)
+	if Controls.pad_kind() != "":   # with a controller connected: which buttons choose and go back
+		var sony: bool = Controls.pad_kind() == "sony"
+		var hint := Label.new()
+		hint.text = T("%s choose  ·  %s back  ·  D-pad or stick to move" % ["✕" if sony else "A", "○" if sony else "B"], "%s اختار  ·  %s رجوع  ·  الأسهم أو الدراع للتنقل" % ["✕" if sony else "A", "○" if sony else "B"])
+		hint.add_theme_font_size_override("font_size", 14)
+		hint.add_theme_color_override("font_color", C_DIM)
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		root.add_child(hint)
+		hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		hint.offset_top = -20; hint.offset_bottom = -2
 	return box
 
 func _theme() -> Theme:
