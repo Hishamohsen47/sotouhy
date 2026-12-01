@@ -14,6 +14,7 @@ const TIPS := [
 	["slam", "Tip: in the air, hold {move_down} and press {attack} to slam down on the afareet below.", "نصيحة: وانت في الهوا، اضغط {move_down} ودوس {attack} عشان تدبّ على العفاريت اللي تحتك."],
 	["spark", "Tip: a spark afreet sends sparks along the floor. Jump over them.", "نصيحة: عفريت الكهربا بيبعت شرارة على الأرض. نط فوقها."],
 	["dish", "Tip: a satellite dish afreet turns slowly. When the red line shows, jump or roll, or get behind it.", "نصيحة: عفريت الدش بيلف بالراحة. لما الخط الأحمر يبان، نط أو اعمل رول، أو لف وراه."],
+	["rigl", "Tip: when Abu Rigl Maslukha crouches, he's about to leap at you. Keep running, then hit him while he catches his breath.", "نصيحة: لما أبو رجل مسلوخة يوطّي يبقى هينط عليك. فضّل تجري، واضربه وهو بياخد نفسه."],
 	["wraith", "Tip: a laundry wraith drops on you from above. Keep moving, or hit it while it shivers.", "نصيحة: عفريت الغسيل بينزل عليك من فوق. خليك بتتحرك، أو اضربه وهو بيترعش."],
 ]
 
@@ -67,4 +68,5 @@ func _due(main: Node, id: String) -> bool:
 		"spark": return _near(main, "spark", 420)
 		"wraith": return _near(main, "wraith", 380)
 		"dish": return _near(main, "dish", 440)
+		"rigl": return _near(main, "rigl", 460)
 	return false

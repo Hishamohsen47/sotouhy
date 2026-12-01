@@ -21,7 +21,7 @@ func steps(main: Node, secs: float) -> void:
 func _ready() -> void:
 	Save.PATH = "user://test_save.json"
 	Save.SET_PATH = "user://test_settings.cfg"
-	Save.meta = {noor = 0, lv = {}}
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1}   # the nickname story has its own check (round 19)
 	print("Run loop")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -302,7 +302,7 @@ func _ready() -> void:
 	C2.lv.enemies.clear()
 	check(["Zapped by a spark afreet", "Wrapped up by a laundry wraith", "Stomped by the watchman"].all(func(k): return main.causes_ar.get(k, k) != k), "the new death causes have Masri text")
 	main.menus.show_stats()
-	check(main.menus.BEASTS.size() == 11, "the stats page shows the afareet guide")
+	check(main.menus.BEASTS.size() == 12, "the stats page shows the afareet guide")
 	# round 13: the satellite dish afreet
 	main.new_run(79, false)
 	main.start_district()
@@ -460,6 +460,64 @@ func _ready() -> void:
 	main.run.live = false
 	Save.meta.heat = []
 	P.inv = 0.0
+	# round 19: Abu Rigl Maslukha, the fanous, Ramadan night, the nickname story
+	var rigls := 0
+	var ramadans := 0
+	for sd in range(1, 41):
+		var lvr: Dictionary = main.MazeGen.new().generate(1, 0, sd, main.data)
+		main.Extras.apply(lvr, 1, 0, sd, main.data.districts[1])
+		rigls += lvr.enemies.filter(func(e): return e.type == "rigl").size()
+		if lvr.event == "ramadan": ramadans += 1
+	check(rigls >= 10 and ramadans >= 2, "Abu Rigl Maslukha and Ramadan nights turn up (%d rigls, %d Ramadan nights in 40 cities)" % [rigls, ramadans])
+	main.new_run(91, false)
+	main.start_district()
+	main.state = "play"
+	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0; P.ward = 0.0; C2.loop = 0
+	var fy19: float = P.y + P.H
+	var rg := {type = "rigl", x = P.x + 160, y = fy19 - 60, w = 26, h = 60, hp = 60.0, max = 60.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
+		cd = 0.0, min_x = P.x - 300, max_x = P.x + 400, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
+	C2.lv.enemies = [rg]
+	var rstates := {}
+	for i in 240:
+		C2._upd_enemies(1.0 / 60)
+		rstates[rg.state] = true
+		P.ground = true
+		P.inv = 0.0 if not rstates.has("slam") else P.inv
+	check(rstates.has("wind") and rstates.has("leap") and rstates.has("rec") and P.hp < P.max_hp, "Abu Rigl crouches, leaps and stomps where you stand, then rests (states %s)" % str(rstates.keys()))
+	check(absf(rg.x + 13 - (P.x + 10)) < 60, "he lands next to you, not off his roof")
+	C2.kill_enemy(rg, false)
+	check(Save.meta.story.has("rigl") and C2.kinds.get("rigl", 0) == 1, "beating him unlocks Teta's page about him")
+	var dz := {type = "smoke", x = P.x + 200, y = fy19 - 40, w = 24, h = 40, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = -1, state = "wind", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 99999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
+	C2.lv.enemies = [dz]
+	main.room.lv.event = "ramadan"
+	main._iftar_t = 0.01
+	main._physics_process(1.0 / 60)
+	var dx0: float = dz.x
+	for i in 60:
+		C2._upd_enemies(1.0 / 60)
+	check(C2.iftars == 1 and dz.stun > 0 and dz.state != "lunge" and absf(dz.x - dx0) < 2, "on Ramadan night the iftar cannon dazzles the afareet")
+	main.room.lv.event = ""
+	dz.stun = 0.0
+	check("fanous" in C2.WEAPONS and C2.WEAPONS.fanous.stun and Save.pool("w").has("fanous") == (Save.ml("fanous") > 0), "Teta's fanous is a weapon you unlock in the workshop")
+	P.weapon = "fanous"
+	dz.state = "chase"; dz.hp = 999.0; dz.max = 999.0; dz.x = P.x + 30; dz.y = fy19 - 40
+	P.face = 1
+	P.chg = -1
+	C2.start_swing(2)
+	for i in 12:
+		C2.update(1.0 / 60)
+	check(dz.hp < 999.0 and dz.get("stun", 0.0) > 0, "the fanous's last hit dazzles")
+	P.weapon = "stick"
+	C2.lv.enemies.clear()
+	Save.meta.nickSeen = 0
+	main.run.delivered = 1
+	main._show_kiosk()
+	check(main.state == "cut" and main.menus.page == "story", "after the first delivery Am Sayed tells how Abu Saree got his name")
+	main.menus._story_end()
+	check(main.state == "kiosk" and Save.meta.story.has("abusaree"), "then the kiosk opens, with Teta's page about the name")
+	main.menus.close()
+	main.state = "play"
+	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])

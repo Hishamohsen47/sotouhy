@@ -159,6 +159,9 @@ func _build() -> void:
 		"ghaffir_sleep": _ghaffir_sleep()
 		"nadaha": _nadaha()
 		"nadaha_river": _nadaha_river()
+		"bread": _bread()
+		"rigl": _rigl()
+		"ramadan": _ramadan()
 		"radio": _radio()
 		"lights": _lights()
 		"tea": _tea()
@@ -369,6 +372,66 @@ func _nadaha_river() -> void:
 		L(72 + i * 2, 92 + i * 9, 88 - i * 2, 92 + i * 9, 0.6)
 	P([[270, 82], [276, 74], [318, 74], [324, 82]], 1.1, true); WB(272, 74, 50, 8, "rgba(200,140,80,.45)")   # the ferry
 	L(296, 74, 296, 60, 0.8); E(296, 58, 2, 2, 0.6)
+
+## how he got his name: a six-year-old running back across the roofs with the bread, a pigeon behind him,
+## and Teta at her little table, still holding her glass of tea
+func _bread() -> void:
+	WB(0, 0, 360, 150, "rgba(255,200,120,.14)"); WE(60, 30, 14, "rgba(255,220,150,.5)"); E(60, 30, 14, 14, 1)
+	roofs(150, 10, "rgba(60,60,90,.1)")
+	P([[0, 112], [360, 112]], 1.3); WB(0, 112, 360, 38, "rgba(120,90,70,.18)")
+	# Teta at her table with a glass of tea, laughing
+	B(250, 92, 40, 4, 1); L(254, 96, 254, 112, 1); L(286, 96, 286, 112, 1)
+	P([[264, 92], [263, 82], [269, 82], [268, 92]], 0.9, true); WB(264, 84, 4, 8, "rgba(170,60,30,.55)")
+	for i in 2:
+		P([[265 + i * 3, 79], [263 + i * 3, 74], [266 + i * 3, 69]], 0.5)
+	E(312, 70, 7, 8, 1.2); WE(312, 70, 8, "rgba(230,210,190,.6)"); P([[304, 66], [312, 58], [320, 66]], 1)   # her headscarf
+	P([[306, 78], [302, 112], [324, 112], [318, 78]], 1.2, true); WB(304, 80, 18, 32, "rgba(120,60,80,.3)")
+	L(306, 86, 292, 92, 1); P([[308, 72], [312, 75], [316, 72]], 0.8)   # reaching for the table, smiling
+	# the boy, running, a stack of round loaves in his arms
+	fig(120, 112, 1.1, false, 1)
+	for k in 3:
+		E(132, 76 - k * 5, 8, 2.5, 1); WE(132, 76 - k * 5, 6, "rgba(220,170,100,.6)")
+	for k in 3:   # speed lines
+		L(84 - k * 4, 84 + k * 8, 100 - k * 4, 84 + k * 8, 0.6)
+	# the pigeon flapping after him
+	E(66, 70, 7, 4, 1); E(72, 67, 3, 3, 0.9); P([[64, 69], [56, 58], [70, 66]], 0.9); WE(66, 70, 6, "rgba(150,150,170,.5)")
+
+## Abu Rigl Maslukha leaping over the roofs, the bandaged leg trailing, the moon behind him
+func _rigl() -> void:
+	WB(0, 0, 360, 150, "rgba(40,40,80,.25)"); WE(250, 40, 22, "rgba(240,230,200,.55)"); E(250, 40, 22, 22, 1)
+	roofs(150, 26, "rgba(40,40,70,.18)")
+	# the leap: a tall thin figure, robe flaring, long arms up
+	P([[180, 70], [170, 106], [204, 106], [194, 70]], 1.3, true); WB(172, 72, 30, 34, "rgba(40,30,50,.6)")
+	E(187, 60, 7, 9, 1.3); WE(187, 60, 8, "rgba(60,40,40,.5)")
+	E(184, 59, 1.2, 1, 0.8); E(190, 59, 1.2, 1, 0.8)
+	L(182, 74, 162, 52, 1.2); L(194, 74, 214, 50, 1.2)
+	for k in 3:
+		L(162, 52, 158 + k * 2, 46, 0.6); L(214, 50, 216 + k * 2, 44, 0.6)
+	L(180, 106, 168, 124, 1.3); L(196, 106, 214, 120, 1.6)   # legs: the near one wrapped
+	WB(197, 108, 6, 14, "rgba(232,220,192,.8)")
+	for k in 4:
+		L(197, 110 + k * 3, 205, 112 + k * 3, 0.5)
+	P([[208, 122], [226, 128], [220, 124]], 0.6)   # a loose bandage
+	P([[150, 140], [186, 100], [226, 140]], 0.5)   # his arc
+	# a child peeking out from under a blanket on a roof bed, eyes wide
+	B(40, 120, 50, 8, 1); P([[42, 120], [60, 112], [88, 120]], 1); E(60, 110, 4, 4, 0.9); E(58, 109, 0.8, 0.8, 0.6); E(62, 109, 0.8, 0.8, 0.6)
+
+## a Ramadan night over the roofs: strings of lanterns, a crescent, the iftar cannon's puff by a minaret
+func _ramadan() -> void:
+	WB(0, 0, 360, 150, "rgba(40,60,110,.22)")
+	E(70, 34, 14, 14, 1.2, PI * 0.3, PI * 1.7); WE(70, 34, 13, "rgba(255,230,160,.45)")   # the crescent
+	roofs(150, 18, "rgba(60,60,90,.12)")
+	B(280, 30, 12, 90, 1.2); E(286, 30, 8, 6, 1, PI, TAU); L(286, 22, 286, 14, 0.8); WB(280, 30, 12, 90, "rgba(200,180,150,.3)")   # a minaret
+	for k in 3:   # the cannon's smoke
+		WE(318 + k * 8, 52 - k * 6, 9 + k * 3, "rgba(220,220,220,.35)"); E(318 + k * 8, 52 - k * 6, 9 + k * 3, 8 + k * 3, 0.7)
+	var cols := ["rgba(255,200,80,.75)", "rgba(110,220,130,.7)", "rgba(255,110,80,.7)", "rgba(130,170,255,.7)"]
+	for row in 2:
+		var y0 := 60.0 + row * 26
+		P([[10, y0], [90, y0 + 16], [170, y0], [250, y0 + 16]], 0.7)
+		for i in 8:
+			var x := 20.0 + i * 30
+			var y := y0 + 8 * (1 - cos(fmod(x - 10, 80) / 80.0 * TAU)) / 2 * 2 + 2
+			P([[x - 3, y], [x + 3, y], [x + 5, y + 6], [x, y + 12], [x - 5, y + 6]], 0.8, true); WE(x, y + 5, 4, cols[(i + row) % 4])
 
 func _radio() -> void:
 	WB(0, 0, 360, 150, "rgba(250,190,110,.15)"); P([[110, 128], [110, 52], [130, 36], [230, 36], [250, 52], [250, 128]], 1.6, true); WB(110, 36, 140, 92, "rgba(150,90,40,.45)"); E(150, 86, 24, 24, 1.2)

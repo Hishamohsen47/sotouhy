@@ -14,7 +14,7 @@ var _hurt_t := 0.0
 var _fps_t := 0.0
 var _fps := 0
 
-const ICON_W := {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella = 1, kettle = 100}   # 100+ = sprites/icons_godot.png
+const ICON_W := {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella = 1, kettle = 100, fanous = 103}   # 100+ = sprites/icons_godot.png
 var tex_icons2: Texture2D = load("res://sprites/icons_godot.png")
 const ICON_SKILL := {nova = 5, bolts = 6, ward = 7}
 
