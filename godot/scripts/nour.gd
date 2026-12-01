@@ -472,6 +472,8 @@ func _draw() -> void:
 		draw_texture_rect_region(tex, dst, Rect2(g.f * fw, 0, fw, fh), Color(g.col, g.a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+var mark := ""          # Godot round 24: the craft mark on the weapon you hold (combat.MARKS), "" for none
+var mark_n := 0         # hits landed, for the Sharp mark
 var curse := 0          # Godot round 23: afareet left to defeat before a hexed parcel's curse lifts (0 = not hexed)
 var ghosts: Array = []   # Godot round 22: afterimages left behind by a dash (and the dash strike)
 var _ghost_t := 0.0
