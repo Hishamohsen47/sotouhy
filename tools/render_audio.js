@@ -31,6 +31,8 @@ const $=()=>({textContent:'',hidden:true,addEventListener(){},focus(){}});const 
 const DISTRICTS=${JSON.stringify(districts.map(d => ({ maqam: d.maqam, name: d.name })))};
 `;
 const helpers = `
+// Godot-only maqamat for the new districts (round 29): rast (El-Shobak), ajam (Maadi)
+MAQAM.rast=[0,2,3.5,5,7,9,10.5,12,14,15.5];MAQAM.ajam=[0,2,4,5,7,9,11,12,14,16];
 function toPCM(buf){const n=buf.length,ch=buf.numberOfChannels,o=new Int16Array(n*2);const L=buf.getChannelData(0),R=buf.getChannelData(ch>1?1:0);
   for(let i=0;i<n;i++){o[i*2]=Math.max(-32767,Math.min(32767,Math.round(L[i]*32767)));o[i*2+1]=Math.max(-32767,Math.min(32767,Math.round(R[i]*32767)))}
   let s='';const u=new Uint8Array(o.buffer);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
@@ -112,8 +114,11 @@ const MUSIC = {
   nadaha: ['boss', 'zamalek', 'nahawand'],
   // Godot only: Ramadan night (district event), the sufi style playing Am Sayed's kiosk tune in maqam bayati
   ramadan: ['sufi', 'kiosk', 'bayati'],
+  // Godot only (round 29): the new districts. Maadi is smooth 90s pop on Am Sayed's tune in ajam, Helwan is sha'bi
+  // on the Giza tune in hijaz, El-Shobak is a country mawwal on the title tune in rast.
+  maadi: ['pop90', 'kiosk', 'ajam'], helwan: ['shaabi', 'giza', 'hijaz'], shobak: ['mawwal', 'title', 'rast'],
 };
-const FIGHT = ['downtown', 'islamic', 'zamalek', 'giza', 'ramadan'];
+const FIGHT = ['downtown', 'islamic', 'zamalek', 'giza', 'ramadan', 'maadi', 'helwan', 'shobak'];
 const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.4, hurt: 0.5, dash: 0.4, boop: 0.3, deliver: 1.6, pick: 0.5,
   swing: 0.3, hit: 0.3, kill: 0.6, tell: 0.3, fire: 0.4, boom: 0.9, throw: 0.3, orb: 0.2, crate: 0.4 };
 const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9, goal: 2.0, cannon: 2.2, thunder: 3.0, spray: 0.85, zaghrouta: 1.4, hex: 1.3, purr: 1.45, honk: 0.5 };   // Godot-only sounds (sfx2 above)

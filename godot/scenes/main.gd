@@ -66,6 +66,8 @@ var causes_ar: Dictionary = {}
 
 func _ready() -> void:
 	data = {rooms = _load_json("res://data/rooms.json"), districts = _load_json("res://data/districts.json"), sizes = _load_json("res://data/maze_sizes.json")}
+	data.districts.append_array(GODOT_DISTRICTS.duplicate(true))   # Godot-only districts go after the web's four (CI re-exports districts.json)
+	data.sizes.append_array([{c = 6, r = 3}, {c = 5, r = 4}, {c = 7, r = 2}])   # Maadi wide, Helwan tall blocks, El-Shobak low and long
 	room_names = _load_json("res://data/room_names.json")
 	causes_ar = _load_json("res://data/causes_ar.json")
 	causes_ar.merge(GODOT_CAUSES_AR)
@@ -84,7 +86,12 @@ func _ready() -> void:
 	SHOP.append_array(GODOT_SHOP)   # Godot-only additions live here, so re-exporting the web tables never drops them
 	SAY = _load_json("res://data/shop_say.json")
 	ROUTES = _load_json("res://data/routes.json")
+	ROUTES.append_array(GODOT_ROUTES)
 	STORY = _load_json("res://data/story.json")
+	STORY.dist.append_array(GODOT_STORY_DIST)   # round 29: the new districts' story cards and Mona's calls
+	STORY.calls.append_array(GODOT_CALLS)
+	STORY.monaRoute = ["mona", "Two doors out of Downtown tonight, and they don't lead to the same places every night. Read the sign over the door. The app says both are \"fine\". The app lies.",
+		"فيه بابين تطلع منهم من وسط البلد الليلة، ومش كل ليلة بيودّوا نفس الحتت. اقرا اليافطة اللي فوق الباب. الأبلكيشن بيقول الاتنين «تمام». الأبلكيشن بيكدب."]
 	WHO = _load_json("res://data/story_who.json")
 	WHO.ghaffir = ["El-Ghaffir", "الغفير"]
 	WHO.nadaha = ["En-Nadaha", "النداهة"]
@@ -126,8 +133,10 @@ func _ready() -> void:
 	if _nadaha_for_shot:
 		loop = 1
 	run.stage = 0 if di == 0 else (2 if di == 3 else 1)
-	if di != 0:
-		run.route[1] = 1 if di != 2 else 2
+	if di != 0 and di != 3:
+		run.route[1] = di
+	elif di == 3:
+		run.route[1] = 1
 	start_district()
 	match _menu_for_shot:
 		"kiosk": _show_kiosk()
@@ -457,6 +466,7 @@ func start_district() -> void:
 	Audio.district_song(di)
 	var lvd: Dictionary = MazeGen.new().generate(di, loop, seed_value, data)
 	Extras.apply(lvd, di, loop, seed_value, data.districts[di], run.get("stage", -1))   # Godot-only enemies and the mid-boss
+	_pick_doors(lvd)
 	if run.get("rule", "") in ["wedding", "power"]:   # the daily twist makes every district's event the same
 		lvd.event = run.rule
 	if run.get("heat", []).has("dark") and not data.districts[di].get("storm", false):   # the "Blackout" challenge
@@ -495,6 +505,21 @@ func start_district() -> void:
 	hud.district_card(D, loop, seed_value)
 	hud.map_full.wp = -1
 	hud.close_map()
+
+## Godot round 29: Downtown's two delivery doors lead to two of the five middle districts, drawn from the
+## seed (own stream), so each night offers a different fork, like the branching paths between biomes in
+## a roguelike. Each door has its district's name over it (combat._draw_door_signs).
+const MIDDLE := [1, 2, 4, 5, 6]
+func _pick_doors(lv: Dictionary) -> void:
+	if di != 0 or lv.get("exits", []).size() < 2:
+		return
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash([seed_value, loop, "doors29"])
+	var pool := MIDDLE.duplicate()
+	for ex in lv.exits.slice(0, 2):
+		var k := rr.randi_range(0, pool.size() - 1)
+		ex.to = pool[k]
+		pool.remove_at(k)
 
 func room_label(i: int) -> Array:
 	var c: Dictionary = room.cells[i]
@@ -1157,6 +1182,11 @@ func _deliver(ex: Dictionary) -> void:
 	if run.stage == 0 and ex.get("to", null) != null:
 		run.route[1] = int(ex.to)
 	run.delivered += 1
+	if di >= 4:   # round 29: deliver in all three new districts
+		var seen29: Dictionary = Save.meta.get("newd", {})
+		seen29[str(di)] = true
+		Save.meta.newd = seen29
+		if seen29.size() >= 3: _ach("beyond")
 	run.district_times.append(d_time)
 	var bonus := maxi(0, roundi((room.lv.len / 270.0 * 1.6 - d_time) * 5))
 	run.time_bonus += bonus
@@ -1322,6 +1352,51 @@ const GODOT_CAUSES_AR := {
 	"Swept away by En-Nadaha's mist": "شبورة النداهة جرفتك",
 	"Pulled under by En-Nadaha's water": "مية النداهة سحبتك",
 }
+
+## Godot round 29: three districts beyond central Cairo (the person's picks). Same fields as data/districts.json;
+## "like" is the web district whose room templates they borrow, "flavor" picks their afareet (extras.gd),
+## "far_h"/"mid_h" set the backdrop's building heights and the name picks the landmarks (backdrop.gd).
+const GODOT_DISTRICTS := [
+	{name = "Maadi", ar = "المعادي", sub = "Villas and green streets · 7:30 PM", subA = "فلل وشوارع خضرا · الساعة ٧:٣٠ بالليل", len = 7400, diff = 1, like = 2, flavor = "dish",
+		warn = "Every villa here has a satellite dish, and tonight the dishes are haunted. Get behind them.", warnA = "كل فيلا هنا فوقها دش، والليلة الدشات ملبوسة. استخبى وراهم.",
+		sky = ["#0d1a36", "#2a4a78", "#86a9c4"], orb = {c = "#fff4d6", x = 0.24, y = 0.3, r = 24, glow = "rgba(190,230,255,.3)"}, stars = 40,
+		far = "#2a4656", mid = "#1b3240", bld = ["#d6c6a4", "#c8b28c", "#e0d4b8", "#b9a886", "#cdbe9c"], win = "#fff0c8", haze = "rgba(110,200,190,.12)",
+		rim = "200,240,235", fog = "150,210,210", maqam = "ajam", bpm = 104, style = "pop90", dark = 0.12, far_h = [24, 70], mid_h = [60, 130],
+		signs = ["كافيه", "سوشي", "جيم", "صيدلية", "سوبر ماركت", "بيتزا", "حضانة", "فيلا للبيع", "مخبز فرنساوي", "بوتيك"]},
+	{name = "Helwan", ar = "حلوان", sub = "Factories and brick blocks · 8:10 PM", subA = "مصانع وبيوت طوب · الساعة ٨:١٠ بالليل", len = 7600, diff = 2, like = 0, flavor = "sha3bi",
+		warn = "Sparking cables everywhere and tuk-tuks in every street. Watch the floor.", warnA = "سلوك بتطق شرار في كل حتة، وتوكتوك في كل شارع. خلّي عينك على الأرض.",
+		sky = ["#191318", "#4a2e2a", "#b06a3c"], orb = {c = "#ff9e5e", x = 0.8, y = 0.7, r = 34, glow = "rgba(255,140,80,.45)"}, stars = 8,
+		far = "#4a3430", mid = "#32231e", bld = ["#9a4a32", "#8a4230", "#a85a3c", "#7a3a2a", "#b0623e"], win = "#ffb45a", haze = "rgba(200,120,70,.2)", brick = true,
+		rim = "255,170,120", fog = "200,140,110", maqam = "hijaz", bpm = 116, style = "shaabi", dark = 0.2, far_h = [40, 110], mid_h = [110, 230],
+		signs = ["ورشة", "كشري", "عصير قصب", "فول وطعمية", "حلاق", "موبايلات", "مكوجي", "كبدة", "سباكة", "بقالة"]},
+	{name = "El-Shobak El-Gharbi", ar = "الشوبك الغربي", sub = "Palms, fields and canals · 9:00 PM", subA = "نخل وغيطان وترع · الساعة ٩ بالليل", len = 7000, diff = 1, like = 1, flavor = "rif",
+		warn = "The old stories live out here: pigeon towers that watch you, and Abu Rigl in the fields.", warnA = "الحواديت القديمة عايشة هنا: أبراج حمام بتراقبك، وأبو رجل مسلوخة في الغيطان.",
+		sky = ["#050b1a", "#122746", "#2a5866"], orb = {c = "#fff6d8", x = 0.7, y = 0.22, r = 30, glow = "rgba(220,235,255,.32)"}, stars = 180,
+		far = "#1a2c28", mid = "#13211e", bld = ["#a8865a", "#9a7a50", "#b8946a", "#8a6c48", "#c0a070"], win = "#ffd890", haze = "rgba(120,180,140,.1)",
+		rim = "220,235,200", fog = "160,200,170", maqam = "rast", bpm = 96, style = "mawwal", dark = 0.3, far_h = [10, 40], mid_h = [40, 100],
+		signs = ["بقالة", "مطحنة", "علافة", "فطير مشلتت", "الجمعية الزراعية", "مخبز بلدي", "عطار", "ترزي", "بيطري", "قهوة"]},
+]
+const GODOT_STORY_DIST := [
+	[["", "Maadi. Wide quiet streets, old trees, villas with gardens, and a satellite dish on every roof.", "المعادي. شوارع واسعة وهادية، وشجر قديم، وفلل بجناين، ودش فوق كل سطح.", "skyline"],
+		["nour", "Nobody up here orders koshary. Sushi, though. Always sushi.", "محدش هنا بيطلب كشري. سوشي بقى. دايمًا سوشي.", "nour"],
+		["teta", "(the radio crackles) ...the dishes listen to every channel in the world, and nobody listens to them...", "(الراديو بيخرفش) ...الدشات بتسمع كل قنوات الدنيا، ومحدش بيسمعها...", "a_dish"]],
+	[["", "Helwan. Brick blocks that never stop growing, factory chimneys, and a tuk-tuk in every street.", "حلوان. بيوت طوب عمرها ما بتخلص، ومداخن مصانع، وتوكتوك في كل شارع.", "skyline"],
+		["nour", "Teta's brother worked at the iron factory here for thirty years. She says the whole city smelled of it.", "أخو تيتا اشتغل في مصنع الحديد هنا تلاتين سنة. بتقول البلد كلها كانت ريحتها حديد.", "nour"],
+		["teta", "(the radio crackles) ...the cables were strung in a hurry, and in a hurry they remember...", "(الراديو بيخرفش) ...السلوك اتشدّت على السريع، وعلى السريع بتفتكر...", "a_tuktuk"]],
+	[["", "El-Shobak El-Gharbi. Palms, fields, canals, low mud-brick roofs, and pigeon towers taller than the houses.", "الشوبك الغربي. نخل وغيطان وترع، وسطوح طين واطية، وأبراج حمام أعلى من البيوت.", "a_tower"],
+		["nour", "This is where Teta grew up. She says the stories she tells me all started on these roofs.", "هنا تيتا اتربّت. بتقول إن الحواديت اللي بتحكيهالي كلها بدأت على السطوح دي.", "nour"],
+		["teta", "(the radio crackles) ...out here the old ones never left. They only waited for someone to remember them...", "(الراديو بيخرفش) ...هنا القدام عمرهم ما مشيوا. كانوا بس مستنيين حد يفتكرهم...", "radio"]],
+]
+const GODOT_CALLS := [
+	["Maadi. Fancy roofs, and the dishes up there are possessed. Get behind them when they aim.", "المعادي. سطوح شيك، والدشات اللي فوق ملبوسة. استخبى وراهم لما ينشّنوا."],
+	["Helwan. Watch the floor: sparking cables, and the tuk-tuks don't brake for anyone.", "حلوان. خلّي عينك على الأرض: سلوك بتطق شرار، والتوكتوك مبيفرملش لحد."],
+	["El-Shobak. No signal half the time. If a pigeon tower starts cooing, step out of the line.", "الشوبك. الشبكة بتقطع نص الوقت. لو برج حمام ابتدى يهدل، اطلع من الخط."],
+]
+const GODOT_ROUTES := [
+	{d = 4, g = "◒", t = "Villas and pools", tA = "فلل وحمامات سباحة", txt = "Maadi. Wide green roofs, pools that glow, and a haunted dish on every villa.", txtA = "المعادي. سطوح واسعة وخضرا، وحمامات سباحة منوّرة، ودش ملبوس فوق كل فيلا."},
+	{d = 5, g = "▥", t = "Factories and brick", tA = "مصانع وطوب أحمر", txt = "Helwan. Tall brick blocks, chimneys, sparking cables and tuk-tuks.", txtA = "حلوان. بيوت طوب عالية، ومداخن، وسلوك بتطق شرار، وتوكاتك."},
+	{d = 6, g = "♣", t = "Palms and fields", tA = "نخل وغيطان", txt = "El-Shobak El-Gharbi. Low mud-brick roofs, pigeon towers and the old village stories.", txtA = "الشوبك الغربي. سطوح طين واطية، وأبراج حمام، وحواديت البلد القديمة."},
+]
 
 const GODOT_PAGES := [
 	{id = "abusaree", bonus = true, n = "Abu Saree", nA = "أبو سريع", h = "Visit Am Sayed after your first delivery", hA = "عدّي على عم سيد بعد أول توصيلة",
@@ -1650,11 +1725,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		nour.place(room.spawn_point())
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_B and room.lv.get("boss_pending", false):
 		combat.spawn_boss()   # testing shortcut: B wakes the Giza boss right away
-	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_4:
-		di = e.physical_keycode - KEY_1   # testing shortcut: 1–4 jump straight to a district
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_7:
+		di = e.physical_keycode - KEY_1   # testing shortcut: 1–7 jump straight to a district
 		run.stage = 0 if di == 0 else (2 if di == 3 else 1)
 		if di != 0:
-			run.route[1] = 2 if di == 2 else 1
+			run.route[1] = di if di != 3 else 1
 		start_district()
 
 func _can_travel() -> bool:
@@ -1751,6 +1826,10 @@ func _process(dt: float) -> void:
 			var fy28: float = nour.y + nour.H
 			combat.lv.enemies.append({type = "tuktuk", x = nour.x + 200, y = fy28 - 36, w = 46, h = 36, hp = 60.0, max = 60.0, vx = 0.0, vy = 0.0, face = -1, state = _tuk_for_shot, t = 0.0,
 				cd = 9.0, min_x = nour.x - 100, max_x = nour.x + 220, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+		if _doors_for_shot and _shot_frames >= _shot_at - 20 and nour.ground and room.lv.exits.size() >= 2 and not room.lv.exits[0].get("shot", false):   # round 29: Downtown's two doors with their district signs
+			var fy29: float = nour.y + nour.H
+			for k in 2:
+				room.lv.exits[k].x = nour.x + 140 + k * 220; room.lv.exits[k].y = fy29 - 70; room.lv.exits[k].shot = true
 		if _gas_for_shot and _shot_frames >= _shot_at - 60 and nour.ground and room.lv.get("gas", []).filter(func(g): return g.get("shot", false)).is_empty():   # round 27: three afareet by a gas cylinder, and Abu Saree hitting it
 			var fy27: float = nour.y + nour.H
 			room.lv.gas = [{x = nour.x + 60, y = fy27, st = "idle", t = 0.0, fuse = 1.1, shot = true}]
@@ -1875,6 +1954,7 @@ var _cats_for_shot := false
 var _arena_for_shot := false
 var _gas_for_shot := false
 var _tuk_for_shot := ""
+var _doors_for_shot := false
 var _qulla_for_shot := false
 var _rigl_for_shot := ""
 var _rigl_e = null
@@ -1886,7 +1966,7 @@ func _parse_args() -> void:
 		if a.begins_with("--shot="):
 			_shot = a.substr(7)
 		elif a.begins_with("--district="):
-			di = clampi(int(a.substr(11)), 0, 3)
+			di = clampi(int(a.substr(11)), 0, 6)
 		elif a.begins_with("--seed="):
 			seed_value = int(a.substr(7))
 		elif a == "--lang=ar" and not Lang.is_ar():
@@ -1921,6 +2001,8 @@ func _parse_args() -> void:
 			_qulla_for_shot = true
 		elif a.begins_with("--tuktuk="):   # round 28: a phantom tuk-tuk in state wind|charge|rec
 			_tuk_for_shot = a.substr(9)
+		elif a == "--doors":   # round 29: Downtown's two delivery doors with the signs naming where they go
+			_doors_for_shot = true
 		elif a == "--gas":   # round 27: a gas cylinder blowing up next to three afareet
 			_gas_for_shot = true
 		elif a == "--arena":   # round 26: a rooftop arena with its first wave coming out

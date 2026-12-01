@@ -30,7 +30,7 @@ const DJ := {
 	"mahraganat": ["Mahraganat: the 808 is loud and the neighbours have given up.", "مهرجانات: الـ٨٠٨ عالي والجيران استسلموا."],
 	"takht": ["Takht: oud, ney and a maqsum rhythm, like a café in the old city.", "تخت: عود وناي وإيقاع مقسوم، زي قهوة في البلد القديمة."],
 	"sufi": ["Hadra Nights: the ney breathes, the daf keeps turning, and the whole roof starts to sway.", "ليالي الحضرة: الناي بيتنفّس، والدف بيلف، والسطح كله بيتمايل."]}
-const DISTRICT_SONGS := ["downtown", "islamic", "zamalek", "giza"]
+const DISTRICT_SONGS := ["downtown", "islamic", "zamalek", "giza", "maadi", "helwan", "shobak"]
 var _district := -1   # the district whose music is playing, or -1 (title, kiosk, boss)
 var _a: AudioStreamPlayer     # explore stem (or the only stem)
 var _b: AudioStreamPlayer     # fight stem

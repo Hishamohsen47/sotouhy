@@ -74,6 +74,12 @@
 - **Two new kiosk perks:** Short fuse (gas blasts reach further and never hurt you) and Wedding drummer (kill streaks last longer).
 - **Teta's sketchbook and guide (كراسة رسم تيتا):** from the title screen ("Sketchbook and guide") or the pause menu ("Guide"). Three tabs: People (pencil sketches and notes on Abu Saree, Teta, Am Sayed, Mona, the cats, Al-Mansi and the Hakawati), Afareet (every afreet you've met, with how many you've beaten) and How to play (10 sections that show your own keys). Anyone you haven't met stays "???".
 - **Richer receipt:** the end-of-run receipt adds arenas won (×250), express chests (×100) and your best kill streak.
+- **Three new districts (Godot only): Maadi, Helwan and El-Shobak El-Gharbi.** Each has its own skyline, building colours, maze shape, afareet, story cards, a call from Mona and music with a fight version:
+  - **Maadi (المعادي), upscale:** villas with tiled roofs, glowing rooftop pools, palms, big round trees and towers on the Corniche. A haunted satellite dish on every villa. Smooth 90s pop in maqam ajam. Wide maze.
+  - **Helwan (حلوان), sha'bi:** red-brick blocks with rebar sticking out of the top, washing lines, factory sheds, cement silos and chimneys breathing smoke under an orange sky. Lots of tuk-tuks and sparking cables. Sha'bi in maqam hijaz. Tall maze.
+  - **El-Shobak El-Gharbi (الشوبك الغربي), countryside:** palm groves, a canal catching the moon, low mud-brick houses, pigeon towers and haystacks under a sky full of stars. Pigeon towers and Abu Rigl. A country mawwal in maqam rast. Low, long maze.
+- **A fork out of Downtown:** each night, Downtown's two delivery doors lead to two of the five middle districts (Islamic Cairo, Zamalek, Maadi, Helwan, El-Shobak), picked from the seed. A sign over each door names where it goes. Mona's line at the kiosk now tells you to read the signs.
+- **New achievement "Beyond Cairo"** for delivering in all three new districts (42 achievements now).
 ## Godot 0.7.0 (2026-11-30): the first Godot release
 The game now runs on Godot 4.7.2 (`godot/`), with downloadable Windows and Linux builds and a web build for itch.io. It plays like the web 0.6.0: the same seeded mazes (identical per seed), combat, enemies, boss, kiosk and stall, perks, workshop, story, notebook, music and both languages.
 - **New in the Godot version:**
