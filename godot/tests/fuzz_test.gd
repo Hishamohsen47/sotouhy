@@ -26,6 +26,8 @@ func _ready() -> void:
 	rng.seed = 2026
 	var P = main.nour
 	var seen := {}   # what the random play ran into, printed at the end
+	var weapons := ["stick", "kettle", "broom", "pan", "fanous", "matwa", "senga", "tanaya", "kazlak", "kanzaya", "saforya", "maqroota", "seif", "ali", "motaaded"]
+	var throws := ["slipper", "cracker", "ball", "qulla", "bricks", "molotov", "pepsi"]
 	print("Fuzz: %d districts × 6 seeds × 4 events, 12 s of random input each" % main.data.districts.size())
 	for sd in [3, 7, 11, 42, 99, 1234]:
 		for d in main.data.districts.size():
@@ -39,8 +41,8 @@ func _ready() -> void:
 				main._iftar_t = 4.0   # and the iftar cannon booms early
 				main._goal_t = 3.0   # on match night, a goal (and its freeze and fireworks) early in the 12 s
 				P.perks.pigeon = rng.randf() < 0.5
-				P.weapon = ["stick", "kettle", "broom", "pan", "fanous"][rng.randi() % 5]
-				P.sec = ["slipper", "cracker", "ball", "qulla"][rng.randi() % 4]
+				P.weapon = weapons[rng.randi_range(0, weapons.size() - 1)]
+				P.sec = throws[rng.randi_range(0, throws.size() - 1)]
 				main.menus.close()
 				main.state = "play"
 				var where := "district %d seed %d event '%s'" % [d, sd, main.room.lv.event]

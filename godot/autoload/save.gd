@@ -46,9 +46,11 @@ func ml(id: String) -> int:
 
 ## the weapons ('w') or throwables ('s') the workshop has unlocked (pool() on the web)
 func pool(kind: String) -> Array:
+	var gear := preload("res://scripts/workshop_gear.gd").GEAR
+	var extra := gear.keys().filter(func(id): return gear[id].has("cd") == (kind == "s") and ml(id) > 0)
 	if kind == "w":
-		return ["stick"] + ["tray", "keys", "broom", "pan", "umbrella", "kettle", "fanous"].filter(func(w): return ml(w) > 0)
-	return ["slipper"] + ["cracker", "ball", "qulla"].filter(func(s): return ml(s) > 0)
+		return ["stick"] + ["tray", "keys", "broom", "pan", "umbrella", "kettle", "fanous"].filter(func(w): return ml(w) > 0) + extra
+	return ["slipper"] + ["cracker", "ball", "qulla"].filter(func(s): return ml(s) > 0) + extra
 
 func buy(def: Dictionary) -> bool:
 	var lv := ml(def.id)

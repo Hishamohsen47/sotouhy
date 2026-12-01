@@ -17,6 +17,7 @@ var _fps := 0
 const ICON_W := {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella = 1, kettle = 100, fanous = 103}   # 100+ = sprites/icons_godot.png
 var tex_icons2: Texture2D = load("res://sprites/icons_godot.png")
 const ICON_SKILL := {nova = 5, bolts = 6, ward = 7, flock = 101}
+const WorkshopGear = preload("res://scripts/workshop_gear.gd")
 
 func _process(dt: float) -> void:
 	t += dt
@@ -100,7 +101,10 @@ func _draw() -> void:
 		draw_rect(r, Color("8a7aa0"), false, 2.0)
 		if i == 1 and P.sec == "":
 			continue   # no throwable yet (the workshop's "Spare shibshib", or one from a crate)
-		if slots[i][0] >= 100:
+		var gear_id: String = str([P.weapon, P.sec, P.skill][i])
+		if WorkshopGear.GEAR.has(gear_id):
+			WorkshopGear.draw_icon(self, gear_id, r.get_center(), 3.0)
+		elif slots[i][0] >= 100:
 			draw_texture_rect_region(tex_icons2, Rect2(sx + 7, sy + 7, 28, 28), Rect2((slots[i][0] - 100) * 14, 0, 14, 14))
 		else:
 			draw_texture_rect_region(tex_icons, Rect2(sx + 7, sy + 7, 28, 28), Rect2(slots[i][0] * 14, 0, 14, 14))

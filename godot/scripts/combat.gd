@@ -15,6 +15,7 @@ const CHARGE := 0.42
 const TS := 30
 
 var WEAPONS: Dictionary = {}
+const WorkshopGear = preload("res://scripts/workshop_gear.gd")
 var SECONDS: Dictionary = {}
 var SKILLS: Dictionary = {}
 var SHOUTS: Array = []
@@ -62,6 +63,12 @@ func _init() -> void:
 	WEAPONS.fanous = {name = "Teta's fanous", ar = "فانوس تيتا", dmg = [12, 12, 22], combo = 3, reach = 54, h = 40, wind = 0.06, act = 0.1, rec = 0.2, kb = 220, col = "#ffb347", stun = true, light = true}   # Godot only
 	SECONDS.qulla = {name = "Clay water pot", ar = "قلّة", cd = 3.2, dmg = 14}   # Godot only: splashes, slows the afareet, puts out fire
 	SECONDS.ball = {name = "Football", ar = "كورة", cd = 2.8, dmg = 18}   # Godot only
+	for id in WorkshopGear.GEAR:
+		var gear: Dictionary = WorkshopGear.GEAR[id]
+		if gear.has("cd"):
+			SECONDS[id] = gear
+		else:
+			WEAPONS[id] = gear
 	SKILLS = _json("res://data/skills.json")
 	SKILLS.flock = {name = "Teta's flock", ar = "حمام تيتا", cost = 45, cd = 1.0, dmg = 16, d = "Teta's pigeons sweep across the roof in front of you, hitting every afreet in their way.", dA = "حمام تيتا بيكنس السطح اللي قدامك، وبيضرب كل عفريت في سكته."}   # Godot only
 	SHOUTS = _json("res://data/shouts.json")
@@ -230,7 +237,12 @@ func on_secondary() -> void:
 		return
 	P.sec_cd = SECONDS[P.sec].cd * P.perks.cdMul
 	sfx("throw")
-	if P.sec == "slipper":
+	if WorkshopGear.GEAR.has(P.sec):
+		var angles := [-195.0, -290.0, -385.0] if P.sec == "pepsi" else [-325.0]
+		for rise: float in angles:
+			lv.proj.append({kind = "workshop_throw", id = P.sec, x = P.x + 10 + P.face * 12, y = P.y + 10,
+				vx = P.face * (310.0 if P.sec == "bricks" else 380.0), vy = rise, t = 0.0})
+	elif P.sec == "slipper":
 		lv.proj.append({kind = "slip", x = P.x + 10 + P.face * 12, y = P.y + 14, vx = P.face * 560.0, vy = 0.0, t = 0.0, ret = false, hit = [], spin = 0.0})
 	elif P.sec == "ball":   # the football (Godot only): bounces off floors and walls, can hit several afareet
 		lv.proj.append({kind = "ball", x = P.x + 10 + P.face * 10, y = P.y + 22, vx = P.face * 430 + P.vx * 0.3, vy = -170.0, t = 0.0, hit = [], hitn = 0, bounces = 0, spin = 0.0})
@@ -397,6 +409,8 @@ func _upd_birds(dt: float) -> void:
 
 func atk_box(W: Dictionary) -> Dictionary:
 	var P := nour
+	if W.get("back_sweep", false) and P.atk and P.atk.i == W.combo - 1:
+		return {x = P.x + P.W / 2.0 - W.reach, y = P.y + P.H / 2.0 - W.h / 2.0 - 4, w = W.reach * 2.0, h = W.h}
 	return {x = P.x + P.W - 6 if P.face > 0 else P.x + 6 - W.reach, y = P.y + P.H / 2 - W.h / 2.0 - 4, w = W.reach, h = W.h}
 
 func _upd_attack(dt: float) -> void:
@@ -425,7 +439,7 @@ func _upd_attack(dt: float) -> void:
 			var crit := false
 			var label := ""
 			if e.state == "wind":
-				dmg *= 1.6; crit = true; label = T("COUNTER", "مرتدّة!")
+				dmg *= W.get("counter", 1.6); crit = true; label = T("COUNTER", "مرتدّة!")
 			elif a.get("heavy", false):
 				crit = true; label = T("HEAVY", "تقيلة!")
 			elif a.get("dash", false):
@@ -443,7 +457,13 @@ func _upd_attack(dt: float) -> void:
 					dmg *= 1.1; kbm = 1.5
 				"thirsty":
 					P.mana = minf(P.mana_max, P.mana + 2.5)
-			damage_enemy(e, dmg, P.face * W.kb * kbm * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
+			var away := signf(e.x + e.w / 2.0 - P.x - P.W / 2.0) if W.get("back_sweep", false) and a.i == W.combo - 1 else float(P.face)
+			damage_enemy(e, dmg, away * W.kb * kbm * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
+			if a.i == W.combo - 1 and W.has("slow") and not e.dead and not is_boss(e):
+				e.slow = maxf(e.get("slow", 0.0), W.slow)
+			if a.i == W.combo - 1 and W.get("shock", false) and not a.get("shock_done", false):
+				a.shock_done = true
+				_gear_impact(P.weapon, Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), e)
 			if P.mark == "hot" and not e.dead:
 				e.burn = maxf(e.get("burn", 0.0), 1.5)
 			if W.get("burn", false) and not e.dead:   # the kettle: the afreet burns for 2 s
@@ -1423,6 +1443,8 @@ func _upd_proj(dt: float) -> void:
 			continue
 		p.t += dt
 		match p.kind:
+			"workshop_throw":
+				_update_gear_throw(p, dt)
 			"fire":
 				p.x += p.vx * dt; p.y += p.vy * dt
 				if randf() < 0.5:
@@ -1706,6 +1728,41 @@ func _upd_proj(dt: float) -> void:
 				P.mana = minf(P.mana_max, P.mana + 2)
 	lv.orbs = lv.orbs.filter(func(o): return not o.get("got", false))
 
+func _update_gear_throw(p: Dictionary, dt: float) -> void:
+	p.vy += 980.0 * dt
+	p.x += p.vx * dt
+	p.y += p.vy * dt
+	var hit := _in_wall(p.x, p.y)
+	for solid in lv.solids:
+		if Rect2(solid.x, solid.y, solid.w, solid.h + 4).has_point(Vector2(p.x, p.y)):
+			hit = true
+			break
+	for enemy in lv.enemies:
+		if not enemy.dead and _ov({x = p.x - 6, y = p.y - 6, w = 12, h = 12}, enemy):
+			hit = true
+			break
+	if hit or p.t > 1.5:
+		p.dead = true
+		_gear_impact(p.id, Vector2(p.x, p.y))
+
+func _gear_impact(id: String, center: Vector2, excluded: Dictionary = {}) -> void:
+	var gear: Dictionary = WorkshopGear.GEAR[id]
+	var radius: float = gear.get("radius", 65.0)
+	var color := Color(gear.col)
+	lv.fx.append({kind = "ring", x = center.x, y = center.y, r = 5.0, max = radius, t = 0.0, col = color})
+	puff(center.x, center.y, 9, gear.col, 110, 100, 3, 0.4)
+	for enemy in lv.enemies:
+		var offset := Vector2(enemy.x + enemy.w / 2.0, enemy.y + enemy.h / 2.0) - center
+		if enemy.dead or is_same(enemy, excluded) or offset.length_squared() > radius * radius:
+			continue
+		var damage: float = 6.0 if id == "kanzaya" else float(gear.dmg)
+		damage_enemy(enemy, damage * mul(), signf(offset.x) * (360 if id == "bricks" else 155), false, "")
+		if not enemy.dead:
+			if id == "molotov":
+				enemy.burn = maxf(enemy.get("burn", 0.0), 3.2)
+			elif id == "pepsi" and not is_boss(enemy):
+				enemy.slow = maxf(enemy.get("slow", 0.0), 1.2)
+
 func _in_wall(x: float, y: float) -> bool:
 	for s in lv.solids:
 		if s.get("wall", false) and x > s.x and x < s.x + s.w and y > s.y and y < s.y + s.h:
@@ -1785,7 +1842,9 @@ func _draw() -> void:
 		draw_circle(Vector2(it.x, it.y), 18, Color(Color(MARKS[mk].col) if mk != "" else Color(1, 0.9, 0.5), 0.18 + 0.08 * sin(t * 5)))
 		if mk != "":
 			draw_arc(Vector2(it.x, it.y), 20 + sin(t * 4) * 2, t * 2, t * 2 + 4.2, 16, Color(MARKS[mk].col), 2)
-		if icon >= 100:   # Godot-only icons (sprites/icons_godot.png)
+		if WorkshopGear.GEAR.has(it.id):
+			WorkshopGear.draw_icon(self, it.id, Vector2(it.x, it.y + sin(t * 3) * 2), 3.0)
+		elif icon >= 100:   # Godot-only icons (sprites/icons_godot.png)
 			draw_texture_rect_region(tex_icons2, Rect2(it.x - 14, it.y - 14 + sin(t * 3) * 2, 28, 28), Rect2((icon - 100) * 14, 0, 14, 14))
 		elif icon >= 0:
 			draw_texture_rect_region(tex_icons, Rect2(it.x - 14, it.y - 14 + sin(t * 3) * 2, 28, 28), Rect2(icon * 14, 0, 14, 14))
@@ -2413,6 +2472,21 @@ func _draw_front() -> void:
 	if lv.is_empty():
 		return
 	var P := nour
+	if WorkshopGear.GEAR.has(P.weapon) and main and main.state in ["play", "deliver", "kiosk"]:
+		var hand := Vector2(P.x + 10 + P.face * 14, P.y + 15 + sin(P.time * 8.0))
+		var angle := 0.0
+		if P.atk:
+			var gear := cur_w(P.atk)
+			if gear.get("pulse", false):
+				hand.x += P.face * (5 if P.atk.ph == "act" else -2)
+			else:
+				match P.atk.ph:
+					"wind": angle = -0.85
+					"act": angle = lerpf(-0.85, 0.8, clampf(P.atk.t / gear.act, 0.0, 1.0))
+					"rec": angle = lerpf(0.8, 0.0, clampf(P.atk.t / gear.rec, 0.0, 1.0))
+		_front.draw_set_transform(hand.round(), angle * P.face, Vector2(P.face, 1))
+		WorkshopGear.draw_icon(_front, P.weapon, Vector2.ZERO, 2.0)
+		_front.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if P.weapon == "fanous" and main and main.state in ["play", "deliver", "kiosk"]:   # Teta's fanous, swinging from Abu Saree's hand
 		var hx: float = P.x + 10 + P.face * 12
 		var hy: float = P.y + P.H / 2.0 + 2 + sin(P.time * 6) * 1.5
@@ -2430,7 +2504,13 @@ func _draw_front() -> void:
 		var cy: float = P.y + P.H / 2 - 4
 		var rad: float = W.reach + 6
 		var a0 := -1.1 if P.face > 0 else PI - 1.1
-		_front.draw_arc(Vector2(cx, cy), rad, a0, a0 + 2.2, 16, c, 6 if P.atk.get("heavy", false) else 4)
+		if W.get("pulse", false):
+			var tip := Vector2(cx + P.face * rad, cy)
+			_front.draw_line(Vector2(cx, cy), tip, c, 5 if P.weapon == "maqroota" else 2)
+			_front.draw_arc(tip, 10, 0, TAU, 12, c, 2)
+		else:
+			var sweep := TAU if W.get("back_sweep", false) and P.atk.i == W.combo - 1 else 2.2
+			_front.draw_arc(Vector2(cx, cy), rad, a0, a0 + sweep, 20, c, 6 if P.atk.get("heavy", false) else 4)
 		if P.mark != "":   # round 24: the craft mark's colour runs along the inside of the swing
 			var mc := Color(MARKS[P.mark].col)
 			_front.draw_arc(Vector2(cx, cy), rad - 6, a0 + 0.2, a0 + 2.0, 14, Color(mc, 0.8), 3)
@@ -2446,6 +2526,10 @@ func _draw_front() -> void:
 		_front.draw_arc(Vector2(P.x + 10, P.y + 17), 26, 0, TAU, 24, Color(0.29, 0.66, 1.0, 0.6), 2)
 	for p in lv.proj:
 		match p.kind:
+			"workshop_throw":
+				_front.draw_set_transform(Vector2(p.x, p.y), p.t * signf(p.vx) * 6, Vector2.ONE)
+				WorkshopGear.draw_icon(_front, p.id, Vector2.ZERO, 2.0)
+				_front.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"fire":
 				_front.draw_circle(Vector2(p.x, p.y), 6, Color("ffb347"))
 				_front.draw_circle(Vector2(p.x, p.y), 3, Color("fff1b0"))

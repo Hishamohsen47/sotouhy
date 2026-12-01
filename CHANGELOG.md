@@ -1,6 +1,8 @@
 # Changelog
 
 ## Godot: next version (not released yet; 0.7.0 is the itch.io build)
+- **Street landings and weapon art (round 32):** Surface gaps let Abu Saree fall to a lower roof or the street without damage. Press jump on the street to take the stairs back to the last safe rooftop. New gear has outlined pixel icons on Workshop cards, pickups and the HUD, with animated attack poses in hand.
+- **Rooftop gear (round 31):** Teta's Workshop has ten new weapons and three throwables with individual sprites and English and Masri descriptions. Unlock them with Noor to find them in crates. The Workshop groups the new gear by slot, and explored rooms now show local rooftop landmarks on the map.
 - **Map waypoints:** on the map, the arrows move a cursor over the rooms you know and jump sets a waypoint (throw clears it). A dashed route shows on the map, a guide arrow by Abu Saree points at the next doorway with the number of rooms left, and "Waypoint reached" shows when you get there. Ported from the web.
 - **Teta's radio:** 8 more stations (Radio Zahma, Mawwal FM, Nostalgia 90, Sahrat Tarab, Sha'bi, Mahraganat, Takht, Hadra Nights), each with its own tune, rendered from the web synth. Switch with N or L3 while playing, or in Settings. The station is saved. "Auto" keeps each district's theme and its fight version.
 - **Sound (Godot only):** the music is muffled indoors and more so underground, like the web, and the cellars and basements echo.
