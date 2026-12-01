@@ -12,6 +12,8 @@ extends RefCounted
 ##   become a possessed dish that turns slowly, aims (a red line) and fires a beam at chest height. Jump, roll or get behind it.
 ## - Abu Rigl Maslukha (أبو رجل مسلوخة), the bogeyman from Egyptian folklore: some smoke afareet on wide floors become
 ##   a tall figure who crouches, leaps at you and stomps where you stood, then stops to catch his breath. Get out from under him.
+## - haunted pigeon tower (برج الحمام الملبوس): some smoke afareet on roofs become a wooden coop on stilts that stays put,
+##   coos, and sends pigeons diving along a line at you. Step out of the line, then break the tower.
 ## - El-Ghaffir (الغفير), the mid-boss: he guards the delivery door in the middle district of every night,
 ##   whichever route you took (Islamic Cairo or Zamalek).
 ## - tonight's event (lv.event): "power" (a power cut), "wedding" (guests throw money) or "match" (Egypt plays,
@@ -80,6 +82,17 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 				e.hp = roundf(e.hp * 1.6); e.max = e.hp
 				e.cd = rng.range_f(0.8, 1.6)
 				e.state = "chase"
+	# haunted pigeon towers (برج الحمام الملبوس): a few smoke afareet on roofs, from the second district on. Appended last.
+	if diff >= 1:
+		for e in lv.enemies:
+			if e.type == "smoke" and _kind_at(lv, cells, e) in ["roof", "arena"] and rng.next() < 0.3:
+				var bottom: float = e.y + e.h
+				e.type = "tower"
+				e.w = 34; e.h = 56
+				e.y = bottom - e.h
+				e.hp = roundf(e.hp * 1.5); e.max = e.hp
+				e.cd = rng.range_f(0.6, 1.4)
+				e.state = "idle"
 	var middle: bool = stage == MID_STAGE if stage >= 0 else (di == 1 or di == 2)
 	lv.mid_pending = middle and not D.get("storm", false) and not lv.exits.is_empty()
 
