@@ -85,9 +85,6 @@ func cell_at(x: float, y: float = 270.0) -> Dictionary:
 func spawn_point() -> Vector2:
 	return Vector2(lv.spawn.x, lv.spawn.y)
 
-func street_y() -> float:
-	return bounds.y1 + 54.0
-
 ## pulley planks slide back and forth; Abu Saree rides along if standing on one
 func update_movers(dt: float, nour) -> void:
 	var moved := false
@@ -162,13 +159,6 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	if tiles.is_empty():
 		return
-	var street := street_y()
-	var width: float = bounds.x1 - bounds.x0
-	draw_rect(Rect2(bounds.x0, bounds.y1, width, street - bounds.y1), Color("211c2a"))
-	draw_rect(Rect2(bounds.x0, street, width, 120), Color("262632"))
-	draw_rect(Rect2(bounds.x0, street, width, 5), Color("8b7680"))
-	for stripe in range(int(bounds.x0) + 18, int(bounds.x1), 84):
-		draw_rect(Rect2(stripe, street + 36, 32, 3), Color("837052"))
 	for z in hazards:
 		for k in z.n:
 			var bx: float = z.x + k * 10 + 5
@@ -208,6 +198,7 @@ func _r(x: float, y: float, w: float, h: float, c) -> void:
 	_dyn.draw_rect(Rect2(x, y, w, h), c if c is Color else Color(c))
 
 func _draw_dynamic() -> void:
+	preload("res://scripts/roof_signal.gd").draw_world(_dyn, lv.get("signal_route", {}), t)
 	for l in lines:   # clotheslines sag a little
 		var pts := PackedVector2Array()
 		for i in 9:

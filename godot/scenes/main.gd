@@ -94,6 +94,8 @@ func _ready() -> void:
 	STORY.monaRoute = ["mona", "Two doors out of Downtown tonight, and they don't lead to the same places every night. Read the sign over the door. The app says both are \"fine\". The app lies.",
 		"فيه بابين تطلع منهم من وسط البلد الليلة، ومش كل ليلة بيودّوا نفس الحتت. اقرا اليافطة اللي فوق الباب. الأبلكيشن بيقول الاتنين «تمام». الأبلكيشن بيكدب."]
 	WHO = _load_json("res://data/story_who.json")
+	WHO.salma = ["Salma", "سلمى"]
+	WHO.leila = ["Leila · over the radio", "ليلى · من الراديو"]
 	WHO.ghaffir = ["El-Ghaffir", "الغفير"]
 	WHO.nadaha = ["En-Nadaha", "النداهة"]
 	PAGES = _load_json("res://data/pages.json")
@@ -108,7 +110,6 @@ func _ready() -> void:
 		run.secrets += 1
 		_ach("secret"))
 	nour.fell.connect(func(_d): shake = 8.0; Audio.sfx("hurt"))
-	nour.reached_street.connect(func(): hud.say("At street level. Press jump to take the stairs back up.", "إنت في الشارع. دوس نط عشان تطلع السلم تاني.", 5.0))
 	nour.hurt.connect(func(_d, _c): shake = 12.0; Audio.sfx("hurt"))
 	nour.landed.connect(func(hard):
 		Audio.sfx("land", 1.0 if hard else 0.45)
@@ -164,6 +165,12 @@ func _ready() -> void:
 			Save.meta.met = {smoke = true, lantern = true, shisha = true, ghoul = true, spark = true, wraith = true, kite = true, tuktuk = true, tower = true}
 			Save.meta.cats = 3
 			menus.show_sketchbook({sketchbook = "people", sketch_afareet = "afareet", sketch_guide = "guide"}[_menu_for_shot], menus.show_title)
+		"sketch_gear", "sketch_progress":
+			state = "title"
+			menus.show_sketchbook("gear" if _menu_for_shot == "sketch_gear" else "progress", menus.show_title)
+		"salma":
+			state = "cut"
+			menus.play_story(SIGNAL_STORY, to_title)
 		"guide":   # the afareet guide on the stats page, with made-up kills (screenshots only, never saved)
 			state = "title"
 			Save.meta.beasts = {smoke = 212, lantern = 96, shisha = 41, ghoul = 23, spark = 17, wraith = 9}
@@ -347,7 +354,7 @@ func unlock_page(id: String) -> void:
 		return
 	Save.meta.story.append(id)
 	Audio.sfx("pick")
-	if Save.meta.story.size() >= PAGES.size(): _ach("notebook")
+	if PAGES.all(func(p): return p.get("bonus", false) or Save.meta.story.has(p.id)): _ach("notebook")
 	if not run.is_empty():
 		run.new_pages.append(id)
 	Save.save_meta()
@@ -466,7 +473,7 @@ func start_district() -> void:
 	d_time = 0.0
 	state = "play"
 	Audio.district_song(di)
-	var lvd: Dictionary = MazeGen.new().generate(di, loop, seed_value, data)
+	var lvd: Dictionary = MazeGen.new().generate(di, loop, seed_value, data, true)
 	Extras.apply(lvd, di, loop, seed_value, data.districts[di], run.get("stage", -1))   # Godot-only enemies and the mid-boss
 	_pick_doors(lvd)
 	if run.get("rule", "") in ["wedding", "power"]:   # the daily twist makes every district's event the same
@@ -491,6 +498,7 @@ func start_district() -> void:
 	_iftar_t = 22.0
 	_bolt_t = 6.0
 	_setup_side()
+	_setup_signal()
 	_setup_tags()
 	_setup_hex()
 	_setup_express()
@@ -1045,10 +1053,73 @@ func _upd_cats(dt: float) -> void:
 				ct.st = "gone"
 
 ## updMaze on the web: rooms seen, the key, locks, chests, kiosks, and the exit doors
+const RoofSignal = preload("res://scripts/roof_signal.gd")
+const SIGNAL_STORY := [
+	["salma", "That's my sister. Two streets away, and the whole night waiting to hear her. Listen: she caught the tune.",
+		"دي أختي. شارعين بس، وأنا طول الليل مستنية أسمعها. اسمع: اللحن وصلها.", "salma"],
+	["leila", "Salma? Move the antenna a little to the left. There. Even the baker's listening now.",
+		"سلمى؟ حرّكي الهوائي سنة شمال. أيوه كده. ده حتى الفرّان بقى سامع.", "phone"],
+	["nour", "Leave the radio on, then. Somebody else might be waiting, too.",
+		"سيبي الراديو شغّال بقى. يمكن فيه حد تاني مستني برضه.", "radio"],
+]
+
+func _signal_key() -> String:
+	return "%d:%d" % [loop, di]
+
+func _setup_signal() -> void:
+	room.lv.signal_route = {}
+	if run.get("stage", -1) != 1:
+		return
+	var mission: Dictionary = RoofSignal.place(room, hash([seed_value, loop, di, "signal33"]))
+	if not mission.is_empty():
+		var records: Dictionary = run.get("signals", {})
+		mission.stage = int(records.get(_signal_key(), 0))
+		room.lv.signal_route = mission
+		if mission.stage == 4:
+			unlock_page("salma")
+
+func _upd_signal() -> void:
+	var mission: Dictionary = room.lv.get("signal_route", {})
+	if mission.is_empty() or mission.stage == 4:
+		return
+	var stage: int = mission.stage
+	var target: Vector2 = mission.relays[stage - 1] if stage == 1 or stage == 2 else mission.desk
+	if Vector2(nour.x + 10, nour.y + 17).distance_squared_to(target) > 36.0 * 36.0:
+		return
+	mission.stage += 1
+	if not run.has("signals"):
+		run.signals = {}
+	run.signals[_signal_key()] = mission.stage
+	match stage:
+		0:
+			Audio.sfx("pick")
+			hud.say("Salma: The antenna hears me. The next street doesn't. Tune my two relays and come back.", "سلمى: الهوائي سامعني، بس الشارع اللي جنبي لأ. ظبّط المحطتين وارجعلي.", 6.0)
+		1, 2:
+			Audio.sfx("pick", 0.7 + 0.15 * stage)
+			nour.mana = minf(nour.mana_max, nour.mana + 15)
+			hud.say("Relay tuned. Find the next marker." if stage == 1 else "Both relays are clear. Back to Salma.",
+				"أول محطة اتظبطت. روح للعلامة التانية." if stage == 1 else "المحطتين اشتغلوا. ارجع لسلمى.", 4.0)
+		3:
+			nour.coins += 30
+			nour.noor += 18
+			combat.float_text(nour.x + 10, nour.y - 30, Lang.t("Signal restored · +30 · +18 noor", "الإشارة رجعت · +٣٠ · +١٨ نور"), "#71eadb", true, 2.0)
+			var first_story: bool = not Save.meta.get("story", []).has("salma")
+			unlock_page("salma")
+			if Audio.station() == "auto" and room.lv.get("event", "") != "ramadan":
+				Audio.song("st_signal")
+			if first_story:
+				state = "cut"
+				menus.play_story(SIGNAL_STORY, func(): state = "play")
+			else:
+				hud.say("Salma: That's my sister calling. Keep the radio on.", "سلمى: دي أختي بتنادي. خلّي الراديو شغّال.", 5.0)
+	if run.get("live", false):
+		_suspend()
+
 func _upd_maze() -> void:
 	var lv: Dictionary = room.lv
 	var m: Dictionary = lv.maze
 	_upd_side(get_physics_process_delta_time())
+	_upd_signal()
 	_upd_tags(get_physics_process_delta_time())
 	_upd_hex()
 	_upd_express(get_physics_process_delta_time())
@@ -1437,6 +1508,9 @@ const GODOT_ROUTES := [
 ]
 
 const GODOT_PAGES := [
+	{id = "salma", bonus = true, n = "Between Roofs", nA = "بين السطوح", h = "Restore both of Salma's relays in the middle district", hA = "رجّع الإشارة لمحطتين سلمى في الحي التاني",
+		t = "Salma said distance isn't measured in streets. It's measured in how long you wait to hear a voice you know. Tonight her sister called before the tea went cold. — Z",
+		tA = "سلمى قالت إن المسافة مش بعدد الشوارع. المسافة قد إيه بتستنى عشان تسمع صوت حد تعرفه. النهارده أختها ردّت قبل ما الشاي يبرد. — ز"},
 	{id = "abusaree", bonus = true, n = "Abu Saree", nA = "أبو سريع", h = "Visit Am Sayed after your first delivery", hA = "عدّي على عم سيد بعد أول توصيلة",
 		t = "Six years old and back with the bread before my tea went cold. The change was right, too. I called him Abu Saree that day, and now the whole street does. Slow down sometimes, habibi. The roofs will wait. — Z",
 		tA = "عنده ست سنين ورجع بالعيش قبل ما الشاي يبرد. والباقي كان مظبوط كمان. سمّيته أبو سريع يومها، ودلوقتي الشارع كله بيقوله كده. هدّي شوية ساعات يا حبيبي. السطوح هتستنى. — ز"},
@@ -1966,7 +2040,7 @@ func _clamp_x(v: float) -> float:
 	return clampf(v, room.bounds.x0, maxf(room.bounds.x0, room.bounds.x1 - VIEW_W))
 
 func _clamp_y(v: float) -> float:
-	return clampf(v, room.bounds.y0, room.street_y() + 92.0 - VIEW_H)
+	return clampf(v, room.bounds.y0, room.bounds.y1 - VIEW_H)
 
 func _apply_cam() -> void:
 	var s := Vector2.ZERO

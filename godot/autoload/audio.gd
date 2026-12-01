@@ -15,11 +15,13 @@ const FADE := 0.8
 
 ## Teta's radio (STATIONS, STATION_EN/AR and DJ on the web). "auto" plays each district's own theme with its
 ## fight stem; every other station is one track (audio/music/st_<id>.ogg) that plays in every district.
-const STATIONS := ["auto", "cassette", "mawwal", "pop90", "tarab", "shaabi", "mahraganat", "takht", "sufi"]
+const STATIONS := ["auto", "cassette", "mawwal", "pop90", "tarab", "shaabi", "mahraganat", "takht", "sufi", "signal"]
+const SignalMusic = preload("res://autoload/signal_music.gd")
 const STATION_NAME := {
 	"auto": ["Auto", "أوتوماتيك"], "cassette": ["Radio Zahma", "إذاعة الزحمة"], "mawwal": ["Mawwal FM", "موّال إف إم"],
 	"pop90": ["Nostalgia 90", "نوستالجيا ٩٠"], "tarab": ["Sahrat Tarab", "سهرة طرب"], "shaabi": ["Sha'bi", "شعبي"],
-	"mahraganat": ["Mahraganat", "مهرجانات"], "takht": ["Takht", "تخت"], "sufi": ["Hadra Nights", "ليالي الحضرة"]}
+	"mahraganat": ["Mahraganat", "مهرجانات"], "takht": ["Takht", "تخت"], "sufi": ["Hadra Nights", "ليالي الحضرة"],
+	"signal": ["Between Roofs", "بين السطوح"]}
 const DJ := {
 	"auto": ["Teta's radio finds the right station for every district.", "راديو تيتا بيلاقي المحطة المناسبة لكل منطقة."],
 	"cassette": ["Radio Zahma: a tape from the taxi glovebox. Traffic's crawling, the org isn't.", "إذاعة الزحمة: شريط من درج التاكسي. العربيات واقفة، بس الأورج ماشي."],
@@ -29,7 +31,8 @@ const DJ := {
 	"shaabi": ["Sha'bi tonight: accordion, tabla and a street wedding two roofs over.", "شعبي الليلة: أكورديون وطبلة وفرح في الشارع على بعد سطحين."],
 	"mahraganat": ["Mahraganat: the 808 is loud and the neighbours have given up.", "مهرجانات: الـ٨٠٨ عالي والجيران استسلموا."],
 	"takht": ["Takht: oud, ney and a maqsum rhythm, like a café in the old city.", "تخت: عود وناي وإيقاع مقسوم، زي قهوة في البلد القديمة."],
-	"sufi": ["Hadra Nights: the ney breathes, the daf keeps turning, and the whole roof starts to sway.", "ليالي الحضرة: الناي بيتنفّس، والدف بيلف، والسطح كله بيتمايل."]}
+	"sufi": ["Hadra Nights: the ney breathes, the daf keeps turning, and the whole roof starts to sway.", "ليالي الحضرة: الناي بيتنفّس، والدف بيلف، والسطح كله بيتمايل."],
+	"signal": ["Between Roofs: a Bayati tune from Salma's rooftop station.", "بين السطوح: لحن بياتي من محطة سلمى فوق السطح."]}
 const DISTRICT_SONGS := ["downtown", "islamic", "zamalek", "giza", "maadi", "helwan", "shobak"]
 var _district := -1   # the district whose music is playing, or -1 (title, kiosk, boss)
 var _a: AudioStreamPlayer     # explore stem (or the only stem)
@@ -110,8 +113,14 @@ func song(name: String) -> void:
 	# the playing track becomes the fading one
 	var t := _old; _old = _a; _a = t
 	t = _old_b; _old_b = _b; _b = t
-	_a.stream = _load("res://audio/music/%s.ogg" % name)
-	_b.stream = _load("res://audio/music/%s_fight.ogg" % name)
+	if name == "st_signal":
+		if not _cache.has(name):
+			_cache[name] = SignalMusic.render()
+		_a.stream = _cache[name]
+		_b.stream = null
+	else:
+		_a.stream = _load("res://audio/music/%s.ogg" % name)
+		_b.stream = _load("res://audio/music/%s_fight.ogg" % name)
 	_fade_in = 0.0
 	_combat = 0.0; _combat_target = 0.0
 	if _a.stream:
@@ -129,6 +138,9 @@ func station() -> String:
 func district_song(di: int) -> void:
 	_district = di
 	var st := station()
+	if st == "signal":
+		song("st_signal")
+		return
 	song(DISTRICT_SONGS[di] if st == "auto" or not ResourceLoader.exists("res://audio/music/st_%s.ogg" % st) else "st_" + st)
 
 ## the next station (N or L3 while playing); returns the new station id
