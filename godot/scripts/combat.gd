@@ -1719,6 +1719,7 @@ func _draw() -> void:
 	_draw_tags(t)
 	_draw_express(t)
 	_draw_cats(t)
+	_draw_arena(t)
 	# dogs (drawDog on the web)
 	for g in lv.dogs:
 		if main == null or absf(g.x - main.cam_tl.x - 480) < 700:
@@ -2017,6 +2018,35 @@ func _draw_express(t: float) -> void:
 		draw_string_outline(f, Vector2(cc.x - tw / 2, Y - 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.05, 0.03, 0.08, 0.9))
 		draw_string(f, Vector2(cc.x - tw / 2, Y - 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
+## round 26: the rooftop arena (main._setup_arena): a patterned rug, two lamp posts at the edges, and
+## while the fight is on a shimmering curtain of light between them and the ground.
+func _draw_arena(t: float) -> void:
+	var ar: Dictionary = lv.get("arena", {})
+	if ar.is_empty():
+		return
+	var X: float = ar.x; var Y: float = ar.y
+	# the rug: deep red with a gold border, a medallion and a fringe
+	draw_rect(Rect2(X - 46, Y - 4, 92, 4), Color("7a1e2a"))
+	draw_rect(Rect2(X - 46, Y - 4, 92, 1.5), Color("e8c46a"))
+	for k in 5:
+		draw_rect(Rect2(X - 36 + k * 16, Y - 3, 8, 2), Color("1e4a6a") if k % 2 else Color("e8c46a"))
+	for k in 12:
+		draw_line(Vector2(X - 46 + k * 8.2, Y), Vector2(X - 46 + k * 8.2, Y + 2), Color("e8dcc8"), 1.0)
+	var on: bool = ar.st == "fight"
+	for px in [ar.l, ar.r]:   # lamp posts
+		draw_rect(Rect2(px - 2, Y - 70, 4, 70), Color("2a2c32"))
+		draw_rect(Rect2(px - 7, Y - 76, 14, 7), Color("3a3d44"))
+		var lc := Color(1, 0.4, 0.3) if on else (Color(0.5, 1, 0.6) if ar.st == "won" else Color(1, 0.85, 0.5))
+		draw_circle(Vector2(px, Y - 68), 16 + (sin(t * 8) * 3 if on else 0.0), Color(lc, 0.18))
+		draw_circle(Vector2(px, Y - 68), 4, lc)
+		if on:   # the curtain: thin rising light at the edges
+			for k in 6:
+				var q := fmod(t * 0.8 + k / 6.0, 1.0)
+				draw_rect(Rect2(px - 1, Y - q * 160, 2, 18), Color(1, 0.45, 0.35, 0.5 * (1.0 - q)))
+	if ar.st == "idle":   # a little bobbing arrow over the rug
+		var by := Y - 40 + sin(t * 4) * 4
+		draw_colored_polygon(PackedVector2Array([Vector2(X - 6, by), Vector2(X + 6, by), Vector2(X, by + 8)]), Color("ffd36b"))
+
 ## round 25: rooftop cats (main._setup_cats). Sitting: tail swaying, ears up; running: stretched out.
 const CAT_COLS := [["d9894a", "f0b070"], ["2a2430", "4a4058"], ["8a8a94", "b0b0ba"], ["e8e0d0", "c8783a"]]
 func _draw_cats(t: float) -> void:
@@ -2233,6 +2263,13 @@ func _draw_front() -> void:
 				_front.draw_circle(Vector2(p.x, p.y - 5), 5, Color(0.6, 0.9, 1.0, 0.45))
 	for f in lv.fx:
 		var c: Color = f.get("col", Color("bfe9ff"))
+		if f.kind == "portal":   # round 26: a swirling smoke portal an afreet steps out of
+			var q2: float = clampf(f.t / 0.5, 0, 1)
+			var pr: float = 26.0 * sin(q2 * PI)
+			_front.draw_circle(Vector2(f.x, f.y), pr, Color(0.12, 0.05, 0.2, 0.6 * (1.0 - q2)))
+			for k in 3:
+				_front.draw_arc(Vector2(f.x, f.y), pr * (0.5 + k * 0.22), f.t * 9 + k * 2.0, f.t * 9 + k * 2.0 + 3.6, 12, Color(c, 0.8 * (1.0 - q2)), 2)
+			continue
 		if f.kind == "pillar":   # the spirit's column: thins and fades as it rises
 			var q: float = clampf(f.t / 0.5, 0, 1)
 			var pw: float = 12.0 * (1.0 - q) + 1.0

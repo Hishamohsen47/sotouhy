@@ -477,6 +477,7 @@ func start_district() -> void:
 	_setup_hex()
 	_setup_express()
 	_setup_cats()
+	_setup_arena()
 	if room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
@@ -775,6 +776,121 @@ func _upd_express(dt: float) -> void:
 			Audio.sfx("crate", 0.6)
 			hud.say("The express shutter came down.", "رولّا الإكسبريس نزلت.", 2.5)
 
+## Godot round 26: the rooftop arena (حلبة السطح). About half the districts have a rug laid out on a
+## flat roof between two lamp posts. Press ↓ on the rug and 3 waves of afareet (2, 3, then 4) come out of
+## smoke portals. Beat them all without leaving the posts for a trunk's worth of money, 20 noor and a
+## weapon with a craft mark. Walk out past a post and the fight is forfeit (the afareet stay).
+const ARENA_WAVES := [2, 3, 4]
+
+func _setup_arena() -> void:
+	var lv: Dictionary = room.lv
+	lv.arena = {}
+	if not lv.has("maze") or lv.coins.size() < 6:
+		return
+	var rr := RandomNumberGenerator.new()
+	rr.seed = seed_value * 113 + di * 457 + loop * 2711 + 41
+	if rr.randf() > 0.55:
+		return
+	var sp: Dictionary = lv.get("spawn", {x = 0.0, y = 0.0})
+	for tries in 14:
+		var c: Dictionary = lv.coins[rr.randi_range(0, lv.coins.size() - 1)]
+		if room.cell_of(c.x, c.y) == room.cell_of(sp.x, sp.y):
+			continue
+		var fx: float = c.x; var fy: float = c.y
+		var ok := false
+		for k in 12:
+			if room.tile_at(fx, fy + 14) == "#":
+				ok = true; break
+			fy += 30
+		if not ok:
+			continue
+		var top: float = floorf((fy + 14) / 30.0) * 30.0
+		var flat := true
+		for k in range(-5, 6):   # 300 px of flat, open roof
+			if room.tile_at(fx + k * 30, top + 5) != "#" or room.tile_at(fx + k * 30, top - 15) == "#" or room.tile_at(fx + k * 30, top - 45) == "#":
+				flat = false; break
+		if flat:
+			lv.arena = {x = fx, y = top, st = "idle", wave = 0, t = 0.0, l = fx - 170.0, r = fx + 170.0, msg = false}
+			return
+
+func _arena_near() -> bool:
+	var ar: Dictionary = room.lv.get("arena", {})
+	return state == "play" and not ar.is_empty() and ar.st == "idle" and absf(nour.x + 10 - ar.x) < 44 and absf(nour.y + nour.H - ar.y) < 26
+
+func start_arena() -> void:
+	var ar: Dictionary = room.lv.arena
+	ar.st = "fight"; ar.wave = 0; ar.t = 0.0
+	Audio.sfx("whistle")
+	shake = 4.0
+	_arena_wave()
+
+func _arena_wave() -> void:
+	var ar: Dictionary = room.lv.arena
+	var n: int = ARENA_WAVES[ar.wave] + (1 if loop > 0 else 0)
+	var hp_s := 1.0 + 0.22 * di + 0.3 * loop
+	combat.float_text(ar.x, ar.y - 90, Lang.t("Wave %d of %d" % [ar.wave + 1, ARENA_WAVES.size()], "الموجة %d من %d" % [ar.wave + 1, ARENA_WAVES.size()]), "#ffd36b", true, 1.6)
+	for i in n:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var px: float = ar.x + side * randf_range(70, 150)
+		var e: Dictionary
+		if ar.wave == 2 and i == 0 and di >= 1:
+			e = {type = "ghoul", w = 42, h = 58, hp = 90.0 * hp_s}
+		elif i % 3 == 2:
+			e = {type = "lantern", w = 24, h = 32, hp = 24.0 * hp_s}
+		else:
+			e = {type = "smoke", w = 24, h = 40, hp = 30.0 * hp_s}
+		var flyer: bool = e.type == "lantern"
+		e.merge({x = px - e.w / 2.0, y = ar.y - e.h - (70.0 if flyer else 0.0), max = e.hp, vx = 0.0, vy = 0.0, face = -int(side), state = "chase", t = 0.0, cd = randf_range(0.6, 1.4),
+			min_x = ar.l, max_x = ar.r - e.w, flash = 0.0, kb_t = 0.0, anim = randf_range(0, 6), dead = false, ground = not flyer, arena = true})
+		if flyer:
+			e.home_y = e.y
+		combat._tough(e)
+		combat.lv.enemies.append(e)
+		combat.lv.fx.append({kind = "portal", x = px, y = ar.y - (e.h / 2.0 + (70.0 if flyer else 0.0)), r = 0.0, max = 0.0, t = 0.0, col = Color(0.6, 0.3, 1.0)})
+	Audio.sfx("tell", 0.8)
+
+func _upd_arena(dt: float) -> void:
+	var ar: Dictionary = room.lv.get("arena", {})
+	if ar.is_empty() or ar.st in ["won", "lost"]:
+		return
+	if ar.st == "idle":
+		if not ar.msg and absf(nour.x + 10 - ar.x) < 140 and absf(nour.y + nour.H - ar.y) < 60:
+			ar.msg = true
+			hud.say("A rooftop arena! Press Down on the rug to fight 3 waves of afareet for a prize. Leave the lamp posts and you forfeit.", "حلبة سطح! دوس تحت على السجادة عشان تحارب 3 موجات عفاريت على جايزة. لو خرجت برّه العواميد تخسر.", 5.0)
+		return
+	if nour.x + 10 < ar.l - 30 or nour.x + 10 > ar.r + 30 or nour.y + nour.H > ar.y + 120:
+		ar.st = "lost"
+		Audio.sfx("blip")
+		hud.say("You left the arena. The prize is gone.", "خرجت برّه الحلبة. الجايزة راحت.", 3.0)
+		return
+	var alive: bool = combat.lv.enemies.any(func(e): return e.get("arena", false) and not e.dead)
+	if alive:
+		ar.t = 0.0
+		return
+	ar.t += dt
+	if ar.t < 1.0:
+		return
+	ar.t = 0.0
+	ar.wave += 1
+	if ar.wave < ARENA_WAVES.size():
+		_arena_wave()
+		return
+	ar.st = "won"
+	var n: int = 40 * nour.perks.mult
+	nour.coins += n; nour.noor += 20
+	run.arenas = int(run.get("arenas", 0)) + 1
+	Save.meta.arenas = int(Save.meta.get("arenas", 0)) + 1
+	var pool: Array = Save.pool("w").filter(func(w): return w != nour.weapon)
+	if pool.is_empty():
+		pool = ["broom"]
+	combat.lv.items.append({kind = "w", id = pool.pick_random(), mark = combat.MARKS.keys().pick_random(), x = ar.x, y = ar.y - 20, gone = false, block = false})
+	Audio.sfx("party")
+	shake = 6.0
+	Controls.rumble(0.6, 0.6, 300)
+	combat.lv.fx.append({kind = "ring", x = ar.x, y = ar.y - 30, r = 10.0, max = 200.0, t = 0.0, col = Color("ffd36b")})
+	combat.float_text(ar.x, ar.y - 90, Lang.t("Arena cleared! +%s · +20 noor · a crafted weapon" % Menus.money(n), "الحلبة خلصت! +%s · +20 نور · سلاح صنعة" % Menus.money(n)), "#ffd36b", true, 2.6)
+	if int(Save.meta.arenas) >= 3: _ach("arena3")
+
 ## Godot round 25: rooftop cats (قطط السطوح). A few sit on the roofs. Stand still next to one for a
 ## moment to pet it (+3 life, a purr and hearts; once per cat). Run, dash or fight near them and they bolt.
 func _setup_cats() -> void:
@@ -841,6 +957,7 @@ func _upd_maze() -> void:
 	_upd_hex()
 	_upd_express(get_physics_process_delta_time())
 	_upd_cats(get_physics_process_delta_time())
+	_upd_arena(get_physics_process_delta_time())
 	var ci: int = room.cell_of(nour.x + 10, nour.y + 17)
 	if not m.seen[ci]:
 		m.seen[ci] = 1
@@ -1465,6 +1582,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("map"):
 		_open_map(false)
+	elif e.is_action_pressed("move_down") and _arena_near():
+		start_arena()
 	elif e.is_action_pressed("move_down") and _hex_near():
 		open_hex()
 	elif e.is_action_pressed("move_down") and _can_travel():
@@ -1582,6 +1701,12 @@ func _process(dt: float) -> void:
 				for k in 3:
 					room.lv.enemies.append({type = "smoke", x = nour.x + 140 + k * 90, y = fy - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
 						cd = 9.0, min_x = nour.x, max_x = nour.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+		if _arena_for_shot and _shot_frames >= _shot_at - 50 and nour.ground and room.lv.get("arena", {}).get("st", "") != "fight":   # round 26: a rooftop arena right here, the first wave stepping out of its portals
+			var fy26: float = nour.y + nour.H
+			room.lv.arena = {x = nour.x + 10, y = fy26, st = "idle", wave = 0, t = 0.0, l = nour.x - 160.0, r = nour.x + 180.0, msg = true}
+			start_arena()
+			for e in combat.lv.enemies:
+				if e.get("arena", false): e.cd = 9.0
 		if _cats_for_shot and _shot_frames == _shot_at - 60:   # round 25: two rooftop cats (one being petted), an express chest about to shut, running dust
 			var fy25: float = nour.y + nour.H
 			room.lv.cats = [{x = nour.x + 40, y = fy25, vx = 0.0, st = "sit", t = 0.0, pet = 0.5, petted = false, col = 0, face = -1, ph = 0.0},
@@ -1690,6 +1815,7 @@ var _tags_for_shot := false
 var _hex_for_shot := false
 var _mark_for_shot := ""
 var _cats_for_shot := false
+var _arena_for_shot := false
 var _qulla_for_shot := false
 var _rigl_for_shot := ""
 var _rigl_e = null
@@ -1734,6 +1860,8 @@ func _parse_args() -> void:
 			_tower_for_shot = true
 		elif a == "--qulla":   # throw the clay pot at a smoke afreet just before the shot
 			_qulla_for_shot = true
+		elif a == "--arena":   # round 26: a rooftop arena with its first wave coming out
+			_arena_for_shot = true
 		elif a == "--cats":   # round 25: rooftop cats, an express chest about to shut
 			_cats_for_shot = true
 		elif a.begins_with("--mark="):   # round 24: hold a weapon with this craft mark (hot|sharp|heavy|lucky|thirsty) and swing it
