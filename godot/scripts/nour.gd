@@ -174,6 +174,8 @@ func step(dt: float) -> void:
 		if rush > 0:
 			rush -= dt
 			mx *= 1.35
+		if perks.get("runner", false):   # the "Rooftop runner" kiosk perk (Godot only)
+			mx *= 1.12
 		if wall_lock > 0:
 			wall_lock -= dt
 		elif want != 0:
@@ -186,6 +188,8 @@ func step(dt: float) -> void:
 					vx = signf(vx) * mx
 		else:
 			var fr := (2400.0 if ground else 500.0) * dt
+			if ground and combat != null and combat.lv.get("event", "") == "rain":   # rain night: wet roofs, you slide a little
+				fr *= 0.3
 			vx = 0.0 if absf(vx) <= fr else vx - signf(vx) * fr
 	# vertical
 	coyote = COYOTE if ground else coyote - dt

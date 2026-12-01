@@ -39,6 +39,7 @@ var PAGES: Array = []
 var _call_t := 0.0      # Mona's radio call a moment after each district starts
 var _goal_t := 0.0      # match night: seconds to Egypt's next goal (Godot only)
 var _side_t := 0.0      # Mona's call about the side order, a few seconds into the district (Godot only)
+var _bolt_t := 0.0      # rain night: seconds to the next lightning (Godot only)
 var _iftar_t := 0.0     # Ramadan night: seconds to the next boom of the iftar cannon (Godot only)
 var _event_t := 0.0     # then her warning about tonight's district event, if there is one (Godot only)
 var _boops_seen := 0
@@ -462,9 +463,10 @@ func start_district() -> void:
 		unlock_page("khamaseen")
 	_call_t = 3.0
 	_event_t = 8.5 if room.lv.get("event", "") != "" else 0.0
-	combat.goals = 0; combat.iftars = 0; combat.freeze = 0.0; combat.fireworks.clear()
+	combat.goals = 0; combat.iftars = 0; combat.thunders = 0; combat.freeze = 0.0; combat.fireworks.clear()
 	_goal_t = randf_range(16.0, 26.0)
 	_iftar_t = 22.0
+	_bolt_t = 6.0
 	_setup_side()
 	if room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
@@ -521,6 +523,16 @@ func _physics_process(dt: float) -> void:
 			_goal_t = randf_range(30.0, 45.0)
 			combat.goal()
 			if combat.goals >= 3: _ach("hattrick")
+	if room.lv.get("event", "") == "rain" and state == "play":
+		_bolt_t -= dt
+		if _bolt_t <= 0:
+			_bolt_t = randf_range(9.0, 18.0)
+			backdrop.soft = Save.settings.get("flash", false)
+			backdrop.flash = 1.0
+			Audio.sfx("thunder", 0.9)
+			shake = maxf(shake, 3.0)
+			combat.thunders += 1
+			if combat.thunders >= 5: _ach("storm")
 	if room.lv.get("event", "") == "ramadan" and _shot == "" and state == "play":
 		_iftar_t -= dt
 		if _iftar_t <= 0:
@@ -879,6 +891,7 @@ func pick_route(d: int) -> void:
 const EVENT_CALL := {
 	power = ["Heads up, the power's out across the whole district. Your phone light will have to do.", "خلّي بالك، الكهربا قاطعة في الحتة كلها. نوّر بموبايلك بقى."],
 	match = ["Egypt is playing tonight and the whole district is watching. Every time we score, the roofs go wild. Even the afareet stop to look!", "مصر بتلعب الليلة والحتة كلها بتتفرج. كل ما نجيب جون السطوح هتتجنن، وحتى العفاريت هتقف تتفرج!"],
+	rain = ["Rain! Real Cairo winter rain. The roofs are slippery, so you'll slide a bit. Good news: the lanterns' fireballs fizzle out fast.", "مطرة! مطرة شتا بجد. السطوح بتزحلق، فهتتزحلق شوية. الحلو إن نار الفوانيس بتنطفي بسرعة."],
 	ramadan = ["It's a Ramadan night! Lanterns on every roof. Listen for the iftar cannon: when it booms, the afareet freeze for a moment. Hit them then.", "الليلة ليلة رمضان! فوانيس على كل سطح. خلّي ودنك مع مدفع الإفطار: لما يضرب العفاريت هتتسمّر شوية. اضربهم ساعتها."],
 	wedding = ["There's a wedding on the roofs tonight! The guests are throwing money, so every afreet you beat drops coins.", "فيه فرح على السطوح الليلة! المعازيم بيرموا نقطة، فكل عفريت تغلبه هيوقّع فلوس."],
 }
@@ -955,12 +968,15 @@ const GODOT_SHOP := [
 const GODOT_PERKS := [
 	{id = "pigeon", g = "🕊", name = "Teta's pigeon", an = "حمامة تيتا", d = "One of Teta's pigeons flies with you and pecks the nearest afreet.", dA = "حمامة من حمام تيتا بتطير معاك وبتنقر أقرب عفريت.", tag = "Friend", tA = "صاحب"},
 	{id = "sabr", g = "≈", name = "Patience", an = "طولة بال", d = "A perfect dodge also heals 6 life.", dA = "الزوغة الحلوة كمان بترجّع ٦ صحة.", tag = "Defence", tA = "دفاع"},
+	{id = "runner", g = "»", name = "Rooftop runner", an = "عدّاء السطوح", d = "You run 12% faster.", dA = "بتجري أسرع باتناشر في المية.", tag = "Movement", tA = "حركة"},
+	{id = "khamsa", g = "✧", name = "Khamsa", an = "خمسة وخميسة", d = "A hand charm: one hit in six just doesn't land.", dA = "خمسة وخميسة: ضربة من كل ست مابتجيش فيك.", tag = "Defence", tA = "دفاع"},
 	{id = "sugar", g = "☕", name = "Extra sugar", an = "سكر زيادة", d = "Glasses of shai heal twice as much.", dA = "كوباية الشاي بترجّع الضعف.", tag = "Healing", tA = "علاج"},
 ]
 
 const GODOT_META := [
 	{id = "fanous", g = "☪", name = "Unlock: Teta's fanous", an = "افتح: فانوس تيتا", d = "Teta's Ramadan lantern. It lights up the dark around you, and the last hit of a combo dazzles the afareet. Appears in crates.", dA = "فانوس رمضان بتاع تيتا. بينوّر الضلمة حواليك، وآخر ضربة في الكومبو بتبهر العفاريت. بيظهر في الصناديق.", max = 1, cost = [80]},
 	{id = "kettle", g = "♨", name = "Unlock: Brass kettle", an = "افتح: البرّاد النحاس", d = "Teta's old kettle. Its hits leave the afareet burning for a moment. Appears in crates.", dA = "برّاد تيتا القديم. ضربته بتسيب العفريت محروق شوية. بيظهر في الصناديق.", max = 1, cost = [65]},
+	{id = "qulla", g = "⚱", name = "Unlock: Clay water pot", an = "افتح: القلّة", d = "A clay water pot to throw. It splashes, slows the afareet it soaks for 3 seconds and puts out fire. Appears in crates.", dA = "قلّة مية ترميها. بتطرطش، وبتبطّأ العفاريت اللي تتبل ٣ ثواني، وبتطفي النار. بتظهر في الصناديق.", max = 1, cost = [50]},
 	{id = "ball", g = "◍", name = "Unlock: Football", an = "افتح: الكورة", d = "A football to throw instead of the shibshib. It bounces off floors and walls and can hit several afareet in a row. On match night it's ready twice as fast. Appears in crates.", dA = "كورة ترميها بدل الشبشب. بتنط على الأرض والحيطان وممكن تخبط كذا عفريت ورا بعض. في ليلة الماتش بتجهز في نص الوقت. بتظهر في الصناديق.", max = 1, cost = [55]},
 	{id = "friend", g = "☕", name = "Am Sayed's friend", an = "صاحب عم سيد", d = "Everything at the stall costs 10% less per level.", dA = "كل حاجة في الفرشة أرخص ١٠٪ في كل مستوى.", max = 2, cost = [45, 90]},
 ]
@@ -1315,6 +1331,14 @@ func _process(dt: float) -> void:
 			_rigl_e.state = "wind" if _rigl_for_shot == "wind" else ("rec" if _rigl_for_shot == "rec" else "leap"); _rigl_e.t = 0.2
 			if _rigl_for_shot == "leap":
 				_rigl_e.y -= 70; _rigl_e.ground = false; _rigl_e.vy = -100.0
+		if _qulla_for_shot and _shot_frames == _shot_at - 60:
+			var qy: float = nour.y + nour.H
+			nour.face = 1
+			room.lv.enemies.append({type = "smoke", x = nour.x + 205, y = qy - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
+				cd = 9.0, min_x = nour.x, max_x = nour.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+		if _qulla_for_shot and _shot_frames == _shot_at - 50:
+			nour.sec = "qulla"; nour.sec_cd = 0.0
+			combat.on_secondary()
 		if (_tower_for_shot or _flock_for_shot) and _shot_frames == _shot_at - 60:
 			var fy: float = nour.y + nour.H
 			nour.face = 1
@@ -1400,6 +1424,7 @@ var _kettle_for_shot := false
 var _fanous_for_shot := false
 var _tower_for_shot := false
 var _flock_for_shot := false
+var _qulla_for_shot := false
 var _rigl_for_shot := ""
 var _rigl_e = null
 var _cb_for_shot := false
@@ -1441,6 +1466,8 @@ func _parse_args() -> void:
 			_kettle_for_shot = true
 		elif a == "--tower":   # a haunted pigeon tower in front of Abu Saree, its pigeons diving
 			_tower_for_shot = true
+		elif a == "--qulla":   # throw the clay pot at a smoke afreet just before the shot
+			_qulla_for_shot = true
 		elif a == "--flock":   # cast Teta's flock just before the shot
 			_flock_for_shot = true
 		elif a == "--fanous":
