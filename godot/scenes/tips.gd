@@ -16,6 +16,7 @@ const TIPS := [
 	["dish", "Tip: a satellite dish afreet turns slowly. When the red line shows, jump or roll, or get behind it.", "نصيحة: عفريت الدش بيلف بالراحة. لما الخط الأحمر يبان، نط أو اعمل رول، أو لف وراه."],
 	["rigl", "Tip: when Abu Rigl Maslukha crouches, he's about to leap at you. Keep running, then hit him while he catches his breath.", "نصيحة: لما أبو رجل مسلوخة يوطّي يبقى هينط عليك. فضّل تجري، واضربه وهو بياخد نفسه."],
 	["tower", "Tip: a haunted pigeon tower coos before its pigeons dive. They fly in a straight line, so step aside, then break the tower.", "نصيحة: برج الحمام الملبوس بيهدل قبل ما الحمام ينزل. الحمام بيطير في خط مستقيم، فاتحرك على جنب، واكسر البرج."],
+	["props", "Tip: some districts have their own tricks. Ride a Helwan steam vent, rest in a Maadi pool, bounce on an El-Shobak haystack.", "نصيحة: فيه أحياء ليها حركاتها. اطلع مع بخار حلوان، وريّح في حمام سباحة المعادي، ونط على كومة قش الشوبك."],
 	["tuktuk", "Tip: a phantom tuk-tuk honks and flashes its light before it charges. Jump over it, then hit it while it's stalled.", "نصيحة: توكتوك العفاريت بيزمّر ونوره بيرعش قبل ما يجري. نط من فوقه، واضربه وهو عطلان."],
 	["airdash", "Tip: you can dash once in mid-air. Press {jump}, then {dash} to clear a wide gap, and press {attack} during a dash for a dash strike.", "نصيحة: تقدر تزق مرة وإنت في الهوا. دوس {jump} وبعدين {dash} عشان تعدّي فجوة واسعة، ودوس {attack} وإنت بتزق عشان تعمل زقّة ضاربة."],
 	["wraith", "Tip: a laundry wraith drops on you from above. Keep moving, or hit it while it shivers.", "نصيحة: عفريت الغسيل بينزل عليك من فوق. خليك بتتحرك، أو اضربه وهو بيترعش."],
@@ -74,5 +75,6 @@ func _due(main: Node, id: String) -> bool:
 		"rigl": return _near(main, "rigl", 460)
 		"tower": return _near(main, "tower", 460)
 		"tuktuk": return _near(main, "tuktuk", 460)
+		"props": return main.room.lv.get("props", []).any(func(o): return absf(o.x - main.nour.x) < 360 and absf(o.y - main.nour.y) < 200)
 		"airdash": return main.run.time > 25 and not P.ground
 	return false

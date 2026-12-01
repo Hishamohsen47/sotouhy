@@ -495,6 +495,7 @@ func start_district() -> void:
 	_setup_cats()
 	_setup_arena()
 	_setup_gas()
+	_setup_props()
 	if room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
@@ -948,6 +949,41 @@ func _setup_gas() -> void:
 			continue
 		fy = floorf((fy + 14) / 30.0) * 30.0
 		lv.gas.append({x = fx, y = fy, st = "idle", t = 0.0, fuse = 1.1})
+
+## Godot round 30: something to play with in each new district (lv.props, run by combat._upd_props):
+## Helwan's factory steam vents ("vent") puff every few seconds and launch you high; Maadi's rooftop pools
+## ("pool") heal you while you stand in the water; El-Shobak's haystacks ("hay") bounce you up when you land
+## on them and spill coins the first time you hit them. Own stream, so the rest of the night stays the same.
+const PROP_OF := {"sha3bi": "vent", "dish": "pool", "rif": "hay"}
+func _setup_props() -> void:
+	var lv: Dictionary = room.lv
+	lv.props = []
+	var kind: String = PROP_OF.get(data.districts[di].get("flavor", ""), "")
+	if kind == "" or lv.coins.size() < 4:
+		return
+	var rr := RandomNumberGenerator.new()
+	rr.seed = seed_value * 151 + di * 613 + loop * 2003 + 30
+	var sp: Dictionary = lv.get("spawn", {x = 0.0, y = 0.0})
+	var w: float = {vent = 26.0, pool = 96.0, hay = 44.0}[kind]
+	for i in 14:
+		if lv.props.size() >= 5:
+			break
+		var c: Dictionary = lv.coins[rr.randi_range(0, lv.coins.size() - 1)]
+		var fx: float = c.x + rr.randf_range(-60, 60); var fy: float = c.y
+		if Vector2(fx - sp.x, fy - sp.y).length() < 220:
+			continue
+		var ok := false
+		for k in 12:
+			if room.tile_at(fx, fy + 14) == "#":
+				ok = true; break
+			fy += 30
+		fy = floorf((fy + 14) / 30.0) * 30.0
+		# the whole width must stand on roof, with open air above it
+		if not ok or room.tile_at(fx - w / 2 + 2, fy + 4) != "#" or room.tile_at(fx + w / 2 - 2, fy + 4) != "#" or room.tile_at(fx, fy - 20) == "#" or room.tile_at(fx - w / 2 + 2, fy - 10) == "#" or room.tile_at(fx + w / 2 - 2, fy - 10) == "#":
+			continue
+		if lv.props.any(func(o): return absf(o.x - fx) < 140 and absf(o.y - fy) < 60) or lv.get("gas", []).any(func(g): return absf(g.x - fx) < 60 and absf(g.y - fy) < 40):
+			continue
+		lv.props.append({kind = kind, x = fx, y = fy, w = w, t = rr.randf_range(0, 3.0), on = false, used = false, wob = 0.0})
 
 ## Godot round 25: rooftop cats (قطط السطوح). A few sit on the roofs. Stand still next to one for a
 ## moment to pet it (+3 life, a purr and hearts; once per cat). Run, dash or fight near them and they bolt.
@@ -1826,6 +1862,11 @@ func _process(dt: float) -> void:
 			var fy28: float = nour.y + nour.H
 			combat.lv.enemies.append({type = "tuktuk", x = nour.x + 200, y = fy28 - 36, w = 46, h = 36, hp = 60.0, max = 60.0, vx = 0.0, vy = 0.0, face = -1, state = _tuk_for_shot, t = 0.0,
 				cd = 9.0, min_x = nour.x - 100, max_x = nour.x + 220, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+		if _props_for_shot and _shot_frames >= _shot_at - 30 and nour.ground and not room.lv.get("props", []).any(func(o): return o.get("shot", false)):   # round 30: a prop right ahead
+			var kind30: String = PROP_OF.get(data.districts[di].get("flavor", ""), "vent")
+			var fy30: float = nour.y + nour.H
+			var w30: float = {vent = 26.0, pool = 96.0, hay = 44.0}[kind30]
+			room.lv.props = [{kind = kind30, x = nour.x + 190, y = fy30, w = w30, t = combat.VENT_CYCLE - combat.VENT_ON + 0.2, on = kind30 == "vent", used = false, wob = 0.6, shot = true}]
 		if _doors_for_shot and _shot_frames >= _shot_at - 20 and nour.ground and room.lv.exits.size() >= 2 and not room.lv.exits[0].get("shot", false):   # round 29: Downtown's two doors with their district signs
 			var fy29: float = nour.y + nour.H
 			for k in 2:
@@ -1955,6 +1996,7 @@ var _arena_for_shot := false
 var _gas_for_shot := false
 var _tuk_for_shot := ""
 var _doors_for_shot := false
+var _props_for_shot := false
 var _qulla_for_shot := false
 var _rigl_for_shot := ""
 var _rigl_e = null
@@ -2001,6 +2043,8 @@ func _parse_args() -> void:
 			_qulla_for_shot = true
 		elif a.begins_with("--tuktuk="):   # round 28: a phantom tuk-tuk in state wind|charge|rec
 			_tuk_for_shot = a.substr(9)
+		elif a == "--props":   # round 30: this district's prop (vent, pool or haystack) right ahead, in use
+			_props_for_shot = true
 		elif a == "--doors":   # round 29: Downtown's two delivery doors with the signs naming where they go
 			_doors_for_shot = true
 		elif a == "--gas":   # round 27: a gas cylinder blowing up next to three afareet

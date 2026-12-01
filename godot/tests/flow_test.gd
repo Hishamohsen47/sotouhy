@@ -893,6 +893,39 @@ func _ready() -> void:
 	main._deliver(main.room.lv.exits[0])
 	check(Save.has_ach("beyond"), "delivering in all three new districts earns Beyond Cairo")
 	main.delivering = 0.0
+	# round 30: steam vents, rooftop pools and haystacks
+	var np30 := 0
+	for sd30 in [3, 7, 11, 42]:
+		main.new_run(sd30, false); main.di = 5; main.run.stage = 1; main.run.route[1] = 5
+		main.start_district()
+		np30 += main.room.lv.props.size()
+		if not main.room.lv.props.all(func(o): return o.kind == "vent"): check(false, "Helwan's props are steam vents")
+	check(np30 >= 4, "Helwan has steam vents on its roofs (%d over 4 nights)" % np30)
+	main.new_run(7, false); main.di = 0; main.run.stage = 0
+	main.start_district()
+	check(main.room.lv.props.is_empty(), "Downtown has none of them")
+	var C30 = main.combat
+	P.place(main.room.spawn_point())
+	for i in 240: P.step(1.0 / 120)
+	var fy30: float = P.y + P.H
+	Save.meta.ach = {}; Save.meta.props = {}
+	main.room.lv.props = [{kind = "vent", x = P.x + P.W / 2, y = fy30, w = 26.0, t = C30.VENT_CYCLE - C30.VENT_ON + 0.05, on = false, used = false, wob = 0.0}]
+	C30._upd_props(0.02)
+	check(P.vy <= -890.0, "a blowing steam vent launches Abu Saree (vy %.0f)" % P.vy)
+	P.place(Vector2(P.x, fy30 - P.H)); P.vy = 0.0; P.ground = true
+	P.hp = 50
+	var pool30 := {kind = "pool", x = P.x + P.W / 2, y = fy30, w = 96.0, t = 0.0, on = false, used = false, wob = 0.0}
+	main.room.lv.props = [pool30]
+	for i in 60: C30._upd_props(0.1)
+	check(P.hp >= 62 and P.hp <= 65, "standing in a pool heals, up to 15 per pool (%d)" % P.hp)
+	for i in 60: C30._upd_props(0.1)
+	check(P.hp <= 65, "and then it's spent (%d)" % P.hp)
+	var hay30 := {kind = "hay", x = P.x + P.W / 2, y = fy30, w = 44.0, t = 0.0, on = false, used = false, wob = 0.0}
+	main.room.lv.props = [hay30]
+	P.y = fy30 - 24 - P.H; P.vy = 400.0; P.ground = false
+	C30._upd_props(0.01)
+	check(P.vy <= -700.0, "landing on a haystack bounces you up (vy %.0f)" % P.vy)
+	check(Save.has_ach("local"), "a vent, a pool and a haystack earn Local knowledge")
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
