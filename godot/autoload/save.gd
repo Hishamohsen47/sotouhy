@@ -99,6 +99,7 @@ const ACH := [
 	{id = "zaghrouta", n = ["Balcony cheers", "زغروطة البلكونة"], d = ["Defeat 10 afareet in one unbroken streak.", "اغلب 10 عفاريت ورا بعض من غير ما السلسلة تتقطع."]},
 	{id = "express5", n = ["Before the shutter", "قبل الرولّا ما تنزل"], d = ["Open 5 express chests before their shutters come down.", "افتح 5 صناديق إكسبريس قبل ما الرولّا تنزل."]},
 	{id = "cats10", n = ["Friend of the roof cats", "صاحب قطط السطوح"], d = ["Pet 10 rooftop cats.", "دلّع 10 قطط على السطوح."]},
+	{id = "arena3", n = ["Rooftop champion", "بطل السطوح"], d = ["Clear 3 rooftop arenas.", "خلّص 3 حلبات سطح."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
 ]
 

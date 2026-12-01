@@ -757,6 +757,40 @@ func _ready() -> void:
 	main._upd_cats(1.0 / 60)
 	check(cat2.st == "run", "a dash nearby makes a cat bolt")
 	P.dash_t = 0.0; main.room.lv.cats = []
+	# round 26: the rooftop arena
+	var arenas := 0
+	var sv26: int = main.seed_value
+	for sd in range(1, 21):
+		main.seed_value = sd
+		main._setup_arena()
+		if not main.room.lv.arena.is_empty(): arenas += 1
+	main.seed_value = sv26
+	check(arenas >= 3, "rooftop arenas turn up on flat roofs (%d of 20)" % arenas)
+	P.place(main.room.spawn_point())
+	for i in 240: P.step(1.0 / 120)
+	C2.lv.enemies.clear(); C2.lv.items.clear()
+	var fy26: float = P.y + P.H
+	main.room.lv.arena = {x = P.x + 10, y = fy26, st = "idle", wave = 0, t = 0.0, l = P.x - 160.0, r = P.x + 180.0, msg = true}
+	check(main._arena_near(), "standing on the rug lets you start the arena")
+	main.start_arena()
+	var w1: int = C2.lv.enemies.filter(func(e): return e.get("arena", false)).size()
+	check(main.room.lv.arena.st == "fight" and w1 == main.ARENA_WAVES[0] + (1 if main.loop > 0 else 0), "wave 1 comes out (%d afareet)" % w1)
+	var waves_seen := 1
+	for step in 400:
+		for e in C2.lv.enemies:
+			if e.get("arena", false) and not e.dead:
+				C2.kill_enemy(e, false)
+		var wv: int = main.room.lv.arena.wave
+		main._upd_arena(0.1)
+		if main.room.lv.arena.wave != wv and main.room.lv.arena.st == "fight": waves_seen += 1
+		if main.room.lv.arena.st != "fight": break
+	check(main.room.lv.arena.st == "won" and waves_seen == 3 and C2.lv.items.any(func(it): return it.kind == "w" and it.get("mark", "") != ""), "beating 3 waves wins the arena and drops a crafted weapon")
+	main.room.lv.arena = {x = P.x + 10, y = fy26, st = "idle", wave = 0, t = 0.0, l = P.x - 160.0, r = P.x + 180.0, msg = true}
+	main.start_arena()
+	P.place(Vector2(P.x + 400, P.y))
+	main._upd_arena(0.1)
+	check(main.room.lv.arena.st == "lost", "leaving the lamp posts forfeits the arena")
+	C2.lv.enemies.clear(); C2.lv.items.clear(); C2.lv.fx.clear(); main.room.lv.arena = {}
 	main.room.lv.cats = []
 	main._setup_cats()
 	check(main.room.lv.cats.size() <= 3, "a district has up to 3 cats (%d here)" % main.room.lv.cats.size())
