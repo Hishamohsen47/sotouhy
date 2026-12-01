@@ -35,6 +35,7 @@ var STORY: Dictionary = {}
 var WHO: Dictionary = {}
 var PAGES: Array = []
 var _call_t := 0.0      # Mona's radio call a moment after each district starts
+var _goal_t := 0.0      # match night: seconds to Egypt's next goal (Godot only)
 var _event_t := 0.0     # then her warning about tonight's district event, if there is one (Godot only)
 var _boops_seen := 0
 var state := "title"    # title, play, paused, deliver, kiosk, dying, over (state on the web)
@@ -409,6 +410,8 @@ func start_district() -> void:
 		unlock_page("khamaseen")
 	_call_t = 3.0
 	_event_t = 8.5 if room.lv.get("event", "") != "" else 0.0
+	combat.goals = 0; combat.freeze = 0.0; combat.fireworks.clear()
+	_goal_t = randf_range(16.0, 26.0)
 	nour.atk = null; nour.inv = 0.0; nour.sec_cd = 0.0
 	nour.place(room.spawn_point())
 	cam_tl = _cam_target(); zoom = 1.22; _apply_cam()
@@ -455,6 +458,12 @@ func _physics_process(dt: float) -> void:
 		if _call_t <= 0 and di < STORY.calls.size():
 			var c: Array = STORY.calls[di]
 			hud.say("Mona: " + c[0], "منى: " + c[1], 4.5)
+	if room.lv.get("event", "") == "match" and _shot == "":
+		_goal_t -= dt
+		if _goal_t <= 0:
+			_goal_t = randf_range(30.0, 45.0)
+			combat.goal()
+			if combat.goals >= 3: _ach("hattrick")
 	if _event_t > 0:
 		_event_t -= dt
 		if _event_t <= 0:
@@ -729,6 +738,7 @@ func pick_route(d: int) -> void:
 ## tonight's district event (scripts/extras.gd picks it): Mona's warning
 const EVENT_CALL := {
 	power = ["Heads up, the power's out across the whole district. Your phone light will have to do.", "خلّي بالك، الكهربا قاطعة في الحتة كلها. نوّر بموبايلك بقى."],
+	match = ["Egypt is playing tonight and the whole district is watching. Every time we score, the roofs go wild. Even the afareet stop to look!", "مصر بتلعب الليلة والحتة كلها بتتفرج. كل ما نجيب جون السطوح هتتجنن، وحتى العفاريت هتقف تتفرج!"],
 	wedding = ["There's a wedding on the roofs tonight! The guests are throwing money, so every afreet you beat drops coins.", "فيه فرح على السطوح الليلة! المعازيم بيرموا نقطة، فكل عفريت تغلبه هيوقّع فلوس."],
 }
 
@@ -1107,6 +1117,8 @@ func _process(dt: float) -> void:
 					cam_tl = _cam_target(); _apply_cam()
 					_dish_e = e
 					break
+		if _goal_for_shot and _shot_frames == _shot_at - 80:
+			combat.goal()
 		if _dish_e != null and _shot_frames == _shot_at - 3:
 			_dish_e.state = "wind" if _dish_for_shot == "wind" else "beam"; _dish_e.t = 0.0; _dish_e.beam_len = combat._beam_len(_dish_e)
 			if _dish_for_shot == "beam":   # Nour jumping over it
@@ -1211,6 +1223,9 @@ func _parse_args() -> void:
 			di = 1
 		elif a == "--fight":
 			_fight_for_shot = true
+		elif a == "--goal":   # match night, a goal just before the shot (fireworks, frozen afareet)
+			_goal_for_shot = true
+			_event_for_shot = "match"
 		elif a.begins_with("--dish="):   # next to a satellite dish afreet: --dish=wind (aiming) or --dish=beam
 			_dish_for_shot = a.substr(7)
 		elif a == "--nohud":   # only the world (for the itch.io cover)
@@ -1225,6 +1240,7 @@ func _parse_args() -> void:
 var _show_map_for_shot := false
 var _fight_for_shot := false
 var _dish_for_shot := ""
+var _goal_for_shot := false
 var _dish_e = null
 var _no_card_for_shot := false
 var _no_hud_for_shot := false

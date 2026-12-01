@@ -327,6 +327,31 @@ func _ready() -> void:
 	check(slow_turn and dish.face == -1, "it takes a moment to turn round when Nour gets behind it")
 	C2.lv.enemies.clear()
 	P.inv = 0.0
+	# round 14: match night and the assist setting
+	main.new_run(80, false)
+	main.start_district()
+	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0
+	var fan := {type = "smoke", x = P.x + 200, y = P.y, w = 24, h = 40, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 99999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false}
+	C2.lv.enemies = [fan]
+	main.room.lv.event = "match"
+	main._goal_t = 0.01
+	main._physics_process(1.0 / 60)
+	var fx0: float = fan.x
+	for i in 30:
+		C2._upd_enemies(1.0 / 60)
+	check(C2.goals == 1 and C2.freeze > 0 and fan.x == fx0 and P.rush > 0, "a goal on match night freezes the afareet and speeds Nour up")
+	for i in 120:
+		C2.update(1.0 / 60)
+	check(C2.freeze == 0.0 and C2.fireworks.is_empty(), "the freeze ends and the fireworks go off")
+	main.room.lv.event = ""
+	C2.lv.enemies.clear()
+	Save.settings.assist = 2
+	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0; P.ward = 0.0
+	C2.loop = 0
+	C2.hurt(P.x + 40, "test", 20)
+	check(P.max_hp - P.hp == 10, "Damage taken 50% halves the damage")
+	Save.settings.assist = 0
+	P.inv = 0.0
 	# round 13: continue a run
 	main.new_run(4242, false)
 	main.run.live = true

@@ -290,6 +290,7 @@ func show_settings(back: Callable, focus_k := "") -> void:
 		["tells", T("Attack warnings", "تحذير الضربات"), on.call(S.tells), T("A ! over an afreet that's about to attack.", "علامة ! فوق العفريت اللي هيضرب."), func(): S.tells = not S.tells],
 		["cb", T("Colour-blind friendly", "مناسب لعمى الألوان"), on.call(S.cb), T("Bars and warnings in colours that stay clear with red-green colour blindness, and a white ring round an afreet about to attack.", "البارات والتحذيرات بألوان واضحة لو عندك عمى ألوان أحمر وأخضر، ودايرة بيضا حوالين العفريت اللي هيضرب."), func(): S.cb = not S.cb],
 		["fps", T("Show FPS", "اعرض الـFPS"), on.call(S.fps), T("Frames per second in the corner, to check how smooth it runs.", "عدد الفريمات في الثانية في الركن، عشان تشوف اللعبة ناعمة قد إيه."), func(): S.fps = not S.fps],
+		["assist", T("Damage taken (assist)", "الضرر اللي بيجيلك (مساعدة)"), ["100%", "75%", "50%"][int(S.get("assist", 0))], T("Take less damage from afareet, falls and traps. Your score stays the same.", "خد ضرر أقل من العفاريت والوقعات والفخاخ. السكور بتاعك زي ما هو."), func(): S.assist = (int(S.get("assist", 0)) + 1) % 3],
 		["speed", T("Game speed (assist)", "سرعة اللعبة (مساعدة)"), "%d%%" % S.speed, T("Slow the whole game down if fights feel too fast.", "بطّأ اللعبة كلها لو الخناقات سريعة عليك."), func(): S.speed = 85 if S.speed == 100 else (70 if S.speed == 85 else 100)],
 	]
 	var focus_btn: Button = null

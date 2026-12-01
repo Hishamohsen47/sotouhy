@@ -10,7 +10,7 @@ var PATH := "user://save.json"   # tests point this at user://test_save.json
 var SET_PATH := "user://settings.cfg"
 
 var meta := {noor = 0, lv = {}}
-var settings := {music = 100, sfx = 100, shake = 100, flash = false, rumble = true, speed = 100, light = false, station = "auto", tells = true, fps = false, cb = false, tips = true}
+var settings := {music = 100, sfx = 100, shake = 100, flash = false, rumble = true, speed = 100, light = false, station = "auto", tells = true, fps = false, cb = false, tips = true, assist = 0}
 
 func _ready() -> void:
 	settings.light = OS.has_feature("mobile")   # phones start in light graphics; the player can turn it off
@@ -82,6 +82,7 @@ const ACH := [
 	{id = "sparks20", n = ["Fuse box", "علبة الكهربا"], d = ["Beat 20 spark afareet in total.", "اغلب 20 عفريت كهربا في المجموع."]},
 	{id = "laundry15", n = ["Laundry day", "يوم الغسيل"], d = ["Beat 15 laundry wraiths in total.", "اغلب 15 عفريت غسيل في المجموع."]},
 	{id = "dish10", n = ["Bad reception", "الإرسال ضعيف"], d = ["Beat 10 satellite dish afareet in total.", "اغلب 10 عفاريت دش في المجموع."]},
+	{id = "hattrick", n = ["Hat-trick", "هاتريك"], d = ["See Egypt score 3 goals in one district on a match night.", "شوف مصر بتجيب 3 جوان في حتة واحدة في ليلة ماتش."]},
 	{id = "kettle30", n = ["Boiling point", "درجة الغليان"], d = ["Beat 30 afareet while they burn from the brass kettle.", "اغلب 30 عفريت وهما بيولّعوا من البرّاد النحاس."]},
 	{id = "twist", n = ["Whatever the city throws", "مهما المدينة رمت"], d = ["Finish a whole daily city night, twist and all.", "خلّص ليلة كاملة في مدينة النهارده، بالمفاجأة بتاعتها."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
