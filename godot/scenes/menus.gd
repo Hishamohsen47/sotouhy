@@ -220,6 +220,9 @@ func show_title() -> void:
 	col.custom_minimum_size.x = 380
 	col.add_theme_constant_override("separation", 10)
 	box.add_child(col)
+	if main.can_continue():   # a run saved at the start of a district (Godot only)
+		var cl: Array = main.continue_label()
+		_button(col, T("Continue: %s, night %d" % [cl[0], cl[2]], "كمّل: %s، الليلة %d" % [cl[1], cl[2]]), func(): main.continue_run())
 	_button(col, T("Start a run", "ابدأ جولة"), func(): main.start_run(false))
 	var rule: Dictionary = main.daily_rule()
 	_button(col, T("Daily city · " + rule.n[0], "مدينة النهارده · " + rule.n[1]), func(): main.start_run(true))
@@ -352,6 +355,7 @@ const BEASTS := [
 	{id = "kite", n = ["Possessed kite", "طيارة ورق ملبوسة"], d = ["Shudders in the sky, then dives. Step aside when it shakes, and hit it as it climbs back.", "بتترعش في السما وبعدين تنزل عليك. اتحرك لما تترعش، واضربها وهي طالعة."]},
 	{id = "spark", n = ["Spark afreet", "عفريت الكهربا"], d = ["Tangled power cables that send a spark along the floor. Jump the spark and close in.", "سلوك كهربا متلخبطة بتبعت شرارة على الأرض. نط فوق الشرارة وقرّب."]},
 	{id = "wraith", n = ["Laundry wraith", "عفريت الغسيل"], d = ["A haunted bedsheet that waits above you and drops. Keep moving; if it wraps you, you slow down.", "ملاية ملبوسة بتستناك من فوق وتقع عليك. فضّل متحرك، لو لفّتك هتبطّأ."]},
+	{id = "dish", n = ["Satellite dish afreet", "عفريت الدش"], d = ["Turns slowly, aims a red line, then fires a beam at chest height. Jump it, roll through it, or get behind the dish.", "بيلف بالراحة، ويوجّه خط أحمر، وبعدين يضرب شعاع في مستوى صدرك. نط فوقه، أو اعمل رول، أو لف ورا الدش."]},
 	{id = "watch", n = ["El-Ghaffir", "الغفير"], d = ["Guards the door in the middle district. Watch his stick, jump the stomp sparks, and expect him to get angrier at half life.", "واقف على باب الحي اللي في النص. خلّي بالك من العصاية، ونط فوق شرار الدوسة، وهيتعصّب أكتر لما يوصل نص عمره."]},
 	{id = "boss", n = ["The Great Afreet", "العفريت الكبير"], d = ["Waits on the last roof in Giza. Learn each attack's warning; there's always a moment to strike.", "مستني على آخر سطح في الجيزة. اتعلم علامة كل ضربة، دايمًا فيه لحظة تضرب فيها."]},
 ]
@@ -453,7 +457,11 @@ func show_pause() -> void:
 	_button(col, T("Resume", "كمّل"), func(): main.resume())
 	_button(col, T("Settings", "الإعدادات"), func(): show_settings(show_pause))
 	_button(col, T("Give up this run", "سيب الجولة دي"), func(): main.give_up())
-	_button(col, T("Back to the title", "ارجع للبداية"), func(): main.to_title())
+	if main.run.get("live", false) and main.can_continue():
+		_button(col, T("Save and go to the title", "احفظ وارجع للبداية"), func(): main.to_title())
+		_label(col, T("Continue later from the start of this district.", "تقدر تكمّل بعدين من أول الحي ده."), 15, C_DIM, false, true)
+	else:
+		_button(col, T("Back to the title", "ارجع للبداية"), func(): main.to_title())
 	_focus_first()
 
 # ---------------------------------------------------------------- kiosk stop (showKiosk, renderPerks, renderStall)

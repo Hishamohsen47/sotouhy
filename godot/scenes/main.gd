@@ -122,6 +122,7 @@ func _ready() -> void:
 		"ghaffir": state = "cut"; menus.play_story(GODOT_STORY.ghaffir, to_title)
 		"ghaffir_down": state = "cut"; menus.play_story(GODOT_STORY.ghaffir_down.slice(2), to_title)
 		"controls": state = "title"; menus.show_controls(menus.show_title)
+		"continue": state = "title"; Save.meta.suspend = {v = 1, run = {}, di = 2, loop = 1}; menus.show_title()   # in memory only
 		"guide":   # the afareet guide on the stats page, with made-up kills (screenshots only, never saved)
 			state = "title"
 			Save.meta.beasts = {smoke = 212, lantern = 96, shisha = 41, ghoul = 23, spark = 17, wraith = 9}
@@ -253,6 +254,7 @@ func start_run(daily: bool) -> void:
 	menus.close()
 	var go := func():
 		new_run(_daily_seed() if daily else randi_range(1, 999999999), daily)
+		run.live = true   # a real run: start_district saves it, so it can be continued (Godot only)
 		unlock_page("city")
 		if daily: _ach("daily")
 		start_district()
@@ -284,6 +286,7 @@ func unlock_page(id: String) -> void:
 func replay() -> void:
 	menus.close()
 	new_run(run.seed, run.daily)
+	run.live = true
 	start_district()
 
 func next_night() -> void:
@@ -296,6 +299,63 @@ func next_night() -> void:
 	run.route = [0, -1, 3]
 	nour.hp = mini(nour.max_hp, nour.hp + 25); nour.trail = nour.hp
 	start_district()
+
+# ---------------------------------------------------------------- continue a run (Godot only)
+## The run is saved at the start of each district (start_district) and at Am Sayed's kiosk, so closing the game, the browser tab
+## or the phone app never loses it. "Continue" on the title starts that district again with the same seed,
+## so it is the same district, with the life, money, perks and weapons you had when you walked in.
+## Losing or finishing the run (_on_died, _show_over) deletes the save.
+
+const NOUR_KEEP := ["hp", "max_hp", "mana", "mana_max", "skill", "weapon", "sec", "coins", "noor", "perks"]
+const COMBAT_KEEP := ["kills", "elites", "offroof", "boops", "boss_kills", "mid_kills", "kinds", "seen", "burn_kills", "rule"]
+
+func _suspend(kiosk := false) -> void:
+	var n := {}
+	for k in NOUR_KEEP:
+		n[k] = nour.get(k)
+	var c := {}
+	for k in COMBAT_KEEP:
+		c[k] = combat.get(k)
+	Save.save_run({v = 1, run = run, di = di, loop = loop, seed = seed_value, nour = n, combat = c, pigeon = combat.pigeon.on, kiosk = kiosk,
+		date = Time.get_datetime_string_from_system(false, true)})
+
+func can_continue() -> bool:
+	var s: Dictionary = Save.meta.get("suspend", {})
+	return int(s.get("v", 0)) == 1 and s.get("run", {}) is Dictionary and int(s.get("di", -1)) >= 0 and int(s.get("di", -1)) < data.districts.size()
+
+## the line on the Continue button: district and night
+func continue_label() -> Array:
+	var s: Dictionary = Save.meta.get("suspend", {})
+	var D: Dictionary = data.districts[int(s.di)]
+	return [D.name, D.ar, int(s.loop) + 1]
+
+func continue_run() -> void:
+	if not can_continue():
+		return
+	menus.close()
+	get_tree().paused = false
+	var s: Dictionary = Save.ints(Save.meta.suspend)
+	new_run(int(s.seed), bool(s.run.get("daily", false)))
+	run = s.run
+	run.live = true
+	di = int(s.di); loop = int(s.loop)
+	for k in NOUR_KEEP:
+		if s.nour.has(k):
+			nour.set(k, s.nour[k])
+	for k in COMBAT_KEEP:
+		if s.combat.has(k):
+			combat.set(k, s.combat[k])
+	nour.trail = nour.hp
+	nour.mana = float(nour.mana); nour.mana_max = float(nour.mana_max)
+	var p0: Dictionary = nour.PERKS0.duplicate()
+	p0.merge(nour.perks, true)
+	p0.cdMul = float(p0.cdMul)
+	nour.perks = p0
+	combat.pigeon.on = bool(s.get("pigeon", false))
+	if s.get("kiosk", false):
+		_show_kiosk()
+	else:
+		start_district()
 
 func to_title() -> void:
 	get_tree().paused = false
@@ -322,6 +382,8 @@ func _daily_seed() -> int:
 	return int(_today().replace("-", ""))
 
 func start_district() -> void:
+	if run.get("live", false):
+		_suspend()
 	has_key = false
 	map_open = false
 	dying = 0.0
@@ -547,6 +609,7 @@ func _on_died(cause: String) -> void:
 		unlock_page("sayed")
 	state = "dying"
 	dying = 1.3
+	Save.clear_run()   # no continuing a run you've lost
 	shake = 14.0
 	run.cause = cause
 	Audio.set_combat(0)
@@ -605,6 +668,8 @@ func _after_deliver() -> void:
 
 ## showKiosk: heal, refill mana, open Am Sayed's stall
 func _show_kiosk() -> void:
+	if run.get("live", false):
+		_suspend(true)   # quitting at the kiosk continues at the kiosk, not by playing the district again
 	state = "kiosk"
 	Audio.song("kiosk")
 	nour.hp = nour.max_hp if nour.perks.second else mini(nour.max_hp, nour.hp + 25)
@@ -690,6 +755,7 @@ const GODOT_CAUSES_AR := {
 	"Burned by the watchman's lantern": "فانوس الغفير حرقك",
 	"Dived on by a wild kite": "طيارة ورق ملبوسة نزلت عليك",
 	"Buried under old photographs": "الصور القديمة دفنتك",
+	"Fried by a satellite dish beam": "شعاع الدش شوّحك",
 }
 
 const GODOT_PAGES := [
@@ -781,6 +847,7 @@ func score() -> int:
 ## showOver(won) + logRun: the receipt, the best score and one row in the run log
 func _show_over(won: bool) -> void:
 	state = "over"
+	Save.clear_run()
 	Audio.song("title")
 	run.lost = nour.noor
 	nour.noor = 0
@@ -868,6 +935,7 @@ func _check_totals(won: bool) -> void:
 	var beasts: Dictionary = Save.meta.get("beasts", {})
 	if int(beasts.get("spark", 0)) >= 20: _ach("sparks20")
 	if int(beasts.get("wraith", 0)) >= 15: _ach("laundry15")
+	if int(beasts.get("dish", 0)) >= 10: _ach("dish10")
 	if int(Save.meta.get("burnKills", 0)) >= 30: _ach("kettle30")
 	if won and run.daily: _ach("twist")
 
@@ -1029,6 +1097,20 @@ func _process(dt: float) -> void:
 	hud.update_stats(nour, room_label(room.cell_of(nour.x + 10, nour.y + 17)), has_key)
 	if _shot != "":
 		_shot_frames += 1
+		if _dish_for_shot != "" and _shot_frames == _shot_at - 40:   # Nour a little way from a satellite dish afreet
+			for e in room.lv.enemies:
+				if e.type == "dish":
+					e.face = -1
+					nour.place(Vector2(e.x - 190, e.y + e.h - nour.H - 1))
+					nour.face = 1
+					e.cd = 99.0
+					cam_tl = _cam_target(); _apply_cam()
+					_dish_e = e
+					break
+		if _dish_e != null and _shot_frames == _shot_at - 3:
+			_dish_e.state = "wind" if _dish_for_shot == "wind" else "beam"; _dish_e.t = 0.0; _dish_e.beam_len = combat._beam_len(_dish_e)
+			if _dish_for_shot == "beam":   # Nour jumping over it
+				nour.y -= 70; nour.vy = -200.0; nour.ground = false
 		if _fight_for_shot and _shot_frames == _shot_at - 9:
 			Input.action_press("attack")
 		elif _fight_for_shot and _shot_frames == _shot_at - 8:
@@ -1129,6 +1211,8 @@ func _parse_args() -> void:
 			di = 1
 		elif a == "--fight":
 			_fight_for_shot = true
+		elif a.begins_with("--dish="):   # next to a satellite dish afreet: --dish=wind (aiming) or --dish=beam
+			_dish_for_shot = a.substr(7)
 		elif a == "--nohud":   # only the world (for the itch.io cover)
 			_no_hud_for_shot = true
 		elif a == "--wp":   # a waypoint on the delivery door (shows the guide arrow)
@@ -1140,6 +1224,8 @@ func _parse_args() -> void:
 
 var _show_map_for_shot := false
 var _fight_for_shot := false
+var _dish_for_shot := ""
+var _dish_e = null
 var _no_card_for_shot := false
 var _no_hud_for_shot := false
 var _wp_for_shot := false

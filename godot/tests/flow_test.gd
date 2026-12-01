@@ -302,7 +302,51 @@ func _ready() -> void:
 	C2.lv.enemies.clear()
 	check(["Zapped by a spark afreet", "Wrapped up by a laundry wraith", "Stomped by the watchman"].all(func(k): return main.causes_ar.get(k, k) != k), "the new death causes have Masri text")
 	main.menus.show_stats()
-	check(main.menus.BEASTS.size() == 9, "the stats page shows the afareet guide")
+	check(main.menus.BEASTS.size() == 10, "the stats page shows the afareet guide")
+	# round 13: the satellite dish afreet
+	main.new_run(79, false)
+	main.start_district()
+	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0
+	var fy: float = P.y + P.H
+	var dish := {type = "dish", x = P.x + 160, y = fy - 42, w = 30, h = 42, hp = 40.0, max = 40.0, vx = 0.0, vy = 0.0, face = -1, state = "idle", t = 0.0, cd = 0.0, min_x = 0.0, max_x = 99999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, beam_len = 0.0}
+	C2.lv.enemies = [dish]
+	C2.lv.proj.clear()
+	var aimed := false
+	for i in 120:
+		P.vx = 0.0
+		C2._upd_enemies(1.0 / 60)
+		if dish.state == "wind": aimed = true
+	check(aimed and P.hp < P.max_hp, "a satellite dish afreet aims, then its beam hurts Nour")
+	dish.state = "idle"; dish.cd = 0.0; dish.face = 1; dish.turn_t = 0.0
+	P.inv = 9.0
+	for i in 20:
+		C2._upd_enemies(1.0 / 60)
+	var slow_turn: bool = dish.face == 1
+	for i in 60:
+		C2._upd_enemies(1.0 / 60)
+	check(slow_turn and dish.face == -1, "it takes a moment to turn round when Nour gets behind it")
+	C2.lv.enemies.clear()
+	P.inv = 0.0
+	# round 13: continue a run
+	main.new_run(4242, false)
+	main.run.live = true
+	main.di = 1; main.loop = 1; main.run.stage = 1; main.run.route = [0, 1, 3]
+	P.coins = 77; P.hp = 61; P.weapon = "kettle"; P.perks.mult = 2; P.perks.cdMul = 0.85
+	main.combat.kills = 33
+	main.start_district()
+	var saved_ok: bool = main.can_continue() and main.continue_label()[2] == 2
+	P.coins = 0; P.hp = 5; P.weapon = "stick"; main.combat.kills = 0
+	main.state = "title"
+	main.continue_run()
+	check(saved_ok and main.state == "play" and main.di == 1 and main.loop == 1 and P.coins == 77 and P.hp == 61 and P.weapon == "kettle" and P.perks.mult == 2 and is_equal_approx(P.perks.cdMul, 0.85) and main.combat.kills == 33 and main.seed_value == 4242 and main.run.route[1] == 1, "a run saved at the start of a district continues with the same district, life, money, weapon and perks")
+	main._show_kiosk()
+	main.state = "title"
+	main.continue_run()
+	check(main.state == "kiosk" and main.di == 1, "quitting at Am Sayed's kiosk continues at the kiosk")
+	main.menus.close()
+	main.state = "play"
+	main.combat.died.emit("test")
+	check(not main.can_continue(), "losing the run deletes the save")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])
