@@ -165,6 +165,7 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary) -> Di
 		tiles.append(row)
 	cells.clear()
 	var river: bool = D.get("river", false)
+	var tdi: int = int(D.get("like", di))   # Godot-only districts borrow a web district's room templates
 	for i in N:
 		var c := i % cols
 		var r := i / cols
@@ -175,7 +176,7 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary) -> Di
 		var up: bool = r > 0 and E.has(_ek(i, i - cols))
 		var opts: Array = data.rooms.filter(func(tp):
 			return tp.kind == kind and not (tp.get("noShaft", false) and (down or up)) \
-				and (not tp.get("tags", []).has("river") or river) and (not tp.has("dist") or tp.dist.has(float(di)) or tp.dist.has(di)))
+				and (not tp.get("tags", []).has("river") or river) and (not tp.has("dist") or tp.dist.has(float(tdi)) or tp.dist.has(tdi)))
 		if river and not down and not up:
 			var rv: Array = opts.filter(func(tp): return tp.get("tags", []).has("river"))
 			if rv.size() > 0 and rng.next() < 0.4:

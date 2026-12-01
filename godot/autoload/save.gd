@@ -102,6 +102,7 @@ const ACH := [
 	{id = "arena3", n = ["Rooftop champion", "بطل السطوح"], d = ["Clear 3 rooftop arenas.", "خلّص 3 حلبات سطح."]},
 	{id = "gasboom", n = ["Butagaz!", "بوتاجاز!"], d = ["Defeat 3 afareet with one gas cylinder blast.", "اغلب 3 عفاريت بفرقعة أنبوبة واحدة."]},
 	{id = "tuktuk5", n = ["Traffic police", "مرور السطوح"], d = ["Defeat 5 phantom tuk-tuks.", "اغلب 5 توكتوكات عفاريت."]},
+	{id = "beyond", n = ["Beyond Cairo", "برّه القاهرة"], d = ["Deliver in Maadi, Helwan and El-Shobak El-Gharbi.", "وصّل في المعادي وحلوان والشوبك الغربي."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
 ]
 

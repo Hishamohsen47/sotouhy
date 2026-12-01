@@ -157,6 +157,80 @@ static func quad(a: Vector2, c: Vector2, b: Vector2, n := 12) -> Array:
 		out.append(a.lerp(c, k).lerp(c.lerp(b, k), k))
 	return out
 
+## Godot round 29: landmarks on the mid layer of the new districts, on their own stream (rng is left alone)
+func _godot_mid(name: String, mb: float, midc: Color, win: Color) -> void:
+	if not name in ["Maadi", "Helwan", "El-Shobak El-Gharbi"]:
+		return
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash([name, int(D.len), 29])
+	var x := rr.randf_range(0, 120)
+	while x < LW:
+		var w := rr.randf_range(120, 200)
+		match name:
+			"Maadi":   # a villa: a tiled roof, a lit rooftop pool, a dish, and palms in the garden
+				var top := mb - rr.randf_range(80, 140)
+				_rect(x, top, w, H, midc.lightened(0.03))
+				_poly([Vector2(x - 8, top), Vector2(x + w * 0.5, top - 26), Vector2(x + w + 8, top)], midc.darkened(0.15))
+				for j in 3:
+					_rect(x + 14 + j * (w - 34) / 2.0, top + 22, 12, 16, Color(win, 0.75))
+				if rr.randf() < 0.7:   # the pool glows on the flat side roof
+					var px := x + w + 4; var pw := rr.randf_range(50, 80)
+					_rect(px, top + 34, pw + 10, H, midc)
+					_rect(px + 5, top + 28, pw, 6, Color("5fe3e8", 0.85)); _rect(px + 5, top + 28, pw, 2, Color("d8ffff", 0.9))
+					_glow(px + 5 + pw / 2, top + 28, 50, Color("6ff0ff", 0.18))
+					w += pw + 10
+				_poly(ell(x + w * 0.3, top - 30, 9, 5, -0.5, 0, TAU, 10), midc); _rect(x + w * 0.3 - 1, top - 30, 2, 18, midc)
+				var px2 := x - rr.randf_range(10, 24); var ph := rr.randf_range(70, 120)
+				_rect(px2 - 2, top - ph + 60, 4, ph, midc)
+				for j in 7:
+					var an := -PI + j * PI / 6.0
+					_poly(ell(px2 + cos(an) * 13, top - ph + 62 + sin(an) * 5, 15, 3, an * 0.6, 0, TAU, 8), midc)
+			"Helwan":   # an unfinished brick block: rebar sticking out of the top, a water tank, washing lines
+				var top := mb - rr.randf_range(150, 240)
+				_rect(x, top, w, H, midc)
+				for j in int(w / 14):
+					_rect(x + 4 + j * 14, top - rr.randf_range(8, 18), 1.5, 18, midc.lightened(0.1))
+				for c in 3:   # bare concrete columns of the next floor
+					_rect(x + 4 + c * (w - 14) / 2.0, top - 26, 6, 26, midc)
+				_rect(x + w * 0.6, top - 16, 18, 16, midc.darkened(0.1))
+				var wy := top + 14
+				while wy < H:
+					var wx := x + 8
+					while wx < x + w - 8:
+						if rr.randf() < 0.3:
+							_rect(wx, wy, 6, 8, Color(win, rr.randf_range(0.4, 0.85)))
+						wx += 12
+					wy += 16
+				var ly := top + rr.randf_range(30, 80)
+				_stroke(quad(Vector2(x + w, ly), Vector2(x + w + 30, ly + 10), Vector2(x + w + 60, ly)), Color(0, 0, 0, 0.5), 1)
+				for j in 5:
+					_rect(x + w + 6 + j * 10, ly + 3 + 6 * sin(j / 5.0 * PI) * 0.6, 6, 9, Color(["#d65a5a", "#e8d6a8", "#5a8ad6", "#e8b04a"][rr.randi_range(0, 3)]))
+				w += 60
+			_:   # El-Shobak: low mud-brick houses, a domed pigeon tower full of holes, palms, a haystack on the roof
+				var top := mb - rr.randf_range(40, 90)
+				_rect(x, top, w, H, midc)
+				_rect(x - 2, top, w + 4, 4, midc.lightened(0.05))
+				if rr.randf() < 0.6:
+					_poly(ell(x + w * 0.7, top, 18, 12, 0, PI, TAU, 10), Color("3a2c1c").lerp(midc, 0.5))
+				for j in 2:
+					_rect(x + 12 + j * (w - 36), top + 18, 10, 12, Color(win, 0.7))
+				if rr.randf() < 0.55:   # the pigeon tower (برج حمام): a tall mud cone dotted with clay pots
+					var tx := x + w * 0.3; var th := rr.randf_range(80, 120)
+					_poly([Vector2(tx - 20, top), Vector2(tx - 8, top - th), Vector2(tx + 8, top - th), Vector2(tx + 20, top)], midc.lightened(0.04))
+					_poly(ell(tx, top - th, 9, 9, 0, PI, TAU, 10), midc.lightened(0.04))
+					for k in 6:
+						var hy := top - 12 - k * (th - 20) / 6.0
+						var hw := 16 - k * 1.6
+						for q in 3:
+							_rect(tx - hw + q * hw - 1, hy, 3, 3, Color(0.05, 0.04, 0.03, 0.8))
+				var px2 := x + w + rr.randf_range(8, 30); var ph := rr.randf_range(80, 140)
+				_poly([Vector2(px2 - 3, mb), Vector2(px2 - 1, mb - ph), Vector2(px2 + 1, mb - ph), Vector2(px2 + 3, mb)], midc)
+				for j in 8:
+					var an := -PI + j * PI / 7.0
+					_poly(ell(px2 + cos(an) * 16, mb - ph + 3 + sin(an) * 6 + 5, 18, 3.4, an * 0.6, 0, TAU, 8), midc)
+				w += 40
+		x += w + rr.randf_range(40, 160)
+
 func _minaret(x: float, base: float, h: float, w: float, col: Color) -> void:
 	_rect(x - w / 2, base - h, w, h, col); _rect(x - w / 2 - 3, base - h * 0.62, w + 6, 4, col); _rect(x - w / 2 - 2, base - h * 0.86, w + 4, 3, col)
 	_rect(x - w * 0.35, base - h - 12, w * 0.7, 12, col)
@@ -173,8 +247,9 @@ func setup(district: Dictionary, seed_value: int) -> void:
 	# far skyline
 	_cur = []
 	var x := 0.0
+	var fh: Array = D.get("far_h", [30, 120])   # Godot-only districts set their own heights (same number of draws)
 	while x < LW:
-		var w := R(30, 90); var h := R(30, 120)
+		var w := R(30, 90); var h := R(fh[0], fh[1])
 		_rect(x, base - h, w, H, farc); x += w + R(-6, 10)
 	if name == "Downtown":   # a tall lattice tower on the river
 		var tx := LW * 0.62
@@ -200,6 +275,46 @@ func setup(district: Dictionary, seed_value: int) -> void:
 		while xx < LW:
 			var w := R(30, 70); var h := R(10, 50)
 			_rect(xx, base - h + 20, w, H, farc); xx += w
+	if name == "Maadi":   # round 29: leafy villa streets, a couple of tall towers on the Corniche, big round trees
+		for i in 3:
+			var tx2 := R(0, LW)
+			_rect(tx2, base - R(150, 210), R(26, 40), H, farc)
+		for i in 26:
+			var cx := R(0, LW); var r := R(14, 30)
+			_rect(cx - 2, base - r, 4, r, farc)
+			_poly(ell(cx, base - r - r * 0.5, r, r * 0.8, 0, 0, TAU, 14), farc.lightened(0.04))
+	if name == "Helwan":   # round 29: the factories: sawtooth sheds, cement silos, tall chimneys breathing smoke
+		var xx := R(0, 120)
+		while xx < LW:
+			var w := R(120, 220); var top := base - R(30, 60)
+			_rect(xx, top, w, H, farc)
+			var k := 0.0
+			while k < w - 20:
+				_poly([Vector2(xx + k, top), Vector2(xx + k + 22, top - 16), Vector2(xx + k + 22, top)], farc); k += 22
+			if rng.next() < 0.6:
+				var sx := xx + R(10, w - 30)
+				for j in 3:
+					_rect(sx + j * 18, top - 70, 16, 70, farc); _poly(ell(sx + j * 18 + 8, top - 70, 8, 4, 0, PI, TAU, 8), farc)
+			xx += w + R(60, 200)
+		for i in 7:
+			var cx := R(0, LW); var ch := R(140, 230)
+			_poly([Vector2(cx - 7, base), Vector2(cx - 4, base - ch), Vector2(cx + 4, base - ch), Vector2(cx + 7, base)], farc)
+			_rect(cx - 5, base - ch + 12, 10, 3, css("rgba(255,90,70,.6)"))
+			for j in 6:   # the plume, drifting east
+				_poly(ell(cx + j * 16 + R(-4, 4), base - ch - 10 - j * 9, 10 + j * 4, 6 + j * 2.5, 0.2, 0, TAU, 10), css("rgba(120,96,90,%.2f)" % (0.42 - j * 0.05)))
+	if name == "El-Shobak El-Gharbi":   # round 29: the countryside: palm groves on the horizon, a canal catching the moon
+		for i in 40:
+			var px2 := R(0, LW); var ph := R(40, 110)
+			_poly([Vector2(px2 - 2, base), Vector2(px2 - 1, base - ph), Vector2(px2 + 1, base - ph), Vector2(px2 + 2, base)], farc)
+			for j in 7:
+				var an := -PI + j * PI / 6.0
+				_poly(ell(px2 + cos(an) * 11, base - ph + 2 + sin(an) * 5 + 4, 13, 2.6, an * 0.6, 0, TAU, 8), farc)
+		for i in 2:
+			_minaret(R(0, LW), base, R(80, 120), 6, farc)
+		var wy2 := base - 2
+		_cur.append([1, PackedVector2Array([Vector2(0, wy2), Vector2(LW, wy2), Vector2(LW, wy2 + 24), Vector2(0, wy2 + 24)]), PackedColorArray([Color("1d3a48"), Color("1d3a48"), Color("0e1c22"), Color("0e1c22")])])
+		for i in 120:
+			_rect(R(0, LW), R(wy2 + 2, wy2 + 22), R(4, 16), 1, css("rgba(230,240,255,.35)"))
 	if river:   # the Nile: water, a lit bridge and feluccas
 		var wy := base - 4
 		_cur.append([1, PackedVector2Array([Vector2(0, wy), Vector2(LW, wy), Vector2(LW, H), Vector2(0, H)]), PackedColorArray([Color("1d3b5c"), Color("1d3b5c"), Color("0a1426"), Color("0a1426")])])
@@ -233,7 +348,8 @@ func setup(district: Dictionary, seed_value: int) -> void:
 	var win := Color(D.win)
 	x = -20.0
 	while x < LW:
-		var w := R(60, 150); var h := R(70, 200); var top := mb - h
+		var mh2: Array = D.get("mid_h", [70, 200])
+		var w := R(60, 150); var h := R(mh2[0], mh2[1]); var top := mb - h
 		_rect(x, top, w, H, midc)
 		var wy := top + 12
 		while wy < H:
@@ -263,6 +379,7 @@ func setup(district: Dictionary, seed_value: int) -> void:
 			for j in 6:
 				_poly(ell(px2 + cos(j) * 12, top - ph + 22 + sin(j) * 3, 14, 3, cos(j) * 0.7, 0, TAU, 10), midc)
 		x += w + R(0, 14)
+	_godot_mid(name, mb, midc, win)
 	if name == "Islamic Cairo":   # strings of lanterns between roofs
 		for i in 14:
 			var x0 := R(0, LW); var y0 := R(mb - 200, mb - 90); var ln := R(80, 160)

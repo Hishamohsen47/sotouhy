@@ -108,7 +108,41 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 				e.hp = roundf(e.hp * 1.4); e.max = e.hp
 				e.cd = rng.range_f(0.8, 1.6)
 				e.state = "idle"
-	var middle: bool = stage == MID_STAGE if stage >= 0 else (di == 1 or di == 2)
+	# Godot round 29: each new district has its own afareet (D.flavor). Appended last, so every draw above stays the same.
+	match D.get("flavor", ""):
+		"dish":   # Maadi: a satellite dish on every villa, and they're haunted
+			for e in lv.enemies:
+				if e.type == "smoke" and e.max_x - e.min_x >= 100 and rng.next() < 0.45:
+					var bottom: float = e.y + e.h
+					e.type = "dish"; e.w = 30; e.h = 42; e.y = bottom - e.h
+					e.hp = roundf(e.hp * 1.3); e.max = e.hp
+					e.cd = rng.range_f(0.8, 1.8); e.state = "idle"; e.beam_len = 0.0
+		"sha3bi":   # Helwan: tangled cables sparking, and tuk-tuks in every street
+			for e in lv.enemies:
+				if e.type == "smoke" and e.max_x - e.min_x >= 260 and rng.next() < 0.35:
+					var bottom: float = e.y + e.h
+					e.type = "tuktuk"; e.w = 46; e.h = 36; e.y = bottom - e.h
+					e.max_x = maxf(e.min_x, e.max_x - 22)
+					e.hp = roundf(e.hp * 1.4); e.max = e.hp
+					e.cd = rng.range_f(0.8, 1.6); e.state = "idle"
+				elif e.type == "smoke" and e.max_x - e.min_x >= 150 and rng.next() < 0.4:
+					var bottom: float = e.y + e.h
+					e.type = "spark"; e.w = 26; e.h = 34; e.y = bottom - e.h
+					e.hp = roundf(e.hp * 1.15); e.max = e.hp
+					e.cd = rng.range_f(0.8, 1.6)
+		"rif":   # El-Shobak: pigeon towers on the roofs and Abu Rigl in the fields
+			for e in lv.enemies:
+				if e.type == "smoke" and _kind_at(lv, cells, e) in ["roof", "arena"] and rng.next() < 0.45:
+					var bottom: float = e.y + e.h
+					e.type = "tower"; e.w = 34; e.h = 56; e.y = bottom - e.h
+					e.hp = roundf(e.hp * 1.5); e.max = e.hp
+					e.cd = rng.range_f(0.6, 1.4); e.state = "idle"
+				elif e.type == "smoke" and e.max_x - e.min_x >= 180 and rng.next() < 0.3:
+					var bottom: float = e.y + e.h
+					e.type = "rigl"; e.w = 26; e.h = 60; e.y = bottom - e.h
+					e.hp = roundf(e.hp * 1.6); e.max = e.hp
+					e.cd = rng.range_f(0.8, 1.6); e.state = "chase"
+	var middle: bool = stage == MID_STAGE if stage >= 0 else (di != 0 and di != 3)
 	lv.mid_pending = middle and not D.get("storm", false) and not lv.exits.is_empty()
 
 static func _kind_at(lv: Dictionary, cells: Array, e: Dictionary) -> String:

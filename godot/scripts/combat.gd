@@ -1755,6 +1755,7 @@ func _draw() -> void:
 		return
 	var t: float = nour.time if nour else 0.0
 	_draw_tags(t)
+	_draw_door_signs(t)
 	_draw_express(t)
 	_draw_cats(t)
 	_draw_arena(t)
@@ -2058,6 +2059,28 @@ func _draw_express(t: float) -> void:
 		var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string_outline(f, Vector2(cc.x - tw / 2, Y - 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.05, 0.03, 0.08, 0.9))
 		draw_string(f, Vector2(cc.x - tw / 2, Y - 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+## round 29: a hanging sign over each of Downtown's two delivery doors, naming the district it leads to
+func _draw_door_signs(t: float) -> void:
+	if main == null:
+		return
+	for d in lv.get("exits", []):
+		if d.get("to", null) == null or int(d.to) == 3 or int(d.to) >= main.data.districts.size():
+			continue
+		var D: Dictionary = main.data.districts[int(d.to)]
+		var txt: String = T(D.name, D.ar)
+		var fs := 26
+		var tw: float = font_tag.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var cx: float = d.x + d.w / 2.0
+		var y: float = d.y - 58 + sin(t * 2 + d.x) * 1.5
+		var bw: float = tw + 18
+		draw_line(Vector2(cx - bw / 2 + 6, y - 18), Vector2(cx - 10, y - 30), Color(0.1, 0.08, 0.06), 1.5)
+		draw_line(Vector2(cx + bw / 2 - 6, y - 18), Vector2(cx + 10, y - 30), Color(0.1, 0.08, 0.06), 1.5)
+		draw_rect(Rect2(cx - bw / 2, y - 18, bw, 32), Color("2a1a14"))
+		draw_rect(Rect2(cx - bw / 2 + 2, y - 16, bw - 4, 28), Color(D.bld[0]).darkened(0.6))
+		draw_rect(Rect2(cx - bw / 2 + 2, y - 16, bw - 4, 2), Color(D.win, 0.8))
+		draw_string_outline(font_tag, Vector2(cx - tw / 2, y + 7), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 2, Color(0.05, 0.03, 0.08, 0.9))
+		draw_string(font_tag, Vector2(cx - tw / 2, y + 7), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(D.win).lightened(0.5))
 
 ## round 27: gas cylinders (أنبوبة بوتاجاز), placed by main._setup_gas(). Hit one (or let an afreet's fire
 ## touch it) and it hisses for about a second, then blows: 40 damage (more on later nights) to every

@@ -864,6 +864,35 @@ func _ready() -> void:
 	main.menus.show_sketchbook("afareet", main.menus.show_title)
 	check(main.menus.page == "sketchbook", "and on the afareet tab")
 	main.menus.close()
+	# round 29: Maadi, Helwan and El-Shobak El-Gharbi, and the fork out of Downtown
+	check(main.data.districts.size() == 7 and main.data.sizes.size() == 7 and main.ROUTES.size() == 5, "seven districts, and five places to go after Downtown")
+	var tos29 := {}
+	for sd29 in [3, 7, 11, 42, 99, 1234, 5, 8]:
+		var lv29: Dictionary = main.MazeGen.new().generate(0, 0, sd29, main.data)
+		main.seed_value = sd29; main.di = 0; main.loop = 0
+		main._pick_doors(lv29)
+		var a29: int = lv29.exits[0].to; var b29: int = lv29.exits[1].to
+		if not (a29 != b29 and a29 in main.MIDDLE and b29 in main.MIDDLE):
+			check(false, "Downtown's doors lead to two different middle districts (seed %d: %d, %d)" % [sd29, a29, b29])
+		tos29[a29] = true; tos29[b29] = true
+	check(true, "Downtown's doors always lead to two different middle districts")
+	check(tos29.size() >= 4, "over a few nights the fork reaches most of the five (%d)" % tos29.size())
+	var fl29 := {4: "dish", 5: "tuktuk", 6: "tower"}
+	for d29 in [4, 5, 6]:
+		var n29 := 0
+		for sd29 in [3, 7, 11, 42]:
+			var lv29: Dictionary = main.MazeGen.new().generate(d29, 0, sd29, main.data)
+			main.Extras.apply(lv29, d29, 0, sd29, main.data.districts[d29], 1)
+			n29 += lv29.enemies.filter(func(e): return e.type == fl29[d29] or (d29 == 6 and e.type == "rigl") or (d29 == 5 and e.type == "spark")).size()
+			if d29 == 4 and sd29 == 3: check(lv29.mid_pending, "El-Ghaffir guards the door in the new middle districts too")
+		check(n29 >= 2, "%s has its own afareet (%d %s over 4 nights)" % [main.data.districts[d29].name, n29, fl29[d29]])
+	check(Audio.DISTRICT_SONGS.size() == 7 and ResourceLoader.exists("res://audio/music/shobak_fight.ogg"), "each new district has its own music and fight version")
+	Save.meta.ach = {}; Save.meta.newd = {"4": true, "5": true}
+	main.new_run(7, false); main.di = 6; main.run.stage = 1; main.run.route[1] = 6
+	main.start_district()
+	main._deliver(main.room.lv.exits[0])
+	check(Save.has_ach("beyond"), "delivering in all three new districts earns Beyond Cairo")
+	main.delivering = 0.0
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
