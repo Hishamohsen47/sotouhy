@@ -456,6 +456,7 @@ func show_pause() -> void:
 			_label(box, T("Perks: ", "المزايا: ") + "، ".join(owned) if Lang.is_ar() else T("Perks: ", "المزايا: ") + ", ".join(owned), 16, C_DIM, false, true)
 	box.add_child(col)
 	_button(col, T("Resume", "كمّل"), func(): main.resume())
+	_button(col, T("Photo mode", "وضع التصوير"), func(): main.photo.open())
 	_button(col, T("Settings", "الإعدادات"), func(): show_settings(show_pause))
 	_button(col, T("Give up this run", "سيب الجولة دي"), func(): main.give_up())
 	if main.run.get("live", false) and main.can_continue():

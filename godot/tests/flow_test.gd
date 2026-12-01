@@ -327,6 +327,21 @@ func _ready() -> void:
 	check(slow_turn and dish.face == -1, "it takes a moment to turn round when Nour gets behind it")
 	C2.lv.enemies.clear()
 	P.inv = 0.0
+	# round 15: photo mode
+	main.new_run(81, false)
+	main.start_district()
+	var cam_before: Vector2 = main.cam_tl
+	main.state = "paused"
+	main.photo.open()
+	var ev := InputEventAction.new(); ev.action = "attack"; ev.pressed = true
+	main.photo._input(ev)
+	var ev2 := InputEventAction.new(); ev2.action = "dash"; ev2.pressed = true
+	main.photo._input(ev2)
+	main.photo.offs = Vector2(200, 0); main.photo._apply()
+	var opened: bool = main.state == "photo" and not main.hud.visible and main.photo.filt == 1 and main.photo.zoom_i == 1 and main.cam_tl.x == cam_before.x + 200
+	main.photo.close()
+	check(opened and main.state == "paused" and main.hud.visible and main.cam_tl == cam_before, "photo mode moves the camera and changes the filter, and closing puts everything back")
+	main.menus.close()
 	# round 14: match night and the assist setting
 	main.new_run(80, false)
 	main.start_district()

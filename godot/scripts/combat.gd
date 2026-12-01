@@ -1326,7 +1326,7 @@ func _upd_parts(dt: float) -> void:
 			for k in 40:
 				var a := k / 40.0 * TAU
 				var sp := R(110, 190)
-				parts.append({x = fw.x, y = fw.y, vx = cos(a) * sp, vy = sin(a) * sp, g = 90.0, life = R(1.1, 1.7), max = 1.7, col = fw.col, s = 4.0})
+				parts.append({x = fw.x, y = fw.y, vx = cos(a) * sp, vy = sin(a) * sp, g = 90.0, life = R(1.1, 1.7), max = 1.7, col = fw.col, s = 4.0, glow = true})
 			for k in 10:   # a white core
 				parts.append({x = fw.x, y = fw.y, vx = R(-50, 50), vy = R(-50, 50), g = 40.0, life = 0.5, max = 0.5, col = Color("fff6e0"), s = 5.0})
 	fireworks = fireworks.filter(func(fw): return fw.t > 0)
@@ -1614,6 +1614,8 @@ func _draw_front() -> void:
 		if p.get("streak", false):
 			_front.draw_line(Vector2(p.x, p.y), Vector2(p.x - p.vx * 0.025, p.y - p.vy * 0.025), c, p.s)
 		else:
+			if p.get("glow", false):   # fireworks: a soft halo so they read against the night sky
+				_front.draw_circle(Vector2(p.x, p.y), p.s * 1.8, Color(c.r, c.g, c.b, c.a * 0.3))
 			_front.draw_rect(Rect2(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s), c)
 
 # ---------------------------------------------------------------- Godot-only afareet (scripts/extras.gd places them)

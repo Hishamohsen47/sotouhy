@@ -83,6 +83,7 @@ const ACH := [
 	{id = "laundry15", n = ["Laundry day", "يوم الغسيل"], d = ["Beat 15 laundry wraiths in total.", "اغلب 15 عفريت غسيل في المجموع."]},
 	{id = "dish10", n = ["Bad reception", "الإرسال ضعيف"], d = ["Beat 10 satellite dish afareet in total.", "اغلب 10 عفاريت دش في المجموع."]},
 	{id = "hattrick", n = ["Hat-trick", "هاتريك"], d = ["See Egypt score 3 goals in one district on a match night.", "شوف مصر بتجيب 3 جوان في حتة واحدة في ليلة ماتش."]},
+	{id = "photo", n = ["Rooftop photographer", "مصوّر السطوح"], d = ["Take a photo in photo mode (pause, then Photo mode).", "صوّر صورة في وضع التصوير (استراحة، وبعدين وضع التصوير)."]},
 	{id = "kettle30", n = ["Boiling point", "درجة الغليان"], d = ["Beat 30 afareet while they burn from the brass kettle.", "اغلب 30 عفريت وهما بيولّعوا من البرّاد النحاس."]},
 	{id = "twist", n = ["Whatever the city throws", "مهما المدينة رمت"], d = ["Finish a whole daily city night, twist and all.", "خلّص ليلة كاملة في مدينة النهارده، بالمفاجأة بتاعتها."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
