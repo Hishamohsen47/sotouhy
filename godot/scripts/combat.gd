@@ -943,6 +943,9 @@ func _upd_items() -> void:
 			P.weapon = it.id; it.id = old; P.atk = null
 			P.mark = it.get("mark", ""); it.mark = oldm
 			float_text(it.x, it.y - 24, item_name({kind = "w", id = P.weapon, mark = P.mark}), "#" + MARKS[P.mark].col if P.mark != "" else "#ffd36b")
+			if it.get("trial_prize", false) and main:
+				it.erase("trial_prize")
+				main._trial_prize_taken()
 			if P.mark != "":
 				float_text(it.x, it.y - 44, T(MARKS[P.mark].d[0], MARKS[P.mark].d[1]), "#e8dcc8", false, 2.2)
 		else:
@@ -2182,23 +2185,32 @@ func _upd_props(dt: float) -> void:
 				var ph: float = fmod(o.t, VENT_CYCLE)
 				var was: bool = o.on
 				o.on = ph > VENT_CYCLE - VENT_ON
-				if o.on and not was and main and absf(pcx - o.x) < 500:
-					sfx("steam", 0.8)
+				if o.on and not was:
+					o.hits = []
+					if main and absf(pcx - o.x) < 500:
+						sfx("steam", 0.8)
 				if o.on:
 					if randf() < 0.9:
 						parts.append({x = o.x + R(-8, 8), y = o.y - 6, vx = R(-20, 20), vy = R(-420, -260), g = -40.0, life = 0.7, max = 0.7, col = Color(0.92, 0.9, 0.88, 0.55), s = R(3.0, 6.0)})
 					if over and P.y + P.H > o.y - 200 and P.y + P.H <= o.y + 6 and P.vy > -700:
 						P.vy = -900.0; P.ground = false; P.air_dashes = 0
+						if o.has("landings"):
+							o.landings += 1
 						if not o.used:
 							o.used = true; _prop_used("vent")
+					if not o.has("hits"):
+						o.hits = []
 					for e in lv.enemies:
-						if not e.dead and absf(e.x + e.w / 2.0 - o.x) < o.w / 2 + 6 and absf(e.y + e.h - o.y) < 30 and e.type in ["smoke", "spark", "rigl", "tuktuk", "lantern", "shisha", "ghoul"]:
+						if not e.dead and not _has(o.hits, e) and absf(e.x + e.w / 2.0 - o.x) < o.w / 2 + 6 and absf(e.y + e.h - o.y) < 30 and e.type in ["smoke", "spark", "rigl", "tuktuk", "lantern", "shisha", "ghoul"]:
+							o.hits.append(e)
 							damage_enemy(e, 6.0, 0.0, false, T("STEAM", "بخار"))
 							e.vy = -420.0
 			"pool":
 				var inside: bool = over and absf(P.y + P.H - o.y) < 6 and P.ground
 				if inside and not o.on:
 					puff(pcx, o.y - 2, 12, "#9ff4ff", 140, 400, 3, 0.5); sfx("splash", 0.8)
+					if o.has("landings"):
+						o.landings += 1
 				o.on = inside
 				if inside:
 					if P.hp < P.max_hp and o.t < 15.0:
@@ -2214,6 +2226,8 @@ func _upd_props(dt: float) -> void:
 				if over and P.vy > 120 and P.y + P.H >= o.y - 30 and P.y + P.H <= o.y - 18:
 					P.y = o.y - 30 - P.H
 					P.vy = -720.0; P.ground = false; P.air_dashes = 0
+					if o.has("landings"):
+						o.landings += 1
 					o.wob = 1.0
 					sfx("bounce", 0.6); puff(o.x, o.y - 30, 10, "#e8c870", 120, 300, 3, 0.5)
 					if not o.on:
@@ -2299,6 +2313,12 @@ func _draw_door_signs(t: float) -> void:
 		draw_rect(Rect2(cx - bw / 2 + 2, y - 16, bw - 4, 2), Color(D.win, 0.8))
 		draw_string_outline(font_tag, Vector2(cx - tw / 2, y + 7), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 2, Color(0.05, 0.03, 0.08, 0.9))
 		draw_string(font_tag, Vector2(cx - tw / 2, y + 7), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(D.win).lightened(0.5))
+		var trial: Dictionary = main.route_trial(int(d.to))
+		if not trial.is_empty():
+			var hint := T(trial.tag[0], trial.tag[1])
+			var width: float = font_tag.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+			draw_rect(Rect2(cx - width / 2 - 7, y + 14, width + 14, 23), Color("261e2d"))
+			draw_string(font_tag, Vector2(cx - width / 2, y + 31), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(trial.color))
 
 ## round 27: gas cylinders (أنبوبة بوتاجاز), placed by main._setup_gas(). Hit one (or let an afreet's fire
 ## touch it) and it hisses for about a second, then blows: 40 damage (more on later nights) to every
@@ -2390,9 +2410,20 @@ func _draw_arena(t: float) -> void:
 	if ar.is_empty():
 		return
 	var X: float = ar.x; var Y: float = ar.y
+	var trial: Dictionary = ar.get("trial", {})
+	var accent := Color(trial.get("color", "e8c46a"))
 	# the rug: deep red with a gold border, a medallion and a fringe
 	draw_rect(Rect2(X - 46, Y - 4, 92, 4), Color("7a1e2a"))
-	draw_rect(Rect2(X - 46, Y - 4, 92, 1.5), Color("e8c46a"))
+	draw_rect(Rect2(X - 46, Y - 4, 92, 1.5), accent)
+	if not trial.is_empty():
+		var caption := T(trial.title[0], trial.title[1])
+		var tw: float = font_tag.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+		draw_rect(Rect2(X - tw / 2 - 10, Y - 103, tw + 20, 30), Color("272037"))
+		draw_rect(Rect2(X - tw / 2 - 10, Y - 103, tw + 20, 2), accent)
+		draw_string(font_tag, Vector2(X - tw / 2, Y - 82), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, accent)
+		for side in [-1, 1]:
+			var x: float = X + 55 * side
+			draw_line(Vector2(x, Y - 18), Vector2(x + 12 * side, Y - 18), accent, 2)
 	for k in 5:
 		draw_rect(Rect2(X - 36 + k * 16, Y - 3, 8, 2), Color("1e4a6a") if k % 2 else Color("e8c46a"))
 	for k in 12:
@@ -2401,7 +2432,7 @@ func _draw_arena(t: float) -> void:
 	for px in [ar.l, ar.r]:   # lamp posts
 		draw_rect(Rect2(px - 2, Y - 70, 4, 70), Color("2a2c32"))
 		draw_rect(Rect2(px - 7, Y - 76, 14, 7), Color("3a3d44"))
-		var lc := Color(1, 0.4, 0.3) if on else (Color(0.5, 1, 0.6) if ar.st == "won" else Color(1, 0.85, 0.5))
+		var lc := Color(1, 0.4, 0.3) if on else (Color(0.5, 1, 0.6) if ar.st == "won" else accent)
 		draw_circle(Vector2(px, Y - 68), 16 + (sin(t * 8) * 3 if on else 0.0), Color(lc, 0.18))
 		draw_circle(Vector2(px, Y - 68), 4, lc)
 		if on:   # the curtain: thin rising light at the edges

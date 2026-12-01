@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot: next version (not released yet; 0.7.0 is the itch.io build)
+- **District trials (round 35):** Maadi's poolside ambush, Helwan's boiler roof, and El-Shobak's haystack lookout each have two local enemy waves and a landmark challenge. Route signs and the map identify them. Completing one earns a district-specific craft mark, and an unclaimed prize survives Continue. Steam bursts now hit each afreet once per burst.
 - **Combat clarity (round 34):** متعدد is a heavy machine gun with a wind-up, sustained Noor fire and a cooldown. آلي fires quick bursts while moving, and مقروطة has a wide blast strongest up close. Walls stop Noor fire. New symbols distinguish drops and pickup types, and attack warnings stay steady with Reduced Flashing.
 - **Between Roofs (round 33):** Meet Salma in the middle district, tune two rooftop radio relays and return to restore her signal. There is a new sketchbook portrait, bilingual dialogue and a bonus notebook page, plus an original Bayati track on Teta's radio. The bilingual guide now has illustrated gear and progression catalogs. Open surface gaps lead directly to the lower room with no fall damage or stairs, while underground cisterns remain hazards.
 - **Street landings and weapon art (round 32):** Surface gaps let Abu Saree fall to a lower roof or the street without damage. Press jump on the street to take the stairs back to the last safe rooftop. New gear has outlined pixel icons on Workshop cards, pickups and the HUD, with animated attack poses in hand.

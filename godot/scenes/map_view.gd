@@ -209,6 +209,17 @@ func _draw() -> void:
 		_dot(origin, key.x, key.y, cw, ch, s * 0.8, C_HERE)
 	var sd: Dictionary = room.lv.get("side", {})   # Mona's side order: the parcel, then the kiosk it goes to (Godot only)
 	var signal_route: Dictionary = room.lv.get("signal_route", {})
+	var trial_arena: Dictionary = room.lv.get("arena", {})
+	if trial_arena.has("trial") and trial_arena.st in ["idle", "fight"]:
+		var position_on_map := _pos(origin, trial_arena.x, trial_arena.y - 18, cw, ch)
+		var radius := 7.0 if full else 3.0
+		var color := Color(trial_arena.trial.color)
+		draw_circle(position_on_map, radius + 2, Color("242033"))
+		draw_arc(position_on_map, radius, 0.0, TAU, 16, color, 2.0)
+		draw_line(position_on_map - Vector2(0, radius - 2), position_on_map + Vector2(0, radius - 2), color, 2.0)
+		if full:
+			var caption := Lang.t(trial_arena.trial.title[0], trial_arena.trial.title[1])
+			draw_string(get_theme_default_font(), position_on_map - Vector2(0, 12), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)
 	if not signal_route.is_empty() and signal_route.stage < 4:
 		var stage: int = signal_route.stage
 		var target: Vector2 = signal_route.relays[stage - 1] if stage == 1 or stage == 2 else signal_route.desk

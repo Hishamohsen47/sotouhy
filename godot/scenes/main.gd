@@ -503,9 +503,9 @@ func start_district() -> void:
 	_setup_hex()
 	_setup_express()
 	_setup_cats()
-	_setup_arena()
 	_setup_gas()
 	_setup_props()
+	_setup_arena()
 	if room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
@@ -824,10 +824,26 @@ func _upd_express(dt: float) -> void:
 ## smoke portals. Beat them all without leaving the posts for a trunk's worth of money, 20 noor and a
 ## weapon with a craft mark. Walk out past a post and the fight is forfeit (the afareet stay).
 const ARENA_WAVES := [2, 3, 4]
+const DistrictTrials = preload("res://scripts/district_trials.gd")
+
+func _trial_key() -> String:
+	return "%d:%d" % [loop, di]
+
+func route_trial(district: int) -> Dictionary:
+	return DistrictTrials.TRIALS.get(district, {})
 
 func _setup_arena() -> void:
 	var lv: Dictionary = room.lv
 	lv.arena = {}
+	if not route_trial(di).is_empty():
+		lv.arena = DistrictTrials.place(room, di, hash([seed_value, loop, di, "trial35"]))
+		if not lv.arena.is_empty():
+			if run.get("trials", []).has(_trial_key()):
+				lv.arena.st = "won"
+				var saved_prize: Dictionary = run.get("trial_prizes", {}).get(_trial_key(), {})
+				if not saved_prize.is_empty():
+					_place_trial_prize(lv.arena, saved_prize.id, saved_prize.mark)
+			return
 	if not lv.has("maze") or lv.coins.size() < 6:
 		return
 	var rr := RandomNumberGenerator.new()
@@ -862,26 +878,41 @@ func _arena_near() -> bool:
 
 func start_arena() -> void:
 	var ar: Dictionary = room.lv.arena
+	if ar.is_empty() or ar.st != "idle":
+		return
 	ar.st = "fight"; ar.wave = 0; ar.t = 0.0
+	if ar.has("trial"):
+		ar.baseline = ar.landmark.landings
+		if ar.trial.kind == "pool" and ar.landmark.on:
+			ar.landmark.landings += 1
 	Audio.sfx("whistle")
 	shake = 4.0
 	_arena_wave()
 
 func _arena_wave() -> void:
 	var ar: Dictionary = room.lv.arena
-	var n: int = ARENA_WAVES[ar.wave] + (1 if loop > 0 else 0)
+	var trial: Dictionary = ar.get("trial", {})
+	var waves: Array = trial.get("waves", [])
+	var n: int = (ARENA_WAVES[ar.wave] if trial.is_empty() else waves[ar.wave].size()) + (1 if loop > 0 else 0)
+	var total := ARENA_WAVES.size() if trial.is_empty() else waves.size()
 	var hp_s := 1.0 + 0.22 * di + 0.3 * loop
-	combat.float_text(ar.x, ar.y - 90, Lang.t("Wave %d of %d" % [ar.wave + 1, ARENA_WAVES.size()], "الموجة %d من %d" % [ar.wave + 1, ARENA_WAVES.size()]), "#ffd36b", true, 1.6)
+	combat.float_text(ar.x, ar.y - 90, Lang.t("Wave %d of %d" % [ar.wave + 1, total], "الموجة %d من %d" % [ar.wave + 1, total]), "#ffd36b", true, 1.6)
 	for i in n:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var px: float = ar.x + side * randf_range(70, 150)
+		var px: float = ar.x + side * (randf_range(70, 150) if trial.is_empty() else 77.0 + (i / 2) * 42.0)
 		var e: Dictionary
-		if ar.wave == 2 and i == 0 and di >= 1:
+		if not trial.is_empty():
+			var kind: String = waves[ar.wave][i] if i < waves[ar.wave].size() else "smoke"
+			e = DistrictTrials.ENEMIES[kind].duplicate()
+			e.type = kind
+			e.hp *= 1.0 + 0.26 * loop
+		elif ar.wave == 2 and i == 0 and di >= 1:
 			e = {type = "ghoul", w = 42, h = 58, hp = 90.0 * hp_s}
 		elif i % 3 == 2:
 			e = {type = "lantern", w = 24, h = 32, hp = 24.0 * hp_s}
 		else:
 			e = {type = "smoke", w = 24, h = 40, hp = 30.0 * hp_s}
+		px = clampf(px, ar.l + e.w / 2.0, ar.r - e.w / 2.0)
 		var flyer: bool = e.type == "lantern"
 		e.merge({x = px - e.w / 2.0, y = ar.y - e.h - (70.0 if flyer else 0.0), max = e.hp, vx = 0.0, vy = 0.0, face = -int(side), state = "chase", t = 0.0, cd = randf_range(0.6, 1.4),
 			min_x = ar.l, max_x = ar.r - e.w, flash = 0.0, kb_t = 0.0, anim = randf_range(0, 6), dead = false, ground = not flyer, arena = true})
@@ -899,7 +930,11 @@ func _upd_arena(dt: float) -> void:
 	if ar.st == "idle":
 		if not ar.msg and absf(nour.x + 10 - ar.x) < 140 and absf(nour.y + nour.H - ar.y) < 60:
 			ar.msg = true
-			hud.say("A rooftop arena! Press Down on the rug to fight 3 waves of afareet for a prize. Leave the lamp posts and you forfeit.", "حلبة سطح! دوس تحت على السجادة عشان تحارب 3 موجات عفاريت على جايزة. لو خرجت برّه العواميد تخسر.", 5.0)
+			if ar.has("trial"):
+				hud.say("%s · Press %s to start. %s" % [ar.trial.title[0], Controls.key_name("move_down"), ar.trial.task[0]],
+					"%s · دوس %s عشان تبدأ. %s" % [ar.trial.title[1], Controls.key_name("move_down"), ar.trial.task[1]], 6.0)
+			else:
+				hud.say("A rooftop arena! Press Down on the rug to fight 3 waves of afareet for a prize. Leave the lamp posts and you forfeit.", "حلبة سطح! دوس تحت على السجادة عشان تحارب 3 موجات عفاريت على جايزة. لو خرجت برّه العواميد تخسر.", 5.0)
 		return
 	if nour.x + 10 < ar.l - 30 or nour.x + 10 > ar.r + 30 or nour.y + nour.H > ar.y + 120:
 		ar.st = "lost"
@@ -914,9 +949,15 @@ func _upd_arena(dt: float) -> void:
 	if ar.t < 1.0:
 		return
 	ar.t = 0.0
-	ar.wave += 1
-	if ar.wave < ARENA_WAVES.size():
+	var total: int = ar.trial.waves.size() if ar.has("trial") else ARENA_WAVES.size()
+	if ar.wave + 1 < total:
+		ar.wave += 1
 		_arena_wave()
+		return
+	if ar.has("trial") and ar.landmark.landings <= ar.baseline:
+		if not ar.nudge:
+			ar.nudge = true
+			hud.say(ar.trial.task[0], ar.trial.task[1], 5.0)
 		return
 	ar.st = "won"
 	var n: int = 40 * nour.perks.mult
@@ -926,13 +967,35 @@ func _upd_arena(dt: float) -> void:
 	var pool: Array = Save.pool("w").filter(func(w): return w != nour.weapon)
 	if pool.is_empty():
 		pool = ["broom"]
-	combat.lv.items.append({kind = "w", id = pool.pick_random(), mark = combat.MARKS.keys().pick_random(), x = ar.x, y = ar.y - 20, gone = false, block = false})
+	var weapon: String = pool.pick_random()
+	if ar.has("trial"):
+		if not run.has("trial_prizes"):
+			run.trial_prizes = {}
+		run.trial_prizes[_trial_key()] = {id = weapon, mark = ar.trial.mark}
+		_place_trial_prize(ar, weapon, ar.trial.mark)
+	else:
+		combat.lv.items.append({kind = "w", id = weapon, mark = combat.MARKS.keys().pick_random(), x = ar.x, y = ar.y - 20, gone = false, block = false})
 	Audio.sfx("party")
 	shake = 6.0
 	Controls.rumble(0.6, 0.6, 300)
 	combat.lv.fx.append({kind = "ring", x = ar.x, y = ar.y - 30, r = 10.0, max = 200.0, t = 0.0, col = Color("ffd36b")})
 	combat.float_text(ar.x, ar.y - 90, Lang.t("Arena cleared! +%s · +20 noor · a crafted weapon" % Menus.money(n), "الحلبة خلصت! +%s · +20 نور · سلاح صنعة" % Menus.money(n)), "#ffd36b", true, 2.6)
 	if int(Save.meta.arenas) >= 3: _ach("arena3")
+	if ar.has("trial"):
+		if not run.has("trials"):
+			run.trials = []
+		run.trials.append(_trial_key())
+		if run.get("live", false):
+			_suspend()
+
+func _place_trial_prize(ar: Dictionary, weapon: String, mark: String) -> void:
+	combat.lv.items.append({kind = "w", id = weapon, mark = mark, x = minf(ar.x + 95.0, ar.r - 15.0), y = ar.y - 20.0,
+		gone = false, block = false, trial_prize = true})
+
+func _trial_prize_taken() -> void:
+	run.get("trial_prizes", {}).erase(_trial_key())
+	if run.get("live", false):
+		_suspend()
 
 ## Godot round 27: gas cylinders (combat.gd ignites and blows them). 1 to 3 per district, stood on roofs
 ## away from the start, with their own rng stream so nothing else moves.
@@ -1956,7 +2019,12 @@ func _process(dt: float) -> void:
 			combat.ignite(room.lv.gas[0], 0.7)
 		if _arena_for_shot and _shot_frames >= _shot_at - 50 and nour.ground and room.lv.get("arena", {}).get("st", "") != "fight":   # round 26: a rooftop arena right here, the first wave stepping out of its portals
 			var fy26: float = nour.y + nour.H
-			room.lv.arena = {x = nour.x + 10, y = fy26, st = "idle", wave = 0, t = 0.0, l = nour.x - 160.0, r = nour.x + 180.0, msg = true}
+			var scene_arena: Dictionary = room.lv.get("arena", {})
+			if scene_arena.has("trial"):
+				nour.place(Vector2(scene_arena.x - nour.W / 2.0, scene_arena.y - nour.H))
+				cam_tl = _cam_target(); _apply_cam()
+			else:
+				room.lv.arena = {x = nour.x + 10, y = fy26, st = "idle", wave = 0, t = 0.0, l = nour.x - 160.0, r = nour.x + 180.0, msg = true}
 			start_arena()
 			for e in combat.lv.enemies:
 				if e.get("arena", false): e.cd = 9.0

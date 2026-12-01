@@ -1046,6 +1046,42 @@ func _ready() -> void:
 	for offset in range(0, song.data.size(), 64):
 		peak = maxi(peak, absi(song.data.decode_s16(offset)))
 	check(song.loop_mode == AudioStreamWAV.LOOP_FORWARD and peak > 3000 and peak < 32000, "Between Roofs loops with audible headroom")
+	# Round 35: every signature roof generates and requires both its objective and waves.
+	main.menus.close()
+	for district in [4, 5, 6]:
+		var spec: Dictionary = main.route_trial(district)
+		var spawned := 0
+		for seed_value in [3, 7, 11, 42, 99, 1234]:
+			main.new_run(seed_value, false); main.di = district; main.run.stage = 1; main.start_district()
+			if main.room.lv.arena.has("trial"):
+				spawned += 1
+		check(spawned == 6, "%s spawns on all six district seeds" % spec.title[0])
+		var ar35: Dictionary = main.room.lv.arena
+		if not ar35.has("trial"):
+			continue
+		P.place(Vector2(ar35.x - 10, ar35.y - P.H))
+		main.start_arena()
+		var active35: Array = main.combat.lv.enemies.filter(func(e): return e.get("arena", false))
+		check(active35.map(func(e): return e.type) == spec.waves[0], "%s opens with its own enemies" % spec.title[0])
+		for wave in spec.waves.size():
+			for e in main.combat.lv.enemies:
+				if e.get("arena", false):
+					e.dead = true
+			main._upd_arena(1.1)
+		check(ar35.st == "fight" and ar35.nudge, "%s still requires the landmark after the waves" % spec.title[0])
+		match spec.kind:
+			"pool": P.ground = true
+			"vent": ar35.landmark.t = 2.9
+			"hay": P.y -= 24; P.vy = 300
+		main.combat._upd_props(0.02)
+		main._upd_arena(1.1)
+		var prize35: Array = main.combat.lv.items.filter(func(it): return it.get("trial_prize", false))
+		check(ar35.st == "won" and prize35.size() == 1 and prize35[0].mark == spec.mark, "%s pays out its own craft mark" % spec.title[0])
+		if prize35.size() == 1:
+			var old_prize: String = prize35[0].id
+			main.start_district()
+			var restored35: Array = main.combat.lv.items.filter(func(it): return it.get("trial_prize", false))
+			check(main.room.lv.arena.st == "won" and restored35.size() == 1 and restored35[0].id == old_prize, "%s restores its unclaimed reward" % spec.title[0])
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))

@@ -1,0 +1,69 @@
+extends RefCounted
+## The three signature roofs share the arena lifecycle, with their own
+## landmark, enemy formations, and reward.
+
+const TRIALS := {
+	4: {kind = "pool", title = ["Poolside ambush", "كمين حمّام السباحة"], tag = ["Heal and counter", "عالج نفسك وصدّ الهجوم"],
+		task = ["Step into the pool, then clear both waves.", "انزل حمّام السباحة وغلّب الموجتين."],
+		color = "77e6f2", width = 96.0, waves = [["lantern", "dish"], ["dish", "lantern", "smoke"]], mark = "thirsty"},
+	5: {kind = "vent", title = ["Boiler roof", "سطح الغلاية"], tag = ["Ride the steam", "اطلع مع البخار"],
+		task = ["Ride a steam burst and clear both waves.", "اطلع مع دفعة بخار وغلّب الموجتين."],
+		color = "ffc27e", width = 26.0, waves = [["spark", "spark"], ["spark", "ghoul", "smoke"]], mark = "heavy"},
+	6: {kind = "hay", title = ["Haystack lookout", "مرصد القش"], tag = ["Bounce over dives", "نط فوق هجمات الحمام"],
+		task = ["Bounce off the haystack and clear both waves.", "انط من كومة القش وغلّب الموجتين."],
+		color = "f4dc83", width = 44.0, waves = [["tower", "smoke"], ["tower", "rigl", "smoke"]], mark = "lucky"},
+}
+
+const ENEMIES := {
+	lantern = {w = 24, h = 32, hp = 24.0}, smoke = {w = 24, h = 40, hp = 30.0},
+	dish = {w = 30, h = 42, hp = 34.0}, spark = {w = 26, h = 34, hp = 27.0},
+	ghoul = {w = 42, h = 58, hp = 65.0}, tower = {w = 34, h = 56, hp = 40.0},
+	rigl = {w = 26, h = 60, hp = 37.0},
+}
+
+static func place(room: Node, di: int, seed_value: int) -> Dictionary:
+	var spec: Dictionary = TRIALS.get(di, {})
+	if spec.is_empty():
+		return {}
+	var candidates: Array[Vector3] = []
+	var maze: Dictionary = room.lv.maze
+	var spawn: Vector2 = room.spawn_point()
+	for span in [5, 4, 3, 2]:
+		for cell in range(0, maze.cols):
+			if cell == maze.vault or maze.exits.any(func(e): return e.cell == cell):
+				continue
+			for tx in range(span + 1, 31 - span):
+				var center: float = maze.cells[cell].x + (tx + 0.5) * room.TS
+				if cell == 0 and absf(center - spawn.x) < 205:
+					continue
+				for row in range(5, 17):
+					var floor_y: float = row * room.TS
+					if _clear_roof(room, center, floor_y, span):
+						candidates.append(Vector3(center, floor_y, span * room.TS - 8))
+		if not candidates.is_empty():
+			break
+	if candidates.is_empty():
+		return {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var spot := candidates[rng.randi_range(0, candidates.size() - 1)]
+	var prop := {kind = spec.kind, x = spot.x, y = spot.y, w = spec.width, t = 0.0, on = false, used = false, wob = 0.0, landings = 0}
+	room.lv.props = room.lv.props.filter(func(o): return absf(o.x - spot.x) > 145 or absf(o.y - spot.y) > 40)
+	room.lv.gas = room.lv.get("gas", []).filter(func(g): return absf(g.x - spot.x) > 175 or absf(g.y - spot.y) > 40)
+	room.lv.props.append(prop)
+	return {x = spot.x, y = spot.y, st = "idle", wave = 0, t = 0.0, l = spot.x - spot.z, r = spot.x + spot.z,
+		msg = false, trial = spec, landmark = prop, baseline = 0, nudge = false}
+
+static func _clear_roof(room: Node, center: float, y: float, span: int) -> bool:
+	for dx in range(-span, span + 1):
+		if room.tile_at(center + dx * 30, y + 5) != "#":
+			return false
+		for height in [5, 35, 65]:
+			if room.tile_at(center + dx * 30, y - height) in ["#", "p", "^", "P", "~", "=", "D"]:
+				return false
+	var half := float(span * 30 - 7)
+	var space := Rect2(center - half, y - 66, half * 2, 66)
+	for solid in room.solids:
+		if not solid.get("wall", false) and space.intersects(Rect2(solid.x, solid.y, solid.w, solid.h)):
+			return false
+	return true
