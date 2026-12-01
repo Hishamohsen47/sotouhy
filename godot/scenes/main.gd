@@ -80,6 +80,7 @@ func _ready() -> void:
 	STORY = _load_json("res://data/story.json")
 	WHO = _load_json("res://data/story_who.json")
 	WHO.ghaffir = ["El-Ghaffir", "الغفير"]
+	WHO.nadaha = ["En-Nadaha", "النداهة"]
 	PAGES = _load_json("res://data/pages.json")
 	for pg in GODOT_PAGES:   # Godot-only pages go before Teta's last page ("name")
 		PAGES.insert(PAGES.size() - 1, pg)
@@ -115,6 +116,8 @@ func _ready() -> void:
 	var want_di := di
 	new_run(seed_value, false)
 	di = want_di   # new_run() starts at Downtown; screenshots can ask for another district
+	if _nadaha_for_shot:
+		loop = 1
 	run.stage = 0 if di == 0 else (2 if di == 3 else 1)
 	if di != 0:
 		run.route[1] = 1 if di != 2 else 2
@@ -127,6 +130,8 @@ func _ready() -> void:
 		"pause": run.time = 754.0; run.rooms = 9; combat.kills = 14; nour.coins = 132; nour.perks.double = true; nour.perks.magnet = true; state = "paused"; menus.show_pause()
 		"ghaffir": state = "cut"; menus.play_story(GODOT_STORY.ghaffir, to_title)
 		"ghaffir_down": state = "cut"; menus.play_story(GODOT_STORY.ghaffir_down.slice(2), to_title)
+		"nadaha": state = "cut"; menus.play_story(GODOT_STORY.nadaha, to_title)
+		"nadaha_down": state = "cut"; menus.play_story(GODOT_STORY.nadaha_down.slice(2), to_title)
 		"controls": state = "title"; menus.show_controls(menus.show_title)
 		"photo": state = "paused"; photo.filt = 1; photo.grid = true; photo.open()   # photo mode, warm film, with the grid
 		"continue": state = "title"; Save.meta.suspend = {v = 1, run = {}, di = 2, loop = 1}; menus.show_title()   # in memory only
@@ -236,7 +241,7 @@ func new_run(seed: int, daily: bool) -> void:
 	nour.atk = null; nour.roll_cd = 0.0
 	nour.coins = 0; nour.noor = 0
 	_boops_seen = 0
-	combat.kills = 0; combat.elites = 0; combat.offroof = 0; combat.boops = 0; combat.boss_kills = 0; combat.mid_kills = 0
+	combat.kills = 0; combat.elites = 0; combat.offroof = 0; combat.boops = 0; combat.boss_kills = 0; combat.mid_kills = 0; combat.nadaha_kills = 0
 	combat.kinds = {}; combat.seen = {}; combat.burn_kills = 0
 	di = 0; loop = 0
 	run.rule = daily_rule().id if daily else ""   # the daily city's twist (Godot only)
@@ -314,7 +319,7 @@ func next_night() -> void:
 ## Losing or finishing the run (_on_died, _show_over) deletes the save.
 
 const NOUR_KEEP := ["hp", "max_hp", "mana", "mana_max", "skill", "weapon", "sec", "coins", "noor", "perks"]
-const COMBAT_KEEP := ["kills", "elites", "offroof", "boops", "boss_kills", "mid_kills", "kinds", "seen", "burn_kills", "rule"]
+const COMBAT_KEEP := ["kills", "elites", "offroof", "boops", "boss_kills", "mid_kills", "nadaha_kills", "kinds", "seen", "burn_kills", "rule"]
 
 func _suspend(kiosk := false) -> void:
 	var n := {}
@@ -554,6 +559,14 @@ func _upd_maze() -> void:
 	# the Great Afreet wakes when you reach the far roof of the exit building (spawnBoss on the web)
 	if lv.boss_pending and ci == lv.door.cell and nour.x > lv.door.bld.x + 140 and nour.y < lv.door.bld.top:
 		combat.spawn_boss()
+		if combat.boss.type == "nadaha":   # night 2, 4...: En-Nadaha instead (Godot only)
+			Audio.song("nadaha")
+			if not Save.meta.get("nadahaSeen", 0) and _shot == "":
+				Save.meta.nadahaSeen = 1
+				Save.save_meta()
+				state = "cut"
+				menus.play_story(GODOT_STORY.nadaha, func(): state = "play")
+			return
 		Audio.song("boss")
 		if not Save.meta.get("bossSeen", 0):   # the first time: the boss's story cards
 			Save.meta.bossSeen = 1
@@ -581,6 +594,16 @@ func _upd_maze() -> void:
 				state = "cut"
 				menus.play_story(GODOT_STORY.ghaffir_down, func(): state = "play")
 				return
+	if combat.boss != null and combat.boss.type == "nadaha" and combat.boss.dead and not lv.get("nadaha_done", false):
+		lv.nadaha_done = true
+		Audio.district_song(di)
+		_ach("nadaha")
+		if not Save.meta.get("story", []).has("nadaha"):   # the first time: her voice sinks, and Teta's page about her
+			unlock_page("nadaha")
+			if _shot == "":
+				state = "cut"
+				menus.play_story(GODOT_STORY.nadaha_down, func(): state = "play")
+				return
 	if combat.boops > _boops_seen:   # roof dogs booped, counted over every run for the "Roof dogs" page
 		Save.meta.boops = int(Save.meta.get("boops", 0)) + combat.boops - _boops_seen
 		_boops_seen = combat.boops
@@ -597,6 +620,8 @@ func _upd_maze() -> void:
 				lv.lock_msg = true
 				if combat.boss != null and combat.boss.type == "watch" or lv.get("mid_pending", false):
 					hud.say("El-Ghaffir guards this door. Beat him first.", "الغفير واقف على الباب ده. اغلبه الأول.", 3.0)
+				elif combat.boss != null and combat.boss.type == "nadaha":
+					hud.say("The door won't open while En-Nadaha is calling", "الباب مش هيتفتح طول ما النداهة بتنادي", 3.0)
 				else:
 					hud.say("The door is sealed while the Great Afreet lives", "الباب مقفول طول ما العفريت الكبير عايش", 3.0)
 
@@ -760,6 +785,15 @@ const GODOT_STORY := {
 		["ghaffir", "Forty years at that door. Nobody ever told me I could go home.", "أربعين سنة على الباب ده. محدش قالّي أبدًا إني أقدر أروّح.", "ghaffir"],
 		["nour", "Go home, ya 3am. I'll keep an eye on the roofs.", "روّح يا عم. أنا هاخد بالي من السطوح.", "nour"],
 		["", "He yawns for the first time in forty years and fades into the warm steam of a glass of tea.", "بيتاوب لأول مرة من أربعين سنة، ويختفي في بخار كوباية شاي سخنة.", "ghaffir_sleep"]],
+	nadaha = [
+		["", "On the last roof the wind drops. From the river comes a woman's voice, soft and sad, calling a name. Your name.", "على آخر سطح الهوا بيسكت. ومن ناحية النيل بييجي صوت ست، ناعم وحزين، بينادي على اسم. اسمك.", "nadaha"],
+		["nadaha", "Nour... Nour... the river is cool tonight. Leave the bag. Come and rest.", "يا نور... يا نور... النيل ساقع الليلة. سيب الشنطة. تعالى ارتاح.", "nadaha"],
+		["nour", "Teta told me about you. Never answer, never turn around. I've got an order to deliver.", "تيتا حكتلي عنك. ماتردّش، وماتبصّش وراك. أنا معايا أوردر لازم يوصل.", "nour"],
+		["nadaha", "Everyone answers in the end...", "كلهم بيردّوا في الآخر...", "nadaha"]],
+	nadaha_down = [
+		["nadaha", "You didn't answer... no one has ever not answered.", "ماردّتش... عمر ما حد ماردّش.", "nadaha"],
+		["nour", "Someone's waiting for this order. Go back to your river.", "فيه حد مستني الأوردر ده. ارجعي لنيلك.", "nour"],
+		["", "Her voice sinks into the water like a stone, and the river goes quiet. Somewhere below, a ferry sounds its horn.", "صوتها بيغطس في المية زي الحجر، والنيل بيهدى. وفي حتة تحت، معدية بتزمّر.", "nadaha_river"]],
 }
 ## death causes the web game doesn't have (merged into causes_ar, so the receipt and stats show them in Masri)
 const GODOT_CAUSES_AR := {
@@ -772,12 +806,18 @@ const GODOT_CAUSES_AR := {
 	"Dived on by a wild kite": "طيارة ورق ملبوسة نزلت عليك",
 	"Buried under old photographs": "الصور القديمة دفنتك",
 	"Fried by a satellite dish beam": "شعاع الدش شوّحك",
+	"Drawn in by En-Nadaha": "النداهة شدّتك",
+	"Swept away by En-Nadaha's mist": "شبورة النداهة جرفتك",
+	"Pulled under by En-Nadaha's water": "مية النداهة سحبتك",
 }
 
 const GODOT_PAGES := [
 	{id = "ghaffir", bonus = true, n = "The watchman", nA = "الغفير", h = "Beat El-Ghaffir", hA = "اغلب الغفير",
 		t = "Am Ragab guarded our building for forty years. When they put in an intercom, nobody told him he could stop. If you see his lantern on a roof, say good night to him for me. — Z",
 		tA = "عم رجب حرس عمارتنا أربعين سنة. لما ركّبوا الإنتركم، محدش قاله إنه يقدر يبطّل. لو شفت فانوسه على سطح، قوله تصبح على خير مني. — ز"},
+	{id = "nadaha", bonus = true, n = "The voice by the river", nA = "الصوت اللي عند النيل", h = "Beat En-Nadaha (night 2 in Giza)", hA = "اغلب النداهة (الليلة التانية في الجيزة)",
+		t = "When I was a girl in the village, my aunt said En-Nadaha called the boys who stayed out late by the canal. I never believed her, but I always walked home a bit faster. If you hear your name from the river, keep walking. — Z",
+		tA = "وأنا صغيرة في البلد، خالتي كانت بتقول إن النداهة بتنادي على الولاد اللي بيتأخروا جنب الترعة. عمري ما صدقتها، بس كنت دايمًا بمشي أسرع وأنا راجعة. لو سمعت اسمك من ناحية النيل، كمّل مشي. — ز"},
 ]
 
 const GODOT_SHOP := [
@@ -859,7 +899,7 @@ func _music_combat() -> void:
 ## score() on the web
 func score() -> int:
 	return combat.boss_kills * 1500 + (nour.coins + run.spent) * 10 + run.delivered * 500 + combat.boops * 25 + combat.kills * 30 \
-		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400
+		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400 + combat.nadaha_kills * 1500
 
 ## showOver(won) + logRun: the receipt, the best score and one row in the run log
 func _show_over(won: bool) -> void:
@@ -902,6 +942,8 @@ func _show_over(won: bool) -> void:
 		receipt.append([Lang.t("Chests × 40", "الصناديق × 40"), str(run.chests * 40)])
 	if combat.elites:
 		receipt.append([Lang.t("Elites × 150", "المعلّمين × 150"), str(combat.elites * 150)])
+	if combat.nadaha_kills:
+		receipt.append([Lang.t("En-Nadaha × 1500", "النداهة × 1500"), str(combat.nadaha_kills * 1500)])
 	if combat.mid_kills:
 		receipt.append([Lang.t("El-Ghaffir × 400", "الغفير × 400"), str(combat.mid_kills * 400)])
 	receipt.append([Lang.t("Dog boops × 25", "دلّعت الكلاب × 25"), str(combat.boops * 25)])
@@ -1215,6 +1257,10 @@ func _parse_args() -> void:
 		elif a == "--boss":
 			_boss_for_shot = true
 			di = 3
+		elif a == "--nadaha":   # Giza on night 2, next to En-Nadaha
+			_boss_for_shot = true
+			_nadaha_for_shot = true
+			di = 3
 		elif a.begins_with("--menu="):
 			_menu_for_shot = a.substr(7)
 		elif a == "--touch":   # show the on-screen buttons even without a touch screen
@@ -1259,6 +1305,7 @@ var _dish_for_shot := ""
 var _goal_for_shot := false
 var _take_for_shot := false
 var _ball_for_shot := false
+var _nadaha_for_shot := false
 var _dish_e = null
 var _no_card_for_shot := false
 var _no_hud_for_shot := false

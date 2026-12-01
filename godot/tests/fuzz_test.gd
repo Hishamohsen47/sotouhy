@@ -32,6 +32,7 @@ func _ready() -> void:
 			for ev in ["", "power", "wedding", "match"]:
 				main.new_run(sd, false)
 				main.di = d
+				main.loop = 1 if (d == 3 and sd % 2 == 1) else 0   # some Giza runs on night 2, to meet En-Nadaha
 				main.run.stage = 0 if d == 0 else (2 if d == 3 else 1)
 				main.start_district()
 				main.room.lv.event = ev
@@ -42,6 +43,10 @@ func _ready() -> void:
 				main.menus.close()
 				main.state = "play"
 				var where := "district %d seed %d event '%s'" % [d, sd, ev]
+				if main.loop == 1 and main.room.lv.get("boss_pending", false):   # meet En-Nadaha straight away
+					var bb: Dictionary = main.room.lv.door.bld
+					P.place(Vector2(bb.x + 200, bb.top - P.H - 1))
+					main.combat.spawn_boss()
 				if main.room.lv.get("mid_pending", false):   # meet El-Ghaffir straight away
 					var dr: Dictionary = main.room.lv.door
 					P.place(Vector2(dr.x - 120, dr.y + dr.h - P.H - 1))
