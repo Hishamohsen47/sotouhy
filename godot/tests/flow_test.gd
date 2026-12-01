@@ -726,6 +726,40 @@ func _ready() -> void:
 	check(e24.get("burn", 0.0) > 0 and e24.hp < 999.0, "a Hot weapon sets the afreet burning")
 	check("mark" in main.NOUR_KEEP and "curse" in main.NOUR_KEEP, "a saved run keeps the craft mark and the hex")
 	C2.lv.enemies.clear(); P.mark = ""; P.weapon = "stick"
+	# round 25: the express chest and rooftop cats
+	main.state = "play"
+	var ec25 := {x = P.x + 2000, y = P.y, w = 32, h = 24, open = false, big = false, cell = 0}
+	main.room.lv.chests = [ec25]
+	main.room.lv.spawn = {x = P.x, y = P.y}
+	main._setup_express()
+	check(ec25.get("express", false) and ec25.limit >= 35.0 and ec25.limit <= 95.0, "the far small chest becomes an express chest (%.0f s)" % ec25.get("limit", 0.0))
+	main._upd_express(ec25.limit + 1.0)
+	check(ec25.get("shut", false), "its shutter comes down when the timer runs out")
+	P.place(Vector2(ec25.x + 4, ec25.y)); main._upd_maze()
+	check(not ec25.open, "a shut express chest can't be opened")
+	var ec25b := {x = P.x, y = P.y, w = 32, h = 24, open = false, big = false, cell = 0, express = true, limit = 40.0, left = 20.0}
+	main.room.lv.chests = [ec25b]
+	var n25: int = P.noor
+	main._upd_maze()
+	check(ec25b.open and P.noor == n25 + 15, "reaching it in time opens it with the express bonus")
+	main.room.lv.chests = []
+	P.place(main.room.spawn_point())
+	for i in 240: P.step(1.0 / 120)
+	var cat := {x = P.x + 20, y = P.y + P.H, vx = 0.0, st = "sit", t = 0.0, pet = 0.0, petted = false, col = 0, face = 1, ph = 0.0}
+	main.room.lv.cats = [cat]
+	C2.lv.enemies.clear(); P.atk = null; P.dash_t = 0.0; P.vx = 0.0
+	P.hp = P.max_hp - 10
+	for i in 120: main._upd_cats(1.0 / 60)
+	check(cat.petted and P.hp == P.max_hp - 7, "standing next to a cat pets it (+3 life)")
+	var cat2 := {x = P.x + 60, y = P.y + P.H, vx = 0.0, st = "sit", t = 0.0, pet = 0.0, petted = false, col = 1, face = 1, ph = 0.0}
+	main.room.lv.cats = [cat2]
+	P.dash_t = 0.2
+	main._upd_cats(1.0 / 60)
+	check(cat2.st == "run", "a dash nearby makes a cat bolt")
+	P.dash_t = 0.0; main.room.lv.cats = []
+	main.room.lv.cats = []
+	main._setup_cats()
+	check(main.room.lv.cats.size() <= 3, "a district has up to 3 cats (%d here)" % main.room.lv.cats.size())
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))

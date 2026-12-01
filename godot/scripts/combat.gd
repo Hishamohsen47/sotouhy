@@ -286,8 +286,11 @@ func on_skill() -> void:
 
 # ---------------------------------------------------------------- the tick (called from nour.step)
 
+var _dust_t := 0.0
+
 func update(dt: float) -> void:
 	freeze = maxf(0.0, freeze - dt)
+	_feet_fx(dt)
 	if streak_t > 0:
 		streak_t -= dt
 		if streak_t <= 0:
@@ -1714,6 +1717,8 @@ func _draw() -> void:
 		return
 	var t: float = nour.time if nour else 0.0
 	_draw_tags(t)
+	_draw_express(t)
+	_draw_cats(t)
 	# dogs (drawDog on the web)
 	for g in lv.dogs:
 		if main == null or absf(g.x - main.cam_tl.x - 480) < 700:
@@ -1964,6 +1969,87 @@ func _ellipse(c: Vector2, r: float, col: Color) -> void:
 func room_ref():
 	return nour.room if nour else null
 
+## round 25: little puffs of roof dust behind Abu Saree's heels when he runs, and grit scraping off the
+## wall while he slides down it. Respects Light graphics (fewer puffs).
+func _feet_fx(dt: float) -> void:
+	var P := nour
+	if P == null:
+		return
+	_dust_t -= dt
+	if _dust_t > 0:
+		return
+	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
+	var light: bool = sv != null and sv.settings.get("light", false)
+	if P.ground and absf(P.vx) > 200 and P.dash_t <= 0:
+		_dust_t = 0.24 if light else 0.12
+		parts.append({x = P.x + 10 - signf(P.vx) * 6, y = P.y + P.H - 2, vx = -signf(P.vx) * R(20, 50), vy = R(-30, -10), g = 40.0, life = R(0.25, 0.4), max = 0.4, col = Color(0.86, 0.78, 0.66, 0.55), s = R(2.0, 3.5)})
+	elif P.sliding:
+		_dust_t = 0.12 if light else 0.06
+		var wx: float = P.x + (P.W if P.wall_dir > 0 else 0.0)
+		parts.append({x = wx, y = P.y + R(4, P.H - 4), vx = -P.wall_dir * R(10, 40), vy = R(-20, 20), g = 200.0, life = 0.3, max = 0.3, col = Color(0.9, 0.82, 0.7, 0.7), s = 2.0})
+
+## round 25: the express chest's shutter and countdown (main._setup_express)
+func _draw_express(t: float) -> void:
+	for c in lv.chests:
+		if not c.get("express", false) or c.open:
+			continue
+		var X: float = c.x; var Y: float = c.y
+		if c.get("shut", false):   # Am Sayed's corrugated shop shutter, padlocked
+			draw_rect(Rect2(X - 4, Y - 10, c.w + 8, c.h + 10), Color("5a5e66"))
+			for k in 6:
+				draw_rect(Rect2(X - 4, Y - 8 + k * 5.5, c.w + 8, 2), Color("3a3d44"))
+			draw_rect(Rect2(X - 6, Y - 13, c.w + 12, 4), Color("2a2c32"))
+			draw_rect(Rect2(X + c.w / 2 - 4, Y + c.h - 9, 8, 7), Color("c9a24a"))
+			draw_arc(Vector2(X + c.w / 2, Y + c.h - 9), 3, PI, TAU, 8, Color("c9a24a"), 1.5)
+			continue
+		var q: float = c.left / c.limit
+		var col := Color("7dff9b").lerp(Color("ff5f5f"), 1.0 - q)
+		var cc := Vector2(X + c.w / 2, Y + c.h / 2)
+		var urgent: bool = c.left < 10
+		draw_arc(cc, 26, -PI / 2, -PI / 2 + TAU * q, 32, Color(col, 0.9), 3)
+		var half: float = (c.h + 10) * (1.0 - q)   # the shutter creeps down as time runs out
+		if half > 1:
+			draw_rect(Rect2(X - 4, Y - 10, c.w + 8, half), Color(0.35, 0.37, 0.4, 0.85))
+		var txt := "%d" % ceili(c.left)
+		var fs := 18 if not urgent else int(18 + 4 * absf(sin(t * 8)))
+		var f: Font = ThemeDB.fallback_font
+		var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string_outline(f, Vector2(cc.x - tw / 2, Y - 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0.05, 0.03, 0.08, 0.9))
+		draw_string(f, Vector2(cc.x - tw / 2, Y - 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+## round 25: rooftop cats (main._setup_cats). Sitting: tail swaying, ears up; running: stretched out.
+const CAT_COLS := [["d9894a", "f0b070"], ["2a2430", "4a4058"], ["8a8a94", "b0b0ba"], ["e8e0d0", "c8783a"]]
+func _draw_cats(t: float) -> void:
+	for ct in lv.get("cats", []):
+		if ct.st == "gone":
+			continue
+		var cs: Array = CAT_COLS[ct.col]
+		var bc := Color(cs[0]); var ac := Color(cs[1])
+		var a := 1.0 if ct.st == "sit" else clampf(1.0 - (ct.t - 0.6) / 0.6, 0, 1)
+		bc.a = a; ac.a = a
+		var X: float = roundf(ct.x / 2) * 2; var Y: float = ct.y
+		var f: float = ct.face
+		if ct.st == "sit":
+			var sw := sin(t * 2 + ct.ph) * 3
+			draw_line(Vector2(X - f * 6, Y - 2), Vector2(X - f * 12, Y - 8 + sw), bc, 2.5)   # tail
+			draw_rect(Rect2(X - 6, Y - 12, 12, 12), bc)                                       # body
+			draw_rect(Rect2(X - 4, Y - 8, 8, 6), ac)                                          # chest patch
+			draw_rect(Rect2(X + f * 2 - 5, Y - 20, 10, 9), bc)                                # head
+			draw_colored_polygon(PackedVector2Array([Vector2(X + f * 2 - 5, Y - 20), Vector2(X + f * 2 - 3, Y - 25), Vector2(X + f * 2 - 1, Y - 20)]), bc)
+			draw_colored_polygon(PackedVector2Array([Vector2(X + f * 2 + 1, Y - 20), Vector2(X + f * 2 + 3, Y - 25), Vector2(X + f * 2 + 5, Y - 20)]), bc)
+			var blink: bool = fmod(t + ct.ph, 3.5) < 0.12 or ct.petted   # a petted cat sits with its eyes shut, content
+			if not blink:
+				draw_rect(Rect2(X + f * 2 - 3, Y - 17, 2, 2), Color(0.6, 1, 0.4, a))
+				draw_rect(Rect2(X + f * 2 + 1, Y - 17, 2, 2), Color(0.6, 1, 0.4, a))
+			if ct.pet > 0 and not ct.petted:   # leaning into the pat
+				draw_arc(Vector2(X + f * 10, Y - 24), 4, 0, PI, 6, Color(1, 0.6, 0.75, 0.8), 1.5)
+		else:
+			var leg := sin(ct.t * 30) * 3
+			draw_rect(Rect2(X - 9, Y - 9, 18, 6), bc)
+			draw_rect(Rect2(X + f * 8 - 4, Y - 13, 8, 7), bc)
+			draw_line(Vector2(X - f * 9, Y - 7), Vector2(X - f * 17, Y - 12), bc, 2.5)
+			draw_rect(Rect2(X - 7 + leg, Y - 3, 2, 3), bc); draw_rect(Rect2(X + 5 - leg, Y - 3, 2, 3), bc)
+
 func _draw_dog(g: Dictionary, t: float) -> void:
 	var col := Color("b98a5a")
 	var dk := Color("8a6440")
@@ -2166,6 +2252,10 @@ func _draw_front() -> void:
 		if p.get("streak", false):
 			_front.draw_line(Vector2(p.x, p.y), Vector2(p.x - p.vx * 0.025, p.y - p.vy * 0.025), c, p.s)
 		else:
+			if p.get("heart", false):   # round 25: a petted cat's hearts
+				_front.draw_circle(Vector2(p.x - 1.5, p.y), 2.0, c); _front.draw_circle(Vector2(p.x + 1.5, p.y), 2.0, c)
+				_front.draw_colored_polygon(PackedVector2Array([Vector2(p.x - 3.4, p.y + 0.6), Vector2(p.x + 3.4, p.y + 0.6), Vector2(p.x, p.y + 4.5)]), c)
+				continue
 			if p.get("glow", false):   # fireworks: a soft halo so they read against the night sky
 				_front.draw_circle(Vector2(p.x, p.y), p.s * 1.8, Color(c.r, c.g, c.b, c.a * 0.3))
 			_front.draw_rect(Rect2(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s), c)

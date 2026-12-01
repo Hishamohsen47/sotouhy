@@ -169,7 +169,11 @@ func _draw() -> void:
 		if m.seen[e.cell]:
 			_dot(origin, e.x + e.w / 2.0, e.y + e.h / 2.0, cw, ch, s, C_EXIT)
 	for c in room.lv.chests:
-		if m.seen[c.cell] and not c.open:
+		if c.get("express", false) and not c.open and not c.get("shut", false):   # round 25: the express chest always shows, pulsing gold
+			var ep := _pos(origin, c.x + 16, c.y + 12, cw, ch)
+			draw_circle(ep, (6.0 if full else 2.6) + sin(t * 8) * (1.5 if full else 0.6), Color("ffd36b"))
+			draw_arc(ep, (9.0 if full else 4.0), 0, TAU, 16, Color.WHITE, 1.0)
+		elif m.seen[c.cell] and not c.open:
 			_dot(origin, c.x + 16, c.y + 12, cw, ch, s * 0.8, C_CHEST)
 	var key = room.lv.key
 	if key and not key.got and m.seen[key.cell]:

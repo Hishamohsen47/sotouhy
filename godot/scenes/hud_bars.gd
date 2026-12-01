@@ -134,6 +134,11 @@ func _draw() -> void:
 		var pulse := 0.75 + 0.25 * sin(t * 5)
 		_text(Vector2(x0, sy + 84), Lang.t("HEXED · defeat %d" % P.curse, "عليك عمل · اغلب %d" % P.curse), 16, Color(0.78, 0.6, 1.0, pulse))
 		_edges(Color(0.4, 0.15, 0.7, 0.16 * pulse), 70)
+	for ec in C.lv.get("chests", []):   # round 25: the express chest's timer
+		if ec.get("express", false) and not ec.open and not ec.get("shut", false):
+			var el: float = ec.left
+			var ecol := Color("7dff9b").lerp(Color("ff5f5f"), 1.0 - el / ec.limit)
+			_text(Vector2(x0, sy + 108), Lang.t("Express chest %d:%02d" % [int(el) / 60, int(el) % 60], "صندوق إكسبريس %d:%02d" % [int(el) / 60, int(el) % 60]), 16, ecol)
 	# boss bar
 	var b = C.boss
 	if b != null and not b.dead:
