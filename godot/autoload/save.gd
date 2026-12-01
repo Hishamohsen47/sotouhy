@@ -48,7 +48,7 @@ func ml(id: String) -> int:
 func pool(kind: String) -> Array:
 	if kind == "w":
 		return ["stick"] + ["tray", "keys", "broom", "pan", "umbrella", "kettle", "fanous"].filter(func(w): return ml(w) > 0)
-	return ["slipper"] + ["cracker", "ball"].filter(func(s): return ml(s) > 0)
+	return ["slipper"] + ["cracker", "ball", "qulla"].filter(func(s): return ml(s) > 0)
 
 func buy(def: Dictionary) -> bool:
 	var lv := ml(def.id)
@@ -92,6 +92,7 @@ const ACH := [
 	{id = "iftar", n = ["Ramadan kareem", "رمضان كريم"], d = ["Hear the iftar cannon three times in one district.", "اسمع مدفع الإفطار تلات مرات في حتة واحدة."]},
 	{id = "sides5", n = ["Extra mile", "مشوار زيادة"], d = ["Deliver 5 of Mona's side orders.", "وصّل 5 أوردرات جانبية لمنى."]},
 	{id = "coop10", n = ["Coop cleaner", "نضّفت الغية"], d = ["Break 10 haunted pigeon towers in total.", "اكسر 10 أبراج حمام ملبوسة في المجموع."]},
+	{id = "storm", n = ["Wet to the bone", "مبلول لحد العضم"], d = ["Stay out through 5 lightning strikes in one rainy district.", "فضّل برّه لحد خامس برق في حتة مطرة واحدة."]},
 	{id = "teta3", n = ["Teta would be proud", "تيتا هتبقى فخورة بيك"], d = ["Finish a night with three or more of Teta's challenges on.", "خلّص ليلة وإنت مشغّل تلات تحديات من تحديات تيتا أو أكتر."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
 ]

@@ -17,7 +17,7 @@ extends RefCounted
 ## - El-Ghaffir (الغفير), the mid-boss: he guards the delivery door in the middle district of every night,
 ##   whichever route you took (Islamic Cairo or Zamalek).
 ## - tonight's event (lv.event): "power" (a power cut), "wedding" (guests throw money) or "match" (Egypt plays,
-##   and every goal freezes the afareet for a moment), "ramadan" (lanterns, and the iftar cannon dazzles the afareet),
+##   and every goal freezes the afareet for a moment), "ramadan" (lanterns, and the iftar cannon dazzles the afareet), "rain" (slippery roofs, lightning, fire fizzles),
 ##   or "" for none.
 ## To add another Godot-only enemy: convert or append it here, give it a branch in combat.gd _upd_enemy
 ## (or _upd_walker for one that walks), and a drawing in combat.gd _draw.
@@ -57,6 +57,8 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 			lv.event = "match"   # a football match: every goal freezes the afareet (main.gd, combat.goal)
 		elif ev >= 0.55 and ev < 0.68:
 			lv.event = "ramadan"   # lanterns on the roofs; the iftar cannon dazzles the afareet (main.gd, combat.iftar)
+		elif ev >= 0.68 and ev < 0.78 and not D.get("storm", false):
+			lv.event = "rain"   # a winter storm: slippery roofs, lightning, fireballs fizzle (nour.gd, backdrop.gd, combat.gd)
 	# satellite dish afareet (عفريت الدش): some smoke afareet on long floors, in Zamalek and Giza and everywhere from
 	# night 2. This pass comes last, so the draws above (and the cities people share by seed) stay the same.
 	if diff >= 2:

@@ -35,12 +35,12 @@ func _ready() -> void:
 				main.loop = 1 if (d == 3 and sd % 2 == 1) else 0   # some Giza runs on night 2, to meet En-Nadaha
 				main.run.stage = 0 if d == 0 else (2 if d == 3 else 1)
 				main.start_district()
-				main.room.lv.event = "ramadan" if ev == "wedding" and sd % 2 == 0 else ev   # even seeds play Ramadan night instead of the wedding
+				main.room.lv.event = "ramadan" if ev == "wedding" and sd % 2 == 0 else ("rain" if ev == "match" and sd % 2 == 0 else ev)   # even seeds play Ramadan night and rain instead of the wedding and the match
 				main._iftar_t = 4.0   # and the iftar cannon booms early
 				main._goal_t = 3.0   # on match night, a goal (and its freeze and fireworks) early in the 12 s
 				P.perks.pigeon = rng.randf() < 0.5
 				P.weapon = ["stick", "kettle", "broom", "pan", "fanous"][rng.randi() % 5]
-				P.sec = ["slipper", "cracker", "ball"][rng.randi() % 3]
+				P.sec = ["slipper", "cracker", "ball", "qulla"][rng.randi() % 4]
 				main.menus.close()
 				main.state = "play"
 				var where := "district %d seed %d event '%s'" % [d, sd, main.room.lv.event]

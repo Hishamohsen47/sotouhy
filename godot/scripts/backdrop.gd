@@ -25,6 +25,10 @@ var light := false   # "light" graphics: no fog, rays or motes (GFX==='light' on
 var dark := Color.WHITE   # the lights module tints the backdrop the same as the world
 var stars: Array = []
 var motes: Array = []
+var rain: Array = []     # rain night (Godot only): falling streaks over everything
+var flash := 0.0         # lightning: a white flash that fades (softer with Reduced flashing)
+var soft := false        # the "Reduced flashing" setting
+var _rain: Node2D
 
 var _root: Node2D
 var _sky: Sprite2D
@@ -62,6 +66,9 @@ func _init() -> void:
 	_fog_f = _node(_front, "fog_f"); _fog_f.draw.connect(_replay.bind(_fog_f, "fog"))
 	_fore = _layer_node(_front, "fore")
 	_motes = _node(_front, "motes"); _motes.draw.connect(_draw_motes)
+	_rain = _node(_front, "rain"); _rain.draw.connect(_draw_rain)
+	for i in 140:
+		rain.append(Vector3(randf_range(0, W + 200), randf_range(0, H), randf_range(0.7, 1.2)))
 	_vig = ColorRect.new(); _vig.size = Vector2(W, H); _vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sh := ShaderMaterial.new(); sh.shader = _vignette_shader(); _vig.material = sh
 	_front.add_child(_vig)
@@ -395,6 +402,18 @@ func follow(cam: Vector2, dt: float, deep: bool) -> void:
 	_sky_fx.queue_redraw()
 	_rays.queue_redraw()
 	_motes.queue_redraw()
+	flash = maxf(0.0, flash - dt * 2.5)
+	_rain.visible = event == "rain" or flash > 0
+	if event == "rain":
+		for i in rain.size():
+			var d: Vector3 = rain[i]
+			d.y += 820 * d.z * dt; d.x -= 150 * d.z * dt
+			if d.y > H:
+				d.y -= H + 20; d.x = randf_range(0, W + 200)
+			if d.x < -20:
+				d.x += W + 200
+			rain[i] = d
+	_rain.queue_redraw()
 
 var _cam := Vector2.ZERO
 
@@ -424,6 +443,15 @@ func _draw_rays() -> void:
 		var c1 := rgb(D.rim, 0)
 		_rays.draw_polygon(PackedVector2Array([o, o + Vector2(cos(a - sp), sin(a - sp)) * 1100, o + Vector2(cos(a + sp), sin(a + sp)) * 1100]),
 			PackedColorArray([c0, c1, c1]))
+
+func _draw_rain() -> void:
+	if event == "rain":
+		var n := rain.size() / (2 if light else 1)
+		for i in n:
+			var d: Vector3 = rain[i]
+			_rain.draw_line(Vector2(d.x, d.y), Vector2(d.x + 5 * d.z, d.y - 18 * d.z), Color(0.72, 0.8, 0.95, 0.32 * d.z), 1.0)
+	if flash > 0:
+		_rain.draw_rect(Rect2(0, 0, W, H), Color(0.85, 0.9, 1.0, flash * (0.12 if soft else 0.45)))
 
 func _draw_motes() -> void:
 	var c := css("rgba(200,210,255,.35)") if D.name == "Giza" else css("rgba(255,220,170,.35)")

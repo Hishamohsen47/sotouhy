@@ -40,6 +40,7 @@ var burn_kills := 0  # beaten while burning (the kettle)
 var freeze := 0.0    # a goal on match night: the afareet stop to look (Godot only)
 var goals := 0       # goals seen in this district
 var fireworks: Array = []   # bursts still to come: {t, x, y, col}
+var thunders := 0    # lightning strikes seen this district (rain night)
 var iftars := 0      # iftar cannon booms heard this district (Ramadan night)
 var rule := ""       # the daily city's twist (main.DAILY_RULES); "glass" doubles damage both ways
 var heat: Array = [] # Teta's challenges this run (main.HEAT): tough, hitters, rush... (Godot only)
@@ -55,6 +56,7 @@ func _init() -> void:
 	WEAPONS.kettle = {name = "Brass kettle", ar = "برّاد نحاس", dmg = [15, 15, 24], combo = 3, reach = 52, h = 40, wind = 0.08, act = 0.1, rec = 0.22, kb = 240, col = "#d0a040", burn = true}   # Godot only
 	SECONDS = _json("res://data/seconds.json")
 	WEAPONS.fanous = {name = "Teta's fanous", ar = "فانوس تيتا", dmg = [12, 12, 22], combo = 3, reach = 54, h = 40, wind = 0.06, act = 0.1, rec = 0.2, kb = 220, col = "#ffb347", stun = true, light = true}   # Godot only
+	SECONDS.qulla = {name = "Clay water pot", ar = "قلّة", cd = 3.2, dmg = 14}   # Godot only: splashes, slows the afareet, puts out fire
 	SECONDS.ball = {name = "Football", ar = "كورة", cd = 2.8, dmg = 18}   # Godot only
 	SKILLS = _json("res://data/skills.json")
 	SKILLS.flock = {name = "Teta's flock", ar = "حمام تيتا", cost = 45, cd = 1.0, dmg = 16, d = "Teta's pigeons sweep across the roof in front of you, hitting every afreet in their way.", dA = "حمام تيتا بيكنس السطح اللي قدامك، وبيضرب كل عفريت في سكته."}   # Godot only
@@ -224,6 +226,8 @@ func on_secondary() -> void:
 		lv.proj.append({kind = "ball", x = P.x + 10 + P.face * 10, y = P.y + 22, vx = P.face * 430 + P.vx * 0.3, vy = -170.0, t = 0.0, hit = [], hitn = 0, bounces = 0, spin = 0.0})
 		if lv.get("event", "") == "match":   # match night: everyone's in the mood, so it's ready twice as fast
 			P.sec_cd *= 0.5
+	elif P.sec == "qulla":   # the clay water pot (Godot only): an arc, then a splash that slows the afareet for 3 s
+		lv.proj.append({kind = "qulla", x = P.x + 10 + P.face * 8, y = P.y + 8, vx = P.face * 300 + P.vx * 0.3, vy = -380.0, t = 0.0, spin = 0.0})
 	else:
 		lv.proj.append({kind = "crack", x = P.x + 10, y = P.y + 8, vx = P.face * 320 + P.vx * 0.3, vy = -400.0, t = 0.0})
 
@@ -608,6 +612,11 @@ func hurt(from_x: float, why: String, dmg: int) -> void:
 		return
 	if P.inv > 0 or P.dash_t > 0:
 		return
+	if P.perks.get("khamsa", false) and randf() < 1.0 / 6.0:   # the Khamsa kiosk perk: the hit just doesn't land
+		P.inv = 0.5
+		float_text(P.x + 10, P.y - 24, T("Khamsa!", "خمسة وخميسة!"), "#9fe8ff")
+		puff(P.x + 10, P.y + 15, 10, "#9fe8ff", 120, 0, 2.5, 0.4)
+		return
 	if P.ward > 0:
 		P.ward = maxf(0.0, P.ward - 1.3); P.inv = 0.45
 		hitstop(0.03)
@@ -837,6 +846,11 @@ func _upd_enemies(dt: float) -> void:
 				break
 
 func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
+	if e.get("slow", 0.0) > 0:   # soaked by the clay pot: everything it does takes twice as long
+		e.slow -= dt * 2
+		dt *= 0.5
+		if randf() < 0.15:
+			parts.append({x = e.x + R(0, e.w), y = e.y + R(0, e.h * 0.5), vx = 0.0, vy = 40.0, g = 300.0, life = 0.4, max = 0.4, col = Color("8fd0ff"), s = 2.0})
 	e.t += dt; e.anim += dt
 	if e.get("burn", 0.0) > 0:   # burning (the kettle): 3 damage every 0.4 s, with steam
 		var before: float = e.burn
@@ -1284,8 +1298,10 @@ func _upd_proj(dt: float) -> void:
 					parts.append({x = p.x, y = p.y, vx = R(-20, 20), vy = R(-40, 0), g = 0.0, life = 0.3, max = 0.3, col = Color("ffb347"), s = 3.0})
 				if _ov(hb, {x = p.x - 6, y = p.y - 6, w = 12, h = 12}):
 					p.dead = true; hurt(p.x, "Burned by a possessed lantern", 14)
-				if p.t > 3.5 or _in_wall(p.x, p.y):
+				if p.t > 3.5 or _in_wall(p.x, p.y) or (lv.get("event", "") == "rain" and p.t > 0.9):   # in the rain a fireball fizzles out early
 					p.dead = true
+					if lv.get("event", "") == "rain":
+						puff(p.x, p.y, 6, "#e0e8f0", 50, -50, 3, 0.4)
 			"spark":
 				p.x += p.vx * dt
 				if randf() < 0.7:
@@ -1429,6 +1445,36 @@ func _upd_proj(dt: float) -> void:
 				if p.t > 2.6 or p.bounces > 5 or p.y > room.bounds.y1 + 60:
 					p.dead = true
 					puff(p.x, p.y, 6, "#f4f0e6", 60, 0, 2, 0.3)
+			"qulla":
+				p.vy += 1200 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.spin += dt * 9
+				var q_hit := false
+				for e in lv.enemies:
+					if not e.dead and _ov({x = p.x - 7, y = p.y - 7, w = 14, h = 14}, e):
+						q_hit = true
+				if not q_hit:
+					for s in lv.solids:
+						if p.x > s.x and p.x < s.x + s.w and p.y > s.y and p.y < s.y + s.h + 4:
+							q_hit = true
+							break
+				if p.t > 1.4 or q_hit or _in_wall(p.x, p.y):
+					p.dead = true
+					sfx("crate", 1.2)
+					for k in 16:   # the splash
+						parts.append({x = p.x, y = p.y, vx = R(-180, 180), vy = R(-280, -60), g = 900.0, life = 0.6, max = 0.6, col = Color("8fd0ff") if k % 3 else Color("c8a070"), s = 3.0})
+					for q in lv.proj:   # water puts out fire
+						if q.kind in ["fire", "lamp"] and Vector2(q.x - p.x, q.y - p.y).length() < 110:
+							q.dead = true
+							puff(q.x, q.y, 6, "#e0f0ff", 60, -40, 3, 0.4)
+					for e in lv.enemies:
+						if e.dead:
+							continue
+						if Vector2(e.x + e.w / 2.0 - p.x, e.y + e.h / 2.0 - p.y).length() < 80:
+							damage_enemy(e, SECONDS.qulla.dmg * mul(), signf(e.x + e.w / 2.0 - p.x if e.x + e.w / 2.0 != p.x else 1.0) * 180, false, "")
+							if not e.dead:
+								e.slow = 3.0
+								e.burn = 0.0
+							if e.type == "lantern" and not e.dead:   # a soaked lantern sputters
+								e.cd = maxf(e.cd, 2.5)
 			"crack":
 				p.vy += 1200 * dt; p.x += p.vx * dt; p.y += p.vy * dt
 				if randf() < 0.7:
@@ -1769,7 +1815,7 @@ func _draw_kite(e: Dictionary, t: float) -> void:
 func _item_icon(it: Dictionary) -> int:
 	match it.kind:
 		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, kettle = 100, fanous = 103}.get(it.id, -1)
-		"s": return {slipper = 3, cracker = 4, ball = 102}.get(it.id, 4)
+		"s": return {slipper = 3, cracker = 4, ball = 102, qulla = 104}.get(it.id, 4)
 		_: return {nova = 5, bolts = 6, ward = 7, flock = 101}.get(it.id, -1)
 
 func _draw_front() -> void:
@@ -1824,6 +1870,14 @@ func _draw_front() -> void:
 				_front.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 			"crack":
 				_front.draw_rect(Rect2(p.x - 3, p.y - 6, 6, 12), Color("e0566b"))
+			"qulla":   # a clay pot: round belly, narrow neck, a handle
+				_front.draw_set_transform(Vector2(p.x, p.y), p.spin, Vector2.ONE)
+				_front.draw_circle(Vector2(0, 2), 7, Color("2a1e22"))
+				_front.draw_circle(Vector2(0, 2), 6, Color("c8784a"))
+				_front.draw_rect(Rect2(-2.5, -8, 5, 6), Color("a8603a"))
+				_front.draw_arc(Vector2(4, -3), 3, -1.2, 1.6, 6, Color("a8603a"), 1.5)
+				_front.draw_line(Vector2(-4, 1), Vector2(4, 1), Color("e8a878"), 1)
+				_front.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 			"ball":
 				_front.draw_circle(Vector2(p.x, p.y), 6.5, Color("1e1a28"))
 				_front.draw_circle(Vector2(p.x, p.y), 5.5, Color("f4f0e6"))

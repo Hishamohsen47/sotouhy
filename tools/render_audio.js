@@ -61,6 +61,8 @@ function sfx2(name){const t=AC.currentTime;
   if(name==='goal'){for(let i=0;i<5;i++)whoosh(1.7,220+i*90,600+i*160,0.16,i*0.04);   // a city of fans: rising crowd noise, a sung "ooo" and fireworks
     for(const f of [196,247,294])tone(f,f*1.12,1.5,'sawtooth',0.018,0.1,900);
     for(const at of [0.55,0.8,1.05,1.3])noise(t+at,0.12,'highpass',1800,0.7,0.12,sfxBus)}
+  if(name==='thunder'){noise(t,0.12,'highpass',2500,0.7,0.35,sfxBus);noise(t+0.02,0.35,'bandpass',900,0.8,0.3,sfxBus);   // a crack, then the rumble rolling away
+    noise(t+0.05,2.8,'lowpass',260,0.7,0.5,sfxBus);tone(55,30,2.6,'sine',0.25,0.05);for(const at of [0.6,1.1,1.7])noise(t+at,0.9,'lowpass',180,0.7,0.2,sfxBus)}
   if(name==='cannon'){tone(80,26,1.6,'sine',0.5,0);tone(160,40,0.5,'triangle',0.18,0,600);   // the iftar cannon: a deep boom rolling over the roofs
     noise(t,1.4,'lowpass',380,0.7,0.45,sfxBus);noise(t+0.02,0.18,'highpass',1500,0.7,0.12,sfxBus);
     for(const at of [0.5,0.9,1.3])noise(t+at,0.6,'lowpass',220,0.7,0.12,sfxBus)}
@@ -105,7 +107,7 @@ const MUSIC = {
 const FIGHT = ['downtown', 'islamic', 'zamalek', 'giza', 'ramadan'];
 const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.4, hurt: 0.5, dash: 0.4, boop: 0.3, deliver: 1.6, pick: 0.5,
   swing: 0.3, hit: 0.3, kill: 0.6, tell: 0.3, fire: 0.4, boom: 0.9, throw: 0.3, orb: 0.2, crate: 0.4 };
-const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9, goal: 2.0, cannon: 2.2 };   // Godot-only sounds (sfx2 above)
+const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9, goal: 2.0, cannon: 2.2, thunder: 3.0 };   // Godot-only sounds (sfx2 above)
 
 (async () => {
   const browser = await chromium.launch();

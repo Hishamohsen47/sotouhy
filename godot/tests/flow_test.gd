@@ -567,6 +567,53 @@ func _ready() -> void:
 	check(sdo.got and sdo.done and P.coins == c0 + 25 and main.run.sides == 1, "a side order is picked up and delivered to its kiosk for a tip")
 	check(main.score() >= main.base_score() and main.base_score() >= 300, "side orders count for the score")
 	main.run.live = false
+	# round 21: rain night, the clay water pot, Rooftop runner and Khamsa
+	var rains := 0
+	for sd in range(1, 41):
+		var lvq: Dictionary = main.MazeGen.new().generate(2, 0, sd, main.data)
+		main.Extras.apply(lvq, 2, 0, sd, main.data.districts[2])
+		if lvq.event == "rain": rains += 1
+	check(rains >= 2, "rain nights turn up (%d in 40 cities)" % rains)
+	main.new_run(95, false)
+	main.start_district()
+	main.state = "play"
+	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0; P.ward = 0.0; C2.loop = 0
+	for wet in [false, true]:
+		main.room.lv.event = "rain" if wet else ""
+		P.place(main.room.spawn_point())
+		P.vx = 0.0
+		for i in 240: P.step(1.0 / 120)
+		P.inp.right = true
+		for i in 30: P.step(1.0 / 120)
+		P.inp.right = false
+		var x0: float = P.x
+		var on_ground: bool = P.ground
+		for i in 60: P.step(1.0 / 120)
+		if wet: check(P.x - x0 > main.get_meta("dry_slide", 0.0) + 4, "on a rain night you slide further when you stop (%.0f vs %.0f px, ground %s)" % [P.x - x0, main.get_meta("dry_slide", 0.0), str(on_ground)])
+		else: main.set_meta("dry_slide", P.x - x0)
+	main.room.lv.event = ""
+	var fy21: float = P.y + P.H
+	var wq := {type = "smoke", x = P.x + 200, y = fy21 - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 99999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
+	C2.lv.enemies = [wq]
+	C2.lv.proj = [{kind = "fire", x = P.x + 215, y = fy21 - 20, vx = 0.0, vy = 0.0, t = 0.0}]
+	P.sec = "qulla"; P.sec_cd = 0.0; P.face = 1
+	C2.on_secondary()
+	for i in 90:
+		C2._upd_proj(1.0 / 60)
+	check(wq.hp < 99.0 and wq.get("slow", 0.0) > 0 and not C2.lv.proj.any(func(q): return q.kind == "fire"), "the clay pot splashes: it hurts, soaks (slows) the afreet and puts out fire")
+	check(Save.pool("s").has("qulla") == (Save.ml("qulla") > 0) and "qulla" in C2.SECONDS, "the clay pot is a throwable you unlock in the workshop")
+	P.sec = "slipper"
+	C2.lv.enemies.clear(); C2.lv.proj.clear()
+	main.apply_perk({id = "khamsa"}); main.apply_perk({id = "runner"})
+	var blocked := 0
+	for i in 60:
+		P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0
+		C2.hurt(P.x + 40, "test", 10)
+		if P.hp == P.max_hp: blocked += 1
+	check(blocked > 2 and blocked < 25 and P.perks.runner, "Khamsa stops about one hit in six (%d of 60)" % blocked)
+	P.perks.khamsa = false; P.perks.runner = false
+	P.hp = P.max_hp; P.inv = 0.0
+	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])
