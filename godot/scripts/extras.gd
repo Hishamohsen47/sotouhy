@@ -12,7 +12,8 @@ extends RefCounted
 ##   become a possessed dish that turns slowly, aims (a red line) and fires a beam at chest height. Jump, roll or get behind it.
 ## - El-Ghaffir (الغفير), the mid-boss: he guards the delivery door in the middle district of every night,
 ##   whichever route you took (Islamic Cairo or Zamalek).
-## - tonight's event (lv.event): "power" (a power cut) or "wedding" (guests throw money), or "" for none.
+## - tonight's event (lv.event): "power" (a power cut), "wedding" (guests throw money) or "match" (Egypt plays,
+##   and every goal freezes the afareet for a moment), or "" for none.
 ## To add another Godot-only enemy: convert or append it here, give it a branch in combat.gd _upd_enemy
 ## (or _upd_walker for one that walks), and a drawing in combat.gd _draw.
 
@@ -47,6 +48,8 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 			lv.event = "power"   # power cut: darker everywhere, lamps and lit huts off (lights.gd)
 		elif ev >= 0.2 and ev < 0.4:   # the same odds in Giza, which has no power cuts
 			lv.event = "wedding"   # every afreet drops coins (combat.gd kill_enemy)
+		elif ev >= 0.4 and ev < 0.55:
+			lv.event = "match"   # a football match: every goal freezes the afareet (main.gd, combat.goal)
 	# satellite dish afareet (عفريت الدش): some smoke afareet on long floors, in Zamalek and Giza and everywhere from
 	# night 2. This pass comes last, so the draws above (and the cities people share by seed) stay the same.
 	if diff >= 2:

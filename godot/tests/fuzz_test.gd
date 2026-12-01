@@ -26,15 +26,16 @@ func _ready() -> void:
 	rng.seed = 2026
 	var P = main.nour
 	var seen := {}   # what the random play ran into, printed at the end
-	print("Fuzz: 4 districts × 6 seeds × 3 events, 12 s of random input each")
+	print("Fuzz: 4 districts × 6 seeds × 4 events, 12 s of random input each")
 	for sd in [3, 7, 11, 42, 99, 1234]:
 		for d in 4:
-			for ev in ["", "power", "wedding"]:
+			for ev in ["", "power", "wedding", "match"]:
 				main.new_run(sd, false)
 				main.di = d
 				main.run.stage = 0 if d == 0 else (2 if d == 3 else 1)
 				main.start_district()
 				main.room.lv.event = ev
+				main._goal_t = 3.0   # on match night, a goal (and its freeze and fireworks) early in the 12 s
 				P.perks.pigeon = rng.randf() < 0.5
 				P.weapon = ["stick", "kettle", "broom", "pan"][rng.randi() % 4]
 				P.sec = "slipper"

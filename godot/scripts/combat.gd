@@ -36,6 +36,9 @@ var mid_kills := 0   # El-Ghaffir beaten this run (Godot only)
 var kinds := {}      # afareet beaten this run by type, and the ones seen (for the afareet guide; Godot only)
 var seen := {}
 var burn_kills := 0  # beaten while burning (the kettle)
+var freeze := 0.0    # a goal on match night: the afareet stop to look (Godot only)
+var goals := 0       # goals seen in this district
+var fireworks: Array = []   # bursts still to come: {t, x, y, col}
 var rule := ""       # the daily city's twist (main.DAILY_RULES); "glass" doubles damage both ways
 
 var _front: Node2D
@@ -247,6 +250,7 @@ func on_skill() -> void:
 # ---------------------------------------------------------------- the tick (called from nour.step)
 
 func update(dt: float) -> void:
+	freeze = maxf(0.0, freeze - dt)
 	_upd_attack(dt)
 	_upd_enemies(dt)
 	_upd_proj(dt)
@@ -537,7 +541,26 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 	nour.mana = minf(nour.mana_max, nour.mana + 6)
 
 ## hurt(fromX, why, dmg) on the web
+## Settings → Damage taken (assist): 100%, 75% or 50% (Godot only)
+func assist_mul() -> float:
+	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
+	return [1.0, 0.75, 0.5][clampi(int(sv.settings.get("assist", 0)), 0, 2)] if sv else 1.0
+
+## match night (Godot only): Egypt scores. The afareet freeze, Nour gets a burst of speed, fireworks go up.
+func goal() -> void:
+	goals += 1
+	freeze = 1.6
+	nour.rush = 3.0
+	sfx("goal")
+	shake(6); rumble(0.5, 0.5, 300)
+	float_text(nour.x + 10, nour.y - 46, T("GOOOAL!", "جوووون!"), "#ffd36b", true, 2.0)
+	var top: Vector2 = main.cam_tl if main else Vector2(nour.x - 480, nour.y - 300)
+	var cols := [Color("ff6a5a"), Color("ffffff"), Color("ffd36b"), Color("7fe8ff")]
+	for k in 5:
+		fireworks.append({t = 0.15 + k * 0.32, x = top.x + 140 + k * 170 + R(-40, 40), y = top.y + R(60, 150), col = cols[k % 4]})
+
 func hurt(from_x: float, why: String, dmg: int) -> void:
+
 	var P := nour
 	if P.dash_t > 0 and not P.dodged and why != "Stepped on rebar":
 		P.dodged = true
@@ -563,7 +586,7 @@ func hurt(from_x: float, why: String, dmg: int) -> void:
 	if P.combo >= 5:
 		float_text(P.x + 10, P.y - 30, T("Combo broken", "الكومبو اتقطع"), "#c8b8d8")
 	P.combo = 0; P.combo_t = 0
-	var d := roundi(dmg * (1 + 0.15 * loop) * (2.0 if rule == "glass" else 1.0))
+	var d := maxi(1, roundi(dmg * (1 + 0.15 * loop) * (2.0 if rule == "glass" else 1.0) * assist_mul()))
 	P.hp -= d; P.hp_flash = 1; P.hp_hold = 0.55
 	float_text(P.x + 10, P.y - 14, "-%d" % d, "#ff7a7a")
 	P.inv = 1.4; P.chg = -1
@@ -765,6 +788,9 @@ func _upd_enemies(dt: float) -> void:
 		var e: Dictionary = lv.enemies[i]
 		i += 1
 		if e.dead or absf(e.x - P.x) > 1150 or absf(e.y - P.y) > 620:
+			continue
+		if freeze > 0 and e.type != "boss" and e.type != "watch":   # watching the goal replay
+			if e.flash > 0: e.flash -= dt
 			continue
 		var was: String = e.state
 		var nproj: int = lv.proj.size()
@@ -1294,6 +1320,16 @@ func _in_wall(x: float, y: float) -> bool:
 	return false
 
 func _upd_parts(dt: float) -> void:
+	for fw in fireworks:   # match-night fireworks: each one bursts when its time comes
+		fw.t -= dt
+		if fw.t <= 0:
+			for k in 40:
+				var a := k / 40.0 * TAU
+				var sp := R(110, 190)
+				parts.append({x = fw.x, y = fw.y, vx = cos(a) * sp, vy = sin(a) * sp, g = 90.0, life = R(1.1, 1.7), max = 1.7, col = fw.col, s = 4.0})
+			for k in 10:   # a white core
+				parts.append({x = fw.x, y = fw.y, vx = R(-50, 50), vy = R(-50, 50), g = 40.0, life = 0.5, max = 0.5, col = Color("fff6e0"), s = 5.0})
+	fireworks = fireworks.filter(func(fw): return fw.t > 0)
 	for p in parts:
 		p.life -= dt
 		p.vy += p.g * dt
@@ -1415,6 +1451,10 @@ func _draw() -> void:
 			draw_circle(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.6, Color(1, 0.55, 0.2, 0.15 + 0.08 * sin(t * 20)))
 		if e.get("elite", false):
 			draw_arc(Vector2(e.x + e.w / 2.0, e.y - 8), 5, 0, TAU, 12, Color("ffd36b"), 2)
+		if freeze > 0 and e.type != "boss" and e.type != "watch":   # stopped to watch the goal: little stars
+			for k in 3:
+				var sa: float = t * 5 + k * TAU / 3
+				draw_circle(Vector2(e.x + e.w / 2.0 + cos(sa) * 10, e.y - 6 + sin(sa) * 3), 2, Color("ffd36b"))
 		if cb and e.state == "wind":   # colour-blind friendly: a white ring as well as the !
 			draw_arc(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.75 + sin(t * 18) * 2, 0, TAU, 20, Color(1, 1, 1, 0.85), 2)
 		if tells and e.state == "wind":   # attack warning: a ! that pops over the afreet (Settings → Attack warnings)

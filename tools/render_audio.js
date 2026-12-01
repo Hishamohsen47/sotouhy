@@ -58,6 +58,9 @@ function sfx2(name){const t=AC.currentTime;
   if(name==='flap'){whoosh(0.12,300,900,0.22);whoosh(0.1,400,1100,0.18,0.1);whoosh(0.14,250,700,0.14,0.2)}
   if(name==='party'){const S=Music.scale;[0,2,4,7,9].forEach((d,i)=>bell(hz(S[d%S.length]+24),0.3,0.025,i*0.07));
     for(const [at,lo] of [[0,1],[0.18,0],[0.27,0],[0.45,1]]){if(lo)tone(110,70,0.16,'sine',0.12,at);else noise(t+at,0.05,'highpass',2500,0.8,0.1,sfxBus)}}
+  if(name==='goal'){for(let i=0;i<5;i++)whoosh(1.7,220+i*90,600+i*160,0.16,i*0.04);   // a city of fans: rising crowd noise, a sung "ooo" and fireworks
+    for(const f of [196,247,294])tone(f,f*1.12,1.5,'sawtooth',0.018,0.1,900);
+    for(const at of [0.55,0.8,1.05,1.3])noise(t+at,0.12,'highpass',1800,0.7,0.12,sfxBus)}
 }
 async function renderSfx2(name,secs){const ctx=new OfflineAudioContext(2,Math.ceil(44100*secs),44100);AC=ctx;useGraph(makeGraph(ctx));
   Music.scale=MAQAM.bayati;MB=sfxBus;sfx2(name);const buf=await ctx.startRendering();return {pcm:toPCM(buf),secs}}
@@ -95,7 +98,7 @@ const MUSIC = {
 const FIGHT = ['downtown', 'islamic', 'zamalek', 'giza'];
 const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.4, hurt: 0.5, dash: 0.4, boop: 0.3, deliver: 1.6, pick: 0.5,
   swing: 0.3, hit: 0.3, kill: 0.6, tell: 0.3, fire: 0.4, boom: 0.9, throw: 0.3, orb: 0.2, crate: 0.4 };
-const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9 };   // Godot-only sounds (sfx2 above)
+const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9, goal: 2.0 };   // Godot-only sounds (sfx2 above)
 
 (async () => {
   const browser = await chromium.launch();

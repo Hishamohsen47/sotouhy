@@ -72,6 +72,7 @@ var mana := 60.0
 var mana_max := 100.0
 var mana_flash := 0.0
 var ward := 0.0
+var rush := 0.0   # a goal on match night: faster for a moment (Godot only)
 var wrap := 0.0   # wrapped in a laundry wraith's sheet: slower while > 0 (Godot only)
 var chg := -1.0               # charge time while attack is held (-1 = not charging)
 var combo := 0
@@ -100,7 +101,7 @@ var inp := {left = false, right = false, down = false, jump = false, attack = fa
 @onready var sprite: Sprite2D = get_node_or_null("Sprite")
 
 func place(p: Vector2) -> void:
-	x = p.x; y = p.y; vx = 0; vy = 0; safe = p; wrap = 0.0
+	x = p.x; y = p.y; vx = 0; vy = 0; safe = p; wrap = 0.0; rush = 0.0
 	ground = false; dash_t = 0; wall_t = 0; sliding = false; on = null
 
 # ---------------------------------------------------------------- button presses (onJump, onJumpUp, onDash)
@@ -170,6 +171,9 @@ func step(dt: float) -> void:
 		if wrap > 0:
 			wrap -= dt
 			mx *= 0.55
+		if rush > 0:
+			rush -= dt
+			mx *= 1.35
 		if wall_lock > 0:
 			wall_lock -= dt
 		elif want != 0:
@@ -321,7 +325,7 @@ func step(dt: float) -> void:
 			pit_y = p.y
 			break
 	if y > room.bounds.y1 + 100 or in_pit:
-		var fd := 20
+		var fd := 20 if combat == null else maxi(1, roundi(20 * combat.assist_mul()))   # the assist setting covers falls too
 		hp -= fd
 		if hp <= 0 and perks.charm:
 			perks.charm = false
