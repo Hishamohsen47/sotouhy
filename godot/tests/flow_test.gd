@@ -969,10 +969,9 @@ func _ready() -> void:
 				check(enemy.hp < 999.0 and enemy.vx < 0, "Motaaded's second hit sweeps behind Abu Saree")
 	# Round 32: a roof gap lets the player land on a lower floor or the street.
 	var roof_x: float = 150.0
-	var street: float = main.room.street_y()
 	main.room.solids = [{x = roof_x - 90, y = 95.0, w = 90.0, h = 18.0}, {x = roof_x, y = 260.0, w = 200.0, h = 20.0}]
 	main.room.oneway = []; main.room.dishes = []; main.room.hazards = []
-	main.room.pits = [{x = roof_x, y = 110.0, w = 250.0, h = 38.0}]
+	main.room.pits = [{x = roof_x, y = 110.0, w = 250.0, h = 38.0, surface = true}]
 	P.place(Vector2(roof_x - P.W - 8, 95.0 - P.H))
 	P.hp = 12; P.slam = false; P.atk = null
 	P.inp = {left = false, right = true, down = false, jump = false, attack = false}
@@ -981,16 +980,45 @@ func _ready() -> void:
 		if P.ground and is_equal_approx(P.y + P.H, 260.0):
 			break
 	check(P.ground and is_equal_approx(P.y + P.H, 260.0) and P.hp == 12, "Walking off a roof lands on a lower floor without damage")
-	var roof_return: Vector2 = P.safe
-	main.room.solids.clear()
-	P.inp.right = false
-	for tick in 480:
-		P.step(1.0 / 120.0)
-		if P.ground and is_equal_approx(P.y + P.H, street):
-			break
-	check(P.ground and is_equal_approx(P.y + P.H, street) and P.hp == 12, "An open fall reaches street level without damage or a respawn")
-	P.on_jump()
-	check(P.y < street - P.H and is_equal_approx(P.x, roof_return.x) and P.hp == 12, "The street stairs return the player to the safe rooftop")
+	main.new_run(7, false); main.di = 1; main.run.stage = 1; main.start_district()
+	var surface_pits: Array = main.room.pits.filter(func(pit): return pit.surface)
+	check(not surface_pits.is_empty(), "A generated district has open roof gaps")
+	if not surface_pits.is_empty():
+		var pit: Dictionary = surface_pits[0]
+		P.place(Vector2(pit.x + (pit.w - P.W) / 2, pit.y - P.H - 4))
+		P.hp = 12
+		P.inp = {left = false, right = false, down = false, jump = false, attack = false}
+		for tick in 150:
+			P.step(1.0 / 120.0)
+			if P.ground and P.y > main.room.CH:
+				break
+		check(P.ground and P.y > main.room.CH and P.hp == 12, "A real rooftop gap lands in the generated lower room without damage")
+		var lower_y: float = P.y
+		P.on_jump()
+		check(P.y == lower_y and P.buffer > 0, "Jump stays in the lower room")
+	main.menus.show_sketchbook("gear", main.menus.show_title)
+	check(main.menus.page == "sketchbook" and main.menus.root.find_child("Tab_gear", true, false) != null, "Gear catalog opens from the guide")
+	main.menus.show_sketchbook("progress", main.menus.show_title)
+	check(main.menus.root.find_child("Tab_progress", true, false) != null, "Progress catalog opens from the guide")
+	main.menus.close()
+	var signal_route: Dictionary = main.room.lv.signal_route
+	check(not signal_route.is_empty(), "Salma and two relays spawn in the middle district")
+	if not signal_route.is_empty():
+		var routes: Array = [signal_route.desk] + signal_route.relays + [signal_route.desk]
+		var old_coins: int = P.coins
+		var old_noor: int = P.noor
+		for target: Vector2 in routes:
+			P.place(target - Vector2(10, 17))
+			main._upd_signal()
+		main._upd_signal()
+		check(signal_route.stage == 4 and main.menus.person_known("salma") and P.coins == old_coins + 30 and P.noor == old_noor + 18, "Salma's route pays once and unlocks her sketch and story")
+		main._setup_signal()
+		check(main.room.lv.signal_route.stage == 4 and main.room.lv.signal_route.relays == signal_route.relays, "Salma's route restores deterministically")
+	var song := preload("res://autoload/signal_music.gd").render()
+	var peak := 0
+	for offset in range(0, song.data.size(), 64):
+		peak = maxi(peak, absi(song.data.decode_s16(offset)))
+	check(song.loop_mode == AudioStreamWAV.LOOP_FORWARD and peak > 3000 and peak < 32000, "Between Roofs loops with audible headroom")
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))

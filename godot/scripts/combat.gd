@@ -2464,7 +2464,7 @@ func _draw_kite(e: Dictionary, t: float) -> void:
 
 func _item_icon(it: Dictionary) -> int:
 	match it.kind:
-		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, kettle = 100, fanous = 103}.get(it.id, -1)
+		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella = 1, kettle = 100, fanous = 103}.get(it.id, -1)
 		"s": return {slipper = 3, cracker = 4, ball = 102, qulla = 104}.get(it.id, 4)
 		_: return {nova = 5, bolts = 6, ward = 7, flock = 101}.get(it.id, -1)
 

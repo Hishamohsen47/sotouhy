@@ -96,6 +96,11 @@ func _draw() -> void:
 			while x < CW:
 				fr(x, 0, 8, CH, Color(1, 1, 1, 0.035)); x += 24
 			fr(0, CH * 0.62, CW, 4, Color(0, 0, 0, 0.18))
+		if c.r == 1 and m.get("drops", {}).has(c.i - m.cols):
+			for tx in TCOL:
+				if t(tx, -1) == "p":
+					vgrad(tx * TS, 0, TS, 220, Color(0.98, 0.62, 0.40, 0.24), Color(0.58, 0.47, 0.76, 0.02))
+					fr(tx * TS, 0, TS, 3, Color(0.96, 0.73, 0.48, 0.45))
 		var y := 1
 		while y < TROW - 3:
 			var x := 2

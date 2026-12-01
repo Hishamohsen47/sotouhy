@@ -20,9 +20,10 @@ const C_TEXT := Color("f3e6c8")
 const C_DIM := Color("c8b8d8")
 const C_GOLD := Color("ffd36b")
 const StoryArt = preload("res://scenes/story_art.gd")
+const WorkshopGear = preload("res://scripts/workshop_gear.gd")
 ## web glyphs that no bundled font has, swapped for close ones DejaVu Sans does have
 const GLYPH_FIX := {"⌒": "◠", "⤓": "↧", "⚿": "⚷"}
-const SC_OF := {mona = "phone", sayed = "sayed", nour = "nour", mansi = "mansi", teta = "notebook", hak = "radio"}
+const SC_OF := {mona = "phone", sayed = "sayed", nour = "nour", mansi = "mansi", teta = "notebook", hak = "radio", salma = "salma", leila = "phone"}
 
 func _ready() -> void:
 	layer = 10
@@ -66,6 +67,7 @@ static func money(n: int) -> String:
 
 func _clear() -> void:
 	for c in root.get_children():
+		root.remove_child(c)
 		c.queue_free()
 
 func _open(name: String, redraw: Callable, back: Callable) -> VBoxContainer:
@@ -451,6 +453,8 @@ const PEOPLE := [
 	{id = "teta", sc = "teta", n = ["Teta Zeinab", "تيتا زينب"], d = ["His grandmother. She knows every story about the afareet, keeps a notebook of them, and always has shai on. Her challenges make the nights harder and the scores bigger.", "جدّته. عارفة كل حكاية عن العفاريت، وشايلة كشكول فيه كل حاجة عنهم، والشاي عندها دايمًا على النار. تحدياتها بتصعّب الليالي وبتكبّر السكور."]},
 	{id = "sayed", sc = "sayed", n = ["Am Sayed", "عم سيد"], d = ["Runs the kiosks where you rest between districts, sells perks and haggles at his stall, and pulls the shutter down on the express chests if you're late.", "صاحب الأكشاك اللي بتريّح فيها بين الأحياء، بيبيع المزايا ويفاصل في الفرشة، وبينزّل رولّا صندوق الإكسبريس لو اتأخرت."]},
 	{id = "mona", sc = "phone", n = ["Mona", "منى"], d = ["Tayyara's dispatcher. She's a voice on the phone: she sends the orders, the side orders, and a warning when the night turns strange.", "اللي بتشغّل طيّارة. صوت في التليفون: بتبعت الأوردرات، والأوردرات الجانبية، وتنبّهك لما الليلة تقلب غريبة."]},
+	{id = "salma", sc = "salma", n = ["Salma", "سلمى"], d = ["A rooftop radio repairer. She builds relays from old receivers so her sister and the next street can hear the same tune.", "بتصلّح الراديوهات فوق السطح. بتعمل محطات من راديوهات قديمة عشان أختها والشارع اللي جنبها يسمعوا نفس اللحن."]},
+	{id = "leila", sc = "phone", n = ["Leila", "ليلى"], d = ["Salma's sister. She tests the signal from the next street, where the bakery stays open late.", "أخت سلمى. بتجرّب الإشارة من الشارع اللي جنبهم، عند الفرن اللي بيفضل فاتح للمتأخر."]},
 	{id = "cat", sc = "cat", n = ["The roof cats", "قطط السطوح"], d = ["They were here before the afareet and they'll be here after. Stand still and they'll let you pet them.", "كانوا هنا قبل العفاريت وهيفضلوا بعدهم. اقف ساكت وهيسيبوك تدلّعهم."]},
 	{id = "mansi", sc = "mansi", n = ["Al-Mansi", "المنسي"], d = ["The Great Afreet on the last roof in Giza. Once he was someone the whole street listened to. Then they stopped, and he forgot his own name.", "العفريت الكبير على آخر سطح في الجيزة. زمان كان حد الشارع كله بيسمعله. بعدين بطّلوا، فنسي اسمه."]},
 	{id = "hak", sc = "radio", n = ["The Hakawati", "الحكواتي"], d = ["The storyteller of the roofs, remembered. Teta knew his name all along.", "حكواتي السطوح، لما اتفكر. تيتا كانت عارفة اسمه من الأول."]},
@@ -462,16 +466,18 @@ const BEAST_SC := {smoke = "a_smoke", lantern = "a_lantern", shisha = "a_shisha"
 const GUIDE := [
 	["Moving", "الحركة", "{jump} jumps (hold for higher). Press {jump} against a wall to climb it, or jump away to cross a gap. {dash} rolls through attacks, and works once in mid-air (twice with Tuk-tuk burst). Hold {move_down} in the air to fall faster.",
 		"{jump} بينط (اضغط كتير عشان تعلى). دوس {jump} وانت لازق في الحيطة عشان تطلع، أو نط بعيد عشان تعدّي فجوة. {dash} بيدحرجك من وسط الضرب، وتقدر تعمله مرة في الهوا (مرتين مع زقّة التوكتوك). اضغط {move_down} في الهوا عشان تنزل أسرع."],
+	["Dropping to a lower room", "النزول للأوضة اللي تحت", "Walk into an open rooftop gap to land in the room below without losing life. Underground cisterns and rebar are hazards.",
+		"امشي من فتحة في السطح وهتنزل للأوضة اللي تحت من غير ما تخسر صحة. الصهاريج تحت الأرض وحديد التسليح بيأذوك."],
 	["Fighting", "الضرب", "{attack} swings your weapon in a combo; hold it for a heavy hit. Hit an afreet while it winds up (the !) for a counter. Press {attack} during a dash for a dash strike (×1.5). In the air, hold {move_down} and press {attack} to slam. Roll just as a hit lands for a perfect dodge, which fills mana.",
 		"{attack} بيضرب كومبو بسلاحك؛ اضغطه كتير لضربة تقيلة. اضرب العفريت وهو بيجهّز (العلامة !) عشان مرتدّة. دوس {attack} وانت بتزق لزقّة ضاربة (×1.5). في الهوا اضغط {move_down} ودوس {attack} عشان تدبّ. اتدحرج لحظة الضربة لزوغة حلوة بتملا المانا."],
 	["Streaks and combos", "السلسلة والكومبو", "Hits in a row build a combo. Kills within 3 seconds of each other build a streak: ×3 pays coins, ×6 pays noor and mana, ×10 brings a zaghrouta that heals you. A hit that lands breaks both.",
 		"الضربات ورا بعض بتعمل كومبو. العفاريت اللي بتغلبها في أقل من ٣ ثواني بين كل واحد والتاني بتعمل سلسلة: ×٣ فلوس، ×٦ نور ومانا، ×١٠ زغروطة بترجّعلك صحة. أي ضربة تيجي فيك بتقطع الاتنين."],
 	["Weapons and craft marks", "الأسلحة والصنعة", "Weapons lie on the roofs and in crates; walking over one swaps it with yours. Many carry a craft mark: Hot sets afareet burning, Sharp makes every third hit a critical, Heavy hits harder and further, Lucky drops more money, Thirsty fills mana. The gem on your weapon slot shows the mark.",
 		"الأسلحة مرمية على السطوح وفي الصناديق؛ لما تعدّي عليها بتبدّلها بسلاحك. كتير منها عليه صنعة: الحامية بتولّع في العفاريت، المسنونة كل ضربة تالتة قاضية، التقيلة بتوجع أكتر وبتزق أبعد، المبروكة بتوقّع فلوس أكتر، العطشانة بتملا المانا. الجوهرة على خانة السلاح بتوريك الصنعة."],
-	["Throwables and Noor skills", "الحاجات اللي بتترمي ومهارات النور", "{secondary} throws your throwable (shibshib, firecracker, football, clay pot) and it recharges. {skill} spends mana on your Noor skill (a burst, bolts, a ward, or Teta's flock). Kills fill mana.",
-		"{secondary} بيرمي اللي في إيدك (شبشب، بمب، كورة، قلّة) وبيرجع يتشحن. {skill} بيصرف مانا على مهارة النور (فرقعة، شرارات، درع، أو حمام تيتا). العفاريت اللي بتغلبها بتملا المانا."],
-	["Delivering", "التوصيل", "Each district is a maze of roofs. Find the key, open the locks, and reach a delivery door. Noor you carry is only banked when you deliver, and you lose it if you fall. Kiosks let you rest, shop and travel: stand at one and press {move_down}. {map} opens the map, where you can set a waypoint.",
-		"كل حي متاهة سطوح. لاقي المفتاح، وافتح الأقفال، ووصل لباب التوصيل. النور اللي معاك مابيتحسبش غير لما توصّل، وبيضيع لو وقعت. الأكشاك بتريّحك وتشتري منها وتتنقّل: اقف عند واحد ودوس {move_down}. {map} بيفتح الخريطة، وتقدر تحط عليها علامة."],
+	["Throwables and Noor skills", "الحاجات اللي بتترمي ومهارات النور", "{secondary} uses your equipped throwable, which recharges. {skill} spends mana. Defeat afareet to refill mana. The Gear tab lists every item and skill.",
+		"{secondary} بيرمي اللي مجهّزه وبيرجع يتشحن. {skill} بيصرف مانا. اغلب العفاريت عشان تملا المانا. كل الأسلحة والمهارات موجودة في تبويب العِدّة."],
+	["Delivering", "التوصيل", "Find the key, open the locks, and reach a delivery door. Noor is banked when you deliver and unbanked Noor is lost if the run ends. Stand at a kiosk and press {move_down} to travel. {map} opens the map, where you can set a waypoint.",
+		"لاقي المفتاح، وافتح الأقفال، ووصل لباب التوصيل. النور بيتحوّش لما توصّل، واللي لسه معاك بيضيع لو الجولة خلصت. اقف عند كشك ودوس {move_down} عشان تتنقّل. {map} بيفتح الخريطة، وتقدر تحط عليها علامة."],
 	["Risks worth taking", "مخاطرة تستاهل", "A hexed parcel pays big, but one hit ends your night until you beat 8 afareet. The express chest closes when its shutter comes down. A rooftop arena pays a crafted weapon for 3 waves. Mona's side orders pay a tip. Gas cylinders blow up whatever is near them, you included.",
 		"الطرد المعمول له عمل بيدفع كتير، بس ضربة واحدة تخلّص ليلتك لحد ما تغلب ٨ عفاريت. صندوق الإكسبريس بيتقفل لما الرولّا تنزل. حلبة السطح بتديك سلاح صنعة بعد ٣ موجات. أوردرات منى الجانبية فيها بقشيش. أنابيب البوتاجاز بتفرقع في أي حاجة جنبها، وإنت منهم."],
 	["Little things", "حاجات صغيرة", "Dash through a blank wall to spray graffiti (+6 noor). Pet the roof cats for a bit of life. Boop the roof dogs. Shai heals. Some walls crack: hit them for a secret room.",
@@ -480,12 +486,85 @@ const GUIDE := [
 		"الليلة تلات وقفات: وسط البلد، وبعدين باب من البابين، وبعدين الجيزة. اليافطة اللي فوق كل باب بتقولك رايح فين: القاهرة الإسلامية، أو الزمالك، أو المعادي، أو حلوان، أو الشوبك الغربي، وكل ليلة باب غير التاني. في المعادي اقف في حمام السباحة اللي على السطح وصحتك هترجع شوية بشوية. في حلوان اطلع مع البخار لما يطلع من الفتحة. في الشوبك نط على كومة القش عشان تعلى، واضربها مرة عشان تطلّع فلوس. فيه ليالي فيها حدث: الكهربا تقطع، أو فرح، أو ماتش، أو رمضان، أو مطر. بعد الجيزة بتبدأ ليلة جديدة أصعب وفيها عفاريت أكتر."],
 	["Between runs", "بين الجولات", "Noor you bank buys upgrades in the workshop. Teta's challenges make a run harder for a higher score. The daily city is the same for everyone today. Your stats page charts every run.",
 		"النور اللي بتحوّشه بيشتري حاجات من الورشة. تحديات تيتا بتصعّب الجولة وبتكبّر السكور. مدينة النهارده واحدة لكل الناس. صفحة الإحصائيات بترسم كل جولاتك."],
+	["Radio and settings", "الراديو والإعدادات", "Switch Teta's radio from Settings or with {radio}. Auto uses the district's music. Settings also has rebinding, reduced flashing, sound controls and difficulty assists. Photo mode is in Pause.",
+		"غيّر محطة راديو تيتا من الإعدادات أو بـ {radio}. التلقائي بيشغّل مزيكا الحي. في الإعدادات تقدر تغيّر الأزرار وتقلل الوميض وتظبط الصوت والمساعدة. التصوير في قائمة الوقف."],
+	["Salma's rooftop signal", "إشارة سلمى", "Meet Salma in the middle district. Tune two relays marked with turquoise diamonds and return to her for a bonus and a notebook page.",
+		"قابل سلمى في الحي التاني. ظبّط محطتين عليهم علامة تركواز على الخريطة وارجعلها عشان البونص وصفحة الكشكول."],
 ]
 
 func _keys(txt: String) -> String:
-	for a in ["jump", "dash", "attack", "secondary", "skill", "map", "move_down"]:
+	for a in ["jump", "dash", "attack", "secondary", "skill", "map", "move_down", "radio"]:
 		txt = txt.replace("{%s}" % a, Controls.key_name(a))
 	return txt
+
+const GEAR_NOTES := {
+	stick = ["Balanced three-hit combo.", "تلات ضربات متوازنين."],
+	tray = ["Two heavy swings with strong knockback.", "ضربتين تقال بيزقّوا العفاريت بعيد."],
+	keys = ["Fast close-range strikes with a critical finisher.", "ضربات قريبة وسريعة وآخر ضربة قاضية."],
+	broom = ["Long reach keeps afareet at a distance.", "بتوصل بعيد وبتخلّي العفاريت على مسافة."],
+	pan = ["Reflects hostile fireballs during a swing.", "بترجّع كرات النار وانت بتضرب."],
+	umbrella = ["Hold jump while falling to glide.", "خليك دايس نط وانت نازل عشان تهبط براحة."],
+	kettle = ["Hits leave afareet burning briefly.", "الضربة بتسيب العفريت مولّع شوية."],
+	fanous = ["Lights the room and dazzles with its finisher.", "بينوّر المكان وآخر ضربة بتبهر العفاريت."],
+	slipper = ["Flies out and returns like a boomerang.", "بيطير ويرجعلك زي البومرانج."],
+	cracker = ["Bursts on impact or after a short fuse.", "بيفرقع لما يخبط أو بعد لحظة."],
+	ball = ["Bounces off floors and walls and can hit several afareet.", "بتنط من الأرض والحيطان وتخبط كذا عفريت."],
+	qulla = ["Splash slows afareet and extinguishes fire.", "طرطشة المية بتبطّأ العفاريت وبتطفي النار."],
+}
+
+func _guide_row(box: Control, title: String, detail: String, icon: Texture2D = null) -> void:
+	var row := _row(box)
+	if icon:
+		var picture := TextureRect.new()
+		picture.texture = icon
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		picture.custom_minimum_size = Vector2(48, 38)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(picture)
+	var labels := VBoxContainer.new()
+	labels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(labels)
+	_label(labels, title, 19, C_GOLD)
+	_label(labels, detail, 15, C_TEXT)
+
+func _guide_gear(box: Control) -> void:
+	for category in [[main.combat.WEAPONS, "Weapons", "الأسلحة", "w"], [main.combat.SECONDS, "Throwables", "الرميات", "s"], [main.combat.SKILLS, "Noor skills", "مهارات النور", "skill"]]:
+		_label(box, T(category[1], category[2]), 26, C_GOLD)
+		for id in category[0]:
+			var item: Dictionary = category[0][id]
+			var notes: Array = GEAR_NOTES.get(id, [item.get("d", ""), item.get("dA", "")])
+			var body := T(notes[0], notes[1])
+			if category[3] == "skill":
+				body += T(" · %d mana" % item.cost, " · %d مانا" % item.cost)
+			elif item.has("cd"):
+				body += T(" · %.1f s recharge" % item.cd, " · %.1f ثانية للشحن" % item.cd)
+			var index: int = main.combat._item_icon({kind = category[3], id = id})
+			var icon: Texture2D = null
+			if WorkshopGear.GEAR.has(id):
+				icon = WorkshopGear.icon_texture(id)
+			elif index >= 0:
+				var atlas := AtlasTexture.new()
+				atlas.atlas = main.combat.tex_icons2 if index >= 100 else main.combat.tex_icons
+				atlas.region = Rect2((index % 100) * 14, 0, 14, 14)
+				icon = atlas
+			_guide_row(box, T(item.name, item.ar), body, icon)
+	_label(box, T("Craft marks", "الصنعة"), 26, C_GOLD)
+	for mark in main.combat.MARKS.values():
+		_guide_row(box, T(mark.n, mark.a), T(mark.d[0], mark.d[1]))
+
+func _guide_progress(box: Control) -> void:
+	for category in [[main.PERKS, "Kiosk perks", "مزايا الكشك"], [main.SHOP, "Stall items", "حاجات الفرشة"], [main.META_DEF, "Workshop upgrades", "ترقيات الورشة"]]:
+		_label(box, T(category[1], category[2]), 26, C_GOLD)
+		for item in category[0]:
+			_guide_row(box, nm(item), dsc(item))
+	_label(box, T("Teta's challenges", "تحديات تيتا"), 26, C_GOLD)
+	for challenge in main.HEAT:
+		_guide_row(box, T(challenge.n[0], challenge.n[1]), T(challenge.d[0], challenge.d[1]))
+	_label(box, T("Achievements", "الإنجازات"), 26, C_GOLD)
+	for achievement in Save.ACH:
+		var status := T("Earned", "اتحقّق") if Save.has_ach(achievement.id) else T("Locked", "مقفول")
+		_guide_row(box, T(achievement.n[0], achievement.n[1]) + " · " + status, T(achievement.d[0], achievement.d[1]))
 
 func _sketch_row(box: Control, scene: String, title: String, body: String, known: bool) -> void:
 	var row := HBoxContainer.new()
@@ -508,6 +587,8 @@ func person_known(id: String) -> bool:
 	match id:
 		"mansi", "hak": return Save.has_ach("boss")
 		"cat": return int(Save.meta.get("cats", 0)) > 0
+		"salma": return Save.meta.get("story", []).has("salma") or int(main.run.get("signals", {}).get(main._signal_key(), 0)) > 0
+		"leila": return Save.meta.get("story", []).has("salma")
 		"mona", "sayed", "teta", "nour": return true
 	return false
 
@@ -518,9 +599,13 @@ func show_sketchbook(tab := "people", back := Callable()) -> void:
 	_label(box, T("Teta's sketchbook", "كراسة رسم تيتا"), 44, C_GOLD, true, true)
 	var row := _row(box)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	for tb in [["people", "People", "الناس"], ["afareet", "Afareet", "العفاريت"], ["guide", "How to play", "إزاي تلعب"]]:
-		var b := _button(row, ("● " if tab == tb[0] else "") + T(tb[1], tb[2]), func(): show_sketchbook(tb[0], back))
+	var active := ""
+	for tb in [["people", "People", "الناس"], ["afareet", "Afareet", "العفاريت"], ["guide", "Guide", "الدليل"], ["gear", "Gear", "العِدّة"], ["progress", "Progress", "التقدّم"]]:
+		var caption := ("● " if tab == tb[0] else "") + T(tb[1], tb[2])
+		var b := _button(row, caption, func(): show_sketchbook(tb[0], back))
 		b.name = "Tab_" + tb[0]
+		if tab == tb[0]:
+			active = caption
 	_button(row, T("Back", "رجوع"), back)
 	match tab:
 		"people":
@@ -537,11 +622,19 @@ func show_sketchbook(tab := "people", back := Callable()) -> void:
 				var k := int(beasts.get(b.id, 0))
 				var known: bool = met.has(b.id) or k > 0
 				_sketch_row(box, BEAST_SC.get(b.id, "skyline"), T(b.n[0], b.n[1]) + T("  ·  beaten %d" % k, "  ·  اتغلب %d" % k), T(b.d[0], b.d[1]), known)
+		"gear":
+			_guide_gear(box)
+		"progress":
+			_guide_progress(box)
 		_:
+			var catalog_links := _row(box)
+			catalog_links.alignment = BoxContainer.ALIGNMENT_CENTER
+			_button(catalog_links, T("All gear and skills", "كل العِدّة والمهارات"), func(): show_sketchbook("gear", back))
+			_button(catalog_links, T("Upgrades and achievements", "الترقيات والإنجازات"), func(): show_sketchbook("progress", back))
 			for gd in GUIDE:
 				_label(box, T(gd[0], gd[1]), 22, C_GOLD)
 				_label(box, _keys(T(gd[2], gd[3])), 16, C_TEXT)
-	_focus_first("● " + T({people = "People", afareet = "Afareet"}.get(tab, "How to play"), {people = "الناس", afareet = "العفاريت"}.get(tab, "إزاي تلعب")))
+	_focus_first(active)
 
 # ---------------------------------------------------------------- controls (Godot only: rebind the keyboard)
 

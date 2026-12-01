@@ -55,7 +55,7 @@ static func jclamp(v: float, a: float, b: float) -> float:
 # ---------------------------------------------------------------- genMaze
 
 ## data = {rooms, districts, sizes} from data/*.json; seed = run.seed (the web adds di and loop itself)
-func generate(district: int, loop: int, seed_value: int, data: Dictionary) -> Dictionary:
+func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false) -> Dictionary:
 	di = district
 	var D: Dictionary = data.districts[di]
 	diff = int(D.diff) + loop * 2
@@ -133,6 +133,8 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary) -> Di
 	var vault := -1
 	var key_cell := -1
 	var vs: Array = leaves.filter(func(i): return not is_exit.call(adjs[i][0]) and adjs[i][0] != 0)
+	if surface_drops:
+		vs = vs.filter(func(i): return i < cols or i >= cols * 2)
 	if vs.size() > 0:
 		vault = pick(vs)
 		var kc: Array = leaves.filter(func(i): return i != vault)
@@ -200,6 +202,7 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary) -> Di
 				tiles[r * TROW + y][c * TCOL + x] = s[x]
 	# 5. carve the openings, close the rest
 	carve()
+	var drops := _carve_surface_drops() if surface_drops else {}
 	# 6. tiles → physics, pits, platforms, hazards and things to find
 	tiles_to_level()
 	# kiosks and exits first (they matter most), then the treasure
@@ -276,7 +279,7 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary) -> Di
 	var path_len: int = dist[exits[0].cell]
 	lv.len = (path_len + 2) * CW * 0.9
 	_spawn()
-	lv.maze = {cols = cols, rows = rows, cells = cells, tiles = tiles, adj = adjs, seen = _zeros(N), exits = exits,
+	lv.maze = {cols = cols, rows = rows, cells = cells, tiles = tiles, adj = adjs, drops = drops, seen = _zeros(N), exits = exits,
 		vault = vault, key_cell = key_cell, kiosk_cells = kiosk_cells, dist = dist}
 	lv.bounds = {x0 = 0.0, y0 = -260.0, x1 = float(cols * CW), y1 = float(rows * CH)}
 	lv.boss_pending = D.get("storm", false)
@@ -354,6 +357,33 @@ func carve() -> void:
 func _set_t(c: Dictionary, x: int, y: int, v: String) -> void:
 	tiles[c.r * TROW + y][c.c * TCOL + x] = v
 
+## Open the ceiling under actual rooftop gaps. Preserve the vault's locked entrance
+## and the lower room's playable floor. These drops are separate from two-way shafts.
+func _carve_surface_drops() -> Dictionary:
+	var drops := {}
+	if rows < 2:
+		return drops
+	for tx in cols * TCOL:
+		if tiles[TROW - 1][tx] != "p":
+			continue
+		var cell := tx / TCOL
+		if not drops.has(cell):
+			drops[cell] = (tx + 0.5) * TS
+		for ty in range(TROW, TROW + 12):
+			if tiles[ty][tx] == "#":
+				tiles[ty][tx] = "."
+		# Set a grate over a lower-room hazard directly beneath a surface opening.
+		# A player can still intentionally drop through it after landing.
+		for ty in range(TROW + 12, TROW * 2):
+			var tile: String = tiles[ty][tx]
+			if tile in ["#", "=", "~", "P", "D"]:
+				break
+			if tile in ["p", "^"]:
+				if tiles[ty - 1][tx] == ".":
+					tiles[ty - 1][tx] = "="
+				break
+	return drops
+
 # ---------------------------------------------------------------- step 6: tiles → level
 
 func tiles_to_level() -> void:
@@ -389,7 +419,9 @@ func tiles_to_level() -> void:
 	_runs("~", func(x, y, w):
 		lv.oneway.append({x = x * TS, y = y * TS + 10, w = w * TS, h = 6, springy = true, wob = 0.0})
 		lv.lines.append({x0 = x * TS - 6, x1 = (x + w) * TS + 6, y = y * TS - 8}))
-	_runs("p", func(x, y, w): lv.pits.append({x = x * TS, y = y * TS + 8, w = w * TS, h = TS}))
+	_runs("p", func(x, y, w):
+		var cell: Dictionary = cells[(y / TROW) * cols + x / TCOL]
+		lv.pits.append({x = x * TS, y = y * TS + 8, w = w * TS, h = TS, surface = cell.kind in ["roof", "arena"]}))
 	_runs("P", func(x, y, w):
 		var x0: float = x * TS + 4
 		var x1: float = (x + w) * TS - 88

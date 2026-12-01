@@ -39,6 +39,8 @@ func known(i: int) -> bool:
 	var m: Dictionary = room.lv.maze
 	if m.seen[i]:
 		return true
+	if i >= m.cols and m.get("drops", {}).has(i - m.cols) and m.seen[i - m.cols]:
+		return true
 	for j in m.adj[i]:
 		if m.seen[j]:
 			return true
@@ -58,7 +60,10 @@ func wp_path() -> Array:
 		var i: int = q.pop_front()
 		if i == wp:
 			break
-		for j in m.adj[i]:
+		var neighbors: Array = m.adj[i]
+		if m.get("drops", {}).has(i) and not neighbors.has(i + m.cols):
+			neighbors = neighbors + [i + m.cols]
+		for j in neighbors:
 			if prev[j] == -2 and known(j):
 				prev[j] = i; q.append(j)
 	if prev[wp] == -2:
@@ -95,6 +100,8 @@ func wp_aim() -> Dictionary:
 		x = a.x; y = a.y + 14 * TS
 	elif b == a.i - cols:
 		x = a.x + 15.5 * TS; y = a.y
+	elif m.get("drops", {}).has(a.i) and not m.adj[a.i].has(b):
+		x = m.drops[a.i]; y = a.y + CH - TS
 	else:
 		x = a.x + 15.5 * TS; y = a.y + 16 * TS
 	return {x = x, y = y, n = p.size() - 1}
@@ -168,6 +175,10 @@ func _draw() -> void:
 				draw_string(ThemeDB.fallback_font, r.get_center() + Vector2(-5, 7), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.5))
 		if i == cur and fmod(t, 0.8) < 0.55:
 			draw_rect(r, C_HERE, false, 2.0)
+		if m.seen[i] and m.get("drops", {}).has(i):
+			var marker := _pos(origin, m.drops[i], (i / cols + 1) * room.CH - 22, cw, ch)
+			var half := 5.0 if full else 2.0
+			draw_polyline(PackedVector2Array([marker + Vector2(-half, -half), marker, marker + Vector2(half, -half)]), Color("a6cfca"), 1.5)
 	# markers in rooms you've seen
 	var s := 7.0 if full else 3.0
 	for e in room.lv.exits:
@@ -197,6 +208,17 @@ func _draw() -> void:
 	if key and not key.got and m.seen[key.cell]:
 		_dot(origin, key.x, key.y, cw, ch, s * 0.8, C_HERE)
 	var sd: Dictionary = room.lv.get("side", {})   # Mona's side order: the parcel, then the kiosk it goes to (Godot only)
+	var signal_route: Dictionary = room.lv.get("signal_route", {})
+	if not signal_route.is_empty() and signal_route.stage < 4:
+		var stage: int = signal_route.stage
+		var target: Vector2 = signal_route.relays[stage - 1] if stage == 1 or stage == 2 else signal_route.desk
+		var beacon := _pos(origin, target.x, target.y, cw, ch)
+		var radius := 7.0 if full else 3.0
+		draw_colored_polygon(PackedVector2Array([beacon + Vector2(0, -radius), beacon + Vector2(radius, 0),
+			beacon + Vector2(0, radius), beacon + Vector2(-radius, 0)]), Color("71eadb"))
+		if full:
+			var caption := Lang.t("Relay %d / 2" % stage, "محطة %d / ٢" % stage) if stage == 1 or stage == 2 else Lang.t("Salma", "سلمى")
+			draw_string(get_theme_default_font(), beacon + Vector2(12, 4), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("c4fff1"))
 	if not sd.is_empty() and not sd.done:
 		var sp: Vector2
 		if not sd.got:

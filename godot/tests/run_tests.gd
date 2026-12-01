@@ -222,21 +222,20 @@ func test_fall_respawn() -> void:
 	var rows := flat_rows()
 	rows[16] = "#############pppp###############"
 	rows[17] = "#############....###############"
-	var w := make_world(rows)
+	var w := make_world(rows, "roof")
 	var nour = w[1]
 	nour.place(Vector2(5 * 30, 16 * 30 - 34))
 	run(nour, 0.5)
-	var safe: Vector2 = nour.safe
 	nour.inp.right = true
 	for i in 400:
 		nour.step(DT)
-		if nour.ground and is_equal_approx(nour.y + nour.H, w[0].street_y()):
+		if nour.ground and is_equal_approx(nour.y + nour.H, w[0].bounds.y1):
 			break
-	check(nour.ground and is_equal_approx(nour.y + nour.H, w[0].street_y()), "a surface gap leads to the street")
+	check(nour.ground and is_equal_approx(nour.y + nour.H, w[0].bounds.y1), "a surface gap in the single-room fixture stops at the level floor")
 	check(nour.hp == 100, "a surface fall costs no life")
 	nour.inp.right = false
-	nour.x = 400; nour.y = w[0].CH + 9
-	w[0].pits = [{x = 390.0, y = w[0].CH + 12.0, w = 120.0, h = 30.0}]
+	nour.x = 400; nour.y = w[0].CH - 40
+	w[0].pits = [{x = 390.0, y = w[0].CH - 25.0, w = 120.0, h = 30.0, surface = false}]
 	nour.step(DT)
 	check(nour.hp == 80 and nour.x < 390, "an underground cistern still costs life and returns you to a safe spot")
 	free_world(w)
