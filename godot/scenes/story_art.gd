@@ -157,6 +157,8 @@ func _build() -> void:
 		"mansi": _mansi()
 		"ghaffir": _ghaffir()
 		"ghaffir_sleep": _ghaffir_sleep()
+		"nadaha": _nadaha()
+		"nadaha_river": _nadaha_river()
 		"radio": _radio()
 		"lights": _lights()
 		"tea": _tea()
@@ -335,6 +337,38 @@ func _ghaffir_sleep() -> void:
 		P([[243 + k * 4, 112], [240 + k * 4, 100], [246 + k * 4, 88]], 0.6)
 	E(300, 30, 3, 3, 0.8); E(318, 22, 2, 2, 0.6); E(284, 18, 2, 2, 0.6)
 	fig(90, 140, 0.9, false, 1)
+
+## En-Nadaha over the river at night, reeds on the bank, Nour on the edge of a roof
+func _nadaha() -> void:
+	WB(0, 0, 360, 150, "rgba(40,70,120,.28)"); WE(300, 30, 14, "rgba(230,240,255,.5)"); E(300, 30, 14, 14, 1)
+	P([[0, 96], [70, 96], [70, 150]], 1.3)   # the roof Nour stands on
+	WB(70, 108, 290, 42, "rgba(60,110,170,.35)")
+	for i in 5:   # the river
+		var y := 112.0 + i * 8
+		P([[80, y], [130, y - 2], [180, y + 1], [230, y - 2], [280, y + 1], [350, y - 1]], 0.6)
+	for i in 6:   # reeds
+		var x := 84.0 + i * 7
+		P([[x, 150], [x + 2, 118 - (i % 3) * 6], [x + 4, 112 - (i % 3) * 6]], 0.8)
+	# her: a tall figure in a long wrap, rising out of the water, arms reaching out
+	P([[220, 112], [210, 70], [214, 46], [226, 40], [238, 46], [242, 70], [234, 112]], 1.4, true)
+	WB(212, 44, 28, 68, "rgba(20,30,60,.55)")
+	E(226, 36, 9, 10, 1.3); WE(226, 38, 11, "rgba(200,220,255,.35)")
+	E(222, 35, 1.5, 1, 0.8); E(230, 35, 1.5, 1, 0.8)
+	L(214, 58, 190, 46, 1.2); L(238, 58, 262, 46, 1.2)
+	for k in 3:   # her call, rings going out
+		E(226, 40, 30 + k * 18, 20 + k * 12, 0.5, PI * 0.9, PI * 1.6)
+	fig(40, 96, 0.85, false, 1)
+
+## the river goes quiet: rings on the water, the moon's reflection, a ferry far away
+func _nadaha_river() -> void:
+	WB(0, 0, 360, 150, "rgba(40,70,120,.22)"); WE(80, 28, 12, "rgba(230,240,255,.45)"); E(80, 28, 12, 12, 1)
+	WB(0, 84, 360, 66, "rgba(60,110,170,.35)"); P([[0, 84], [360, 84]], 1)
+	for k in 4:
+		E(190, 110, 12 + k * 16, 4 + k * 5, 0.7)
+	for i in 4:   # the moon on the water
+		L(72 + i * 2, 92 + i * 9, 88 - i * 2, 92 + i * 9, 0.6)
+	P([[270, 82], [276, 74], [318, 74], [324, 82]], 1.1, true); WB(272, 74, 50, 8, "rgba(200,140,80,.45)")   # the ferry
+	L(296, 74, 296, 60, 0.8); E(296, 58, 2, 2, 0.6)
 
 func _radio() -> void:
 	WB(0, 0, 360, 150, "rgba(250,190,110,.15)"); P([[110, 128], [110, 52], [130, 36], [230, 36], [250, 52], [250, 128]], 1.6, true); WB(110, 36, 140, 92, "rgba(150,90,40,.45)"); E(150, 86, 24, 24, 1.2)

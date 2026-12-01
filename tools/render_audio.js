@@ -94,6 +94,8 @@ const MUSIC = {
   st_takht: ['takht', 'giza', districts[3].maqam], st_sufi: ['sufi', 'giza', districts[3].maqam],
   // Godot only: El-Ghaffir's fight, the boss style playing the Islamic Cairo tune in maqam saba
   mid: ['boss', 'islamic', 'saba'],
+  // Godot only: En-Nadaha's fight (night 2, 4...), the boss style playing the Zamalek tune in maqam nahawand
+  nadaha: ['boss', 'zamalek', 'nahawand'],
 };
 const FIGHT = ['downtown', 'islamic', 'zamalek', 'giza'];
 const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.4, hurt: 0.5, dash: 0.4, boop: 0.3, deliver: 1.6, pick: 0.5,

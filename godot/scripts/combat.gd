@@ -33,6 +33,7 @@ var offroof := 0
 var boops := 0
 var boss_kills := 0
 var mid_kills := 0   # El-Ghaffir beaten this run (Godot only)
+var nadaha_kills := 0   # En-Nadaha beaten this run (Godot only)
 var kinds := {}      # afareet beaten this run by type, and the ones seen (for the afareet guide; Godot only)
 var seen := {}
 var burn_kills := 0  # beaten while burning (the kettle)
@@ -468,7 +469,7 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 	e.hp -= dmg
 	e.flash = 0.12
 	sfx("hit", 1.2 if crit else 1.0)
-	var armored: bool = e.type == "boss" or e.type == "watch" or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
+	var armored: bool = e.type == "boss" or e.type == "watch" or e.type == "nadaha" or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
 	if not armored:
 		e.vx = kb * (0.4 if e.type == "ghoul" else 1.0)
 		e.kb_t = 0.2
@@ -493,6 +494,8 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 		boss_kills += 1
 	if e.type == "watch":
 		mid_kills += 1
+	if e.type == "nadaha":
+		nadaha_kills += 1
 	kinds[e.type] = int(kinds.get(e.type, 0)) + 1
 	seen[e.type] = true
 	if e.get("burn", 0.0) > 0:
@@ -531,6 +534,8 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 		room.refresh()
 	if e.type == "watch":
 		_watch_down(e)
+	if e.type == "nadaha":
+		_nadaha_down(e)
 	if e.type == "boss":
 		if main:
 			main.slowmo = 0.3
@@ -794,7 +799,7 @@ func _upd_enemies(dt: float) -> void:
 		i += 1
 		if e.dead or absf(e.x - P.x) > 1150 or absf(e.y - P.y) > 620:
 			continue
-		if freeze > 0 and e.type != "boss" and e.type != "watch":   # watching the goal replay
+		if freeze > 0 and not is_boss(e):   # watching the goal replay
 			if e.flash > 0: e.flash -= dt
 			continue
 		var was: String = e.state
@@ -836,6 +841,8 @@ func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
 			_upd_boss(e, dt, pcx)
 		"watch":
 			_upd_watch(e, dt, pcx)
+		"nadaha":
+			_upd_nadaha(e, dt, pcx)
 		"wraith":
 			_upd_wraith(e, dt, P, pcx, ecx, adx)
 		"lantern":
@@ -1051,7 +1058,14 @@ static func jclamp(v: float, a: float, b: float) -> float:
 
 # ---------------------------------------------------------------- the Great Afreet (spawnBoss, updBoss)
 
+## El-Ghaffir, En-Nadaha and the Great Afreet: no knockback, no goal freeze, their own life bar
+static func is_boss(e: Dictionary) -> bool:
+	return e.type == "boss" or e.type == "watch" or e.type == "nadaha"
+
 func spawn_boss() -> void:
+	if loop % 2 == 1:   # night 2, 4...: En-Nadaha waits on the last roof instead (Godot only)
+		spawn_nadaha()
+		return
 	lv.boss_pending = false
 	var b: Dictionary = lv.door.bld
 	var hp := 420.0 + 160 * loop
@@ -1183,6 +1197,24 @@ func _upd_proj(dt: float) -> void:
 					puff(p.x, gl - 6, 14, "#ffb347", 140, 100, 3, 0.5)
 					lv.proj.append({kind = "pool", x = p.x, y = gl, t = 0.0})
 				elif p.t > 3:
+					p.dead = true
+			"mist":   # En-Nadaha's veil: a wave of river mist along the roof. Jump it.
+				p.x += p.vx * dt
+				if randf() < 0.8:
+					parts.append({x = p.x + R(-10, 10), y = p.y - R(0, 24), vx = R(-20, 20), vy = R(-40, -10), g = 0.0, life = 0.5, max = 0.5, col = Color(0.75, 0.85, 0.95, 0.6), s = 4.0})
+				if _ov(hb, {x = p.x - 12, y = p.y - 26, w = 24, h = 26}):
+					p.dead = true; hurt(p.x, "Swept away by En-Nadaha's mist", 12)
+				if p.t > 2.2 or room.tile_at(p.x + signf(p.vx) * 10, p.y - 10) == "#" or absf(_ground_top(p.x, p.y - 8, p.y + 8) - p.y) > 10:
+					p.dead = true
+			"ripple":   # a ring on the roof, then a column of river water shoots up
+				if p.t > 0.8 and p.t < 1.25 and _ov(hb, {x = p.x - 14, y = p.y - 96, w = 28, h = 96}):
+					hurt(p.x, "Pulled under by En-Nadaha's water", 16)
+				if p.t > 0.8 and not p.get("up", false):
+					p.up = true
+					sfx("land", 0.8)
+					for k in 10:
+						parts.append({x = p.x + R(-10, 10), y = p.y - R(0, 90), vx = R(-60, 60), vy = R(-160, -40), g = 500.0, life = 0.6, max = 0.6, col = Color("9fd8ff"), s = 3.0})
+				if p.t > 1.4:
 					p.dead = true
 			"pool":
 				if randf() < 0.6:
@@ -1480,6 +1512,8 @@ func _draw() -> void:
 			_draw_watch(e, t)
 		elif e.type == "dish":
 			_draw_dish(e, t)
+		elif e.type == "nadaha":
+			_draw_nadaha(e, t)
 		else:
 			var by: float = e.y + e.h + (4 if e.type == "lantern" else 2)
 			_sprite(e.type, f, e.x + e.w / 2.0, by, e.type != "lantern" and e.face < 0, col)
@@ -1487,7 +1521,7 @@ func _draw() -> void:
 			draw_circle(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.6, Color(1, 0.55, 0.2, 0.15 + 0.08 * sin(t * 20)))
 		if e.get("elite", false):
 			draw_arc(Vector2(e.x + e.w / 2.0, e.y - 8), 5, 0, TAU, 12, Color("ffd36b"), 2)
-		if freeze > 0 and e.type != "boss" and e.type != "watch":   # stopped to watch the goal: little stars
+		if freeze > 0 and not is_boss(e):   # stopped to watch the goal: little stars
 			for k in 3:
 				var sa: float = t * 5 + k * TAU / 3
 				draw_circle(Vector2(e.x + e.w / 2.0 + cos(sa) * 10, e.y - 6 + sin(sa) * 3), 2, Color("ffd36b"))
@@ -1502,7 +1536,7 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(0, -8), Vector2(6, 3), Vector2(-6, 3)]), Color("ffd36b"))
 			draw_rect(Rect2(-1, -5, 2, 5), Color("1a1222")); draw_rect(Rect2(-1, 1, 2, 1.5), Color("1a1222"))
 			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-		if e.type != "boss" and e.type != "watch" and e.hp < e.max:
+		if not is_boss(e) and e.hp < e.max:
 			draw_rect(Rect2(e.x, e.y - 6, e.w, 3), Color(0, 0, 0, 0.5))
 			draw_rect(Rect2(e.x, e.y - 6, e.w * maxf(0, e.hp / e.max), 3), Color("f0e442") if cb else Color("ff5f6d"))
 
@@ -1629,6 +1663,18 @@ func _draw_front() -> void:
 				_front.draw_line(Vector2(p.x, p.y - 9), Vector2(p.x, p.y - 5), Color("2a2030"), 1.5)
 				_front.draw_rect(Rect2(p.x - 4, p.y - 5, 8, 10), Color("ffb347"))
 				_front.draw_circle(Vector2(p.x, p.y), 9, Color(1, 0.7, 0.3, 0.3))
+			"mist":
+				for k in 4:
+					_front.draw_circle(Vector2(p.x - signf(p.vx) * k * 8, p.y - 8 - k * 3 + sin(p.t * 9 + k) * 3), 10 - k, Color(0.8, 0.9, 1.0, 0.45 - k * 0.08))
+			"ripple":
+				if p.t >= 0 and p.t < 0.8:   # the warning: rings on the roof
+					for k in 2:
+						var r: float = fmod(p.t * 30 + k * 12, 24) + 4
+						_front.draw_arc(Vector2(p.x, p.y - 2), r, PI, TAU, 12, Color(0.6, 0.85, 1.0, 0.8 - r / 40.0), 2)
+				elif p.t >= 0.8:
+					var h: float = 96.0 * clampf((p.t - 0.8) * 6, 0, 1) * clampf((1.4 - p.t) * 4, 0, 1)
+					_front.draw_rect(Rect2(p.x - 12, p.y - h, 24, h), Color(0.55, 0.8, 1.0, 0.75))
+					_front.draw_rect(Rect2(p.x - 6, p.y - h, 12, h), Color(0.85, 0.95, 1.0, 0.8))
 			"pool":
 				var fade := clampf(3.2 - p.t, 0, 1)
 				_front.draw_rect(Rect2(p.x - 36, p.y - 4, 72, 4), Color(1, 0.45, 0.15, 0.7 * fade))
@@ -1811,6 +1857,134 @@ func _watch_down(e: Dictionary) -> void:
 	room.refresh()
 	puff(e.x + 18, e.y + 36, 40, Color(0.2, 0.25, 0.45, 0.9), 260, -60, 6, 1.0)
 	say("El-Ghaffir finally falls asleep. The door is open!", "الغفير نام أخيرًا. الباب اتفتح!", 4.0)
+
+# ---------------------------------------------------------------- En-Nadaha (النداهة), the second full boss (Godot only)
+## On night 2, 4... she waits on the last roof in Giza instead of the Great Afreet. From Egyptian folklore: a voice
+## by the river that calls your name. She floats, keeps her distance, and between attacks she is open to hits.
+## Attacks: "call" (pulls Nour towards her; roll to break free), "mist" (two waves along the roof; jump),
+## "water" (rings on the roof where Nour stands, then columns of water). At half life she is faster and calls harder.
+
+func spawn_nadaha() -> void:
+	lv.boss_pending = false
+	var b: Dictionary = lv.door.bld
+	var hp := 380.0 + 150 * loop
+	boss = {type = "nadaha", name = ["En-Nadaha, the voice by the river", "النداهة، الصوت اللي عند النيل"], x = b.x + b.w * 0.55, y = b.top - 120, w = 40, h = 92,
+		hp = hp, max = hp, vx = 0.0, vy = 0.0, face = -1, state = "rise", t = 0.0, cd = 1.2, min_x = b.x + 30, max_x = b.x + b.w - 70, flash = 0.0,
+		kb_t = 0.0, anim = 0.0, dead = false, top = b.top, phase = 1, next = 0, atk = ""}
+	lv.enemies.append(boss)
+	shake(6)
+	sfx("whistle", 0.5)
+	say("A voice from the river is calling your name...", "صوت من ناحية النيل بينادي على اسمك...", 3.0)
+
+func _upd_nadaha(e: Dictionary, dt: float, pcx: float) -> void:
+	var P := nour
+	var ecx: float = e.x + e.w / 2.0
+	var dir := signf(pcx - ecx) if pcx != ecx else 1.0
+	if e.phase == 1 and e.hp < e.max * 0.5:
+		e.phase = 2
+		float_text(ecx, e.y - 20, T("Nour... come to the river...", "يا نور... تعالى عند النيل..."), "#9fd8ff", true, 2.0)
+		shake(8); rumble(0.5, 0.5, 250)
+	var sp := 1.25 if e.phase >= 2 else 1.0
+	var hover: float = e.top - e.h - 14 + sin(e.anim * 2) * 8
+	e.y = lerpf(e.y, hover + (10.0 if e.state == "rec" else 0.0), dt * 3)
+	e.face = dir
+	match e.state:
+		"rise":
+			if e.t > 1.2: e.state = "idle"; e.t = 0.0
+		"idle":
+			var want := pcx - dir * 170   # she keeps her distance
+			e.vx = lerpf(e.vx, clampf((want - ecx) * 1.5, -110, 110) * sp, dt * 2)
+			e.x = clampf(e.x + e.vx * dt, e.min_x, e.max_x)
+			if e.cd <= 0:
+				var order := ["call", "mist", "water"] if e.phase == 1 else ["water", "call", "mist", "water"]
+				e.atk = order[e.next % order.size()]; e.next += 1
+				e.state = "wind"; e.t = 0.0; e.vx = 0.0
+				if e.atk == "water":   # the rings appear now, so there's time to move
+					var n := 3 if e.phase == 1 else 5
+					for k in n:
+						var x: float = pcx + (k - (n - 1) / 2.0) * 64
+						lv.proj.append({kind = "ripple", x = x, y = _ground_top(x, e.top - 40, e.top + 300), t = -0.12 * absf(k - (n - 1) / 2.0)})
+		"wind":
+			if e.t > 0.7 / sp:
+				e.state = e.atk; e.t = 0.0
+				match e.atk:
+					"call":
+						float_text(ecx, e.y - 14, T("Nour...", "يا نور..."), "#9fd8ff", true, 1.4)
+						sfx("whistle", 0.4)
+					"mist":
+						for s in [-1, 1]:
+							lv.proj.append({kind = "mist", x = ecx + s * 16, y = e.top, vx = s * 250.0 * sp, t = 0.0})
+						sfx("dash", 0.8)
+		"call":   # pulls Nour in unless they roll
+			if P.dash_t <= 0:
+				P.vx += signf(ecx - pcx) * 950.0 * sp * dt
+				P.vx = clampf(P.vx, -320, 320)
+			if _ov({x = e.x, y = e.y, w = e.w, h = e.h}, P): hurt(ecx, "Drawn in by En-Nadaha", 14)
+			if e.t > 1.6: e.state = "rec"; e.t = 0.0
+		"mist", "water":
+			if e.t > (0.4 if e.atk == "mist" else 1.3): e.state = "rec"; e.t = 0.0
+		"rec":   # tired: she sinks a little, and this is the moment to hit her
+			if e.t > 1.0:
+				e.state = "idle"; e.t = 0.0; e.cd = 1.6 / sp
+
+func _nadaha_down(e: Dictionary) -> void:
+	if main:
+		main.slowmo = 0.3
+	shake(14); rumble(1, 1, 700)
+	for m in lv.enemies:
+		if not m.dead and not is_same(m, e):
+			m.dead = true
+			puff(m.x + 12, m.y + 20, 10, Color(0.6, 0.8, 1.0, 0.8), 100, -40, 4, 0.6)
+	for p in lv.proj:
+		if p.kind in ["mist", "ripple"]:
+			p.dead = true
+	for i in 25:
+		lv.orbs.append({x = e.x + 20, y = e.y + 40, vx = R(-260, 260), vy = R(-420, -160), t = 0.0})
+	for i in 6:
+		lv.coins.append({x = e.x + 20 + R(-30, 30), y = e.top - 20 - i * 6, taken = false})
+	room.refresh()
+	puff(e.x + 20, e.y + 46, 50, Color(0.55, 0.8, 1.0, 0.9), 260, -60, 6, 1.1)
+	say("En-Nadaha's voice sinks into the river. Deliver the order!", "صوت النداهة غطس في النيل. وصّل الأوردر!", 4.0)
+
+func _draw_nadaha(e: Dictionary, t: float) -> void:
+	var fl: bool = e.flash > 0
+	var cx: float = e.x + e.w / 2.0
+	var by: float = e.y + e.h
+	var f: float = e.face
+	var a: float = clampf(e.t / 1.2, 0, 1) if e.state == "rise" else 1.0
+	var wrap := (Color("f0f6ff") if not soft_flash() else Color("c8d8f0")) if fl else (Color("1c2a4a") if e.phase == 1 else Color("2a2050"))
+	wrap.a = a
+	var veil := Color(0.75, 0.85, 1.0, 0.35 * a)
+	# the call: rings going out from her
+	if e.state == "call":
+		for k in 3:
+			var r: float = fmod(e.t * 160 + k * 50, 150)
+			draw_arc(Vector2(cx, e.y + 24), r, 0, TAU, 32, Color(0.6, 0.85, 1.0, (1.0 - r / 150.0) * 0.6), 2)
+	# a hem of mist and water drops under her
+	for k in 5:
+		draw_circle(Vector2(cx - 16 + k * 8, by - 2 + sin(t * 4 + k) * 3), 7, Color(0.7, 0.85, 1.0, 0.3 * a))
+	for k in 3:
+		var dy: float = fmod(t * 60 + k * 23, 40)
+		draw_rect(Rect2(cx - 10 + k * 10, by + dy, 2, 3), Color(0.6, 0.85, 1.0, (1.0 - dy / 40.0) * a))
+	# the long black melaya, wider at the bottom, moving like water
+	var sway: float = sin(t * 2.5) * 3
+	draw_colored_polygon(PackedVector2Array([Vector2(cx - 18 + sway, by - 4), Vector2(cx + 18 + sway, by - 4), Vector2(cx + 9, e.y + 24), Vector2(cx - 9, e.y + 24)]), wrap)
+	# arms: raised while she winds up or calls, otherwise held in
+	var up: bool = e.state in ["wind", "call"]
+	for s in [-1, 1]:
+		var sh := Vector2(cx + s * 8, e.y + 30)
+		var hand := sh + (Vector2(s * 16, -18) if up else Vector2(s * 6, 22))
+		_rline(sh, hand, wrap, 4)
+		draw_circle(hand, 2.5, Color(0.8, 0.85, 0.95, a))
+	# head under the veil, long hair falling down the back, two pale eyes
+	draw_circle(Vector2(cx, e.y + 16), 10, wrap)
+	draw_colored_polygon(PackedVector2Array([Vector2(cx - f * 4, e.y + 8), Vector2(cx - f * 14, e.y + 50), Vector2(cx - f * 6, e.y + 52)]), Color(0.05, 0.05, 0.1, a))
+	draw_colored_polygon(Room2.ell_pts(Vector2(cx, e.y + 18), 13, 16), veil)
+	var eye := Color(0.85, 0.95, 1.0, a) if e.state != "rec" else Color(0.6, 0.7, 0.8, a)
+	draw_rect(Rect2(cx + f * 2 - 5, e.y + 15, 3, 2), eye)
+	draw_rect(Rect2(cx + f * 2 + 2, e.y + 15, 3, 2), eye)
+	if e.state == "rec":   # tired
+		draw_arc(Vector2(cx, e.y - 6), 4, PI, TAU, 8, Color(0.7, 0.85, 1.0, 0.6), 1)
 
 func _draw_spark(e: Dictionary, t: float) -> void:
 	var fl: bool = e.flash > 0

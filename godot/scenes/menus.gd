@@ -358,6 +358,7 @@ const BEASTS := [
 	{id = "wraith", n = ["Laundry wraith", "عفريت الغسيل"], d = ["A haunted bedsheet that waits above you and drops. Keep moving; if it wraps you, you slow down.", "ملاية ملبوسة بتستناك من فوق وتقع عليك. فضّل متحرك، لو لفّتك هتبطّأ."]},
 	{id = "dish", n = ["Satellite dish afreet", "عفريت الدش"], d = ["Turns slowly, aims a red line, then fires a beam at chest height. Jump it, roll through it, or get behind the dish.", "بيلف بالراحة، ويوجّه خط أحمر، وبعدين يضرب شعاع في مستوى صدرك. نط فوقه، أو اعمل رول، أو لف ورا الدش."]},
 	{id = "watch", n = ["El-Ghaffir", "الغفير"], d = ["Guards the door in the middle district. Watch his stick, jump the stomp sparks, and expect him to get angrier at half life.", "واقف على باب الحي اللي في النص. خلّي بالك من العصاية، ونط فوق شرار الدوسة، وهيتعصّب أكتر لما يوصل نص عمره."]},
+	{id = "nadaha", n = ["En-Nadaha", "النداهة"], d = ["Waits in Giza on night 2, 4 and so on. Roll to break free when she calls, jump her mist, and step out of the rings before the water rises. Hit her while she rests.", "مستنية في الجيزة في الليلة التانية والرابعة وهكذا. اعمل رول عشان تفلت لما تنادي، ونط فوق الشبورة، واخرج من الدواير قبل ما المية تطلع. اضربها وهي بتريّح."]},
 	{id = "boss", n = ["The Great Afreet", "العفريت الكبير"], d = ["Waits on the last roof in Giza. Learn each attack's warning; there's always a moment to strike.", "مستني على آخر سطح في الجيزة. اتعلم علامة كل ضربة، دايمًا فيه لحظة تضرب فيها."]},
 ]
 

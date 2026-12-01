@@ -302,7 +302,7 @@ func _ready() -> void:
 	C2.lv.enemies.clear()
 	check(["Zapped by a spark afreet", "Wrapped up by a laundry wraith", "Stomped by the watchman"].all(func(k): return main.causes_ar.get(k, k) != k), "the new death causes have Masri text")
 	main.menus.show_stats()
-	check(main.menus.BEASTS.size() == 10, "the stats page shows the afareet guide")
+	check(main.menus.BEASTS.size() == 11, "the stats page shows the afareet guide")
 	# round 13: the satellite dish afreet
 	main.new_run(79, false)
 	main.start_district()
@@ -327,6 +327,29 @@ func _ready() -> void:
 	check(slow_turn and dish.face == -1, "it takes a moment to turn round when Nour gets behind it")
 	C2.lv.enemies.clear()
 	P.inv = 0.0
+	# round 17: En-Nadaha
+	main.new_run(83, false)
+	main.di = 3; main.loop = 1; main.run.stage = 2
+	main.start_district()
+	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0
+	C2.lv.enemies.clear(); C2.lv.proj.clear()
+	C2.spawn_boss()
+	var nd = C2.boss
+	var b2: Dictionary = C2.lv.door.bld
+	P.place(Vector2(nd.x - 160, b2.top - P.H - 1))
+	var seen_atk := {}
+	var pulled := false
+	for i in 900:
+		var px0: float = P.x
+		C2._upd_enemies(1.0 / 60)
+		C2._upd_proj(1.0 / 60)
+		if nd.state in ["call", "mist", "water"]: seen_atk[nd.state] = true
+		if nd.state == "call" and P.vx > 0: pulled = true
+		P.inv = 0.0; P.hp = P.max_hp
+	check(nd.type == "nadaha" and seen_atk.size() == 3 and pulled, "on night 2 En-Nadaha waits in Giza: she calls (pulling Nour in), sends mist and raises water")
+	C2.damage_enemy(nd, 99999.0, 0, true, "")
+	check(nd.dead and C2.nadaha_kills == 1 and not C2.lv.enemies.any(func(e): return not e.dead), "beating her clears the roof and counts for the score")
+	C2.lv.proj.clear()
 	# round 16: the football
 	main.new_run(82, false)
 	main.start_district()
