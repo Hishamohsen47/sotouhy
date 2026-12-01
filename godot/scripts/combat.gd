@@ -33,6 +33,7 @@ var offroof := 0
 var boops := 0
 var boss_kills := 0
 var mid_kills := 0   # El-Ghaffir beaten this run (Godot only)
+var rule := ""       # the daily city's twist (main.DAILY_RULES); "glass" doubles damage both ways
 
 var _front: Node2D
 var sheets := {}
@@ -89,7 +90,7 @@ func ml(id: String) -> int:
 
 ## damage multiplier from the workshop ("Tahtib training") and the kiosk ("Tahtib master")
 func mul() -> float:
-	return (1 + 0.15 * ml("grip")) * (1 + 0.25 * nour.perks.dmg)
+	return (1 + 0.15 * ml("grip")) * (1 + 0.25 * nour.perks.dmg) * (2.0 if rule == "glass" else 1.0)
 
 func pool(kind: String) -> Array:
 	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
@@ -555,7 +556,7 @@ func hurt(from_x: float, why: String, dmg: int) -> void:
 	if P.combo >= 5:
 		float_text(P.x + 10, P.y - 30, T("Combo broken", "الكومبو اتقطع"), "#c8b8d8")
 	P.combo = 0; P.combo_t = 0
-	var d := roundi(dmg * (1 + 0.15 * loop))
+	var d := roundi(dmg * (1 + 0.15 * loop) * (2.0 if rule == "glass" else 1.0))
 	P.hp -= d; P.hp_flash = 1; P.hp_hold = 0.55
 	float_text(P.x + 10, P.y - 14, "-%d" % d, "#ff7a7a")
 	P.inv = 1.4; P.chg = -1
