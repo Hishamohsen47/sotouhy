@@ -507,7 +507,7 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 			for i in 4:
 				lv.coins.append({x = e.x + e.w / 2.0 + R(-20, 20), y = e.y + e.h / 2.0 - 10 - i * 8, taken = false})
 	if drops:
-		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite", "spark", "wraith"] else 2)) * (3 if e.get("elite", false) else 1)
+		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite", "spark", "wraith", "dish"] else 2)) * (3 if e.get("elite", false) else 1)
 		for i in n:
 			lv.orbs.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = R(-140, 140), vy = R(-320, -160), t = 0.0})
 		if randf() < 0.5:
@@ -947,6 +947,34 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 				e.vx = lerpf(e.vx, (e.face if e.face != 0 else -1) * 24.0, dt * 2)
 				if e.x <= e.min_x: e.face = 1
 				if e.x >= e.max_x: e.face = -1
+	elif e.type == "dish":   # satellite dish afreet (Godot only): turns slowly, aims, then a beam at chest height
+		e.vx *= 0.85
+		if e.state == "hurt":
+			if e.t > 0.3: e.state = "idle"; e.t = 0.0
+		elif e.state == "wind":   # aiming: the red line shows where the beam goes
+			e.beam_len = _beam_len(e)
+			if e.t > (0.7 if e.get("elite", false) else 0.9):
+				e.state = "beam"; e.t = 0.0
+				sfx("zap")
+				shake(3)
+		elif e.state == "beam":
+			var by: float = e.y + 16
+			var x0: float = ecx + e.face * 16
+			var r := {x = minf(x0, x0 + e.face * e.beam_len), y = by - 6, w = e.beam_len, h = 12}
+			if _ov(r, P): hurt(ecx, "Fried by a satellite dish beam", 14)
+			if e.t > 0.35: e.state = "rec"; e.t = 0.0
+		elif e.state == "rec":
+			if e.t > 0.9: e.state = "idle"; e.t = 0.0; e.cd = 2.4
+		else:
+			# it turns slowly: get behind it and it takes a moment to face you again
+			if dir != e.face and same and adx < 460:
+				e.turn_t = e.get("turn_t", 0.0) + dt
+				if e.turn_t > (0.5 if e.get("elite", false) else 0.8):
+					e.face = dir; e.turn_t = 0.0
+			else:
+				e.turn_t = 0.0
+			if same and adx < 420 and dir == e.face and e.cd <= 0:
+				e.state = "wind"; e.t = 0.0
 	elif e.type == "ghoul":
 		if e.state == "hurt":
 			e.vx *= 0.85
@@ -974,6 +1002,18 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 	e.x += e.vx * dt
 	if room.tile_at(e.x + e.w if e.vx > 0 else e.x, e.y + e.h - 8) == "#":
 		e.x -= e.vx * dt; e.vx = 0.0
+
+## how far a dish afreet's beam reaches before a wall stops it (at most 400 px)
+func _beam_len(e: Dictionary) -> float:
+	var x0: float = e.x + e.w / 2.0 + e.face * 16
+	var by: float = e.y + 16
+	var n := 0.0
+	while n < 400:
+		var x: float = x0 + e.face * n
+		if room.tile_at(x, by) == "#" or _in_wall(x, by):
+			break
+		n += 8
+	return n
 
 static func jclamp(v: float, a: float, b: float) -> float:
 	return a if v < a else (b if v > b else v)
@@ -1366,6 +1406,8 @@ func _draw() -> void:
 			_draw_wraith(e, t)
 		elif e.type == "watch":
 			_draw_watch(e, t)
+		elif e.type == "dish":
+			_draw_dish(e, t)
 		else:
 			var by: float = e.y + e.h + (4 if e.type == "lantern" else 2)
 			_sprite(e.type, f, e.x + e.w / 2.0, by, e.type != "lantern" and e.face < 0, col)
@@ -1710,6 +1752,53 @@ func _draw_spark(e: Dictionary, t: float) -> void:
 	var ex: float = e.face * 3.0
 	draw_rect(Rect2(cx - 6 + ex, by - 23, 4, 4), eye)
 	draw_rect(Rect2(cx + 2 + ex, by - 23, 4, 4), eye)
+
+func _draw_dish(e: Dictionary, t: float) -> void:
+	var fl: bool = e.flash > 0
+	var cx: float = e.x + e.w / 2.0
+	var by: float = e.y + e.h
+	var f: float = e.face
+	var body := (Color("f0f6ff") if not soft_flash() else Color("c8d8f0")) if fl else (Color("e6cf86") if e.get("elite", false) else Color("d9dce2"))
+	var inner := body.darkened(0.28)
+	var dark := Color("2a2438")
+	var my: float = e.y + 16   # the middle of the dish
+	var fx: float = cx + f * 16   # the receiver on its arm, where the beam comes out
+	# the beam, or the aiming line before it
+	if e.state == "wind":
+		var n := int(e.get("beam_len", 0.0) / 12)
+		for k in n:
+			if (k + int(t * 20)) % 2 == 0:
+				draw_line(Vector2(fx + f * k * 12, my), Vector2(fx + f * (k * 12 + 6), my), Color(1, 0.3, 0.25, 0.8), 2)
+	elif e.state == "beam":
+		var L: float = e.get("beam_len", 0.0)
+		draw_line(Vector2(fx, my), Vector2(fx + f * L, my), Color(0.6, 0.95, 1.0, 0.35), 14)
+		var pts := PackedVector2Array()
+		var k := 0.0
+		while k <= L:
+			pts.append(Vector2(fx + f * k, my + sin(k * 0.15 + t * 60) * 3))
+			k += 10
+		if pts.size() >= 2:
+			draw_polyline(pts, Color("e8fbff"), 3)
+	# cable roots, base and pole
+	for r in [-1, 1]:
+		draw_line(Vector2(cx + r * 6, by - 3), Vector2(cx + r * 12 + sin(e.anim * 5 + r) * 2, by), dark, 2)
+	draw_rect(Rect2(cx - 8, by - 6, 16, 6), dark)
+	draw_line(Vector2(cx, by - 5), Vector2(cx - f * 3, my + 8), dark, 4)
+	# the dish, seen three-quarters on, turned towards where it aims; it shudders while it aims
+	var wob: float = sin(t * 30) * 1.5 if e.state == "wind" else 0.0
+	var c := Vector2(cx - f * 2, my + wob)
+	draw_colored_polygon(Room2.ell_pts(c, 10, 18), dark)
+	draw_colored_polygon(Room2.ell_pts(c, 9, 17), body)
+	draw_colored_polygon(Room2.ell_pts(c + Vector2(f * 2, 0), 6, 13), inner)
+	# the arm and the receiver
+	draw_line(Vector2(c.x + f * 3, my + 12 + wob), Vector2(fx, my), dark, 2)
+	draw_line(Vector2(c.x + f * 3, my - 12 + wob), Vector2(fx, my), dark, 1)
+	draw_circle(Vector2(fx, my), 3, Color("ff5a3a") if e.state in ["wind", "beam"] else Color("fff6c0"))
+	# eyes in the bowl
+	var eye := Color("ff3a2a") if e.state in ["wind", "beam"] else Color("1a1020")
+	draw_rect(Rect2(c.x + f * 2 - 4, my - 6 + wob, 3, 4), eye)
+	draw_rect(Rect2(c.x + f * 2 + 1, my - 6 + wob, 3, 4), eye)
+	draw_line(Vector2(c.x + f * 2 - 3, my + 4 + wob), Vector2(c.x + f * 2 + 3, my + 3 + wob), Color("1a1020"), 1)
 
 func _draw_wraith(e: Dictionary, t: float) -> void:
 	var fl: bool = e.flash > 0

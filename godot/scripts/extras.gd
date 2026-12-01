@@ -8,6 +8,8 @@ extends RefCounted
 ##   a spark along the floor. Jump over it. From the second district on.
 ## - laundry wraith (عفريت الغسيل): some lanterns over the roofs become a haunted bedsheet that waits above you
 ##   and drops. Getting caught wraps you up and slows you for a moment.
+## - satellite dish afreet (عفريت الدش): some smoke afareet on roofs, in Zamalek and Giza and everywhere from night 2,
+##   become a possessed dish that turns slowly, aims (a red line) and fires a beam at chest height. Jump, roll or get behind it.
 ## - El-Ghaffir (الغفير), the mid-boss: he guards the delivery door in the middle district of every night,
 ##   whichever route you took (Islamic Cairo or Zamalek).
 ## - tonight's event (lv.event): "power" (a power cut) or "wedding" (guests throw money), or "" for none.
@@ -45,6 +47,19 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 			lv.event = "power"   # power cut: darker everywhere, lamps and lit huts off (lights.gd)
 		elif ev >= 0.2 and ev < 0.4:   # the same odds in Giza, which has no power cuts
 			lv.event = "wedding"   # every afreet drops coins (combat.gd kill_enemy)
+	# satellite dish afareet (عفريت الدش): some smoke afareet on long floors, in Zamalek and Giza and everywhere from
+	# night 2. This pass comes last, so the draws above (and the cities people share by seed) stay the same.
+	if diff >= 2:
+		for e in lv.enemies:
+			if e.type == "smoke" and e.max_x - e.min_x >= 120 and rng.next() < 0.3:
+				var bottom: float = e.y + e.h
+				e.type = "dish"
+				e.w = 30; e.h = 42
+				e.y = bottom - e.h
+				e.hp = roundf(e.hp * 1.3); e.max = e.hp
+				e.cd = rng.range_f(0.8, 1.8)
+				e.state = "idle"
+				e.beam_len = 0.0
 	var middle: bool = stage == MID_STAGE if stage >= 0 else (di == 1 or di == 2)
 	lv.mid_pending = middle and not D.get("storm", false) and not lv.exits.is_empty()
 

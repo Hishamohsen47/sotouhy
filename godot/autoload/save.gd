@@ -81,6 +81,7 @@ const ACH := [
 	{id = "watchman", n = ["Lights out, Ghaffir", "تصبح على خير يا غفير"], d = ["Beat El-Ghaffir, the watchman who guards the door.", "اغلب الغفير اللي واقف على الباب."]},
 	{id = "sparks20", n = ["Fuse box", "علبة الكهربا"], d = ["Beat 20 spark afareet in total.", "اغلب 20 عفريت كهربا في المجموع."]},
 	{id = "laundry15", n = ["Laundry day", "يوم الغسيل"], d = ["Beat 15 laundry wraiths in total.", "اغلب 15 عفريت غسيل في المجموع."]},
+	{id = "dish10", n = ["Bad reception", "الإرسال ضعيف"], d = ["Beat 10 satellite dish afareet in total.", "اغلب 10 عفاريت دش في المجموع."]},
 	{id = "kettle30", n = ["Boiling point", "درجة الغليان"], d = ["Beat 30 afareet while they burn from the brass kettle.", "اغلب 30 عفريت وهما بيولّعوا من البرّاد النحاس."]},
 	{id = "twist", n = ["Whatever the city throws", "مهما المدينة رمت"], d = ["Finish a whole daily city night, twist and all.", "خلّص ليلة كاملة في مدينة النهارده، بالمفاجأة بتاعتها."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
@@ -106,6 +107,29 @@ func total(field: String, extra := 0) -> int:
 	for r in meta.get("log", []):
 		n += int(r.get(field, 0))
 	return n
+
+## the run that can be continued (main._suspend writes it at the start of each district)
+func save_run(d: Dictionary) -> void:
+	meta.suspend = JSON.parse_string(JSON.stringify(d))   # a plain copy, so later changes to the run don't leak in
+	save_meta()
+
+func clear_run() -> void:
+	if meta.has("suspend"):
+		meta.erase("suspend")
+		save_meta()
+
+## JSON gives every number back as a float; this turns whole numbers back into ints (route indexes, coins, hp)
+static func ints(v):
+	if v is float and v == floorf(v) and absf(v) < 1e15:
+		return int(v)
+	if v is Array:
+		return v.map(func(x): return ints(x))
+	if v is Dictionary:
+		var o := {}
+		for k in v:
+			o[k] = ints(v[k])
+		return o
+	return v
 
 func log_run(row: Dictionary) -> void:
 	if not meta.has("log"):
