@@ -166,10 +166,11 @@ func _ready() -> void:
 			for e in lvx.enemies:
 				types[e.type] = true
 	check(types.has("spark") and types.has("wraith") and types.has("smoke") and types.has("lantern"), "spark afareet and laundry wraiths join the old afareet")
-	main.di = 1
+	main.di = 2   # Zamalek: El-Ghaffir waits in the middle stop of either route
+	main.run.stage = 1
 	main.start_district()
 	var lv2: Dictionary = main.room.lv
-	check(lv2.get("mid_pending", false), "the second district has El-Ghaffir waiting")
+	check(lv2.get("mid_pending", false), "the middle district has El-Ghaffir waiting, on either route")
 	P.hp = P.max_hp
 	P.place(Vector2(lv2.door.x + 4, lv2.door.y + 70 - P.H))
 	main._upd_maze()

@@ -8,7 +8,8 @@ extends RefCounted
 ##   a spark along the floor. Jump over it. From the second district on.
 ## - laundry wraith (عفريت الغسيل): some lanterns over the roofs become a haunted bedsheet that waits above you
 ##   and drops. Getting caught wraps you up and slows you for a moment.
-## - El-Ghaffir (الغفير), the mid-boss: in the second district he guards the delivery door.
+## - El-Ghaffir (الغفير), the mid-boss: he guards the delivery door in the middle district of every night,
+##   whichever route you took (Islamic Cairo or Zamalek).
 ## - tonight's event (lv.event): "power" (a power cut) or "wedding" (guests throw money), or "" for none.
 ## To add another Godot-only enemy: convert or append it here, give it a branch in combat.gd _upd_enemy
 ## (or _upd_walker for one that walks), and a drawing in combat.gd _draw.
@@ -16,9 +17,10 @@ extends RefCounted
 const Rng = preload("res://autoload/rng.gd")
 const SALT := 0x5A7E   # keeps this stream apart from MazeGen's
 
-const MID_DISTRICT := 1   # where El-Ghaffir waits (0-based; the storm district has the Great Afreet)
+const MID_STAGE := 1   # where El-Ghaffir waits: the middle stop of the route (run.stage 0, 1, 2)
 
-static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictionary) -> void:
+## stage: the route stop (run.stage); -1 when there is no run (tests), which counts district 1 or 2 as the middle
+static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictionary, stage := -1) -> void:
 	var rng := Rng.new(((seed_value if seed_value != 0 else 1) + di * 7919 + loop * 104729) ^ SALT)
 	var diff: int = int(D.get("diff", di)) + loop * 2
 	var cells: Array = lv.maze.cells if lv.has("maze") else []
@@ -32,7 +34,7 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 			e.y = bottom - e.h
 			e.hp = roundf(e.hp * 1.15); e.max = e.hp
 			e.cd = rng.range_f(0.8, 1.6)
-		elif e.type == "lantern" and _kind_at(lv, cells, e) == "roof" and rng.next() < 0.45:
+		elif e.type == "lantern" and rng.next() < {"roof": 0.6, "arena": 0.6, "in": 0.2}.get(_kind_at(lv, cells, e), 0.0):   # washing lines: mostly roofs, some hallways
 			e.type = "wraith"
 			e.w = 28; e.h = 34
 			e.hp = roundf(e.hp * 1.2); e.max = e.hp
@@ -43,9 +45,10 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 	if di > 0 or loop > 0:
 		if ev < 0.2 and not D.get("storm", false):
 			lv.event = "power"   # power cut: darker everywhere, lamps and lit huts off (lights.gd)
-		elif ev < 0.4:
+		elif ev >= 0.2 and ev < 0.4:   # the same odds in Giza, which has no power cuts
 			lv.event = "wedding"   # every afreet drops coins (combat.gd kill_enemy)
-	lv.mid_pending = di == MID_DISTRICT and not D.get("storm", false) and not lv.exits.is_empty()
+	var middle: bool = stage == MID_STAGE if stage >= 0 else (di == 1 or di == 2)
+	lv.mid_pending = middle and not D.get("storm", false) and not lv.exits.is_empty()
 
 static func _kind_at(lv: Dictionary, cells: Array, e: Dictionary) -> String:
 	if cells.is_empty():

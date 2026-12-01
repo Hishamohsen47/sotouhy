@@ -23,6 +23,7 @@
 - **Brass kettle (Godot only):** a new weapon, Teta's old kettle. Its hits leave an afreet burning for 2 seconds (3 damage every 0.4 s). Unlock it in the workshop (65 noor), then it appears in crates.
 - **New kiosk perks (Godot only):** Teta's pigeon (a pigeon flies with you and pecks the nearest afreet), Patience (a perfect dodge heals 6) and Extra sugar (shai heals twice as much).
 - **Colour-blind friendly setting (Godot only):** the life bar, the low-life edge and enemy health bars switch to orange and yellow colours that stay clear with red-green colour blindness, and an afreet about to attack gets a white ring as well as the !.
+- **Fixes and polish (round 9):** El-Ghaffir now waits in the middle district of either route (Zamalek runs never met him before), and he no longer walks over gaps. A laundry wraith only wraps you on a real hit, not one your ward blocked. Teta's pigeon's pecks no longer shake the screen. Beating El-Ghaffir is worth 400 points, with its own line on the receipt. The pause summary sits above the buttons. Balance: laundry wraiths were rare (about 1 per district), now about 2, with some in hallways too. Giza had weddings almost twice as often as other districts, now the same odds. A new random-play test covers every district and event on many seeds and runs in CI.
 - The boss bar shows the name of whoever you're fighting, and messages move up out of its way.
 - **Fix:** breaking the first cracked wall in a district now counts as a secret on the receipt and in the score, as it does on the web.
 

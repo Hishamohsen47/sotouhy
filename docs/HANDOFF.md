@@ -17,7 +17,7 @@ This file is for whoever picks the project up next: another AI agent, another Cl
 - The person asks for broad upgrades ("upgrade it") and follows up with specific feedback. Ship a version, give a short list of what changed, then react to the feedback.
 
 ## How a Godot release is made (checklist)
-1. Work in `godot/` on a branch from `main`. Run both test commands from `godot/`: `godot --headless --script res://tests/run_tests.gd` and `godot --headless res://tests/flow_test.tscn`. Each must end with "0 failed".
+1. Work in `godot/` on a branch from `main`. Run the three test commands from `godot/`: `godot --headless --script res://tests/run_tests.gd`, `godot --headless res://tests/flow_test.tscn` and `godot --headless res://tests/fuzz_test.tscn` (random play, about 40 s). Each must end with "0 failed".
 2. Raise the version in `godot/project.godot` (`config/version`, shown on the title screen) and in `godot/export_presets.cfg` (the Windows file and product versions, plus the Android `version/name` and `version/code`).
 3. Add an entry to `CHANGELOG.md` and a row to the port log in `docs/GODOT_PORT.md`. Update this file and "Current state" in `AI_CONTEXT.md`.
 4. Export the builds. From `godot/`, run `mkdir -p ../build/windows ../build/linux ../build/web`, then `godot --headless --export-release "Windows"` (and the same for "Linux" and "Web"). This needs the 4.7.2 export templates.

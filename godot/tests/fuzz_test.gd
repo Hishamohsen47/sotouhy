@@ -1,0 +1,76 @@
+extends Node
+## Random play: starts every district on many seeds (with each district event and El-Ghaffir), then mashes
+## random inputs for a while and checks nothing breaks: no script errors (the run aborts on one), Nour stays
+## inside the level, and the state is one the game knows. Run from godot/:  godot --headless res://tests/fuzz_test.tscn
+## Uses user://test_save.json, never your real save. Exits 0 when everything passes, 1 otherwise.
+
+var fails := 0
+var passes := 0
+const STATES := ["play", "paused", "deliver", "kiosk", "dying", "over", "cut", "title"]
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		passes += 1
+	else:
+		fails += 1
+		print("  FAIL ", what)
+
+func _ready() -> void:
+	Save.PATH = "user://test_save.json"
+	Save.SET_PATH = "user://test_settings.cfg"
+	Save.meta = {noor = 0, lv = {}, bossSeen = 1, ghaffirSeen = 1, story = ["city"]}
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	var P = main.nour
+	var seen := {}   # what the random play ran into, printed at the end
+	print("Fuzz: 4 districts × 6 seeds × 3 events, 12 s of random input each")
+	for sd in [3, 7, 11, 42, 99, 1234]:
+		for d in 4:
+			for ev in ["", "power", "wedding"]:
+				main.new_run(sd, false)
+				main.di = d
+				main.run.stage = 0 if d == 0 else (2 if d == 3 else 1)
+				main.start_district()
+				main.room.lv.event = ev
+				P.perks.pigeon = rng.randf() < 0.5
+				P.weapon = ["stick", "kettle", "broom", "pan"][rng.randi() % 4]
+				P.sec = "slipper"
+				main.menus.close()
+				main.state = "play"
+				var where := "district %d seed %d event '%s'" % [d, sd, ev]
+				if main.room.lv.get("mid_pending", false):   # meet El-Ghaffir straight away
+					var dr: Dictionary = main.room.lv.door
+					P.place(Vector2(dr.x - 120, dr.y + dr.h - P.H - 1))
+				for i in 12 * 120:
+					if i % 20 == 0:
+						P.inp.left = rng.randf() < 0.3
+						P.inp.right = not P.inp.left and rng.randf() < 0.6
+						P.inp.jump = rng.randf() < 0.3
+						if P.inp.jump: P.on_jump()
+						if rng.randf() < 0.4: main.combat.on_attack()
+						if rng.randf() < 0.08: P.on_dash()
+						if rng.randf() < 0.05: main.combat.on_secondary()
+						if rng.randf() < 0.03: main.combat.on_skill()
+					P.hp = maxi(P.hp, 40)   # keep going: this is about errors, not survival
+					main._physics_process(1.0 / 120)
+					if main.combat.boss != null: seen[main.combat.boss.type] = true
+					for e in main.combat.lv.enemies:
+						if e.state == "wind": seen[e.type + " attacks"] = true
+					if P.wrap > 0: seen["wrapped"] = true
+					if main.state != "play":
+						main.menus.close()
+						main.state = "play"
+				var b: Dictionary = main.room.lv.bounds
+				check(P.x > b.x0 - 50 and P.x < b.x1 + 50 and P.y < b.y1 + 200, where + ": Nour stays inside the level (%d, %d)" % [P.x, P.y])
+				check(STATES.has(main.state), where + ": a known state")
+				var bad: Array = main.combat.lv.enemies.filter(func(e): return not e.dead and (is_nan(e.x) or is_nan(e.y)))
+				check(bad.is_empty(), where + ": no afreet with a broken position")
+	print("Ran into: ", ", ".join(seen.keys()))
+	check(seen.has("watch"), "El-Ghaffir showed up during random play")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
+	print("\n%d passed, %d failed" % [passes, fails])
+	get_tree().quit(1 if fails else 0)
