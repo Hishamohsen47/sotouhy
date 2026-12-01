@@ -88,6 +88,7 @@ const ACH := [
 	{id = "nadaha", n = ["Never answer", "ماتردّش"], d = ["Beat En-Nadaha, who waits in Giza on the second night.", "اغلب النداهة اللي مستنية في الجيزة في الليلة التانية."]},
 	{id = "kettle30", n = ["Boiling point", "درجة الغليان"], d = ["Beat 30 afareet while they burn from the brass kettle.", "اغلب 30 عفريت وهما بيولّعوا من البرّاد النحاس."]},
 	{id = "twist", n = ["Whatever the city throws", "مهما المدينة رمت"], d = ["Finish a whole daily city night, twist and all.", "خلّص ليلة كاملة في مدينة النهارده، بالمفاجأة بتاعتها."]},
+	{id = "teta3", n = ["Teta would be proud", "تيتا هتبقى فخورة بيك"], d = ["Finish a night with three or more of Teta's challenges on.", "خلّص ليلة وإنت مشغّل تلات تحديات من تحديات تيتا أو أكتر."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
 ]
 
@@ -145,7 +146,7 @@ func log_run(row: Dictionary) -> void:
 
 ## the run log as CSV (exportCSV on the web), saved next to the save file; returns the path
 func export_csv() -> String:
-	var cols := ["date", "seed", "daily", "night", "route", "delivered", "kills", "banked", "coins", "score", "time", "rooms", "chests", "secrets", "elites", "result", "diedIn"]
+	var cols := ["date", "seed", "daily", "night", "route", "delivered", "kills", "banked", "coins", "score", "heat", "time", "rooms", "chests", "secrets", "elites", "result", "diedIn"]
 	var lines := [",".join(cols)]
 	for r in meta.get("log", []):
 		var vals := []

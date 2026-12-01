@@ -224,6 +224,9 @@ func show_title() -> void:
 		var cl: Array = main.continue_label()
 		_button(col, T("Continue: %s, night %d" % [cl[0], cl[2]], "كمّل: %s، الليلة %d" % [cl[1], cl[2]]), func(): main.continue_run())
 	_button(col, T("Start a run", "ابدأ جولة"), func(): main.start_run(false))
+	var hn: int = main.heat_on().size()
+	_button(col, T("Teta's challenges (%d on · score ×%.1f)" % [hn, main.heat_mul(main.heat_on())], "تحديات تيتا (%d شغّالين · السكور ×%.1f)" % [hn, main.heat_mul(main.heat_on())]) if hn
+		else T("Teta's challenges (off)", "تحديات تيتا (مقفولة)"), func(): show_challenges())
 	var rule: Dictionary = main.daily_rule()
 	_button(col, T("Daily city · " + rule.n[0], "مدينة النهارده · " + rule.n[1]), func(): main.start_run(true))
 	_label(col, T(rule.d[0], rule.d[1]), 15, C_DIM, false, true)
@@ -237,6 +240,32 @@ func show_title() -> void:
 	var ver := "v" + str(ProjectSettings.get_setting("application/config/version", ""))
 	_label(box, T("Keyboard, mouse, Xbox and PlayStation pads all work. T switches the language.  ·  ", "الكيبورد والماوس ودراعات Xbox وPlayStation كلهم شغالين. T بتغيّر اللغة.  ·  ") + ver, 15, C_DIM, false, true)
 	_focus_first()
+
+# ---------------------------------------------------------------- Teta's challenges (main.HEAT, Godot only)
+
+func show_challenges(focus_id := "") -> void:
+	var box := _open("challenges", func(): show_challenges(focus_id), show_title)
+	_label(box, T("Teta's challenges", "تحديات تيتا"), 44, C_GOLD, true, true)
+	var h: Array = main.heat_on()
+	_label(box, T("Make the night harder on purpose. Each challenge adds 20%% to your score. Normal runs only: the daily city stays the same for everyone. Score now: ×%.1f" % main.heat_mul(h),
+		"صعّب الليلة بمزاجك. كل تحدي بيزوّد السكور عشرين في المية. في الجولات العادية بس: مدينة النهارده زي ما هي للكل. السكور دلوقتي: ×%.1f" % main.heat_mul(h)), 18, C_TEXT, false, true)
+	var focus_btn: Button = null
+	for c in main.HEAT:
+		var id: String = c.id
+		var b := _card(box, "", T("On", "شغّال") if h.has(id) else T("Off", "مقفول"), T(c.n[0], c.n[1]), T(c.d[0], c.d[1]), T("+20% score", "+20% سكور"), false, func():
+			main.toggle_heat(id)
+			Audio.sfx("pick")
+			show_challenges(id))
+		if id == focus_id:
+			focus_btn = b
+	_button(box, T("Start a run", "ابدأ جولة"), func(): main.start_run(false))
+	_button(box, T("Back", "رجوع"), show_title)
+	if focus_btn:
+		await get_tree().process_frame
+		if is_instance_valid(focus_btn):
+			focus_btn.grab_focus()
+	else:
+		_focus_first()
 
 # ---------------------------------------------------------------- workshop (META_DEF, spent with banked noor)
 

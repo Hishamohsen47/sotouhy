@@ -1,5 +1,5 @@
 extends Node2D
-## Nour, the night courier. Movement is a line-by-line port of step() in game/index.html (web 0.6.0),
+## Abu Saree, the night courier. Movement is a line-by-line port of step() in game/index.html (web 0.6.0),
 ## so the jump arc, coyote time, wall jump, mantle and fast-fall feel exactly the same.
 ## Don't swap this for CharacterBody2D / move_and_slide: the level fairness rules depend on these numbers.
 ##
@@ -244,7 +244,7 @@ func step(dt: float) -> void:
 			elif vx < 0:
 				x = s.x + s.w; hit_w = -1; hit_s = s
 			vx = 0
-	# ledge mantle: pushing into a wall whose top is at head or chest height pulls Nour up onto it
+	# ledge mantle: pushing into a wall whose top is at head or chest height pulls Abu Saree up onto it
 	if hit_w != 0 and not ground and room.maze and dash_t <= 0 and want == hit_w and vy > -300 and not slam and not atk:
 		var wx := x + W + 3 if hit_w > 0 else x - 3
 		var nx := x + W - 3 if hit_w > 0 else x + 3
@@ -447,7 +447,7 @@ func _process(_dt: float) -> void:
 	sprite.flip_h = fc < 0
 	sprite.scale = Vector2(2 * sx, 2 * sy)
 	# blink while invincible after a hit
-	# (with "Reduced flashing" she goes see-through instead of blinking, and the charge glow is steady)
+	# (with "Reduced flashing" he goes see-through instead of blinking, and the charge glow is steady)
 	var soft: bool = combat != null and combat.soft_flash()
 	var hurt_blink: bool = inv > 0 and dash_t <= 0
 	sprite.visible = soft or not (hurt_blink and int(time * 20) % 2 == 0)

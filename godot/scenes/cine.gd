@@ -1,8 +1,8 @@
 extends Control
 ## Cinematic touches, a port of drawCine(), drawIris() and drawSpeedLines() in game/index.html:
 ## - letterbox bars that slide in for the district intro, the delivery and the death beat
-## - the iris: a black circle that opens on Nour when a district starts and closes on her after a delivery
-## - speed lines behind Nour while she rolls
+## - the iris: a black circle that opens on Abu Saree when a district starts and closes on him after a delivery
+## - speed lines behind Abu Saree while he rolls
 ## Lives in the HUD (960×540 screen units). The iris is a separate node on top of the HUD (see hud.gd).
 
 var main: Node
@@ -37,13 +37,13 @@ func scr(x: float, y: float) -> Vector2:
 		return Vector2(480, 270)
 	return (Vector2(x, y) - cam.get_screen_center_position()) * cam.zoom.x * 2.0 + Vector2(480, 270)
 
-## Nour's screen position
+## Abu Saree's screen position
 func nour_screen() -> Vector2:
 	if nour == null or cam == null:
 		return Vector2(480, 270)
 	return scr(nour.x + 10, nour.y + 12)
 
-## a district starts: the iris opens on Nour and the bars come down for the title card
+## a district starts: the iris opens on Abu Saree and the bars come down for the title card
 func district_start() -> void:
 	iris_v = 0.0
 	iris_t = 1.0
@@ -71,7 +71,7 @@ func _process(dt: float) -> void:
 			var y := p.y - 12 + randf_range(-50, 70)
 			var x: float = p.x - 10 - nour.face * randf_range(20, 120)
 			_lines.append([Vector2(x, y), Vector2(x - nour.face * randf_range(40, 140), y)])
-	# the guide arrow by Nour that points at the next doorway on the waypoint route (drawWpArrow)
+	# the guide arrow by Abu Saree that points at the next doorway on the waypoint route (drawWpArrow)
 	_arrow = {}
 	if map and map.wp >= 0 and st == "play" and not main.map_open and nour and not map.room.lv.is_empty():
 		var a: Dictionary = map.wp_aim()

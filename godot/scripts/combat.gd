@@ -41,6 +41,7 @@ var freeze := 0.0    # a goal on match night: the afareet stop to look (Godot on
 var goals := 0       # goals seen in this district
 var fireworks: Array = []   # bursts still to come: {t, x, y, col}
 var rule := ""       # the daily city's twist (main.DAILY_RULES); "glass" doubles damage both ways
+var heat: Array = [] # Teta's challenges this run (main.HEAT): tough, hitters, rush... (Godot only)
 
 var _front: Node2D
 var sheets := {}
@@ -80,6 +81,13 @@ func reset(level: Dictionary, night: int) -> void:
 	parts.clear()
 	floaters.clear()
 	pigeon.on = false; pigeon.tgt = null
+	for e in lv.enemies:
+		_tough(e)
+
+## "Tough afareet" (one of Teta's challenges): half as much life again
+func _tough(e: Dictionary) -> void:
+	if heat.has("tough"):
+		e.hp = float(e.hp) * 1.5; e.max = float(e.max) * 1.5
 
 ## Lang.t through the tree, so this file also compiles in the headless tests (no autoloads there)
 func T(en: String, ar: String) -> String:
@@ -116,7 +124,7 @@ func R(a: float, b: float) -> float:
 	return randf_range(a, b)
 
 func _ov(a, b) -> bool:
-	if b is Object:   # Nour herself: her box is x, y, W, H
+	if b is Object:   # Abu Saree himself: his box is x, y, W, H
 		b = {x = b.x, y = b.y, w = b.W, h = b.H}
 	return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
 
@@ -157,7 +165,7 @@ func sparks(x: float, y: float, dir: float, n: int, col: Color) -> void:
 		parts.append({x = x, y = y, vx = cos(a) * spd, vy = sin(a) * spd - 60, g = 500.0, life = R(0.12, 0.24), max = 0.24, col = col, s = R(1.5, 2.5), streak = true})
 	lv.fx.append({kind = "pop", x = x, y = y, r = 4.0, max = 16.0, t = 0.0, col = Color(1, 1, 1, 0.9)})
 
-## dust where Nour lands (Godot only): two little clouds rolling out to the sides
+## dust where Abu Saree lands (Godot only): two little clouds rolling out to the sides
 func land_dust(x: float, y: float, hard: bool) -> void:
 	var col := Color(0.86, 0.78, 0.67, 0.8)
 	for side in [-1.0, 1.0]:
@@ -258,7 +266,7 @@ func on_skill() -> void:
 func update(dt: float) -> void:
 	freeze = maxf(0.0, freeze - dt)
 	_upd_attack(dt)
-	_upd_enemies(dt)
+	_upd_enemies(dt * (1.2 if heat.has("rush") else 1.0))   # "Rush hour": the afareet move 20% faster
 	_upd_proj(dt)
 	_upd_items()
 	_upd_birds(dt)
@@ -269,7 +277,7 @@ func update(dt: float) -> void:
 
 ## pigeons: flocks that fly at you across open roofs (hurt unless you roll through them, then they scatter),
 ## and the ones sitting on stair huts that take off when you run past (L.birds and updPerch on the web)
-## Teta's pigeon (Godot-only perk): flies by Nour's shoulder and every 1.6 s pecks the nearest afreet within reach
+## Teta's pigeon (Godot-only perk): flies by Abu Saree's shoulder and every 1.6 s pecks the nearest afreet within reach
 var pigeon := {x = 0.0, y = 0.0, cd = 1.0, tgt = null, t = 0.0, on = false}
 
 func _upd_pigeon(dt: float) -> void:
@@ -299,7 +307,7 @@ func _upd_pigeon(dt: float) -> void:
 	var sp := 9.0 if tg != null else 6.0
 	pigeon.x += to.x * minf(1.0, dt * sp); pigeon.y += to.y * minf(1.0, dt * sp)
 	if tg != null and to.length() < 14:
-		# a light peck: no hit-stop, shake or knockback (those are for Nour's own hits)
+		# a light peck: no hit-stop, shake or knockback (those are for Abu Saree's own hits)
 		var dm := 6 * mul()
 		tg.hp -= dm; tg.flash = 0.08
 		float_text(tg.x + tg.w / 2.0, tg.y - 6, str(roundi(dm)), "#c8cad8", false, 0.7)
@@ -556,7 +564,7 @@ func assist_mul() -> float:
 	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
 	return [1.0, 0.75, 0.5][clampi(int(sv.settings.get("assist", 0)), 0, 2)] if sv else 1.0
 
-## match night (Godot only): Egypt scores. The afareet freeze, Nour gets a burst of speed, fireworks go up.
+## match night (Godot only): Egypt scores. The afareet freeze, Abu Saree gets a burst of speed, fireworks go up.
 func goal() -> void:
 	goals += 1
 	freeze = 1.6
@@ -596,7 +604,7 @@ func hurt(from_x: float, why: String, dmg: int) -> void:
 	if P.combo >= 5:
 		float_text(P.x + 10, P.y - 30, T("Combo broken", "الكومبو اتقطع"), "#c8b8d8")
 	P.combo = 0; P.combo_t = 0
-	var d := maxi(1, roundi(dmg * (1 + 0.15 * loop) * (2.0 if rule == "glass" else 1.0) * assist_mul()))
+	var d := maxi(1, roundi(dmg * (1 + 0.15 * loop) * (2.0 if rule == "glass" else 1.0) * (1.3 if heat.has("hitters") else 1.0) * assist_mul()))
 	P.hp -= d; P.hp_flash = 1; P.hp_hold = 0.55
 	float_text(P.x + 10, P.y - 14, "-%d" % d, "#ff7a7a")
 	P.inv = 1.4; P.chg = -1
@@ -1071,6 +1079,7 @@ func spawn_boss() -> void:
 	var hp := 420.0 + 160 * loop
 	boss = {type = "boss", x = b.x + b.w * 0.55, y = b.top - 300, w = 64, h = 96, hp = hp, max = hp, vx = 0.0, vy = 0.0, face = -1, state = "idle", t = 0.0,
 		cd = 2.2, min_x = b.x + 30, max_x = b.x + b.w - 290, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, home_y = b.top - 250, top = b.top, phase = 1, next = 0}
+	_tough(boss)
 	lv.enemies.append(boss)
 	shake(10); rumble(0.8, 0.8, 500)
 	sfx("boom")
@@ -1363,7 +1372,7 @@ func _upd_proj(dt: float) -> void:
 		f.t += dt
 		f.r = lerpf(f.r, f.max, dt * 9)
 	lv.fx = lv.fx.filter(func(f): return f.t < 0.5)
-	# noor orbs fly to Nour
+	# noor orbs fly to Abu Saree
 	for o in lv.orbs:
 		o.t += dt
 		if o.t < 0.45:
@@ -1621,7 +1630,7 @@ func _draw_front() -> void:
 		var a0 := -1.1 if P.face > 0 else PI - 1.1
 		_front.draw_arc(Vector2(cx, cy), rad, a0, a0 + 2.2, 16, c, 6 if P.atk.get("heavy", false) else 4)
 		_front.draw_rect(Rect2(hb.x, hb.y, hb.w, hb.h), Color(1, 1, 1, 0.05))
-	if P.wrap > 0:   # caught by a laundry wraith: a sheet wrapped round Nour
+	if P.wrap > 0:   # caught by a laundry wraith: a sheet wrapped round Abu Saree
 		var wy: float = P.y + 6 + sin(P.time * 9) * 1.5
 		_front.draw_rect(Rect2(P.x - 3, wy, P.W + 6, 18), Color(0.95, 0.94, 0.9, 0.85))
 		_front.draw_line(Vector2(P.x - 3, wy + 6), Vector2(P.x + P.W + 3, wy + 9), Color(0.7, 0.68, 0.75, 0.8), 1)
@@ -1708,7 +1717,7 @@ func _draw_front() -> void:
 
 # ---------------------------------------------------------------- Godot-only afareet (scripts/extras.gd places them)
 
-## the laundry wraith (عفريت الغسيل): floats above you, shivers, then drops. A hit wraps Nour up (slower for a moment)
+## the laundry wraith (عفريت الغسيل): floats above you, shivers, then drops. A hit wraps Abu Saree up (slower for a moment)
 func _upd_wraith(e: Dictionary, dt: float, P, pcx: float, ecx: float, adx: float) -> void:
 	var below: bool = P.y > e.y + 10 and P.y - e.y < 340
 	if e.state == "hurt":
@@ -1751,6 +1760,7 @@ func spawn_watchman() -> void:
 	boss = {type = "watch", name = ["El-Ghaffir, the sleepless watchman", "الغفير اللي مابينامش"], x = b.x + b.w * 0.5, y = b.top - 380, w = 40, h = 84,
 		hp = hp, max = hp, vx = 0.0, vy = 0.0, face = -1, state = "drop", t = 0.0, cd = 1.4, min_x = b.x + 24, max_x = b.x + b.w - 60, flash = 0.0,
 		kb_t = 0.0, anim = 0.0, dead = false, top = b.top, phase = 1, next = 0}
+	_tough(boss)
 	lv.enemies.append(boss)
 	say("El-Ghaffir won't let anyone near the door tonight!", "الغفير مش هيسيب حد يقرّب من الباب الليلة!", 3.0)
 
@@ -1861,8 +1871,8 @@ func _watch_down(e: Dictionary) -> void:
 # ---------------------------------------------------------------- En-Nadaha (النداهة), the second full boss (Godot only)
 ## On night 2, 4... she waits on the last roof in Giza instead of the Great Afreet. From Egyptian folklore: a voice
 ## by the river that calls your name. She floats, keeps her distance, and between attacks she is open to hits.
-## Attacks: "call" (pulls Nour towards her; roll to break free), "mist" (two waves along the roof; jump),
-## "water" (rings on the roof where Nour stands, then columns of water). At half life she is faster and calls harder.
+## Attacks: "call" (pulls Abu Saree towards her; roll to break free), "mist" (two waves along the roof; jump),
+## "water" (rings on the roof where Abu Saree stands, then columns of water). At half life she is faster and calls harder.
 
 func spawn_nadaha() -> void:
 	lv.boss_pending = false
@@ -1871,6 +1881,7 @@ func spawn_nadaha() -> void:
 	boss = {type = "nadaha", name = ["En-Nadaha, the voice by the river", "النداهة، الصوت اللي عند النيل"], x = b.x + b.w * 0.55, y = b.top - 120, w = 40, h = 92,
 		hp = hp, max = hp, vx = 0.0, vy = 0.0, face = -1, state = "rise", t = 0.0, cd = 1.2, min_x = b.x + 30, max_x = b.x + b.w - 70, flash = 0.0,
 		kb_t = 0.0, anim = 0.0, dead = false, top = b.top, phase = 1, next = 0, atk = ""}
+	_tough(boss)
 	lv.enemies.append(boss)
 	shake(6)
 	sfx("whistle", 0.5)
@@ -1882,7 +1893,7 @@ func _upd_nadaha(e: Dictionary, dt: float, pcx: float) -> void:
 	var dir := signf(pcx - ecx) if pcx != ecx else 1.0
 	if e.phase == 1 and e.hp < e.max * 0.5:
 		e.phase = 2
-		float_text(ecx, e.y - 20, T("Nour... come to the river...", "يا نور... تعالى عند النيل..."), "#9fd8ff", true, 2.0)
+		float_text(ecx, e.y - 20, T("Abu Saree... come to the river...", "يا أبو سريع... تعالى عند النيل..."), "#9fd8ff", true, 2.0)
 		shake(8); rumble(0.5, 0.5, 250)
 	var sp := 1.25 if e.phase >= 2 else 1.0
 	var hover: float = e.top - e.h - 14 + sin(e.anim * 2) * 8
@@ -1909,13 +1920,13 @@ func _upd_nadaha(e: Dictionary, dt: float, pcx: float) -> void:
 				e.state = e.atk; e.t = 0.0
 				match e.atk:
 					"call":
-						float_text(ecx, e.y - 14, T("Nour...", "يا نور..."), "#9fd8ff", true, 1.4)
+						float_text(ecx, e.y - 14, T("Abu Saree...", "يا أبو سريع..."), "#9fd8ff", true, 1.4)
 						sfx("whistle", 0.4)
 					"mist":
 						for s in [-1, 1]:
 							lv.proj.append({kind = "mist", x = ecx + s * 16, y = e.top, vx = s * 250.0 * sp, t = 0.0})
 						sfx("dash", 0.8)
-		"call":   # pulls Nour in unless they roll
+		"call":   # pulls Abu Saree in unless they roll
 			if P.dash_t <= 0:
 				P.vx += signf(ecx - pcx) * 950.0 * sp * dt
 				P.vx = clampf(P.vx, -320, 320)

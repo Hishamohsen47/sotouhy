@@ -1,7 +1,7 @@
 extends Node
 ## The game: title → a run of three deliveries → the receipt. Port of newRun, startDistrict, deliver, die,
 ## showKiosk, advance, showOver and logRun in game/index.html (web 0.6.0).
-## Nour explores the seeded district mazes (scripts/maze.gd, identical to the web) and fights (scripts/combat.gd).
+## Abu Saree explores the seeded district mazes (scripts/maze.gd, identical to the web) and fights (scripts/combat.gd).
 ## Route: Downtown → (exit door or kiosk choice) Islamic Cairo or Zamalek → Giza → "next night" (loop + 1).
 ## Between deliveries Am Sayed's kiosk sells things for coins and gives one free perk; delivering banks the
 ## run's noor for the workshop (Save.meta). Menus are in scenes/menus.gd.
@@ -133,6 +133,8 @@ func _ready() -> void:
 		"nadaha": state = "cut"; menus.play_story(GODOT_STORY.nadaha, to_title)
 		"nadaha_down": state = "cut"; menus.play_story(GODOT_STORY.nadaha_down.slice(2), to_title)
 		"controls": state = "title"; menus.show_controls(menus.show_title)
+		"challenges": state = "title"; Save.meta.heat = ["tough", "dark", "rush"]; menus.show_challenges("dark")   # in memory only
+		"prologue": state = "cut"; menus.play_story(STORY.prologue.slice(1, 2), to_title)   # Mona's first call, with the hero's name
 		"photo": state = "paused"; photo.filt = 1; photo.grid = true; photo.open()   # photo mode, warm film, with the grid
 		"continue": state = "title"; Save.meta.suspend = {v = 1, run = {}, di = 2, loop = 1}; menus.show_title()   # in memory only
 		"guide":   # the afareet guide on the stats page, with made-up kills (screenshots only, never saved)
@@ -248,6 +250,33 @@ func new_run(seed: int, daily: bool) -> void:
 	combat.rule = run.rule
 	if run.rule == "pigeons": nour.perks.pigeon = true
 	if run.rule == "payday": nour.perks.mult = 2
+	run.heat = [] if daily else heat_on()   # Teta's challenges: normal runs only, so the daily city stays fair (Godot only)
+	combat.heat = run.heat
+
+## Teta's challenges (تحديات تيتا): opt-in rules picked on the title screen, each one +20% score (Godot only)
+const HEAT := [
+	{id = "tough", n = ["Tough afareet", "عفاريت ناشفة"], d = ["Afareet and bosses have 50% more life.", "العفاريت والكبار عمرهم أطول بالنص."]},
+	{id = "hitters", n = ["Hard hitters", "إيدهم تقيلة"], d = ["Afareet hit 30% harder.", "العفاريت بتضرب أتقل بتلاتين في المية."]},
+	{id = "notea", n = ["No tea breaks", "مفيش شاي"], d = ["Am Sayed's kiosk doesn't heal you.", "كشك عم سيد مش بيرجّعلك صحة."]},
+	{id = "dark", n = ["Blackout", "الكهربا قاطعة"], d = ["A power cut in every district.", "الكهربا قاطعة في كل الحتت."]},
+	{id = "rush", n = ["Rush hour", "ساعة الذروة"], d = ["Afareet move 20% faster.", "العفاريت أسرع بعشرين في المية."]},
+]
+
+## the challenges switched on for the next normal run (saved in Save.meta.heat)
+func heat_on() -> Array:
+	var ids := HEAT.map(func(h): return h.id)
+	return Array(Save.meta.get("heat", [])).filter(func(id): return ids.has(id))
+
+func toggle_heat(id: String) -> void:
+	var h := heat_on()
+	if h.has(id): h.erase(id)
+	else: h.append(id)
+	Save.meta.heat = h
+	Save.save_meta()
+
+## the score multiplier for a list of challenges: ×1.2 for one, ×1.4 for two...
+static func heat_mul(h: Array) -> float:
+	return 1.0 + 0.2 * h.size()
 
 ## the daily city's twist: one rule per day, the same for everyone on that date (Godot only)
 const DAILY_RULES := [
@@ -319,7 +348,7 @@ func next_night() -> void:
 ## Losing or finishing the run (_on_died, _show_over) deletes the save.
 
 const NOUR_KEEP := ["hp", "max_hp", "mana", "mana_max", "skill", "weapon", "sec", "coins", "noor", "perks"]
-const COMBAT_KEEP := ["kills", "elites", "offroof", "boops", "boss_kills", "mid_kills", "nadaha_kills", "kinds", "seen", "burn_kills", "rule"]
+const COMBAT_KEEP := ["kills", "elites", "offroof", "boops", "boss_kills", "mid_kills", "nadaha_kills", "kinds", "seen", "burn_kills", "rule", "heat"]
 
 func _suspend(kiosk := false) -> void:
 	var n := {}
@@ -409,6 +438,8 @@ func start_district() -> void:
 	Extras.apply(lvd, di, loop, seed_value, data.districts[di], run.get("stage", -1))   # Godot-only enemies and the mid-boss
 	if run.get("rule", "") in ["wedding", "power"]:   # the daily twist makes every district's event the same
 		lvd.event = run.rule
+	if run.get("heat", []).has("dark") and not data.districts[di].get("storm", false):   # the "Blackout" challenge
+		lvd.event = "power"
 	room.load_level(lvd)
 	backdrop.setup(data.districts[di], seed_value)
 	combat.reset(room.lv, loop)
@@ -501,7 +532,7 @@ func _physics_process(dt: float) -> void:
 	if state != "play":
 		return
 	_upd_maze()
-	# camera: same lead and easing as the web (look ahead where Nour faces)
+	# camera: same lead and easing as the web (look ahead where Abu Saree faces)
 	var t := _cam_target()
 	cam_tl.x = _clamp_x(lerpf(cam_tl.x, t.x, dt * 4))
 	cam_tl.y = _clamp_y(lerpf(cam_tl.y, t.y, dt * 3))
@@ -712,7 +743,8 @@ func _show_kiosk() -> void:
 		_suspend(true)   # quitting at the kiosk continues at the kiosk, not by playing the district again
 	state = "kiosk"
 	Audio.song("kiosk")
-	nour.hp = nour.max_hp if nour.perks.second else mini(nour.max_hp, nour.hp + 25)
+	if not run.get("heat", []).has("notea"):   # "No tea breaks": the challenge skips the heal
+		nour.hp = nour.max_hp if nour.perks.second else mini(nour.max_hp, nour.hp + 25)
 	nour.trail = nour.hp
 	nour.mana = nour.mana_max
 	menus.show_kiosk(true)
@@ -787,7 +819,7 @@ const GODOT_STORY := {
 		["", "He yawns for the first time in forty years and fades into the warm steam of a glass of tea.", "بيتاوب لأول مرة من أربعين سنة، ويختفي في بخار كوباية شاي سخنة.", "ghaffir_sleep"]],
 	nadaha = [
 		["", "On the last roof the wind drops. From the river comes a woman's voice, soft and sad, calling a name. Your name.", "على آخر سطح الهوا بيسكت. ومن ناحية النيل بييجي صوت ست، ناعم وحزين، بينادي على اسم. اسمك.", "nadaha"],
-		["nadaha", "Nour... Nour... the river is cool tonight. Leave the bag. Come and rest.", "يا نور... يا نور... النيل ساقع الليلة. سيب الشنطة. تعالى ارتاح.", "nadaha"],
+		["nadaha", "Abu Saree... Abu Saree... the river is cool tonight. Leave the bag. Come and rest.", "يا أبو سريع... يا أبو سريع... النيل ساقع الليلة. سيب الشنطة. تعالى ارتاح.", "nadaha"],
 		["nour", "Teta told me about you. Never answer, never turn around. I've got an order to deliver.", "تيتا حكتلي عنك. ماتردّش، وماتبصّش وراك. أنا معايا أوردر لازم يوصل.", "nour"],
 		["nadaha", "Everyone answers in the end...", "كلهم بيردّوا في الآخر...", "nadaha"]],
 	nadaha_down = [
@@ -898,6 +930,10 @@ func _music_combat() -> void:
 
 ## score() on the web
 func score() -> int:
+	return roundi(base_score() * heat_mul(run.get("heat", [])))
+
+## the score before Teta's challenges multiply it
+func base_score() -> int:
 	return combat.boss_kills * 1500 + (nour.coins + run.spent) * 10 + run.delivered * 500 + combat.boops * 25 + combat.kills * 30 \
 		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400 + combat.nadaha_kills * 1500
 
@@ -949,6 +985,8 @@ func _show_over(won: bool) -> void:
 	receipt.append([Lang.t("Dog boops × 25", "دلّعت الكلاب × 25"), str(combat.boops * 25)])
 	if loop:
 		receipt.append([Lang.t("Night bonus", "بونص الليلة"), str(loop * 1000)])
+	if run.get("heat", []).size():
+		receipt.append([Lang.t("Teta's challenges ×%.1f", "تحديات تيتا ×%.1f") % heat_mul(run.heat), "+" + str(sc - base_score())])
 	receipt.append([])
 	receipt.append([Lang.t("TOTAL", "الإجمالي"), str(sc)])
 	var names := []
@@ -958,7 +996,7 @@ func _show_over(won: bool) -> void:
 	var t := Time.get_datetime_dict_from_system()
 	Save.log_run({date = "%04d-%02d-%02d %02d:%02d" % [t.year, t.month, t.day, t.hour, t.minute], seed = run.seed, daily = 1 if run.daily else 0,
 		night = loop + 1, route = " > ".join(names), delivered = run.delivered, kills = combat.kills, banked = run.banked, coins = nour.coins,
-		score = sc, time = roundi(run.time), rooms = run.rooms, chests = run.chests, secrets = run.secrets, elites = combat.elites,
+		score = sc, heat = run.get("heat", []).size(), time = roundi(run.time), rooms = run.rooms, chests = run.chests, secrets = run.secrets, elites = combat.elites,
 		result = "won" if won else (run.cause if run.cause != "" else "quit"), diedIn = "" if won else data.districts[di].name})
 	Save.meta.boops = int(Save.meta.get("boops", 0)) + combat.boops
 	_bank_beasts()
@@ -997,6 +1035,7 @@ func _check_totals(won: bool) -> void:
 	if int(beasts.get("dish", 0)) >= 10: _ach("dish10")
 	if int(Save.meta.get("burnKills", 0)) >= 30: _ach("kettle30")
 	if won and run.daily: _ach("twist")
+	if won and run.get("heat", []).size() >= 3: _ach("teta3")
 
 ## adds this run's afareet (by type), the ones seen and the burning kills to the totals the afareet guide shows
 func _bank_beasts() -> void:
@@ -1011,7 +1050,7 @@ func _bank_beasts() -> void:
 	Save.meta.burnKills = int(Save.meta.get("burnKills", 0)) + combat.burn_kills
 	combat.kinds = {}; combat.seen = {}; combat.burn_kills = 0
 
-## every half second: the afareet near Nour count as met (the guide shows ??? until then)
+## every half second: the afareet near Abu Saree count as met (the guide shows ??? until then)
 var _seen_t := 0.0
 func _look_around(dt: float) -> void:
 	_seen_t -= dt
@@ -1156,7 +1195,7 @@ func _process(dt: float) -> void:
 	hud.update_stats(nour, room_label(room.cell_of(nour.x + 10, nour.y + 17)), has_key)
 	if _shot != "":
 		_shot_frames += 1
-		if _dish_for_shot != "" and _shot_frames == _shot_at - 40:   # Nour a little way from a satellite dish afreet
+		if _dish_for_shot != "" and _shot_frames == _shot_at - 40:   # Abu Saree a little way from a satellite dish afreet
 			for e in room.lv.enemies:
 				if e.type == "dish":
 					e.face = -1
@@ -1175,7 +1214,7 @@ func _process(dt: float) -> void:
 			combat.goal()
 		if _dish_e != null and _shot_frames == _shot_at - 3:
 			_dish_e.state = "wind" if _dish_for_shot == "wind" else "beam"; _dish_e.t = 0.0; _dish_e.beam_len = combat._beam_len(_dish_e)
-			if _dish_for_shot == "beam":   # Nour jumping over it
+			if _dish_for_shot == "beam":   # Abu Saree jumping over it
 				nour.y -= 70; nour.vy = -200.0; nour.ground = false
 		if _fight_for_shot and _shot_frames == _shot_at - 9:
 			Input.action_press("attack")
@@ -1188,7 +1227,7 @@ func _process(dt: float) -> void:
 			get_viewport().get_texture().get_image().save_png(_shot)
 			get_tree().quit()
 
-## rim light on Nour and the afareet from the district's sun or moon (lit() on the web; shaders/rim.gdshader)
+## rim light on Abu Saree and the afareet from the district's sun or moon (lit() on the web; shaders/rim.gdshader)
 var _rim_mat: ShaderMaterial
 func _rim() -> void:
 	if _rim_mat == null:

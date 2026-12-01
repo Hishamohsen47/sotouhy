@@ -112,12 +112,12 @@ func _ready() -> void:
 	P.perks.charm = true; P.inv = 0; P.hp = 3
 	main.combat.hurt(P.x + 40, "Stepped on rebar", 10)
 	check(P.hp == 1 and main.state == "play" and not P.perks.charm, "the blue eye charm saves you once")
-	# waypoints: pick a room next to Nour's on the map, the arrow points at the doorway, walking in clears it
+	# waypoints: pick a room next to Abu Saree's on the map, the arrow points at the doorway, walking in clears it
 	main.start_run(false)
 	var mv: Control = main.hud.map_full
 	var here: int = main.room.cell_of(P.x + 10, P.y + 17)
 	var nb: int = main.room.lv.maze.adj[here][0]
-	main._upd_maze()   # marks Nour's room as seen, so the rooms next to it are known
+	main._upd_maze()   # marks Abu Saree's room as seen, so the rooms next to it are known
 	var set_ok: bool = mv.set_wp(nb)
 	var aim: Dictionary = mv.wp_aim()
 	check(set_ok and mv.wp_path() == [here, nb] and aim.n == 1, "a waypoint next door gives a one-room route and an arrow target")
@@ -201,7 +201,7 @@ func _ready() -> void:
 	main.combat.lv.enemies.append(we)
 	main.combat.kill_enemy(we, true)
 	check(main.combat.lv.coins.size() >= coins0 + 2, "at a wedding every afreet drops money")
-	# a wraith's drop wraps Nour up and slows them down; a floor spark hurts
+	# a wraith's drop wraps Abu Saree up and slows them down; a floor spark hurts
 	main.di = 1
 	main.start_district()
 	P.hp = P.max_hp; P.inv = 0.0
@@ -209,7 +209,7 @@ func _ready() -> void:
 		cd = 1.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, home_y = P.y - 200}
 	main.combat.lv.enemies.append(wr)
 	main.combat._upd_enemies(1.0 / 120)
-	check(P.wrap > 0 and P.hp < P.max_hp, "a laundry wraith dropping on Nour wraps Nour up")
+	check(P.wrap > 0 and P.hp < P.max_hp, "a laundry wraith dropping on Abu Saree wraps Abu Saree up")
 	P.inv = 0.0; P.wrap = 0.0; P.dash_t = 0.0
 	var hp0: int = P.hp
 	main.combat.lv.proj.append({kind = "spark", x = P.x + 10, y = P.y + P.H, vx = 0.0, t = 0.0})
@@ -264,7 +264,7 @@ func _ready() -> void:
 	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0
 	var floor_y: float = P.y + P.H
 	var home_y: float = P.y
-	P.y = -5000.0   # out of the way while the lantern falls where Nour stands
+	P.y = -5000.0   # out of the way while the lantern falls where Abu Saree stands
 	C2.lv.proj = [{kind = "lamp", x = P.x + 10, y = floor_y - 40, vx = 0.0, vy = 300.0, t = 0.0, floor = floor_y}]
 	for i in 30:
 		C2._upd_proj(1.0 / 60)
@@ -298,7 +298,7 @@ func _ready() -> void:
 	C2.lv.enemies = [{type = "wraith", x = P.x + 100, y = P.y - 80, w = 28, h = 34, dead = false}]
 	main._seen_t = 0.0
 	main._look_around(0.1)
-	check(C2.seen.has("wraith"), "an afreet near Nour counts as met")
+	check(C2.seen.has("wraith"), "an afreet near Abu Saree counts as met")
 	C2.lv.enemies.clear()
 	check(["Zapped by a spark afreet", "Wrapped up by a laundry wraith", "Stomped by the watchman"].all(func(k): return main.causes_ar.get(k, k) != k), "the new death causes have Masri text")
 	main.menus.show_stats()
@@ -316,7 +316,7 @@ func _ready() -> void:
 		P.vx = 0.0
 		C2._upd_enemies(1.0 / 60)
 		if dish.state == "wind": aimed = true
-	check(aimed and P.hp < P.max_hp, "a satellite dish afreet aims, then its beam hurts Nour")
+	check(aimed and P.hp < P.max_hp, "a satellite dish afreet aims, then its beam hurts Abu Saree")
 	dish.state = "idle"; dish.cd = 0.0; dish.face = 1; dish.turn_t = 0.0
 	P.inv = 9.0
 	for i in 20:
@@ -324,7 +324,7 @@ func _ready() -> void:
 	var slow_turn: bool = dish.face == 1
 	for i in 60:
 		C2._upd_enemies(1.0 / 60)
-	check(slow_turn and dish.face == -1, "it takes a moment to turn round when Nour gets behind it")
+	check(slow_turn and dish.face == -1, "it takes a moment to turn round when Abu Saree gets behind it")
 	C2.lv.enemies.clear()
 	P.inv = 0.0
 	# round 17: En-Nadaha
@@ -346,7 +346,7 @@ func _ready() -> void:
 		if nd.state in ["call", "mist", "water"]: seen_atk[nd.state] = true
 		if nd.state == "call" and P.vx > 0: pulled = true
 		P.inv = 0.0; P.hp = P.max_hp
-	check(nd.type == "nadaha" and seen_atk.size() == 3 and pulled, "on night 2 En-Nadaha waits in Giza: she calls (pulling Nour in), sends mist and raises water")
+	check(nd.type == "nadaha" and seen_atk.size() == 3 and pulled, "on night 2 En-Nadaha waits in Giza: she calls (pulling Abu Saree in), sends mist and raises water")
 	C2.damage_enemy(nd, 99999.0, 0, true, "")
 	check(nd.dead and C2.nadaha_kills == 1 and not C2.lv.enemies.any(func(e): return not e.dead), "beating her clears the roof and counts for the score")
 	C2.lv.proj.clear()
@@ -396,7 +396,7 @@ func _ready() -> void:
 	var fx0: float = fan.x
 	for i in 30:
 		C2._upd_enemies(1.0 / 60)
-	check(C2.goals == 1 and C2.freeze > 0 and fan.x == fx0 and P.rush > 0, "a goal on match night freezes the afareet and speeds Nour up")
+	check(C2.goals == 1 and C2.freeze > 0 and fan.x == fx0 and P.rush > 0, "a goal on match night freezes the afareet and speeds Abu Saree up")
 	for i in 120:
 		C2.update(1.0 / 60)
 	check(C2.freeze == 0.0 and C2.fireworks.is_empty(), "the freeze ends and the fireworks go off")
@@ -429,6 +429,37 @@ func _ready() -> void:
 	main.state = "play"
 	main.combat.died.emit("test")
 	check(not main.can_continue(), "losing the run deletes the save")
+	# round 18: Teta's challenges
+	Save.meta.heat = []
+	main.toggle_heat("tough"); main.toggle_heat("hitters"); main.toggle_heat("notea"); main.toggle_heat("dark"); main.toggle_heat("rush")
+	main.toggle_heat("rush")
+	check(main.heat_on() == ["tough", "hitters", "notea", "dark"], "challenges switch on and off")
+	main.new_run(77, true)
+	check(main.run.heat.is_empty(), "the daily city ignores Teta's challenges")
+	main.new_run(77, false)
+	main.start_district()
+	var tough_ok: bool = C2.lv.enemies.size() > 0 and C2.lv.enemies.all(func(e): return e.dead or is_equal_approx(e.hp, e.max)) and main.room.lv.event == "power"
+	var e1: Dictionary = C2.lv.enemies[0] if C2.lv.enemies.size() else {}
+	check(tough_ok, "with challenges on, the district has a blackout")
+	var hmax0: float = e1.get("max", 0.0)
+	main.run.heat = []; C2.heat = []
+	main.start_district()
+	var e2: Dictionary = C2.lv.enemies[0] if C2.lv.enemies.size() else {}
+	check(e2.size() and is_equal_approx(hmax0, e2.max * 1.5), "Tough afareet: 50%% more life (%.0f vs %.0f)" % [hmax0, e2.get("max", 0.0)])
+	main.run.heat = ["hitters", "notea"]; C2.heat = main.run.heat
+	C2.lv.enemies.clear()
+	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0; P.ward = 0.0; C2.loop = 0
+	C2.hurt(P.x + 40, "test", 20)
+	check(P.max_hp - P.hp == 26, "Hard hitters: 30%% more damage (%d)" % (P.max_hp - P.hp))
+	var hp_k: int = P.hp
+	main._show_kiosk()
+	check(P.hp == hp_k, "No tea breaks: the kiosk doesn't heal")
+	main.menus.close()
+	main.state = "play"
+	check(main.score() == roundi(main.base_score() * 1.4), "two challenges: score ×1.4")
+	main.run.live = false
+	Save.meta.heat = []
+	P.inv = 0.0
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])

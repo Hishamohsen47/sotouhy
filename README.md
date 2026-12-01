@@ -1,7 +1,7 @@
 # سطوحي · Sotouhy
 
 A cinematic 2D action roguelike platformer set on the rooftops of present-day Cairo.
-You play **Nour**, a night courier who runs across the city's roofs to deliver a package
+You play **Abu Saree** (أبو سريع; called Nour in the frozen web version 0.6), a night courier who runs across the city's roofs to deliver a package
 before the night is over. On the way you fight the *afareet* (spirits) that have taken over the roofs.
 The whole thing is one HTML file. It uses no libraries, and its music is generated live in Egyptian styles
 (sha'bi, mahraganat and takht). It has a detailed **pixel-art** look with editable PNG sprites, 2.5D lighting, a life bar and mana skills, and it comes in **English and Egyptian Arabic (مصري)**.
@@ -60,7 +60,7 @@ On phones and tablets there are touch buttons on screen.
 - Every **kiosk** you find becomes a teleport. Stand at one and press **↓**, or pick it on the map, to travel between found kiosks.
 - **Dead ends hide treasure:** chests, plus a **vault** locked by a shutter or a hatch. Teta's roof key is somewhere else in the same district.
 - **Elite afareet** (معلّم) have a gold outline and guard the vault and some other treasure rooms. They have more life and attack faster, and they drop shai, coins and extra noor.
-- **Map waypoints (0.3.0):** on the map, pick any room you've been in or next to and press Space (or click it). An arrow beside Nour points to the next doorway, ladder or hatch, and the minimap draws the route. Rooms next to the ones you've explored show a "?".
+- **Map waypoints (0.3.0):** on the map, pick any room you've been in or next to and press Space (or click it). An arrow beside Abu Saree points to the next doorway, ladder or hatch, and the minimap draws the route. Rooms next to the ones you've explored show a "?".
 - **Perfect dodge (0.3.0):** roll through an attack or a fireball at the right moment to refill some mana and slow time for a beat.
 - **Cracked walls** (lighter bricks with cracks) break after two hits and hide coins or a chest.
 - **Downtown has two exits**, one to Islamic Cairo and one to Zamalek. The door you take picks your route.

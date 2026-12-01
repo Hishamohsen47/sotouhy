@@ -338,10 +338,10 @@ func _ghaffir_sleep() -> void:
 	E(300, 30, 3, 3, 0.8); E(318, 22, 2, 2, 0.6); E(284, 18, 2, 2, 0.6)
 	fig(90, 140, 0.9, false, 1)
 
-## En-Nadaha over the river at night, reeds on the bank, Nour on the edge of a roof
+## En-Nadaha over the river at night, reeds on the bank, Abu Saree on the edge of a roof
 func _nadaha() -> void:
 	WB(0, 0, 360, 150, "rgba(40,70,120,.28)"); WE(300, 30, 14, "rgba(230,240,255,.5)"); E(300, 30, 14, 14, 1)
-	P([[0, 96], [70, 96], [70, 150]], 1.3)   # the roof Nour stands on
+	P([[0, 96], [70, 96], [70, 150]], 1.3)   # the roof Abu Saree stands on
 	WB(70, 108, 290, 42, "rgba(60,110,170,.35)")
 	for i in 5:   # the river
 		var y := 112.0 + i * 8

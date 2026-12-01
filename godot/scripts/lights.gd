@@ -7,7 +7,7 @@ extends Node2D
 ## dark = the district's own darkness + 0.26 inside a building or + 0.46 underground (at most 0.85),
 ## eased so walking through a door fades instead of snapping.
 ## Glow: additive soft circles over lanterns, fireballs, mana orbs, items, exit doors, lamps, kiosks,
-## the key, Nour's ward and the boss. Glow (not the darkness) is skipped in light graphics mode.
+## the key, Abu Saree's ward and the boss. Glow (not the darkness) is skipped in light graphics mode.
 
 const POOL := 14   # Compatibility allows 15 lights per canvas item; each room is its own item
 
