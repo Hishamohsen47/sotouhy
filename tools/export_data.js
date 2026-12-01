@@ -23,12 +23,22 @@ function literal(name, prefix) {
   throw new Error('unbalanced literal: ' + name);
 }
 
+// The Godot hero is Abu Saree (أبو سريع); the frozen web 0.6 still calls him Nour. Only the name is swapped:
+// the noor currency (نور, light) appears in the same text and must stay, so the Arabic swaps are exact phrases.
+function hero(t) {
+  t = t.replace(/\bNour\b/g, 'Abu Saree');
+  for (const [a, b] of [['يا نور', 'يا أبو سريع'], ['"نور، معايا', '"أبو سريع، معايا'], ['"نور فتح', '"أبو سريع فتح'], ['لما نور يبقى', 'لما أبو سريع يبقى'],
+    ['وكده نور بقى', 'وكده أبو سريع بقى'], ['نور قرا', 'أبو سريع قرا'], ['"نور"', '"أبو سريع"']]) t = t.split(a).join(b);
+  return t;
+}
 const TABLES = { ROOMS: 'rooms', ROOM_NAMES: 'room_names', DISTRICTS: 'districts', MAZE: 'maze_sizes', WEAPONS: 'weapons', SECONDS: 'seconds', SKILLS: 'skills', CAUSE_AR: 'causes_ar', SHOUTS: 'shouts', META_DEF: 'meta_def', PERKS: 'perks', SHOP: 'shop', SAY: 'shop_say', ROUTES: 'routes', STORY: 'story', WHO: 'story_who', PAGES: 'pages' };
 for (const [name, file] of Object.entries(TABLES)) {
   const val = vm.runInNewContext('(' + literal(name) + ')', {});
   // tables that later code extends with Object.assign(NAME,{...})
   if (src.includes('Object.assign(' + name + ',')) Object.assign(val, vm.runInNewContext('(' + literal(name, 'Object\\.assign\\(' + name + ',') + ')', {}));
-  fs.writeFileSync(path.join(out, file + '.json'), JSON.stringify(val, null, 1) + '\n');
+  let txt = JSON.stringify(val, null, 1);
+  if (name === 'STORY' || name === 'WHO') txt = hero(txt);
+  fs.writeFileSync(path.join(out, file + '.json'), txt + '\n');
   console.log(file + '.json', Array.isArray(val) ? val.length + ' entries' : Object.keys(val).length + ' keys');
 }
 
