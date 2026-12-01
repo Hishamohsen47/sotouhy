@@ -247,7 +247,8 @@ func ml(id: String) -> int:
 func new_run(seed: int, daily: bool) -> void:
 	seed_value = seed
 	nour.reset_perks()
-	nour.combo = 0; nour.combo_t = 0.0
+	nour.combo = 0; nour.combo_t = 0.0; nour.curse = 0
+	combat.best_streak = 0
 	run = {coins = 0, boops = 0, delivered = 0, time = 0.0, district_times = [], seed = seed, daily = daily, banked = 0,
 		route = [0, -1, 3], stage = 0, sides = 0, tags = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
 	nour.max_hp = 100 + 25 * ml("soles"); nour.hp = nour.max_hp; nour.trail = nour.max_hp
@@ -473,6 +474,7 @@ func start_district() -> void:
 	_bolt_t = 6.0
 	_setup_side()
 	_setup_tags()
+	_setup_hex()
 	if room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
@@ -683,12 +685,68 @@ func _upd_tags(dt: float) -> void:
 			combat.float_text(tg.x, tg.y - 34, Lang.t("Tag: \"%s\" +6 noor" % wd[1], "جرافيتي: «%s» +6 نور" % wd[0]), "#" + str(cols[1]), true, 2.2)
 			if int(Save.meta.tags) >= 12: _ach("tags12")
 
+## Godot round 23: the hexed parcel (طرد معمول له عمل), a risk you choose. From the second district on
+## (and on every later night), about half the maze districts hide one. Press ↓ on it for a big tip
+## (60 money, 25 noor, full mana), but you're hexed: until you defeat 8 more afareet (10 on later
+## nights), any hit that lands takes all your life. Lifting it gives +15 noor (combat.kill_enemy).
+func _setup_hex() -> void:
+	var lv: Dictionary = room.lv
+	lv.hex = {}
+	if not lv.has("maze") or (di == 0 and loop == 0) or lv.coins.size() < 8:
+		return
+	var rr := RandomNumberGenerator.new()
+	rr.seed = seed_value * 71 + di * 389 + loop * 6151 + 23
+	if rr.randf() > 0.5:
+		return
+	var used := [0]
+	for tg in lv.get("tags", []):
+		used.append(room.cell_of(tg.x, tg.y))
+	var sd: Dictionary = lv.get("side", {})
+	if not sd.is_empty():
+		used.append(room.cell_of(sd.x, sd.y))
+	var pool: Array = lv.coins.filter(func(c): return not used.has(room.cell_of(c.x, c.y)))
+	if pool.is_empty():
+		return
+	var c: Dictionary = pool[rr.randi_range(0, pool.size() - 1)]
+	lv.hex = {x = c.x, y = c.y - 4, open = false, msg = false}
+
+func _hex_near() -> bool:
+	var hx: Dictionary = room.lv.get("hex", {})
+	return state == "play" and not hx.is_empty() and not hx.open and Vector2(nour.x + 10 - hx.x, nour.y + 17 - hx.y).length() < 32
+
+func _upd_hex() -> void:
+	var hx: Dictionary = room.lv.get("hex", {})
+	if hx.is_empty() or hx.open or hx.msg:
+		return
+	if Vector2(nour.x + 10 - hx.x, nour.y + 17 - hx.y).length() < 110:
+		hx.msg = true
+		hud.say("A hexed parcel! Press Down to open it: a big tip, but until you defeat %d afareet, one hit ends your night." % hex_kills(), "طرد معمول له عمل! دوس تحت عشان تفتحه: بقشيش كبير، بس لحد ما تغلب %d عفاريت، ضربة واحدة تخلّص ليلتك." % hex_kills(), 5.0)
+
+func hex_kills() -> int:
+	return 8 if loop == 0 else 10
+
+func open_hex() -> void:
+	var hx: Dictionary = room.lv.hex
+	hx.open = true
+	var n: int = 60 * nour.perks.mult
+	nour.coins += n
+	nour.noor += 25
+	nour.mana = nour.mana_max; nour.mana_flash = 1
+	nour.curse = hex_kills()
+	run.hexes = int(run.get("hexes", 0)) + 1
+	Audio.sfx("hex")
+	shake = 6.0
+	Controls.rumble(0.6, 0.8, 300)
+	combat.puff(hx.x, hx.y, 34, Color("8a4dff"), 220, -80, 4, 1.0)
+	combat.float_text(hx.x, hx.y - 30, Lang.t("+%s · +25 noor · HEXED: defeat %d afareet" % [Menus.money(n), nour.curse], "+%s · +25 نور · عليك عمل: اغلب %d عفاريت" % [Menus.money(n), nour.curse]), "#c89bff", true, 2.6)
+
 ## updMaze on the web: rooms seen, the key, locks, chests, kiosks, and the exit doors
 func _upd_maze() -> void:
 	var lv: Dictionary = room.lv
 	var m: Dictionary = lv.maze
 	_upd_side(get_physics_process_delta_time())
 	_upd_tags(get_physics_process_delta_time())
+	_upd_hex()
 	var ci: int = room.cell_of(nour.x + 10, nour.y + 17)
 	if not m.seen[ci]:
 		m.seen[ci] = 1
@@ -992,6 +1050,7 @@ const GODOT_STORY := {
 }
 ## death causes the web game doesn't have (merged into causes_ar, so the receipt and stats show them in Masri)
 const GODOT_CAUSES_AR := {
+	"The hex caught up with you": "العمل لحقك",
 	"Zapped by a spark afreet": "عفريت الكهربا كهربك",
 	"Wrapped up by a laundry wraith": "عفريت الغسيل لفّك",
 	"Swept by the watchman's stick": "عصاية الغفير كنستك",
@@ -1302,6 +1361,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("map"):
 		_open_map(false)
+	elif e.is_action_pressed("move_down") and _hex_near():
+		open_hex()
 	elif e.is_action_pressed("move_down") and _can_travel():
 		_open_map(true)
 	elif e.is_action_pressed("toggle_lang"):
@@ -1417,6 +1478,13 @@ func _process(dt: float) -> void:
 				for k in 3:
 					room.lv.enemies.append({type = "smoke", x = nour.x + 140 + k * 90, y = fy - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
 						cd = 9.0, min_x = nour.x, max_x = nour.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+		if _hex_for_shot and _shot_frames == _shot_at - 60:   # round 23: a hexed parcel ahead, Abu Saree already hexed, a streak going, a spirit rising
+			room.lv.hex = {x = nour.x + 160, y = nour.y + 4, open = false, msg = true}
+			nour.curse = 7
+			combat.streak = 6; combat.streak_t = 2.0
+		if _hex_for_shot and _shot_frames == _shot_at - 10:
+			var ek := {type = "smoke", x = nour.x + 70, y = nour.y - 6, w = 24, h = 40, dead = false}
+			combat._soul(ek)
 		if _tags_for_shot and _shot_frames == _shot_at - 60:   # round 22: a sprayed tag and a blank one, the sky busy, then an air dash
 			room.lv.tags = [{x = nour.x + 150, y = nour.y - 40, done = true, t = 3.0, w = 0, c = 0, seed = 7}, {x = nour.x + 380, y = nour.y - 40, done = false, t = 0.0, w = 1, c = 1, seed = 9}]
 			if true:
@@ -1503,6 +1571,7 @@ var _fanous_for_shot := false
 var _tower_for_shot := false
 var _flock_for_shot := false
 var _tags_for_shot := false
+var _hex_for_shot := false
 var _qulla_for_shot := false
 var _rigl_for_shot := ""
 var _rigl_e = null
@@ -1547,6 +1616,8 @@ func _parse_args() -> void:
 			_tower_for_shot = true
 		elif a == "--qulla":   # throw the clay pot at a smoke afreet just before the shot
 			_qulla_for_shot = true
+		elif a == "--hex":   # round 23: the hexed parcel, the hex aura and HUD, a kill streak and a spirit column
+			_hex_for_shot = true
 		elif a == "--tags":   # round 22: graffiti walls, a busy sky and an air dash with afterimages
 			_tags_for_shot = true
 		elif a == "--flock":   # cast Teta's flock just before the shot

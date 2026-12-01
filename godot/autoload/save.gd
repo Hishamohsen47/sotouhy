@@ -95,6 +95,8 @@ const ACH := [
 	{id = "storm", n = ["Wet to the bone", "مبلول لحد العضم"], d = ["Stay out through 5 lightning strikes in one rainy district.", "فضّل برّه لحد خامس برق في حتة مطرة واحدة."]},
 	{id = "teta3", n = ["Teta would be proud", "تيتا هتبقى فخورة بيك"], d = ["Finish a night with three or more of Teta's challenges on.", "خلّص ليلة وإنت مشغّل تلات تحديات من تحديات تيتا أو أكتر."]},
 	{id = "tags12", n = ["Rooftop artist", "فنان السطوح"], d = ["Spray 12 tags on blank rooftop walls by dashing through them.", "ارسم 12 جرافيتي على حيطان السطوح الفاضية وإنت بتزق فيها."]},
+	{id = "unhexed", n = ["Hex breaker", "فكّاك الأعمال"], d = ["Open a hexed parcel and lift its curse.", "افتح طرد معمول له عمل وفكّ العمل."]},
+	{id = "zaghrouta", n = ["Balcony cheers", "زغروطة البلكونة"], d = ["Defeat 10 afareet in one unbroken streak.", "اغلب 10 عفاريت ورا بعض من غير ما السلسلة تتقطع."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
 ]
 

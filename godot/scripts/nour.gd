@@ -447,10 +447,20 @@ func _ghost_step(dt: float) -> void:
 	for g in ghosts:
 		g.a -= dt * 2.6
 	ghosts = ghosts.filter(func(g): return g.a > 0)
-	if not ghosts.is_empty() or dashing:
+	if not ghosts.is_empty() or dashing or curse > 0 or _was_hexed:
 		queue_redraw()
+	_was_hexed = curse > 0
 
 func _draw() -> void:
+	if curse > 0:   # hexed: violet wisps circle him and an eye glows over his head
+		for k in 5:
+			var a := time * 2.2 + k * TAU / 5
+			var pc := Vector2(W / 2.0 + cos(a) * 18, H / 2.0 + sin(a * 1.3) * 16)
+			draw_circle(pc, 2.5 + sin(time * 6 + k) * 0.8, Color(0.62, 0.35, 1.0, 0.75))
+			draw_circle(pc - Vector2(cos(a), sin(a * 1.3)) * 4, 1.5, Color(0.62, 0.35, 1.0, 0.35))
+		var ey := -14.0 + sin(time * 3) * 2
+		draw_colored_polygon(PackedVector2Array([Vector2(W / 2.0 - 7, ey), Vector2(W / 2.0, ey - 4), Vector2(W / 2.0 + 7, ey), Vector2(W / 2.0, ey + 4)]), Color(0.75, 0.55, 1.0, 0.85))
+		draw_circle(Vector2(W / 2.0, ey), 2.0, Color(0.15, 0.05, 0.25))
 	if sprite == null or sprite.texture == null or ghosts.is_empty():
 		return
 	var tex: Texture2D = sprite.texture
@@ -462,8 +472,10 @@ func _draw() -> void:
 		draw_texture_rect_region(tex, dst, Rect2(g.f * fw, 0, fw, fh), Color(g.col, g.a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+var curse := 0          # Godot round 23: afareet left to defeat before a hexed parcel's curse lifts (0 = not hexed)
 var ghosts: Array = []   # Godot round 22: afterimages left behind by a dash (and the dash strike)
 var _ghost_t := 0.0
+var _was_hexed := false
 
 func _process(_dt: float) -> void:
 	position = Vector2(x, y)

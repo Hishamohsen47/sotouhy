@@ -120,6 +120,16 @@ func _draw() -> void:
 	if P.combo >= 3:
 		var pop: float = 1.0 + maxf(0.0, P.combo_pop) * 0.4
 		_text(Vector2(x0 + 160, sy + 30), Lang.t("%d hits" % P.combo, "%d ضربة" % P.combo), int(22 * pop), Color("ffd36b"))
+	# round 23: the kill streak (a bar that runs down) and the hex counter
+	if C.streak >= 2:
+		var sc := Color("ff8fd0") if C.streak >= 10 else (Color("ffd36b") if C.streak >= 6 else Color("ffb347"))
+		_text(Vector2(x0 + 160, sy + 56), Lang.t("streak ×%d" % C.streak, "سلسلة ×%d" % C.streak), 16, sc)
+		draw_rect(Rect2(x0 + 160, sy + 62, 80, 4), Color(0.05, 0.03, 0.08, 0.7))
+		draw_rect(Rect2(x0 + 160, sy + 62, 80 * clampf(C.streak_t / C.STREAK_T, 0, 1), 4), sc)
+	if P.curse > 0:
+		var pulse := 0.75 + 0.25 * sin(t * 5)
+		_text(Vector2(x0, sy + 84), Lang.t("HEXED · defeat %d" % P.curse, "عليك عمل · اغلب %d" % P.curse), 16, Color(0.78, 0.6, 1.0, pulse))
+		_edges(Color(0.4, 0.15, 0.7, 0.16 * pulse), 70)
 	# boss bar
 	var b = C.boss
 	if b != null and not b.dead:
