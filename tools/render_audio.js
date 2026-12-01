@@ -66,6 +66,7 @@ function sfx2(name){const t=AC.currentTime;
   if(name==='cannon'){tone(80,26,1.6,'sine',0.5,0);tone(160,40,0.5,'triangle',0.18,0,600);   // the iftar cannon: a deep boom rolling over the roofs
     noise(t,1.4,'lowpass',380,0.7,0.45,sfxBus);noise(t+0.02,0.18,'highpass',1500,0.7,0.12,sfxBus);
     for(const at of [0.5,0.9,1.3])noise(t+at,0.6,'lowpass',220,0.7,0.12,sfxBus)}
+  if(name==='honk'){for(const at of [0,0.24]){tone(392,388,0.17,'square',0.12,at,1800);tone(494,490,0.17,'square',0.09,at,1800)}}   // a tuk-tuk horn, twice: two squeaky square tones a third apart
   if(name==='purr'){for(let i=0;i<26;i++){const k=i<13?i/13:(26-i)/13;noise(t+i*0.042,0.032,'lowpass',260,0.8,0.5*k+0.1,sfxBus);tone(62,58,0.03,'sine',0.12*k+0.03,i*0.042)}   // a cat's purr: soft low pulses, in and out
     tone(700,520,0.18,'triangle',0.06,1.15)}
   if(name==='zaghrouta'){for(let i=0;i<30;i++)tone(i%2?1320:1180,i%2?1290:1150,0.045,'triangle',0.2*(i<4?i/4:1)*(i>24?(30-i)/6:1),i*0.04);   // the balcony ululation: a fast high trill, rising in and fading out
@@ -115,7 +116,7 @@ const MUSIC = {
 const FIGHT = ['downtown', 'islamic', 'zamalek', 'giza', 'ramadan'];
 const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.4, hurt: 0.5, dash: 0.4, boop: 0.3, deliver: 1.6, pick: 0.5,
   swing: 0.3, hit: 0.3, kill: 0.6, tell: 0.3, fire: 0.4, boom: 0.9, throw: 0.3, orb: 0.2, crate: 0.4 };
-const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9, goal: 2.0, cannon: 2.2, thunder: 3.0, spray: 0.85, zaghrouta: 1.4, hex: 1.3, purr: 1.45 };   // Godot-only sounds (sfx2 above)
+const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9, goal: 2.0, cannon: 2.2, thunder: 3.0, spray: 0.85, zaghrouta: 1.4, hex: 1.3, purr: 1.45, honk: 0.5 };   // Godot-only sounds (sfx2 above)
 
 (async () => {
   const browser = await chromium.launch();

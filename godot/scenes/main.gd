@@ -147,6 +147,12 @@ func _ready() -> void:
 		"prologue": state = "cut"; menus.play_story(STORY.prologue.slice(1, 2), to_title)   # Mona's first call, with the hero's name
 		"photo": state = "paused"; photo.filt = 1; photo.grid = true; photo.open()   # photo mode, warm film, with the grid
 		"continue": state = "title"; Save.meta.suspend = {v = 1, run = {}, di = 2, loop = 1}; menus.show_title()   # in memory only
+		"sketchbook", "sketch_afareet", "sketch_guide":   # round 28: Teta's sketchbook (people, afareet with made-up kills, the guide)
+			state = "title"
+			Save.meta.beasts = {smoke = 212, lantern = 96, shisha = 41, ghoul = 23, spark = 17, wraith = 9, tuktuk = 4, tower = 6}
+			Save.meta.met = {smoke = true, lantern = true, shisha = true, ghoul = true, spark = true, wraith = true, kite = true, tuktuk = true, tower = true}
+			Save.meta.cats = 3
+			menus.show_sketchbook({sketchbook = "people", sketch_afareet = "afareet", sketch_guide = "guide"}[_menu_for_shot], menus.show_title)
 		"guide":   # the afareet guide on the stats page, with made-up kills (screenshots only, never saved)
 			state = "title"
 			Save.meta.beasts = {smoke = 212, lantern = 96, shisha = 41, ghoul = 23, spark = 17, wraith = 9}
@@ -1310,6 +1316,7 @@ const GODOT_CAUSES_AR := {
 	"Buried under old photographs": "الصور القديمة دفنتك",
 	"Fried by a satellite dish beam": "شعاع الدش شوّحك",
 	"Stomped by Abu Rigl Maslukha": "أبو رجل مسلوخة داس عليك",
+	"Run over by a phantom tuk-tuk": "توكتوك العفاريت داس عليك",
 	"Pecked by a haunted pigeon": "حمامة ملبوسة نقرتك",
 	"Drawn in by En-Nadaha": "النداهة شدّتك",
 	"Swept away by En-Nadaha's mist": "شبورة النداهة جرفتك",
@@ -1323,6 +1330,9 @@ const GODOT_PAGES := [
 	{id = "rigl", bonus = true, n = "Abu Rigl Maslukha", nA = "أبو رجل مسلوخة", h = "Beat Abu Rigl Maslukha", hA = "اغلب أبو رجل مسلوخة",
 		t = "When you wouldn't sleep, I'd say Abu Rigl Maslukha was walking on the roof, and you'd pull the blanket over your head. I'm sorry, habibi. If you ever meet him, remember he's only as big as you let him be. — Z",
 		tA = "لما ماكنتش بترضى تنام، كنت أقولك إن أبو رجل مسلوخة ماشي على السطح، فتشد البطانية على راسك. حقك عليا يا حبيبي. لو قابلته في يوم، افتكر إنه كبير على قد ما إنت سايبه يكبر. — ز"},
+	{id = "tuktuk", bonus = true, n = "The phantom tuk-tuk", nA = "توكتوك العفاريت", h = "Beat a phantom tuk-tuk", hA = "اغلب توكتوك عفاريت",
+		t = "Your grandfather swore he saw it once, on the roof of the bakery: a tuk-tuk with no driver, its light like a cat's eye. It honked twice and came straight at him. He jumped, it went by, and it stopped dead at the edge. That's when you hit it, he said. When it stalls. — Z",
+		tA = "جدّك كان بيحلف إنه شافه مرة على سطح الفرن: توكتوك من غير سوّاق، نوره زي عين القطة. زمّر مرتين وجه عليه دُغري. نط، وعدّى من جنبه، ووقف خالص عند الحافة. ساعتها اضربه، كان بيقول. لما يعطل. — ز"},
 	{id = "ramadan", bonus = true, n = "Ramadan lanterns", nA = "فوانيس رمضان", h = "Play a Ramadan night", hA = "العب ليلة رمضان",
 		t = "Every Ramadan we strung lanterns from roof to roof, and you'd wait by the parapet for the cannon. When it boomed, the whole city sat down to eat at once. My old fanous is in the workshop. Take it; it still knows the way. — Z",
 		tA = "كل رمضان كنا بنعلّق الفوانيس من سطح لسطح، وإنت تستنى جنب السور لحد ما المدفع يضرب. لما يضرب، البلد كلها تقعد تاكل في نفس اللحظة. فانوسي القديم في الورشة. خده؛ لسه عارف السكة. — ز"},
@@ -1344,6 +1354,8 @@ const GODOT_PERKS := [
 	{id = "sabr", g = "≈", name = "Patience", an = "طولة بال", d = "A perfect dodge also heals 6 life.", dA = "الزوغة الحلوة كمان بترجّع ٦ صحة.", tag = "Defence", tA = "دفاع"},
 	{id = "runner", g = "»", name = "Rooftop runner", an = "عدّاء السطوح", d = "You run 12% faster.", dA = "بتجري أسرع باتناشر في المية.", tag = "Movement", tA = "حركة"},
 	{id = "khamsa", g = "✧", name = "Khamsa", an = "خمسة وخميسة", d = "A hand charm: one hit in six just doesn't land.", dA = "خمسة وخميسة: ضربة من كل ست مابتجيش فيك.", tag = "Defence", tA = "دفاع"},
+	{id = "fuse", g = "✹", name = "Short fuse", an = "فتيل قصير", d = "Gas cylinder blasts reach 50% further and never hurt you.", dA = "فرقعة الأنبوبة بتوصل أبعد بالنص ومابتأذيكش أبداً.", tag = "Tactics", tA = "تكتيك"},
+	{id = "drum", g = "♫", name = "Wedding drummer", an = "طبّال الفرح", d = "Your kill streak lasts 5 seconds between kills instead of 3.", dA = "سلسلة الضرب بتستنى ٥ ثواني بين كل عفريت والتاني بدل ٣.", tag = "Offence", tA = "هجوم"},
 	{id = "sugar", g = "☕", name = "Extra sugar", an = "سكر زيادة", d = "Glasses of shai heal twice as much.", dA = "كوباية الشاي بترجّع الضعف.", tag = "Healing", tA = "علاج"},
 ]
 
@@ -1421,7 +1433,7 @@ func score() -> int:
 ## the score before Teta's challenges multiply it
 func base_score() -> int:
 	return combat.boss_kills * 1500 + (nour.coins + run.spent) * 10 + run.delivered * 500 + combat.boops * 25 + combat.kills * 30 \
-		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400 + combat.nadaha_kills * 1500 + int(run.get("sides", 0)) * 300 + int(run.get("tags", 0)) * 100
+		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400 + combat.nadaha_kills * 1500 + int(run.get("sides", 0)) * 300 + int(run.get("tags", 0)) * 100 + int(run.get("arenas", 0)) * 250 + int(run.get("express", 0)) * 100
 
 ## showOver(won) + logRun: the receipt, the best score and one row in the run log
 func _show_over(won: bool) -> void:
@@ -1470,6 +1482,12 @@ func _show_over(won: bool) -> void:
 		receipt.append([Lang.t("Side orders × 300", "الأوردرات الجانبية × 300"), str(int(run.sides) * 300)])
 	if run.get("tags", 0):
 		receipt.append([Lang.t("Graffiti tags × 100", "الجرافيتي × 100"), str(int(run.tags) * 100)])
+	if run.get("arenas", 0):   # round 28: the newer feats on the receipt too
+		receipt.append([Lang.t("Rooftop arenas × 250", "حلبات السطح × 250"), str(int(run.arenas) * 250)])
+	if run.get("express", 0):
+		receipt.append([Lang.t("Express chests × 100", "صناديق الإكسبريس × 100"), str(int(run.express) * 100)])
+	if combat.best_streak >= 3:
+		receipt.append([Lang.t("Best kill streak", "أطول سلسلة"), "×%d" % combat.best_streak])
 	if combat.mid_kills:
 		receipt.append([Lang.t("El-Ghaffir × 400", "الغفير × 400"), str(combat.mid_kills * 400)])
 	receipt.append([Lang.t("Dog boops × 25", "دلّعت الكلاب × 25"), str(combat.boops * 25)])
@@ -1729,6 +1747,10 @@ func _process(dt: float) -> void:
 				for k in 3:
 					room.lv.enemies.append({type = "smoke", x = nour.x + 140 + k * 90, y = fy - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
 						cd = 9.0, min_x = nour.x, max_x = nour.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+		if _tuk_for_shot != "" and _shot_frames >= _shot_at - 40 and nour.ground and not combat.lv.enemies.any(func(e): return e.type == "tuktuk"):   # round 28: a phantom tuk-tuk winding up or charging
+			var fy28: float = nour.y + nour.H
+			combat.lv.enemies.append({type = "tuktuk", x = nour.x + 200, y = fy28 - 36, w = 46, h = 36, hp = 60.0, max = 60.0, vx = 0.0, vy = 0.0, face = -1, state = _tuk_for_shot, t = 0.0,
+				cd = 9.0, min_x = nour.x - 100, max_x = nour.x + 220, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
 		if _gas_for_shot and _shot_frames >= _shot_at - 60 and nour.ground and room.lv.get("gas", []).filter(func(g): return g.get("shot", false)).is_empty():   # round 27: three afareet by a gas cylinder, and Abu Saree hitting it
 			var fy27: float = nour.y + nour.H
 			room.lv.gas = [{x = nour.x + 60, y = fy27, st = "idle", t = 0.0, fuse = 1.1, shot = true}]
@@ -1852,6 +1874,7 @@ var _mark_for_shot := ""
 var _cats_for_shot := false
 var _arena_for_shot := false
 var _gas_for_shot := false
+var _tuk_for_shot := ""
 var _qulla_for_shot := false
 var _rigl_for_shot := ""
 var _rigl_e = null
@@ -1896,6 +1919,8 @@ func _parse_args() -> void:
 			_tower_for_shot = true
 		elif a == "--qulla":   # throw the clay pot at a smoke afreet just before the shot
 			_qulla_for_shot = true
+		elif a.begins_with("--tuktuk="):   # round 28: a phantom tuk-tuk in state wind|charge|rec
+			_tuk_for_shot = a.substr(9)
 		elif a == "--gas":   # round 27: a gas cylinder blowing up next to three afareet
 			_gas_for_shot = true
 		elif a == "--arena":   # round 26: a rooftop arena with its first wave coming out

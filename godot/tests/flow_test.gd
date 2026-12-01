@@ -302,7 +302,7 @@ func _ready() -> void:
 	C2.lv.enemies.clear()
 	check(["Zapped by a spark afreet", "Wrapped up by a laundry wraith", "Stomped by the watchman"].all(func(k): return main.causes_ar.get(k, k) != k), "the new death causes have Masri text")
 	main.menus.show_stats()
-	check(main.menus.BEASTS.size() == 13, "the stats page shows the afareet guide")
+	check(main.menus.BEASTS.size() == 14, "the stats page shows the afareet guide")
 	# round 13: the satellite dish afreet
 	main.new_run(79, false)
 	main.start_district()
@@ -818,6 +818,52 @@ func _ready() -> void:
 	main.room.lv.cats = []
 	main._setup_cats()
 	check(main.room.lv.cats.size() <= 3, "a district has up to 3 cats (%d here)" % main.room.lv.cats.size())
+	# round 28: the phantom tuk-tuk, two new perks, and Teta's sketchbook
+	P.place(main.room.spawn_point())
+	for i in 240: P.step(1.0 / 120)
+	P.inv = 0.0
+	var fy28: float = P.y + P.H
+	var tk28 := {type = "tuktuk", x = P.x - 20, y = fy28 - 36, w = 46, h = 36, hp = 60.0, max = 60.0, vx = 520.0, vy = 0.0, face = 1, state = "charge", t = 0.0, cd = 0.0, min_x = P.x - 200, max_x = P.x + 60, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
+	C2.lv.enemies = [tk28]
+	var hp28: int = P.hp
+	for i in 60:
+		C2.update(1.0 / 60)
+		if tk28.state == "rec": break
+	check(P.hp < hp28, "a charging tuk-tuk runs Abu Saree over (%d -> %d)" % [hp28, P.hp])
+	check(tk28.state == "rec", "it stalls at the end of its run (state %s)" % tk28.state)
+	var thp28: float = tk28.hp
+	C2.damage_enemy(tk28, 10.0, 0.0, false)
+	check(tk28.hp < thp28, "a stalled tuk-tuk takes damage")
+	var tk28b := tk28.duplicate(); tk28b.state = "charge"; tk28b.hp = 60.0
+	C2.damage_enemy(tk28b, 10.0, 0.0, false)
+	check(tk28b.state == "charge", "a hit doesn't stop a charging tuk-tuk")
+	C2.lv.enemies.clear(); C2.lv.fx.clear()
+	P.perks["drum"] = true
+	C2._streak_kill()
+	check(C2.streak_t > C2.STREAK_T * 1.5, "Wedding drummer stretches the streak timer")
+	P.perks.erase("drum")
+	P.perks["fuse"] = true
+	P.inv = 0.0
+	var e28 := {type = "smoke", x = P.x + 130, y = fy28 - 40, w = 24, h = 40, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 99999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
+	C2.lv.enemies = [e28]
+	main.room.lv.gas = []
+	var hp28b: int = P.hp
+	C2._gas_blast({x = P.x + 10, y = fy28, st = "hiss", t = 0.0, fuse = 0.0})
+	check(P.hp == hp28b, "with Short fuse a blast at your feet doesn't hurt you")
+	check(e28.dead or e28.hp < 30.0, "and the wider blast reaches an afreet 130 px away")
+	P.perks.erase("fuse")
+	C2.lv.enemies.clear(); C2.lv.fx.clear()
+	check(main.menus.person_known("teta") and main.menus.person_known("hak") == Save.has_ach("boss"), "the sketchbook knows who you've met")
+	var bi28 := true
+	for p28 in main.menus.PEOPLE: bi28 = bi28 and p28.n.size() == 2 and p28.d.size() == 2 and p28.d[1] != ""
+	for g28 in main.menus.GUIDE: bi28 = bi28 and g28.size() == 4 and g28[3] != ""
+	for b28 in main.menus.BEASTS: bi28 = bi28 and main.menus.BEAST_SC.has(b28.id)
+	check(bi28, "every sketchbook person, guide section and afreet has both languages and a sketch")
+	main.menus.show_sketchbook("guide", main.menus.show_title)
+	check(main.menus.page == "sketchbook", "the sketchbook opens on the guide tab")
+	main.menus.show_sketchbook("afareet", main.menus.show_title)
+	check(main.menus.page == "sketchbook", "and on the afareet tab")
+	main.menus.close()
 	main.run.live = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
