@@ -38,7 +38,7 @@ func _ready() -> void:
 				main._goal_t = 3.0   # on match night, a goal (and its freeze and fireworks) early in the 12 s
 				P.perks.pigeon = rng.randf() < 0.5
 				P.weapon = ["stick", "kettle", "broom", "pan"][rng.randi() % 4]
-				P.sec = "slipper"
+				P.sec = ["slipper", "cracker", "ball"][rng.randi() % 3]
 				main.menus.close()
 				main.state = "play"
 				var where := "district %d seed %d event '%s'" % [d, sd, ev]

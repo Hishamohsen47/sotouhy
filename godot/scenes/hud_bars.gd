@@ -84,7 +84,7 @@ func _draw() -> void:
 	# slots: weapon, throwable, skill
 	var slots := [
 		[ICON_W.get(P.weapon, 0), 0.0, Controls.key_name("attack")],
-		[3 if P.sec == "slipper" else 4, P.sec_cd / maxf(0.01, C.SECONDS[P.sec].cd) if P.sec != "" else 0.0, Controls.key_name("secondary")],
+		[{slipper = 3, cracker = 4, ball = 102}.get(P.sec, 4), P.sec_cd / maxf(0.01, C.SECONDS[P.sec].cd) if P.sec != "" else 0.0, Controls.key_name("secondary")],
 		[ICON_SKILL.get(P.skill, 5), P.skill_cd / maxf(0.01, C.SKILLS[P.skill].cd) if P.skill != "" else 0.0, Controls.key_name("skill")],
 	]
 	var pad: String = Controls.pad_kind()

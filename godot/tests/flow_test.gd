@@ -327,6 +327,25 @@ func _ready() -> void:
 	check(slow_turn and dish.face == -1, "it takes a moment to turn round when Nour gets behind it")
 	C2.lv.enemies.clear()
 	P.inv = 0.0
+	# round 16: the football
+	main.new_run(82, false)
+	main.start_district()
+	P.sec = "ball"; P.sec_cd = 0.0; P.face = 1
+	var fy2: float = P.y + P.H
+	var mk := func(dx: float) -> Dictionary:
+		return {type = "smoke", x = P.x + dx, y = fy2 - 40, w = 24, h = 40, hp = 200.0, max = 200.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0, cd = 9.0, min_x = P.x + dx, max_x = P.x + dx, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false}
+	C2.lv.enemies = [mk.call(60), mk.call(130), mk.call(200)]
+	C2.lv.proj.clear()
+	C2.on_secondary()
+	var bounced := false
+	for i in 150:
+		C2._upd_proj(1.0 / 60)
+		for q in C2.lv.proj:
+			if q.kind == "ball" and q.bounces > 0: bounced = true
+	var hits: int = C2.lv.enemies.filter(func(e): return e.hp < 200.0).size()
+	check(P.sec_cd > 0 and hits >= 2 and bounced, "the football bounces and hits more than one afreet")
+	C2.lv.enemies.clear(); C2.lv.proj.clear()
+	check(Save.pool("s").has("ball") == (Save.ml("ball") > 0), "the football joins the throwables once it's unlocked in the workshop")
 	# round 15: photo mode
 	main.new_run(81, false)
 	main.start_district()
