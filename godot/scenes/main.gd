@@ -13,6 +13,8 @@ const MazeGen = preload("res://scripts/maze.gd")
 const Extras = preload("res://scripts/extras.gd")
 const Tips = preload("res://scenes/tips.gd")
 var tips = Tips.new()
+const Photo = preload("res://scenes/photo.gd")
+var photo: CanvasLayer   # photo mode (scenes/photo.gd), opened from the pause menu
 const Menus = preload("res://scenes/menus.gd")
 const VIEW_W := 960.0
 const VIEW_H := 540.0
@@ -64,6 +66,9 @@ func _ready() -> void:
 	room_names = _load_json("res://data/room_names.json")
 	causes_ar = _load_json("res://data/causes_ar.json")
 	causes_ar.merge(GODOT_CAUSES_AR)
+	photo = Photo.new()
+	photo.main = self
+	add_child(photo)
 	META_DEF = _load_json("res://data/meta_def.json")
 	META_DEF.append_array(GODOT_META)
 	PERKS = _load_json("res://data/perks.json")
@@ -123,6 +128,7 @@ func _ready() -> void:
 		"ghaffir": state = "cut"; menus.play_story(GODOT_STORY.ghaffir, to_title)
 		"ghaffir_down": state = "cut"; menus.play_story(GODOT_STORY.ghaffir_down.slice(2), to_title)
 		"controls": state = "title"; menus.show_controls(menus.show_title)
+		"photo": state = "paused"; photo.filt = 1; photo.grid = true; photo.open()   # photo mode, warm film, with the grid
 		"continue": state = "title"; Save.meta.suspend = {v = 1, run = {}, di = 2, loop = 1}; menus.show_title()   # in memory only
 		"guide":   # the afareet guide on the stats page, with made-up kills (screenshots only, never saved)
 			state = "title"
@@ -1117,6 +1123,8 @@ func _process(dt: float) -> void:
 					cam_tl = _cam_target(); _apply_cam()
 					_dish_e = e
 					break
+		if _take_for_shot and _shot_frames == _shot_at - 30:   # photo mode saves a photo (checks the saving works)
+			photo.take()
 		if _goal_for_shot and _shot_frames == _shot_at - 80:
 			combat.goal()
 		if _dish_e != null and _shot_frames == _shot_at - 3:
@@ -1223,6 +1231,8 @@ func _parse_args() -> void:
 			di = 1
 		elif a == "--fight":
 			_fight_for_shot = true
+		elif a == "--take":   # with --menu=photo: take a photo before the screenshot
+			_take_for_shot = true
 		elif a == "--goal":   # match night, a goal just before the shot (fireworks, frozen afareet)
 			_goal_for_shot = true
 			_event_for_shot = "match"
@@ -1241,6 +1251,7 @@ var _show_map_for_shot := false
 var _fight_for_shot := false
 var _dish_for_shot := ""
 var _goal_for_shot := false
+var _take_for_shot := false
 var _dish_e = null
 var _no_card_for_shot := false
 var _no_hud_for_shot := false
