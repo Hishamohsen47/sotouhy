@@ -97,6 +97,8 @@ const ACH := [
 	{id = "tags12", n = ["Rooftop artist", "فنان السطوح"], d = ["Spray 12 tags on blank rooftop walls by dashing through them.", "ارسم 12 جرافيتي على حيطان السطوح الفاضية وإنت بتزق فيها."]},
 	{id = "unhexed", n = ["Hex breaker", "فكّاك الأعمال"], d = ["Open a hexed parcel and lift its curse.", "افتح طرد معمول له عمل وفكّ العمل."]},
 	{id = "zaghrouta", n = ["Balcony cheers", "زغروطة البلكونة"], d = ["Defeat 10 afareet in one unbroken streak.", "اغلب 10 عفاريت ورا بعض من غير ما السلسلة تتقطع."]},
+	{id = "express5", n = ["Before the shutter", "قبل الرولّا ما تنزل"], d = ["Open 5 express chests before their shutters come down.", "افتح 5 صناديق إكسبريس قبل ما الرولّا تنزل."]},
+	{id = "cats10", n = ["Friend of the roof cats", "صاحب قطط السطوح"], d = ["Pet 10 rooftop cats.", "دلّع 10 قطط على السطوح."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
 ]
 

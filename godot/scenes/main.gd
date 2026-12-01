@@ -475,6 +475,8 @@ func start_district() -> void:
 	_setup_side()
 	_setup_tags()
 	_setup_hex()
+	_setup_express()
+	_setup_cats()
 	if room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
@@ -740,6 +742,96 @@ func open_hex() -> void:
 	combat.puff(hx.x, hx.y, 34, Color("8a4dff"), 220, -80, 4, 1.0)
 	combat.float_text(hx.x, hx.y - 30, Lang.t("+%s · +25 noor · HEXED: defeat %d afareet" % [Menus.money(n), nour.curse], "+%s · +25 نور · عليك عمل: اغلب %d عفاريت" % [Menus.money(n), nour.curse]), "#c89bff", true, 2.6)
 
+## Godot round 25: the express chest. In each maze district, the small chest farthest from the start
+## sits behind one of Am Sayed's shop shutters, which comes down when its timer runs out (more time the
+## farther it is). Reach it in time for +30 money, +15 noor and full mana on top of what's inside.
+func _setup_express() -> void:
+	var lv: Dictionary = room.lv
+	var sp: Dictionary = lv.get("spawn", {x = nour.x, y = nour.y})
+	var best = null
+	var bd := 0.0
+	for c in lv.chests:
+		if c.big:
+			continue
+		var d := Vector2(c.x - sp.x, c.y - sp.y).length()
+		if d > bd:
+			bd = d; best = c
+	if best == null or bd < 600 or not lv.has("maze"):
+		return
+	best.express = true
+	best.limit = clampf(bd / 120.0 + 22.0, 35.0, 95.0)
+	best.left = best.limit
+
+func _upd_express(dt: float) -> void:
+	for c in room.lv.chests:
+		if not c.get("express", false) or c.open or c.get("shut", false):
+			continue
+		if d_time > 1.5 and not Save.meta.get("expressHint", 0):
+			Save.meta.expressHint = 1
+			hud.say("Express chest! Am Sayed's shutter comes down when the timer runs out. It's marked on your map.", "صندوق إكسبريس! رولّا عم سيد هتنزل لما الوقت يخلص. متعلّم على الخريطة.", 4.5)
+		c.left -= dt
+		if c.left <= 0:
+			c.left = 0.0; c.shut = true
+			Audio.sfx("crate", 0.6)
+			hud.say("The express shutter came down.", "رولّا الإكسبريس نزلت.", 2.5)
+
+## Godot round 25: rooftop cats (قطط السطوح). A few sit on the roofs. Stand still next to one for a
+## moment to pet it (+3 life, a purr and hearts; once per cat). Run, dash or fight near them and they bolt.
+func _setup_cats() -> void:
+	var lv: Dictionary = room.lv
+	lv.cats = []
+	if lv.coins.size() < 4:
+		return
+	var rr := RandomNumberGenerator.new()
+	rr.seed = seed_value * 97 + di * 211 + loop * 3001 + 31
+	var n := rr.randi_range(1, 3)
+	for i in n:
+		var c: Dictionary = lv.coins[rr.randi_range(0, lv.coins.size() - 1)]
+		var fx: float = c.x
+		var fy: float = c.y
+		var ok := false
+		for k in 12:   # drop to the roof below the coin
+			if room.tile_at(fx, fy + 14) == "#":
+				ok = true; break
+			fy += 30
+		if not ok or room.tile_at(fx, fy - 10) == "#":
+			continue
+		fy = floorf((fy + 14) / 30.0) * 30.0
+		lv.cats.append({x = fx, y = fy, vx = 0.0, st = "sit", t = 0.0, pet = 0.0, petted = false, col = rr.randi_range(0, 3), face = 1 if rr.randf() < 0.5 else -1, ph = rr.randf() * TAU})
+
+func _upd_cats(dt: float) -> void:
+	for ct in room.lv.get("cats", []):
+		ct.t += dt
+		if ct.st == "gone":
+			continue
+		var dx: float = nour.x + 10 - ct.x
+		var dy: float = nour.y + nour.H - ct.y
+		var near: bool = absf(dx) < 34 and absf(dy) < 20
+		var loud: bool = nour.dash_t > 0 or nour.atk != null or absf(nour.vx) > 260 or combat.lv.enemies.any(func(e): return not e.dead and absf(e.x - ct.x) < 90 and absf(e.y - ct.y) < 60)
+		if ct.st == "sit":
+			if loud and absf(dx) < 110 and absf(dy) < 60:
+				ct.st = "run"; ct.t = 0.0; ct.face = -1 if dx > 0 else 1; ct.vx = ct.face * 260.0
+				Audio.sfx("flap", 0.3)
+			elif near and not ct.petted and absf(nour.vx) < 20 and nour.ground:
+				ct.pet += dt
+				ct.face = 1 if dx > 0 else -1
+				if ct.pet > 0.8:
+					ct.petted = true
+					var hl := mini(3, nour.max_hp - nour.hp)
+					nour.hp += hl
+					Save.meta.cats = int(Save.meta.get("cats", 0)) + 1
+					Audio.sfx("purr")
+					for k in 5:
+						combat.parts.append({x = ct.x + randf_range(-6, 6), y = ct.y - 16, vx = randf_range(-15, 15), vy = randf_range(-60, -30), g = 0.0, life = 1.0, max = 1.0, col = Color("ff7fa8"), s = 3.0, heart = true})
+					combat.float_text(ct.x, ct.y - 28, Lang.t("Purr… +%d life" % hl, "خرررر… +%d صحة" % hl), "#ff9fc0", false, 1.6)
+					if int(Save.meta.cats) >= 10: _ach("cats10")
+			else:
+				ct.pet = maxf(0.0, ct.pet - dt)
+		elif ct.st == "run":
+			ct.x += ct.vx * dt
+			if ct.t > 1.2:
+				ct.st = "gone"
+
 ## updMaze on the web: rooms seen, the key, locks, chests, kiosks, and the exit doors
 func _upd_maze() -> void:
 	var lv: Dictionary = room.lv
@@ -747,6 +839,8 @@ func _upd_maze() -> void:
 	_upd_side(get_physics_process_delta_time())
 	_upd_tags(get_physics_process_delta_time())
 	_upd_hex()
+	_upd_express(get_physics_process_delta_time())
+	_upd_cats(get_physics_process_delta_time())
 	var ci: int = room.cell_of(nour.x + 10, nour.y + 17)
 	if not m.seen[ci]:
 		m.seen[ci] = 1
@@ -782,7 +876,7 @@ func _upd_maze() -> void:
 			lk.msg = true
 			hud.say("Locked. The key is somewhere in this district.", "مقفول. المفتاح في حتة هنا في المنطقة.", 3.0)
 	for c in lv.chests:
-		if not c.open and nour._overlap(c):
+		if not c.open and not c.get("shut", false) and nour._overlap(c):
 			open_chest(c)
 	for k in lv.kiosks:
 		var on: bool = nour._overlap(k)
@@ -870,6 +964,16 @@ func open_chest(c: Dictionary) -> void:
 	room.refresh()
 	shake = 4.0
 	Controls.rumble(0.3, 0.4, 140)
+	if c.get("express", false):   # round 25: reached before Am Sayed's shutter came down
+		var bn: int = 30 * nour.perks.mult
+		nour.coins += bn; nour.noor += 15
+		nour.mana = nour.mana_max; nour.mana_flash = 1
+		run.express = int(run.get("express", 0)) + 1
+		Save.meta.express = int(Save.meta.get("express", 0)) + 1
+		Audio.sfx("deliver", 0.6)
+		combat.float_text(c.x + 16, c.y - 30, Lang.t("Express! +%s · +15 noor · full mana" % Menus.money(bn), "إكسبريس! +%s · +15 نور · مانا مليانة" % Menus.money(bn)), "#ffd36b", true, 2.2)
+		combat.lv.fx.append({kind = "ring", x = c.x + 16, y = c.y + 12, r = 10.0, max = 90.0, t = 0.0, col = Color("ffd36b")})
+		if int(Save.meta.express) >= 5: _ach("express5")
 	if c.big:
 		hud.say("Teta's trunk: something she saved for you.", "صندوق تيتا: حاجة كانت شايلاهالك.", 3.0)
 	else:
@@ -1478,6 +1582,13 @@ func _process(dt: float) -> void:
 				for k in 3:
 					room.lv.enemies.append({type = "smoke", x = nour.x + 140 + k * 90, y = fy - 40, w = 24, h = 40, hp = 99.0, max = 99.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
 						cd = 9.0, min_x = nour.x, max_x = nour.x + 600, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true})
+		if _cats_for_shot and _shot_frames == _shot_at - 60:   # round 25: two rooftop cats (one being petted), an express chest about to shut, running dust
+			var fy25: float = nour.y + nour.H
+			room.lv.cats = [{x = nour.x + 40, y = fy25, vx = 0.0, st = "sit", t = 0.0, pet = 0.5, petted = false, col = 0, face = -1, ph = 0.0},
+				{x = nour.x + 300, y = fy25, vx = 0.0, st = "sit", t = 0.0, pet = 0.0, petted = false, col = 1, face = -1, ph = 1.0}]
+			room.lv.chests.append({x = nour.x + 170, y = fy25 - 24, w = 32, h = 24, open = false, big = false, cell = 0, express = true, limit = 60.0, left = 9.0})
+			for k in 5:
+				combat.parts.append({x = nour.x + 46 + k * 3, y = fy25 - 18 - k * 6, vx = 0.0, vy = -10.0, g = 0.0, life = 1.0, max = 1.0, col = Color("ff7fa8"), s = 3.0, heart = true})
 		if _mark_for_shot != "" and _shot_frames == _shot_at - 60:   # round 24: a craft-marked weapon in hand, another on the floor, then a swing
 			nour.weapon = "broom"; nour.mark = _mark_for_shot
 			combat.lv.items.append({kind = "w", id = "pan", mark = "lucky", x = nour.x + 120, y = nour.y + 10, gone = false, block = false})
@@ -1578,6 +1689,7 @@ var _flock_for_shot := false
 var _tags_for_shot := false
 var _hex_for_shot := false
 var _mark_for_shot := ""
+var _cats_for_shot := false
 var _qulla_for_shot := false
 var _rigl_for_shot := ""
 var _rigl_e = null
@@ -1622,6 +1734,8 @@ func _parse_args() -> void:
 			_tower_for_shot = true
 		elif a == "--qulla":   # throw the clay pot at a smoke afreet just before the shot
 			_qulla_for_shot = true
+		elif a == "--cats":   # round 25: rooftop cats, an express chest about to shut
+			_cats_for_shot = true
 		elif a.begins_with("--mark="):   # round 24: hold a weapon with this craft mark (hot|sharp|heavy|lucky|thirsty) and swing it
 			_mark_for_shot = a.substr(7)
 		elif a == "--hex":   # round 23: the hexed parcel, the hex aura and HUD, a kill streak and a spirit column
