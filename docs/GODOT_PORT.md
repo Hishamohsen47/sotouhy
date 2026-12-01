@@ -414,7 +414,7 @@ Your PC (Ryzen 5 5600X, RTX 3060 Ti, 16 GB RAM) handles all of this easily. Keep
 - [x] Sketched cutscene art: `scenes/story_art.gd` (ported in Phase 7)
 - [x] Notebook (12 pages, all unlock conditions from the web) on the title screen; radio lines at the kiosk, Mona's call when a district starts, Am Sayed or Mona on the death receipt
 - [x] Pad glyphs (Xbox / PlayStation) in hints and HUD slots
-- [x] Remappable controls screen (Settings → Controls, keyboard only; `Controls.rebind`, saved under [keys] in settings.cfg)
+- [x] Remappable controls screen (Settings → Controls, keyboard and pad buttons; `Controls.rebind` and `rebind_button`, saved under [keys] and [pad] in settings.cfg)
 - [x] Touch controls (`scenes/touch_pad.gd`, Phase 8): shown only on touch screens; each button presses the same input action as the keyboard
 - [ ] Native Egyptian speaker review done (the lines are the web's, already in Masri)
 
