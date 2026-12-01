@@ -286,6 +286,23 @@ func _ready() -> void:
 			elite_new = true
 	check(elite_new, "elite spark afareet and laundry wraiths can appear")
 	check(["zap", "whistle", "flap", "party"].all(func(n): return ResourceLoader.exists("res://audio/sfx/%s.ogg" % n)) and ResourceLoader.exists("res://audio/music/mid.ogg"), "the new sounds and El-Ghaffir's fight music are there")
+	# round 12: the afareet guide, new achievements, Masri death causes
+	main.new_run(78, false)
+	var sp := {type = "spark", x = P.x + 60, y = P.y, w = 26, h = 34, hp = 1.0, max = 30.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, burn = 1.0}
+	Save.meta.beasts = {spark = 19}
+	Save.meta.burnKills = 29
+	C2.kill_enemy(sp, false)
+	main._bank_beasts()
+	main._check_totals(false)
+	check(int(Save.meta.beasts.spark) == 20 and Save.meta.met.has("spark") and Save.has_ach("sparks20") and Save.has_ach("kettle30"), "beaten afareet are counted by kind for the guide, and burning kills count for the kettle")
+	C2.lv.enemies = [{type = "wraith", x = P.x + 100, y = P.y - 80, w = 28, h = 34, dead = false}]
+	main._seen_t = 0.0
+	main._look_around(0.1)
+	check(C2.seen.has("wraith"), "an afreet near Nour counts as met")
+	C2.lv.enemies.clear()
+	check(["Zapped by a spark afreet", "Wrapped up by a laundry wraith", "Stomped by the watchman"].all(func(k): return main.causes_ar.get(k, k) != k), "the new death causes have Masri text")
+	main.menus.show_stats()
+	check(main.menus.BEASTS.size() == 9, "the stats page shows the afareet guide")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])

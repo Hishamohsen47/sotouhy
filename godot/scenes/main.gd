@@ -62,6 +62,7 @@ func _ready() -> void:
 	data = {rooms = _load_json("res://data/rooms.json"), districts = _load_json("res://data/districts.json"), sizes = _load_json("res://data/maze_sizes.json")}
 	room_names = _load_json("res://data/room_names.json")
 	causes_ar = _load_json("res://data/causes_ar.json")
+	causes_ar.merge(GODOT_CAUSES_AR)
 	META_DEF = _load_json("res://data/meta_def.json")
 	META_DEF.append_array(GODOT_META)
 	PERKS = _load_json("res://data/perks.json")
@@ -121,6 +122,16 @@ func _ready() -> void:
 		"ghaffir": state = "cut"; menus.play_story(GODOT_STORY.ghaffir, to_title)
 		"ghaffir_down": state = "cut"; menus.play_story(GODOT_STORY.ghaffir_down.slice(2), to_title)
 		"controls": state = "title"; menus.show_controls(menus.show_title)
+		"guide":   # the afareet guide on the stats page, with made-up kills (screenshots only, never saved)
+			state = "title"
+			Save.meta.beasts = {smoke = 212, lantern = 96, shisha = 41, ghoul = 23, spark = 17, wraith = 9}
+			Save.meta.met = {smoke = true, lantern = true, shisha = true, ghoul = true, spark = true, wraith = true, kite = true}
+			menus.show_stats()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var lb: Control = menus.find_child("GuideTitle", true, false)
+			var sc: ScrollContainer = menus.find_children("*", "ScrollContainer", true, false)[0]
+			sc.scroll_vertical = int(lb.global_position.y - sc.global_position.y) - 10
 		"stats":   # with made-up runs, so the screenshot shows the charts (only for screenshots, never saved)
 			state = "title"
 			if true:
@@ -218,6 +229,7 @@ func new_run(seed: int, daily: bool) -> void:
 	nour.coins = 0; nour.noor = 0
 	_boops_seen = 0
 	combat.kills = 0; combat.elites = 0; combat.offroof = 0; combat.boops = 0; combat.boss_kills = 0; combat.mid_kills = 0
+	combat.kinds = {}; combat.seen = {}; combat.burn_kills = 0
 	di = 0; loop = 0
 	run.rule = daily_rule().id if daily else ""   # the daily city's twist (Godot only)
 	combat.rule = run.rule
@@ -375,6 +387,7 @@ func _physics_process(dt: float) -> void:
 	_music_combat()
 	if _shot == "":
 		tips.update(self, dt)   # first-time tips (scenes/tips.gd)
+		_look_around(dt)
 	if _call_t > 0:
 		_call_t -= dt
 		if _call_t <= 0 and di < STORY.calls.size():
@@ -667,6 +680,18 @@ const GODOT_STORY := {
 		["nour", "Go home, ya 3am. I'll keep an eye on the roofs.", "روّح يا عم. أنا هاخد بالي من السطوح.", "nour"],
 		["", "He yawns for the first time in forty years and fades into the warm steam of a glass of tea.", "بيتاوب لأول مرة من أربعين سنة، ويختفي في بخار كوباية شاي سخنة.", "ghaffir_sleep"]],
 }
+## death causes the web game doesn't have (merged into causes_ar, so the receipt and stats show them in Masri)
+const GODOT_CAUSES_AR := {
+	"Zapped by a spark afreet": "عفريت الكهربا كهربك",
+	"Wrapped up by a laundry wraith": "عفريت الغسيل لفّك",
+	"Swept by the watchman's stick": "عصاية الغفير كنستك",
+	"Stomped by the watchman": "الغفير داس عليك",
+	"Hit by the watchman's lantern": "فانوس الغفير خبطك",
+	"Burned by the watchman's lantern": "فانوس الغفير حرقك",
+	"Dived on by a wild kite": "طيارة ورق ملبوسة نزلت عليك",
+	"Buried under old photographs": "الصور القديمة دفنتك",
+}
+
 const GODOT_PAGES := [
 	{id = "ghaffir", bonus = true, n = "The watchman", nA = "الغفير", h = "Beat El-Ghaffir", hA = "اغلب الغفير",
 		t = "Am Ragab guarded our building for forty years. When they put in an intercom, nobody told him he could stop. If you see his lantern on a roof, say good night to him for me. — Z",
@@ -810,6 +835,7 @@ func _show_over(won: bool) -> void:
 		score = sc, time = roundi(run.time), rooms = run.rooms, chests = run.chests, secrets = run.secrets, elites = combat.elites,
 		result = "won" if won else (run.cause if run.cause != "" else "quit"), diedIn = "" if won else data.districts[di].name})
 	Save.meta.boops = int(Save.meta.get("boops", 0)) + combat.boops
+	_bank_beasts()
 	_check_totals(won)
 	menus.show_over({won = won, cause = run.cause, lost = run.lost, score = sc, delivered = run.delivered, route_len = run.route.size(),
 		kills = combat.kills, banked = run.banked, best = maxi(best, sc), is_best = is_best, daily = run.daily, receipt = receipt,
@@ -839,6 +865,35 @@ func _check_totals(won: bool) -> void:
 	if Save.total("elites") >= 10: _ach("elites10")
 	if Save.total("chests") >= 25: _ach("chests25")
 	if int(Save.meta.get("boops", 0)) >= 10: _ach("boops10")
+	var beasts: Dictionary = Save.meta.get("beasts", {})
+	if int(beasts.get("spark", 0)) >= 20: _ach("sparks20")
+	if int(beasts.get("wraith", 0)) >= 15: _ach("laundry15")
+	if int(Save.meta.get("burnKills", 0)) >= 30: _ach("kettle30")
+	if won and run.daily: _ach("twist")
+
+## adds this run's afareet (by type), the ones seen and the burning kills to the totals the afareet guide shows
+func _bank_beasts() -> void:
+	var beasts: Dictionary = Save.meta.get("beasts", {})
+	for k in combat.kinds:
+		beasts[k] = int(beasts.get(k, 0)) + int(combat.kinds[k])
+	Save.meta.beasts = beasts
+	var met: Dictionary = Save.meta.get("met", {})
+	for k in combat.seen:
+		met[k] = true
+	Save.meta.met = met
+	Save.meta.burnKills = int(Save.meta.get("burnKills", 0)) + combat.burn_kills
+	combat.kinds = {}; combat.seen = {}; combat.burn_kills = 0
+
+## every half second: the afareet near Nour count as met (the guide shows ??? until then)
+var _seen_t := 0.0
+func _look_around(dt: float) -> void:
+	_seen_t -= dt
+	if _seen_t > 0:
+		return
+	_seen_t = 0.5
+	for e in combat.lv.get("enemies", []):
+		if not e.get("dead", false) and not combat.seen.has(e.type) and absf(e.x - nour.x) < 500 and absf(e.y - nour.y) < 320:
+			combat.seen[e.type] = true
 
 ## after a workshop buy (menus.gd calls it)
 func check_workshop() -> void:
