@@ -490,6 +490,8 @@ const GUIDE := [
 		"غيّر محطة راديو تيتا من الإعدادات أو بـ {radio}. التلقائي بيشغّل مزيكا الحي. في الإعدادات تقدر تغيّر الأزرار وتقلل الوميض وتظبط الصوت والمساعدة. التصوير في قائمة الوقف."],
 	["Salma's rooftop signal", "إشارة سلمى", "Meet Salma in the middle district. Tune two relays marked with turquoise diamonds and return to her for a bonus and a notebook page.",
 		"قابل سلمى في الحي التاني. ظبّط محطتين عليهم علامة تركواز على الخريطة وارجعلها عشان البونص وصفحة الكشكول."],
+	["District trials", "تحديات الأحياء", "Find the ring marker in Maadi, Helwan, or El-Shobak. Press {move_down} at the signed rooftop. Use its landmark and beat two waves inside the lamp posts for a crafted weapon.",
+		"دوّر على علامة الدايرة في المعادي أو حلوان أو الشوبك. دوس {move_down} عند يافطة السطح. استخدم معلم السطح وغلّب موجتين جوّه عواميد النور عشان تاخد سلاح صنعة."],
 ]
 
 func _keys(txt: String) -> String:
@@ -822,7 +824,11 @@ func show_routes() -> void:
 		var D: Dictionary = main.data.districts[r.d]
 		var d: int = r.d
 		var title: String = (D.ar + " · " + D.name) if Lang.is_ar() else (D.name + " · " + D.ar)
-		_card(box, r.g, T(r.t, r.tA), title, T(r.txt, r.txtA), "", false, func(): main.pick_route(d))
+		var trial: Dictionary = main.route_trial(d)
+		var detail := T(r.txt, r.txtA)
+		if not trial.is_empty():
+			detail += "\n" + T(trial.title[0], trial.title[1]) + " · " + T(trial.task[0], trial.task[1])
+		_card(box, r.g, T(r.t, r.tA), title, detail, "", false, func(): main.pick_route(d))
 	_focus_first()
 
 # ---------------------------------------------------------------- end of a run (showOver)
