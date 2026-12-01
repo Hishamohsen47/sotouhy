@@ -38,6 +38,7 @@ var WHO: Dictionary = {}
 var PAGES: Array = []
 var _call_t := 0.0      # Mona's radio call a moment after each district starts
 var _goal_t := 0.0      # match night: seconds to Egypt's next goal (Godot only)
+var _iftar_t := 0.0     # Ramadan night: seconds to the next boom of the iftar cannon (Godot only)
 var _event_t := 0.0     # then her warning about tonight's district event, if there is one (Godot only)
 var _boops_seen := 0
 var state := "title"    # title, play, paused, deliver, kiosk, dying, over (state on the web)
@@ -133,6 +134,9 @@ func _ready() -> void:
 		"nadaha": state = "cut"; menus.play_story(GODOT_STORY.nadaha, to_title)
 		"nadaha_down": state = "cut"; menus.play_story(GODOT_STORY.nadaha_down.slice(2), to_title)
 		"controls": state = "title"; menus.show_controls(menus.show_title)
+		"nickname": state = "cut"; menus.play_story(GODOT_STORY.nickname.slice(2), to_title)
+		"ramadan_card": state = "cut"; menus.play_story([["", "Every Ramadan we strung lanterns from roof to roof.", "كل رمضان كنا بنعلّق الفوانيس من سطح لسطح.", "ramadan"]], to_title)
+		"rigl_card": state = "cut"; menus.play_story([["", "Abu Rigl Maslukha is walking on the roof...", "أبو رجل مسلوخة ماشي على السطح...", "rigl"]], to_title)
 		"challenges": state = "title"; Save.meta.heat = ["tough", "dark", "rush"]; menus.show_challenges("dark")   # in memory only
 		"prologue": state = "cut"; menus.play_story(STORY.prologue.slice(1, 2), to_title)   # Mona's first call, with the hero's name
 		"photo": state = "paused"; photo.filt = 1; photo.grid = true; photo.open()   # photo mode, warm film, with the grid
@@ -175,6 +179,8 @@ func _ready() -> void:
 		nour.weapon = "kettle"; nour.perks.pigeon = true
 		for e in room.lv.enemies:
 			e.burn = 99.0
+	if _fanous_for_shot:   # Teta's fanous in hand
+		nour.weapon = "fanous"
 	if _cb_for_shot:
 		Save.settings.cb = true
 	if _lowhp_for_shot:
@@ -183,6 +189,8 @@ func _ready() -> void:
 	if _event_for_shot != "":
 		room.lv.event = _event_for_shot
 		room.refresh_all()
+		backdrop.event = _event_for_shot
+		backdrop.setup(data.districts[di], seed_value)
 	if _mid_for_shot and room.lv.get("mid_pending", false):   # El-Ghaffir at the door, with a wraith and a spark afreet
 		var dr: Dictionary = room.lv.door
 		var top: float = dr.bld.top
@@ -441,6 +449,7 @@ func start_district() -> void:
 	if run.get("heat", []).has("dark") and not data.districts[di].get("storm", false):   # the "Blackout" challenge
 		lvd.event = "power"
 	room.load_level(lvd)
+	backdrop.event = room.lv.get("event", "")
 	backdrop.setup(data.districts[di], seed_value)
 	combat.reset(room.lv, loop)
 	if ml("network"):   # "Am Sayed's network": every kiosk found from the start
@@ -452,8 +461,12 @@ func start_district() -> void:
 		unlock_page("khamaseen")
 	_call_t = 3.0
 	_event_t = 8.5 if room.lv.get("event", "") != "" else 0.0
-	combat.goals = 0; combat.freeze = 0.0; combat.fireworks.clear()
+	combat.goals = 0; combat.iftars = 0; combat.freeze = 0.0; combat.fireworks.clear()
 	_goal_t = randf_range(16.0, 26.0)
+	_iftar_t = 22.0
+	if room.lv.get("event", "") == "ramadan":
+		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
+		unlock_page("ramadan")
 	nour.atk = null; nour.inv = 0.0; nour.sec_cd = 0.0
 	nour.place(room.spawn_point())
 	cam_tl = _cam_target(); zoom = 1.22; _apply_cam()
@@ -506,6 +519,13 @@ func _physics_process(dt: float) -> void:
 			_goal_t = randf_range(30.0, 45.0)
 			combat.goal()
 			if combat.goals >= 3: _ach("hattrick")
+	if room.lv.get("event", "") == "ramadan" and _shot == "" and state == "play":
+		_iftar_t -= dt
+		if _iftar_t <= 0:
+			_iftar_t = 55.0
+			combat.iftar()
+			combat.iftars += 1
+			if combat.iftars >= 3: _ach("iftar")
 	if _event_t > 0:
 		_event_t -= dt
 		if _event_t <= 0:
@@ -747,6 +767,14 @@ func _show_kiosk() -> void:
 		nour.hp = nour.max_hp if nour.perks.second else mini(nour.max_hp, nour.hp + 25)
 	nour.trail = nour.hp
 	nour.mana = nour.mana_max
+	if run.delivered >= 1 and not Save.meta.get("nickSeen", 0) and _shot == "":   # Am Sayed tells how Abu Saree got his name (once)
+		Save.meta.nickSeen = 1
+		state = "cut"
+		menus.play_story(GODOT_STORY.nickname, func():
+			unlock_page("abusaree")
+			state = "kiosk"
+			menus.show_kiosk(true))
+		return
 	menus.show_kiosk(true)
 
 func pick_say(kind: String) -> Array:
@@ -802,6 +830,7 @@ func pick_route(d: int) -> void:
 const EVENT_CALL := {
 	power = ["Heads up, the power's out across the whole district. Your phone light will have to do.", "خلّي بالك، الكهربا قاطعة في الحتة كلها. نوّر بموبايلك بقى."],
 	match = ["Egypt is playing tonight and the whole district is watching. Every time we score, the roofs go wild. Even the afareet stop to look!", "مصر بتلعب الليلة والحتة كلها بتتفرج. كل ما نجيب جون السطوح هتتجنن، وحتى العفاريت هتقف تتفرج!"],
+	ramadan = ["It's a Ramadan night! Lanterns on every roof. Listen for the iftar cannon: when it booms, the afareet freeze for a moment. Hit them then.", "الليلة ليلة رمضان! فوانيس على كل سطح. خلّي ودنك مع مدفع الإفطار: لما يضرب العفاريت هتتسمّر شوية. اضربهم ساعتها."],
 	wedding = ["There's a wedding on the roofs tonight! The guests are throwing money, so every afreet you beat drops coins.", "فيه فرح على السطوح الليلة! المعازيم بيرموا نقطة، فكل عفريت تغلبه هيوقّع فلوس."],
 }
 
@@ -822,6 +851,12 @@ const GODOT_STORY := {
 		["nadaha", "Abu Saree... Abu Saree... the river is cool tonight. Leave the bag. Come and rest.", "يا أبو سريع... يا أبو سريع... النيل ساقع الليلة. سيب الشنطة. تعالى ارتاح.", "nadaha"],
 		["nour", "Teta told me about you. Never answer, never turn around. I've got an order to deliver.", "تيتا حكتلي عنك. ماتردّش، وماتبصّش وراك. أنا معايا أوردر لازم يوصل.", "nour"],
 		["nadaha", "Everyone answers in the end...", "كلهم بيردّوا في الآخر...", "nadaha"]],
+	nickname = [
+		["sayed", "You know why the whole street calls you Abu Saree?", "عارف ليه الشارع كله بيقولك يا أبو سريع؟", "sayed"],
+		["nour", "Because I'm the fastest courier Tayyara has.", "عشان أنا أسرع طيّار عند طيّارة.", "nour"],
+		["sayed", "No. When you were six, Zeinab sent you down for bread, and you were back before she'd finished her tea. With the change. And a pigeon.", "لأ. وإنت عندك ست سنين، زينب بعتتك تجيب عيش، ورجعت قبل ما تخلّص الشاي بتاعها. ومعاك الباقي. وحمامة.", "bread"],
+		["nour", "...The pigeon followed me.", "...الحمامة هي اللي مشيت ورايا.", "nour"],
+		["sayed", "She laughed and said: \"That one's Abu Saree.\" The name stuck. So did the pigeon.", "ضحكت وقالت: «ده أبو سريع». والاسم لزق. والحمامة كمان.", "tea"]],
 	nadaha_down = [
 		["nadaha", "You didn't answer... no one has ever not answered.", "ماردّتش... عمر ما حد ماردّش.", "nadaha"],
 		["nour", "Someone's waiting for this order. Go back to your river.", "فيه حد مستني الأوردر ده. ارجعي لنيلك.", "nour"],
@@ -838,12 +873,22 @@ const GODOT_CAUSES_AR := {
 	"Dived on by a wild kite": "طيارة ورق ملبوسة نزلت عليك",
 	"Buried under old photographs": "الصور القديمة دفنتك",
 	"Fried by a satellite dish beam": "شعاع الدش شوّحك",
+	"Stomped by Abu Rigl Maslukha": "أبو رجل مسلوخة داس عليك",
 	"Drawn in by En-Nadaha": "النداهة شدّتك",
 	"Swept away by En-Nadaha's mist": "شبورة النداهة جرفتك",
 	"Pulled under by En-Nadaha's water": "مية النداهة سحبتك",
 }
 
 const GODOT_PAGES := [
+	{id = "abusaree", bonus = true, n = "Abu Saree", nA = "أبو سريع", h = "Visit Am Sayed after your first delivery", hA = "عدّي على عم سيد بعد أول توصيلة",
+		t = "Six years old and back with the bread before my tea went cold. The change was right, too. I called him Abu Saree that day, and now the whole street does. Slow down sometimes, habibi. The roofs will wait. — Z",
+		tA = "عنده ست سنين ورجع بالعيش قبل ما الشاي يبرد. والباقي كان مظبوط كمان. سمّيته أبو سريع يومها، ودلوقتي الشارع كله بيقوله كده. هدّي شوية ساعات يا حبيبي. السطوح هتستنى. — ز"},
+	{id = "rigl", bonus = true, n = "Abu Rigl Maslukha", nA = "أبو رجل مسلوخة", h = "Beat Abu Rigl Maslukha", hA = "اغلب أبو رجل مسلوخة",
+		t = "When you wouldn't sleep, I'd say Abu Rigl Maslukha was walking on the roof, and you'd pull the blanket over your head. I'm sorry, habibi. If you ever meet him, remember he's only as big as you let him be. — Z",
+		tA = "لما ماكنتش بترضى تنام، كنت أقولك إن أبو رجل مسلوخة ماشي على السطح، فتشد البطانية على راسك. حقك عليا يا حبيبي. لو قابلته في يوم، افتكر إنه كبير على قد ما إنت سايبه يكبر. — ز"},
+	{id = "ramadan", bonus = true, n = "Ramadan lanterns", nA = "فوانيس رمضان", h = "Play a Ramadan night", hA = "العب ليلة رمضان",
+		t = "Every Ramadan we strung lanterns from roof to roof, and you'd wait by the parapet for the cannon. When it boomed, the whole city sat down to eat at once. My old fanous is in the workshop. Take it; it still knows the way. — Z",
+		tA = "كل رمضان كنا بنعلّق الفوانيس من سطح لسطح، وإنت تستنى جنب السور لحد ما المدفع يضرب. لما يضرب، البلد كلها تقعد تاكل في نفس اللحظة. فانوسي القديم في الورشة. خده؛ لسه عارف السكة. — ز"},
 	{id = "ghaffir", bonus = true, n = "The watchman", nA = "الغفير", h = "Beat El-Ghaffir", hA = "اغلب الغفير",
 		t = "Am Ragab guarded our building for forty years. When they put in an intercom, nobody told him he could stop. If you see his lantern on a roof, say good night to him for me. — Z",
 		tA = "عم رجب حرس عمارتنا أربعين سنة. لما ركّبوا الإنتركم، محدش قاله إنه يقدر يبطّل. لو شفت فانوسه على سطح، قوله تصبح على خير مني. — ز"},
@@ -864,6 +909,7 @@ const GODOT_PERKS := [
 ]
 
 const GODOT_META := [
+	{id = "fanous", g = "☪", name = "Unlock: Teta's fanous", an = "افتح: فانوس تيتا", d = "Teta's Ramadan lantern. It lights up the dark around you, and the last hit of a combo dazzles the afareet. Appears in crates.", dA = "فانوس رمضان بتاع تيتا. بينوّر الضلمة حواليك، وآخر ضربة في الكومبو بتبهر العفاريت. بيظهر في الصناديق.", max = 1, cost = [80]},
 	{id = "kettle", g = "♨", name = "Unlock: Brass kettle", an = "افتح: البرّاد النحاس", d = "Teta's old kettle. Its hits leave the afareet burning for a moment. Appears in crates.", dA = "برّاد تيتا القديم. ضربته بتسيب العفريت محروق شوية. بيظهر في الصناديق.", max = 1, cost = [65]},
 	{id = "ball", g = "◍", name = "Unlock: Football", an = "افتح: الكورة", d = "A football to throw instead of the shibshib. It bounces off floors and walls and can hit several afareet in a row. On match night it's ready twice as fast. Appears in crates.", dA = "كورة ترميها بدل الشبشب. بتنط على الأرض والحيطان وممكن تخبط كذا عفريت ورا بعض. في ليلة الماتش بتجهز في نص الوقت. بتظهر في الصناديق.", max = 1, cost = [55]},
 	{id = "friend", g = "☕", name = "Am Sayed's friend", an = "صاحب عم سيد", d = "Everything at the stall costs 10% less per level.", dA = "كل حاجة في الفرشة أرخص ١٠٪ في كل مستوى.", max = 2, cost = [45, 90]},
@@ -1033,6 +1079,7 @@ func _check_totals(won: bool) -> void:
 	if int(beasts.get("spark", 0)) >= 20: _ach("sparks20")
 	if int(beasts.get("wraith", 0)) >= 15: _ach("laundry15")
 	if int(beasts.get("dish", 0)) >= 10: _ach("dish10")
+	if int(beasts.get("rigl", 0)) >= 5: _ach("bogeyman")
 	if int(Save.meta.get("burnKills", 0)) >= 30: _ach("kettle30")
 	if won and run.daily: _ach("twist")
 	if won and run.get("heat", []).size() >= 3: _ach("teta3")
@@ -1205,6 +1252,16 @@ func _process(dt: float) -> void:
 					cam_tl = _cam_target(); _apply_cam()
 					_dish_e = e
 					break
+		if _rigl_for_shot != "" and _shot_frames == _shot_at - 40:   # an Abu Rigl a little way in front of Abu Saree
+			var fy: float = nour.y + nour.H
+			_rigl_e = {type = "rigl", x = nour.x + 150, y = fy - 60, w = 26, h = 60, hp = 60.0, max = 60.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
+				cd = 99.0, min_x = nour.x - 200, max_x = nour.x + 400, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
+			room.lv.enemies.append(_rigl_e)
+			nour.face = 1
+		if _rigl_e != null and _shot_frames == _shot_at - 2:
+			_rigl_e.state = "wind" if _rigl_for_shot == "wind" else ("rec" if _rigl_for_shot == "rec" else "leap"); _rigl_e.t = 0.2
+			if _rigl_for_shot == "leap":
+				_rigl_e.y -= 70; _rigl_e.ground = false; _rigl_e.vy = -100.0
 		if _ball_for_shot and _shot_frames == _shot_at - 12:   # kick the football just before the shot
 			nour.sec = "ball"; nour.sec_cd = 0.0; nour.face = 1
 			combat.on_secondary()
@@ -1274,6 +1331,9 @@ var _mid_for_shot := false
 var _event_for_shot := ""
 var _lowhp_for_shot := false
 var _kettle_for_shot := false
+var _fanous_for_shot := false
+var _rigl_for_shot := ""
+var _rigl_e = null
 var _cb_for_shot := false
 var _auto_run := false
 
@@ -1311,6 +1371,10 @@ func _parse_args() -> void:
 			_event_for_shot = a.substr(8)
 		elif a == "--kettle":
 			_kettle_for_shot = true
+		elif a == "--fanous":
+			_fanous_for_shot = true
+		elif a.begins_with("--rigl="):   # Abu Rigl Maslukha in front of Abu Saree: wind (crouch), leap or rec
+			_rigl_for_shot = a.substr(7)
 		elif a == "--cb":   # colour-blind friendly colours (not saved)
 			_cb_for_shot = true
 		elif a == "--lowhp":   # low life (shows the heartbeat edge) and the FPS counter

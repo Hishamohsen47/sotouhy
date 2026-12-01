@@ -230,8 +230,34 @@ func _draw_dynamic() -> void:
 		if s.hp < 2:
 			_r(X + 20, Y + 2, 2, 8, k); _r(X + 4, Y + 20, 8, 2, k)
 		_r(X, Y, TS, 2, Color(1, 240 / 255.0, 200 / 255.0, 0.12))
-	for l in lv.get("lamps", []):
-		_r(l.x, l.y - 8, 2, 8, Color(30 / 255.0, 24 / 255.0, 30 / 255.0, 0.9)); _r(l.x - 3, l.y, 6, 6, "4a4038" if lv.get("event", "") == "power" else "ffe0a0")
+	var ramadan: bool = lv.get("event", "") == "ramadan"
+	var lamps: Array = lv.get("lamps", [])
+	if ramadan:   # Ramadan night (Godot only): strings of coloured bulbs (zeena) between lamps close to each other
+		for i in lamps.size() - 1:
+			var a: Dictionary = lamps[i]
+			var b: Dictionary = lamps[i + 1]
+			if absf(a.y - b.y) < 40 and absf(a.x - b.x) < 320 and absf(a.x - b.x) > 30:
+				var prev := Vector2(a.x, a.y - 8)
+				for k in range(1, 13):
+					var q := k / 12.0
+					var pt := Vector2(lerpf(a.x, b.x, q), lerpf(a.y, b.y, q) - 8 + sin(q * PI) * 22)
+					draw_line(prev, pt, Color(0.12, 0.1, 0.12, 0.8), 1)
+					if k < 12:
+						draw_circle(pt + Vector2(0, 2), 2, [Color("ffd36b"), Color("7fe8a0"), Color("ff7a5a"), Color("8fb8ff")][k % 4])
+					prev = pt
+	var li := 0
+	for l in lamps:
+		_r(l.x, l.y - 8, 2, 8, Color(30 / 255.0, 24 / 255.0, 30 / 255.0, 0.9))
+		if ramadan:   # a fanous: a brass cap, a coloured glass belly, a point below
+			var gc: Color = [Color("ffd36b"), Color("7fe8a0"), Color("ff7a5a"), Color("8fb8ff")][li % 4]
+			var X: float = l.x + 1
+			var Y: float = l.y
+			draw_colored_polygon(PackedVector2Array([Vector2(X - 3, Y), Vector2(X + 3, Y), Vector2(X + 6, Y + 6), Vector2(X + 3, Y + 12), Vector2(X - 3, Y + 12), Vector2(X - 6, Y + 6)]), Color("8a6020"))
+			draw_colored_polygon(PackedVector2Array([Vector2(X - 2, Y + 2), Vector2(X + 2, Y + 2), Vector2(X + 4, Y + 6), Vector2(X + 2, Y + 10), Vector2(X - 2, Y + 10), Vector2(X - 4, Y + 6)]), gc)
+			draw_line(Vector2(X, Y + 12), Vector2(X, Y + 15), Color("8a6020"), 1)
+		else:
+			_r(l.x - 3, l.y, 6, 6, "4a4038" if lv.get("event", "") == "power" else "ffe0a0")
+		li += 1
 	# exits: a warm beam up into the sky, a glowing door and a bobbing arrow (drawDoor on the web)
 	var pulse := 0.6 + 0.4 * sin(t * 4)
 	for d in lv.get("exits", []):

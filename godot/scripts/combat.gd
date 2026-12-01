@@ -40,6 +40,7 @@ var burn_kills := 0  # beaten while burning (the kettle)
 var freeze := 0.0    # a goal on match night: the afareet stop to look (Godot only)
 var goals := 0       # goals seen in this district
 var fireworks: Array = []   # bursts still to come: {t, x, y, col}
+var iftars := 0      # iftar cannon booms heard this district (Ramadan night)
 var rule := ""       # the daily city's twist (main.DAILY_RULES); "glass" doubles damage both ways
 var heat: Array = [] # Teta's challenges this run (main.HEAT): tough, hitters, rush... (Godot only)
 
@@ -53,6 +54,7 @@ func _init() -> void:
 	WEAPONS = _json("res://data/weapons.json")
 	WEAPONS.kettle = {name = "Brass kettle", ar = "برّاد نحاس", dmg = [15, 15, 24], combo = 3, reach = 52, h = 40, wind = 0.08, act = 0.1, rec = 0.22, kb = 240, col = "#d0a040", burn = true}   # Godot only
 	SECONDS = _json("res://data/seconds.json")
+	WEAPONS.fanous = {name = "Teta's fanous", ar = "فانوس تيتا", dmg = [12, 12, 22], combo = 3, reach = 54, h = 40, wind = 0.06, act = 0.1, rec = 0.2, kb = 220, col = "#ffb347", stun = true, light = true}   # Godot only
 	SECONDS.ball = {name = "Football", ar = "كورة", cd = 2.8, dmg = 18}   # Godot only
 	SKILLS = _json("res://data/skills.json")
 	SHOUTS = _json("res://data/shouts.json")
@@ -401,6 +403,8 @@ func _upd_attack(dt: float) -> void:
 			damage_enemy(e, dmg, P.face * W.kb * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
 			if W.get("burn", false) and not e.dead:   # the kettle: the afreet burns for 2 s
 				e.burn = 2.0
+			if W.get("stun", false) and a.i == W.combo - 1 and not e.dead and not is_boss(e):   # the fanous: the last hit dazzles
+				stun(e, 1.2)
 			if a.get("heavy", false):
 				hitstop(0.11); shake(9); rumble(0.7, 0.5, 180)
 		for c in lv.crates:
@@ -481,7 +485,7 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 	if not armored:
 		e.vx = kb * (0.4 if e.type == "ghoul" else 1.0)
 		e.kb_t = 0.2
-		if e.state != "lunge":
+		if e.state != "lunge" and e.state != "leap":   # a leaping Abu Rigl keeps flying
 			e.state = "hurt"; e.t = 0.0
 	float_text(e.x + e.w / 2.0 + R(-6, 6), e.y - 6, (label + " " if label != "" else "") + str(roundi(dmg)), "#ffd36b" if crit else "#ffffff", crit)
 	hitstop(0.09 if crit else 0.05)
@@ -504,6 +508,8 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 		mid_kills += 1
 	if e.type == "nadaha":
 		nadaha_kills += 1
+	if e.type == "rigl" and main:
+		main.unlock_page("rigl")
 	kinds[e.type] = int(kinds.get(e.type, 0)) + 1
 	seen[e.type] = true
 	if e.get("burn", 0.0) > 0:
@@ -527,7 +533,7 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 			for i in 4:
 				lv.coins.append({x = e.x + e.w / 2.0 + R(-20, 20), y = e.y + e.h / 2.0 - 10 - i * 8, taken = false})
 	if drops:
-		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite", "spark", "wraith", "dish"] else 2)) * (3 if e.get("elite", false) else 1)
+		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite", "spark", "wraith", "dish"] else (4 if e.type == "rigl" else 2))) * (3 if e.get("elite", false) else 1)
 		for i in n:
 			lv.orbs.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = R(-140, 140), vy = R(-320, -160), t = 0.0})
 		if randf() < 0.5:
@@ -838,6 +844,20 @@ func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
 				return
 	if e.flash > 0: e.flash -= dt
 	if e.get("kb_t", 0.0) > 0: e.kb_t -= dt
+	if e.get("stun", 0.0) > 0:   # dazzled (the fanous or the iftar cannon): it stands still, falling if it was in the air
+		e.stun -= dt
+		e.vx *= 0.85
+		if not e.type in ["lantern", "kite", "shisha", "wraith", "nadaha", "boss", "watch"]:
+			e.vy += 1900 * dt
+			var prev_b: float = e.y + e.h
+			e.y += e.vy * dt
+			var gt := _ground_top(e.x + e.w / 2.0, prev_b, e.y + e.h)
+			if e.y + e.h >= gt and prev_b <= gt + 10:
+				e.y = gt - e.h; e.vy = 0.0; e.ground = true
+		e.x += e.vx * dt
+		if e.state in ["wind", "leap", "lunge", "slam", "beam"]:
+			e.state = "chase" if e.type != "dish" else "idle"; e.t = 0.0
+		return
 	if e.cd > 0:
 		e.cd -= dt * ((2.0 if e.get("trait", "") == "quick" else 1.45) if e.get("elite", false) else 1.0)
 	var ecx: float = e.x + e.w / 2.0
@@ -944,7 +964,7 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 		float_text(ecx, e.y - 20, T("Off the roof! +%d noor" % n, "وقع من على السطح! +%d نور" % n), "#9fe8ff")
 		return
 	var same: bool = absf(pf - (e.y + e.h)) < 70
-	if e.get("kb_t", 0.0) <= 0 and e.get("ground", false) and e.state != "lunge":
+	if e.get("kb_t", 0.0) <= 0 and e.get("ground", false) and e.state != "lunge" and e.state != "leap":
 		var lim := jclamp(e.x, e.min_x, e.max_x)
 		if e.x != lim and e.state != "hurt":
 			e.x = lim
@@ -1021,6 +1041,41 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 				e.turn_t = 0.0
 			if same and adx < 420 and dir == e.face and e.cd <= 0:
 				e.state = "wind"; e.t = 0.0
+	elif e.type == "rigl":   # Abu Rigl Maslukha (Godot only): crouches, leaps at you and stomps where you stood
+		if e.state == "hurt":
+			e.vx *= 0.85
+			if e.t > 0.3: e.state = "chase"; e.t = 0.0
+		elif e.state == "wind":   # the crouch: this is the warning
+			e.vx = 0.0
+			if e.t > (0.45 if e.get("elite", false) else 0.6):
+				e.state = "leap"; e.t = 0.0
+				var tx := clampf(P.x + 10 - e.w / 2.0, e.min_x, e.max_x)   # never off its own roof
+				e.vy = -720.0; e.ground = false
+				e.vx = clampf((tx - e.x) / 0.76, -460, 460)
+				sfx("dash", 0.8)
+				puff(ecx, e.y + e.h, 8, "#c8aa82", 120, 60, 3, 0.4)
+		elif e.state == "leap":
+			if e.t > 0.15 and e.get("ground", false):
+				e.state = "slam"; e.t = 0.0; e.vx = 0.0
+				sfx("boom", 1.2)
+				shake(8); rumble(0.5, 0.4, 180)
+				puff(ecx, e.y + e.h, 20, "#c8aa82", 220, 80, 4, 0.6)
+				lv.fx.append({kind = "ring", x = ecx, y = e.y + e.h - 4, r = 6.0, max = 80.0, t = 0.0, col = Color("c8aa82")})
+				var box := {x = ecx - 70, y = e.y + e.h - 40, w = 140, h = 40}
+				if _ov(box, P) and P.ground: hurt(ecx, "Stomped by Abu Rigl Maslukha", 20)
+		elif e.state == "slam":
+			if e.t > 0.12: e.state = "rec"; e.t = 0.0
+		elif e.state == "rec":   # tired after the stomp: the moment to hit him
+			e.vx *= 0.8
+			if e.t > 1.1: e.state = "chase"; e.t = 0.0; e.cd = 1.6
+		else:
+			if same and adx < 420:
+				e.face = dir; e.vx = lerpf(e.vx, dir * (55.0 if adx > 120 else -30.0), dt * 3)
+				if adx < 380 and adx > 70 and e.cd <= 0: e.state = "wind"; e.t = 0.0
+			else:
+				e.vx = lerpf(e.vx, (e.face if e.face != 0 else -1) * 30.0, dt * 2)
+				if e.x <= e.min_x: e.face = 1
+				if e.x >= e.max_x: e.face = -1
 	elif e.type == "ghoul":
 		if e.state == "hurt":
 			e.vx *= 0.85
@@ -1048,6 +1103,26 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 	e.x += e.vx * dt
 	if room.tile_at(e.x + e.w if e.vx > 0 else e.x, e.y + e.h - 8) == "#":
 		e.x -= e.vx * dt; e.vx = 0.0
+
+## dazzles an afreet for a while (the fanous's last hit, the iftar cannon); bosses shrug it off
+func stun(e: Dictionary, secs: float) -> void:
+	if e.dead or is_boss(e):
+		return
+	e.stun = maxf(e.get("stun", 0.0), secs)
+	if e.state == "wind": e.state = "chase" if e.type != "dish" else "idle"
+	float_text(e.x + e.w / 2.0, e.y - 16, T("Dazzled", "اتبهر"), "#ffd36b", false, 0.9)
+
+## Ramadan night: the iftar cannon (مدفع الإفطار) booms and every afreet near you stops, dazzled, for 2.5 s
+func iftar() -> void:
+	sfx("cannon")
+	shake(10); rumble(0.6, 0.6, 400)
+	hitstop(0.06)
+	for e in lv.enemies:
+		if not e.dead and not is_boss(e) and absf(e.x - nour.x) < 900 and absf(e.y - nour.y) < 520:
+			stun(e, 2.5)
+	float_text(nour.x + 10, nour.y - 40, T("IFTAR! Boom!", "مدفع الإفطار! بووم!"), "#ffd36b", true, 2.0)
+	for i in 3:   # sparks in the sky over the minarets
+		fireworks.append({t = 0.3 + i * 0.35, x = nour.x + R(-300, 300), y = nour.y - R(160, 260), col = [Color("ffd36b"), Color("9fff8a"), Color("ff9f5f")][i]})
 
 ## how far a dish afreet's beam reaches before a wall stops it (at most 400 px)
 func _beam_len(e: Dictionary) -> float:
@@ -1521,6 +1596,8 @@ func _draw() -> void:
 			_draw_watch(e, t)
 		elif e.type == "dish":
 			_draw_dish(e, t)
+		elif e.type == "rigl":
+			_draw_rigl(e, t)
 		elif e.type == "nadaha":
 			_draw_nadaha(e, t)
 		else:
@@ -1530,7 +1607,7 @@ func _draw() -> void:
 			draw_circle(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.6, Color(1, 0.55, 0.2, 0.15 + 0.08 * sin(t * 20)))
 		if e.get("elite", false):
 			draw_arc(Vector2(e.x + e.w / 2.0, e.y - 8), 5, 0, TAU, 12, Color("ffd36b"), 2)
-		if freeze > 0 and not is_boss(e):   # stopped to watch the goal: little stars
+		if freeze > 0 and not is_boss(e) or e.get("stun", 0.0) > 0:   # stopped to watch the goal, or dazzled: little stars
 			for k in 3:
 				var sa: float = t * 5 + k * TAU / 3
 				draw_circle(Vector2(e.x + e.w / 2.0 + cos(sa) * 10, e.y - 6 + sin(sa) * 3), 2, Color("ffd36b"))
@@ -1610,7 +1687,7 @@ func _draw_kite(e: Dictionary, t: float) -> void:
 
 func _item_icon(it: Dictionary) -> int:
 	match it.kind:
-		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, kettle = 100}.get(it.id, -1)
+		"w": return {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, kettle = 100, fanous = 103}.get(it.id, -1)
 		"s": return {slipper = 3, cracker = 4, ball = 102}.get(it.id, 4)
 		_: return {nova = 5, bolts = 6, ward = 7}.get(it.id, -1)
 
@@ -1618,6 +1695,13 @@ func _draw_front() -> void:
 	if lv.is_empty():
 		return
 	var P := nour
+	if P.weapon == "fanous" and main and main.state in ["play", "deliver", "kiosk"]:   # Teta's fanous, swinging from Abu Saree's hand
+		var hx: float = P.x + 10 + P.face * 12
+		var hy: float = P.y + P.H / 2.0 + 2 + sin(P.time * 6) * 1.5
+		_front.draw_circle(Vector2(hx, hy + 6), 16, Color(1, 0.75, 0.35, 0.12))
+		_front.draw_line(Vector2(hx, hy - 6), Vector2(hx, hy - 1), Color("4a3020"), 1)
+		_front.draw_colored_polygon(PackedVector2Array([Vector2(hx - 2, hy - 1), Vector2(hx + 2, hy - 1), Vector2(hx + 5, hy + 4), Vector2(hx, hy + 13), Vector2(hx - 5, hy + 4)]), Color("c89030"))
+		_front.draw_colored_polygon(PackedVector2Array([Vector2(hx - 1, hy + 1), Vector2(hx + 1, hy + 1), Vector2(hx + 3, hy + 4), Vector2(hx, hy + 10), Vector2(hx - 3, hy + 4)]), Color("ffe08a"))
 	# the swing: an arc in the weapon's colour while the hit is active
 	if P.atk and P.atk.ph == "act":
 		var W := cur_w(P.atk)
@@ -2068,6 +2152,63 @@ func _draw_dish(e: Dictionary, t: float) -> void:
 	draw_rect(Rect2(c.x + f * 2 - 4, my - 6 + wob, 3, 4), eye)
 	draw_rect(Rect2(c.x + f * 2 + 1, my - 6 + wob, 3, 4), eye)
 	draw_line(Vector2(c.x + f * 2 - 3, my + 4 + wob), Vector2(c.x + f * 2 + 3, my + 3 + wob), Color("1a1020"), 1)
+
+## Abu Rigl Maslukha (أبو رجل مسلوخة), the bogeyman Egyptian kids are warned about: a tall, thin figure in a
+## dark galabeya and a ragged scarf, with one leg wrapped in pale bandages. He crouches, leaps, and stomps.
+func _draw_rigl(e: Dictionary, t: float) -> void:
+	var fl: bool = e.flash > 0
+	var cx: float = e.x + e.w / 2.0
+	var by: float = e.y + e.h
+	var f: float = e.face
+	var robe := (Color("f4ecff") if not soft_flash() else Color("d8cce8")) if fl else (Color("7a5a32") if e.get("elite", false) else Color("5e4460"))
+	var dark := Color("1a1222")
+	var skin := Color("8a6a5a")
+	var band := Color("e8dcc0")
+	var crouch: float = 12.0 if e.state == "wind" else (6.0 if e.state in ["slam", "rec"] else 0.0)
+	var air: bool = e.state == "leap"
+	var walk: float = sin(e.anim * 6) * 4 if e.state == "chase" and absf(e.vx) > 5 else 0.0
+	var hip := Vector2(cx, by - 22 + crouch * 0.5)
+	# legs: the near one in bandages (striped), the far one bare and bony; tucked up in the air
+	var kneeA := hip + Vector2(f * (8 if air else 4) + walk, 10 - (6 if air else 0) - crouch * 0.3)
+	var kneeB := hip + Vector2(-f * (4 if air else 2) - walk, 10 - (6 if air else 0) - crouch * 0.3)
+	var footA := Vector2(cx + f * 6 + walk * 1.5, by - (10 if air else 0))
+	var footB := Vector2(cx - f * 4 - walk * 1.5, by - (12 if air else 0))
+	_rline(hip, kneeB, dark, 5); _rline(kneeB, footB, dark, 4)
+	draw_line(kneeB, footB, skin, 2)
+	_rline(hip, kneeA, dark, 6); _rline(kneeA, footA, dark, 6)
+	draw_line(kneeA, footA, band, 4)
+	for k in 4:   # the bandage wraps
+		var q: Vector2 = kneeA.lerp(footA, (k + 0.5) / 4.0)
+		draw_line(q + Vector2(-3, -1), q + Vector2(3, 1), Color("b8a888"), 1)
+	if int(t * 3 + e.x) % 3 == 0:   # a loose strip flapping
+		draw_line(footA + Vector2(0, -8), footA + Vector2(-f * 8, -6 + sin(t * 12) * 2), band, 1)
+	# the galabeya: a long tapering robe, flaring when he leaps
+	var top := Vector2(cx, e.y + 14 + crouch)
+	var flare: float = 16.0 if air else 11.0
+	var robe_pts := PackedVector2Array([top + Vector2(-7, 0), top + Vector2(7, 0), hip + Vector2(flare, 4), hip + Vector2(-flare, 4)])
+	draw_colored_polygon(robe_pts, dark)
+	draw_colored_polygon(PackedVector2Array([robe_pts[0] + Vector2(1, 1), robe_pts[1] + Vector2(-1, 1), robe_pts[2] + Vector2(-2, -1), robe_pts[3] + Vector2(2, -1)]), robe)
+	# long arms: raised high in the crouch and the leap, hanging otherwise
+	var sh := top + Vector2(0, 4)
+	var up: bool = e.state in ["wind", "leap"]
+	for s2 in [-1, 1]:
+		var hand: Vector2 = sh + (Vector2(s2 * 14, -16) if up else Vector2(s2 * 9 + f * 3, 26 + sin(e.anim * 3 + s2) * 2))
+		_rline(sh, hand, dark, 4)
+		draw_line(sh, hand, robe.lightened(0.1), 2)
+		for c2 in 3:   # bony fingers
+			draw_line(hand, hand + Vector2(s2 * (1 + c2), 4 + c2), skin, 1)
+	# head: a ragged scarf, a long face, two lit eyes
+	var hc := Vector2(cx + f * 2, e.y + 8 + crouch)
+	draw_colored_polygon(Room2.ell_pts(hc, 7, 9), dark)
+	draw_colored_polygon(Room2.ell_pts(hc + Vector2(f * 1, 1), 5, 7), skin.darkened(0.3))
+	draw_colored_polygon(PackedVector2Array([hc + Vector2(-8, -3), hc + Vector2(8, -3), hc + Vector2(6, -9), hc + Vector2(-6, -10)]), robe.darkened(0.2))
+	draw_line(hc + Vector2(-f * 6, -4), hc + Vector2(-f * 14, 2 + sin(t * 6) * 3), robe.darkened(0.2), 2)   # the scarf's tail
+	var eye := Color("ffcf4a") if e.state not in ["wind", "leap"] else Color("ff4a2a")
+	draw_rect(Rect2(hc.x + f * 1 - 3, hc.y - 1, 2, 2), eye)
+	draw_rect(Rect2(hc.x + f * 1 + 1, hc.y - 1, 2, 2), eye)
+	if e.state == "rec":   # catching his breath
+		for k in 2:
+			draw_circle(hc + Vector2(f * 9 + k * f * 4, -2 - k * 4 - fmod(t * 8, 4)), 1.5 + k, Color(1, 1, 1, 0.35))
 
 func _draw_wraith(e: Dictionary, t: float) -> void:
 	var fl: bool = e.flash > 0

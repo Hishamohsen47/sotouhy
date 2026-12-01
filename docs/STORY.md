@@ -144,6 +144,14 @@ The DJs speak Masri. The music is always newly composed in the style of an era, 
 
 The full English and Masri text of every page is in the `PAGES` table in `game/index.html`.
 
+### Godot-only story (not in the web game)
+These live in `godot/scenes/main.gd` (`GODOT_STORY` for the cards, `GODOT_PAGES` for the bonus notebook pages). Bonus pages aren't needed for page 12.
+- **El-Ghaffir**, the sleepless watchman: met and beaten in the middle district. Page: *The watchman*.
+- **En-Nadaha**, the voice by the river: the Giza boss on night 2, 4 and so on. She calls "يا أبو سريع...". Page: *The voice by the river*.
+- **How Abu Saree got his name** (after the first delivery, once). Am Sayed: when he was six, Teta sent him for bread and he was back before her tea went cold, with the change and a pigeon. She laughed: «ده أبو سريع». Page: *Abu Saree*.
+- **Abu Rigl Maslukha** (أبو رجل مسلوخة), the bogeyman Teta used to scare him to sleep with, now a real afreet on the roofs. Page: *Abu Rigl Maslukha* ("he's only as big as you let him be").
+- **Ramadan night**: lanterns from roof to roof and the iftar cannon. Page: *Ramadan lanterns*, which points to Teta's fanous in the workshop.
+
 ## 6. Writing guide (for people and AIs adding story)
 - **Masri, never MSA.** Write the way a Cairene talks: «ماتسألش إزاي», «الأبلكيشن بيكدب», «يلا تاني».
 - **Warm, not grim.** The afareet are sad, not evil. Al-Mansi is lonely. Nobody is pure villain.

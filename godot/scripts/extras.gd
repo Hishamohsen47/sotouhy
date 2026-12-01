@@ -10,10 +10,13 @@ extends RefCounted
 ##   and drops. Getting caught wraps you up and slows you for a moment.
 ## - satellite dish afreet (عفريت الدش): some smoke afareet on roofs, in Zamalek and Giza and everywhere from night 2,
 ##   become a possessed dish that turns slowly, aims (a red line) and fires a beam at chest height. Jump, roll or get behind it.
+## - Abu Rigl Maslukha (أبو رجل مسلوخة), the bogeyman from Egyptian folklore: some smoke afareet on wide floors become
+##   a tall figure who crouches, leaps at you and stomps where you stood, then stops to catch his breath. Get out from under him.
 ## - El-Ghaffir (الغفير), the mid-boss: he guards the delivery door in the middle district of every night,
 ##   whichever route you took (Islamic Cairo or Zamalek).
 ## - tonight's event (lv.event): "power" (a power cut), "wedding" (guests throw money) or "match" (Egypt plays,
-##   and every goal freezes the afareet for a moment), or "" for none.
+##   and every goal freezes the afareet for a moment), "ramadan" (lanterns, and the iftar cannon dazzles the afareet),
+##   or "" for none.
 ## To add another Godot-only enemy: convert or append it here, give it a branch in combat.gd _upd_enemy
 ## (or _upd_walker for one that walks), and a drawing in combat.gd _draw.
 
@@ -50,6 +53,8 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 			lv.event = "wedding"   # every afreet drops coins (combat.gd kill_enemy)
 		elif ev >= 0.4 and ev < 0.55:
 			lv.event = "match"   # a football match: every goal freezes the afareet (main.gd, combat.goal)
+		elif ev >= 0.55 and ev < 0.68:
+			lv.event = "ramadan"   # lanterns on the roofs; the iftar cannon dazzles the afareet (main.gd, combat.iftar)
 	# satellite dish afareet (عفريت الدش): some smoke afareet on long floors, in Zamalek and Giza and everywhere from
 	# night 2. This pass comes last, so the draws above (and the cities people share by seed) stay the same.
 	if diff >= 2:
@@ -63,6 +68,18 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 				e.cd = rng.range_f(0.8, 1.8)
 				e.state = "idle"
 				e.beam_len = 0.0
+	# Abu Rigl Maslukha (أبو رجل مسلوخة): a few smoke afareet on wide floors, from the second district on. Appended after
+	# the dish pass for the same reason.
+	if diff >= 1:
+		for e in lv.enemies:
+			if e.type == "smoke" and e.max_x - e.min_x >= 180 and rng.next() < 0.14 + 0.03 * mini(diff, 4):
+				var bottom: float = e.y + e.h
+				e.type = "rigl"
+				e.w = 26; e.h = 60
+				e.y = bottom - e.h
+				e.hp = roundf(e.hp * 1.6); e.max = e.hp
+				e.cd = rng.range_f(0.8, 1.6)
+				e.state = "chase"
 	var middle: bool = stage == MID_STAGE if stage >= 0 else (di == 1 or di == 2)
 	lv.mid_pending = middle and not D.get("storm", false) and not lv.exits.is_empty()
 
