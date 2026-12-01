@@ -101,6 +101,7 @@ const ACH := [
 	{id = "cats10", n = ["Friend of the roof cats", "صاحب قطط السطوح"], d = ["Pet 10 rooftop cats.", "دلّع 10 قطط على السطوح."]},
 	{id = "arena3", n = ["Rooftop champion", "بطل السطوح"], d = ["Clear 3 rooftop arenas.", "خلّص 3 حلبات سطح."]},
 	{id = "gasboom", n = ["Butagaz!", "بوتاجاز!"], d = ["Defeat 3 afareet with one gas cylinder blast.", "اغلب 3 عفاريت بفرقعة أنبوبة واحدة."]},
+	{id = "tuktuk5", n = ["Traffic police", "مرور السطوح"], d = ["Defeat 5 phantom tuk-tuks.", "اغلب 5 توكتوكات عفاريت."]},
 	{id = "workshop10", n = ["Teta's apprentice", "صبي تيتا"], d = ["Buy 10 workshop levels.", "اشتري 10 مستويات في الورشة."]},
 ]
 

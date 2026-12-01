@@ -528,7 +528,7 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 	e.hp -= dmg
 	e.flash = 0.12
 	sfx("hit", 1.2 if crit else 1.0)
-	var armored: bool = e.type == "boss" or e.type == "watch" or e.type == "nadaha" or e.type == "tower" or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
+	var armored: bool = e.type == "boss" or e.type == "watch" or e.type == "nadaha" or e.type == "tower" or (e.type == "tuktuk" and e.state == "charge") or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
 	if not armored:
 		e.vx = kb * (0.4 if e.type == "ghoul" else 1.0)
 		e.kb_t = 0.2
@@ -557,6 +557,11 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 		nadaha_kills += 1
 	if e.type == "rigl" and main:
 		main.unlock_page("rigl")
+	if e.type == "tuktuk" and main:   # round 28
+		main.unlock_page("tuktuk")
+		Save_meta_add("tuktuks", 1)
+		var sv28: Node = get_node_or_null("/root/Save")
+		if sv28 and int(sv28.meta.get("tuktuks", 0)) >= 5: main._ach("tuktuk5")
 	kinds[e.type] = int(kinds.get(e.type, 0)) + 1
 	seen[e.type] = true
 	_soul(e)
@@ -592,7 +597,7 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 			for i in 4:
 				lv.coins.append({x = e.x + e.w / 2.0 + R(-20, 20), y = e.y + e.h / 2.0 - 10 - i * 8, taken = false})
 	if drops:
-		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite", "spark", "wraith", "dish", "tower"] else (4 if e.type == "rigl" else 2))) * (3 if e.get("elite", false) else 1)
+		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite", "spark", "wraith", "dish", "tower", "tuktuk"] else (4 if e.type == "rigl" else 2))) * (3 if e.get("elite", false) else 1)
 		for i in n:
 			lv.orbs.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = R(-140, 140), vy = R(-320, -160), t = 0.0})
 		if randf() < 0.5:
@@ -1151,6 +1156,35 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 				e.turn_t = 0.0
 			if same and adx < 420 and dir == e.face and e.cd <= 0:
 				e.state = "wind"; e.t = 0.0
+	elif e.type == "tuktuk":   # the phantom tuk-tuk (Godot round 28): flashes its headlight and honks, then charges along the floor
+		var P2 := nour
+		var level: bool = absf(P2.y + P2.H - (e.y + e.h)) < 44
+		if e.state == "wind":
+			e.vx = 0.0
+			if e.t > (0.6 if e.get("elite", false) else 0.85):
+				e.state = "charge"; e.t = 0.0
+				e.vx = e.face * (600.0 if e.get("elite", false) else 520.0)
+				sfx("dash", 0.9)
+		elif e.state == "charge":
+			if P2._overlap(e) and P2.inv <= 0:
+				hurt(ecx, "Run over by a phantom tuk-tuk", 16)
+			if randf() < 0.5:
+				parts.append({x = ecx - e.face * 24, y = e.y + e.h - 4, vx = -e.face * R(40, 90), vy = R(-40, -10), g = 60.0, life = 0.35, max = 0.35, col = Color(0.6, 1.0, 0.75, 0.5), s = R(2.5, 4.0)})
+			if (e.face > 0 and e.x >= e.max_x) or (e.face < 0 and e.x <= e.min_x) or absf(e.vx) < 1 or e.t > 2.0:
+				e.x = clampf(e.x, e.min_x, e.max_x)
+				e.state = "rec"; e.t = 0.0; e.vx = 0.0
+				shake(4); puff(ecx + e.face * 22, e.y + e.h - 10, 10, "#c8aa82", 120, 80, 3, 0.4)
+		elif e.state == "rec":   # stalled: this is when to hit it
+			e.vx = 0.0
+			if e.t > 1.5: e.state = "idle"; e.t = 0.0; e.cd = 0.9
+		elif e.state == "hurt":
+			e.vx *= 0.85
+			if e.t > 0.25: e.state = "idle"; e.t = 0.0
+		else:
+			e.vx = 0.0; e.face = dir
+			if level and adx < 440 and e.cd <= 0:
+				e.state = "wind"; e.t = 0.0
+				sfx("honk")
 	elif e.type == "tower":   # the haunted pigeon tower (Godot only): stands still, coos, and sends two pigeons diving at you
 		e.vx = 0.0
 		var near: bool = adx < 440 and absf(P.y - e.y) < 280
@@ -1836,6 +1870,8 @@ func _draw() -> void:
 			_draw_rigl(e, t)
 		elif e.type == "tower":
 			_draw_tower(e, t)
+		elif e.type == "tuktuk":
+			_draw_tuktuk(e, t)
 		elif e.type == "nadaha":
 			_draw_nadaha(e, t)
 		else:
@@ -1918,7 +1954,7 @@ func _draw_tags(t: float) -> void:
 ## at 6 noor and mana, at 10 (and every 5 after) a zaghrouta from the neighbours' balconies heals you.
 func _streak_kill() -> void:
 	streak = streak + 1 if streak_t > 0 else 1
-	streak_t = STREAK_T
+	streak_t = STREAK_T * (5.0 / 3.0 if nour.perks.get("drum", false) else 1.0)
 	best_streak = maxi(best_streak, streak)
 	if streak == 3:
 		nour.coins += 3 * nour.perks.mult
@@ -2060,12 +2096,12 @@ func _gas_blast(g: Dictionary) -> void:
 		if e.dead:
 			continue
 		var d := Vector2(e.x + e.w / 2.0 - cx, e.y + e.h / 2.0 - cy).length()
-		if d < 110:
+		if d < (165.0 if nour.perks.get("fuse", false) else 110.0):
 			damage_enemy(e, 40.0 * (1 + 0.25 * loop), signf(e.x + e.w / 2.0 - cx) * 380.0, true, T("BOOM", "بووم!"))
 			if e.dead:
 				killed += 1
 	var P := nour
-	if P and Vector2(P.x + 10 - cx, P.y + P.H / 2.0 - cy).length() < 80:
+	if P and Vector2(P.x + 10 - cx, P.y + P.H / 2.0 - cy).length() < 80 and not P.perks.get("fuse", false):
 		hurt(cx, "Caught in a gas blast", 18)
 	for c in lv.crates:
 		if not c.broken and absf(c.x + c.w / 2.0 - cx) < 100 and absf(c.y - cy) < 80:
@@ -2798,6 +2834,37 @@ func _draw_rigl(e: Dictionary, t: float) -> void:
 
 ## the haunted pigeon tower (برج الحمام الملبوس): a wooden lattice coop on stilts, with a flag, red eyes in the
 ## gaps, and pigeons on the roof until it sends them diving
+## the phantom tuk-tuk: a see-through, sickly green three-wheeler with a cracked headlight. Winding up, the
+## light flickers and a beam shows the lane it will charge down; charging, it leans forward and smears.
+func _draw_tuktuk(e: Dictionary, t: float) -> void:
+	var X: float = roundf(e.x / 2) * 2; var Y: float = e.y
+	var f: float = e.face
+	var hurt: bool = e.flash > 0
+	var body := Color(0.55, 0.12, 0.16, 0.85) if not hurt else Color(1, 1, 1, 0.95)
+	var glow := Color(0.55, 1.0, 0.7)
+	var cx: float = X + e.w / 2.0
+	if e.state == "wind" and int(t * 14) % 2 == 0:   # the lane it's about to charge down
+		var bx: float = cx + f * 22
+		draw_colored_polygon(PackedVector2Array([Vector2(bx, Y + 14), Vector2(bx + f * 380, Y - 6), Vector2(bx + f * 380, Y + 38), Vector2(bx, Y + 22)]), Color(1, 1, 0.75, 0.14))
+	var lean: float = f * (4.0 if e.state == "charge" else 0.0)
+	if e.state == "charge":
+		for k in 3:
+			draw_rect(Rect2(X - f * (10 + k * 12), Y + 8, e.w, 20), Color(glow, 0.12 - k * 0.03))
+	draw_circle(Vector2(cx, Y + 18), 34, Color(glow, 0.06 + 0.03 * sin(t * 5)))
+	draw_colored_polygon(PackedVector2Array([Vector2(X + 4 + lean, Y + 2), Vector2(X + e.w - 6 + lean, Y + 2), Vector2(X + e.w, Y + 14), Vector2(X + e.w, Y + 28), Vector2(X, Y + 28), Vector2(X, Y + 10)]), body)
+	draw_rect(Rect2(X + 3 + lean, Y, e.w - 10, 3), Color(0.15, 0.05, 0.08, 0.9))
+	var wx: float = X + (e.w - 18 if f > 0 else 6)
+	draw_rect(Rect2(wx, Y + 8, 12, 10), Color(glow, 0.35))
+	draw_rect(Rect2(X + 4, Y + 18, e.w - 8, 2), Color(1, 0.85, 0.4, 0.6))
+	for wxx in [X + 8, X + e.w - 8]:
+		draw_circle(Vector2(wxx, Y + 30), 5, Color(0.08, 0.06, 0.1, 0.9))
+		draw_circle(Vector2(wxx, Y + 30), 2, Color(glow, 0.7))
+	var hx: float = X + (e.w - 2 if f > 0 else 2)
+	var on: bool = e.state != "wind" or int(t * 14) % 2 == 0
+	draw_circle(Vector2(hx, Y + 16), 4, Color(1, 1, 0.75) if on else Color(0.3, 0.3, 0.2))
+	if e.state == "rec":   # stalled: smoke from the engine
+		draw_circle(Vector2(X + (4 if f > 0 else e.w - 4), Y + 4 - fmod(t * 20, 14)), 3 + fmod(t * 6, 3), Color(0.7, 0.7, 0.75, 0.5))
+
 func _draw_tower(e: Dictionary, t: float) -> void:
 	var fl: bool = e.flash > 0
 	var cx: float = e.x + e.w / 2.0

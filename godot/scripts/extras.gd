@@ -95,6 +95,19 @@ static func apply(lv: Dictionary, di: int, loop: int, seed_value: int, D: Dictio
 				e.hp = roundf(e.hp * 1.5); e.max = e.hp
 				e.cd = rng.range_f(0.6, 1.4)
 				e.state = "idle"
+	# the phantom tuk-tuk (توكتوك العفاريت, Godot round 28): a few smoke afareet on long floors, from the second
+	# district on. Appended last, so every draw above stays the same.
+	if diff >= 1:
+		for e in lv.enemies:
+			if e.type == "smoke" and e.max_x - e.min_x >= 260 and rng.next() < 0.12:
+				var bottom: float = e.y + e.h
+				e.type = "tuktuk"
+				e.w = 46; e.h = 36
+				e.y = bottom - e.h
+				e.max_x = maxf(e.min_x, e.max_x - 22)
+				e.hp = roundf(e.hp * 1.4); e.max = e.hp
+				e.cd = rng.range_f(0.8, 1.6)
+				e.state = "idle"
 	var middle: bool = stage == MID_STAGE if stage >= 0 else (di == 1 or di == 2)
 	lv.mid_pending = middle and not D.get("storm", false) and not lv.exits.is_empty()
 
