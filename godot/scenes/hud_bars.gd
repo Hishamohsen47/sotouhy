@@ -111,6 +111,14 @@ func _draw() -> void:
 		var cd: float = clampf(slots[i][1], 0, 1)
 		if cd > 0:
 			draw_rect(Rect2(sx, sy + 42 * (1 - cd), 42, 42 * cd), Color(0, 0, 0, 0.55))
+		if i == 0 and P.weapon == "motaaded" and P.atk:
+			var weapon: Dictionary = C.WEAPONS[P.weapon]
+			var phase: String = P.atk.ph
+			var duration: float = weapon.wind if phase == "wind" else (weapon.act if phase == "act" else weapon.rec)
+			var remaining := 1.0 - clampf(P.atk.t / duration, 0.0, 1.0)
+			var bar := Color("efb767") if phase != "rec" else Color("8ad7df")
+			draw_rect(Rect2(sx + 2, sy + 36, 38, 4), Color("211626"))
+			draw_rect(Rect2(sx + 2, sy + 36, 38 * remaining, 4), bar)
 		if i == 2 and P.skill != "" and P.mana < C.SKILLS[P.skill].cost:
 			draw_rect(r, Color(0.2, 0.3, 0.6, 0.35))
 		_text(Vector2(sx + 2, sy + 54), slots[i][2], 12, Color("c8b8d8"))

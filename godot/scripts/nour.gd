@@ -176,6 +176,10 @@ func step(dt: float) -> void:
 	else:
 		var acc := 2600.0 if ground else 1700.0
 		var mx := 110.0 if (atk and ground) else 270.0
+		if atk and ground and combat:
+			match weapon:
+				"ali": mx = 220.0
+				"motaaded": mx = 55.0 if atk.ph == "act" else 85.0
 		if wrap > 0:
 			wrap -= dt
 			mx *= 0.55
