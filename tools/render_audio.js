@@ -55,6 +55,8 @@ function sfx2(name){const t=AC.currentTime;
   const whoosh=(dur,f1,f2,vol,at=0)=>{const s=t+at,len=Math.ceil(AC.sampleRate*dur),b=AC.createBuffer(1,len,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
     const src=AC.createBufferSource();src.buffer=b;const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=1.2;f.frequency.setValueAtTime(f1,s);f.frequency.exponentialRampToValueAtTime(f2,s+dur);
     const g=AC.createGain();g.gain.setValueAtTime(0.0001,s);g.gain.linearRampToValueAtTime(vol,s+dur*0.3);g.gain.exponentialRampToValueAtTime(0.001,s+dur);src.connect(f).connect(g).connect(sfxBus);src.start(s);src.stop(s+dur+0.02)};
+  if(name==='steam'){whoosh(0.9,1800,600,0.5);whoosh(0.5,3000,1200,0.2,0.05);tone(70,55,0.5,'sine',0.14,0,300)}
+  if(name==='splash'){whoosh(0.18,900,2400,0.7);for(let i=0;i<6;i++){const f=500+Math.random()*900;tone(f,f*1.8,0.06,'sine',0.12,0.05+i*0.04)}whoosh(0.4,1500,500,0.3,0.12)}
   if(name==='zap'){for(let i=0;i<7;i++){const f=900+Math.random()*2600;tone(f,f*0.6,0.03,'square',0.03,i*0.035,5000)}noise(t,0.3,'highpass',3000,0.8,0.16,sfxBus);tone(110,90,0.25,'sawtooth',0.05,0,500)}
   if(name==='whistle'){for(const at of [0,0.32]){for(let i=0;i<8;i++)tone(2300+(i%2)*180,2300+(i%2)*180,0.03,'sine',0.05,at+i*0.028)}noise(t,0.5,'bandpass',2400,4,0.05,sfxBus)}
   if(name==='flap'){whoosh(0.12,300,900,0.22);whoosh(0.1,400,1100,0.18,0.1);whoosh(0.14,250,700,0.14,0.2)}
@@ -121,7 +123,7 @@ const MUSIC = {
 const FIGHT = ['downtown', 'islamic', 'zamalek', 'giza', 'ramadan', 'maadi', 'helwan', 'shobak'];
 const SFX = { blip: 0.4, jump: 0.3, djump: 0.3, land: 0.3, coin: 0.5, bounce: 0.4, hurt: 0.5, dash: 0.4, boop: 0.3, deliver: 1.6, pick: 0.5,
   swing: 0.3, hit: 0.3, kill: 0.6, tell: 0.3, fire: 0.4, boom: 0.9, throw: 0.3, orb: 0.2, crate: 0.4 };
-const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9, goal: 2.0, cannon: 2.2, thunder: 3.0, spray: 0.85, zaghrouta: 1.4, hex: 1.3, purr: 1.45, honk: 0.5 };   // Godot-only sounds (sfx2 above)
+const SFX2 = { zap: 0.45, whistle: 0.75, flap: 0.4, party: 0.9, goal: 2.0, cannon: 2.2, thunder: 3.0, spray: 0.85, zaghrouta: 1.4, hex: 1.3, purr: 1.45, honk: 0.5, steam: 1.0, splash: 0.6 };   // Godot-only sounds (sfx2 above)
 
 (async () => {
   const browser = await chromium.launch();
