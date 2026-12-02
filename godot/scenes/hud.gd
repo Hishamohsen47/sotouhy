@@ -25,6 +25,7 @@ var ach: Label   # the achievement pop-up (Godot only)
 var _ach_t := 0.0
 var _ach_txt := ["", ""]
 var map_title: Label
+var map_guide: Label
 var map_mini: Control
 var map_full: Control
 var bars: Control
@@ -88,6 +89,10 @@ func _ready() -> void:
 	map_title = _label(30, 22, 40)
 	map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	map_title.visible = false
+	map_guide = _label(18, 420, 40)
+	map_guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	map_guide.add_theme_color_override("font_color", Color("e9d7b6"))
+	map_guide.hide()
 	var iris: ColorRect = cine.make_iris()
 	root.add_child(iris)
 	iris.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -219,6 +224,7 @@ func open_map(travel: bool) -> void:
 	_card_t = _card_len
 	map_full.visible = true
 	map_title.visible = true
+	map_guide.visible = true
 	map_mini.visible = false
 	top.hide()
 	hint.hide()
@@ -228,6 +234,7 @@ func open_map(travel: bool) -> void:
 func close_map() -> void:
 	map_full.visible = false
 	map_title.visible = false
+	map_guide.visible = false
 	map_mini.visible = true
 	top.show()
 	hint.show()
@@ -239,7 +246,7 @@ func _refresh() -> void:
 	# the minimap stays top right in both languages, so the stats line keeps clear of it on whichever side it starts
 	top.offset_left = 24.0 + (254.0 if ar else 0.0)
 	top.offset_right = -24.0 - (0.0 if ar else 254.0)
-	for l in [top, delivery, hint, msg, sub, warn]:
+	for l in [top, delivery, hint, msg, sub, warn, map_guide]:
 		l.add_theme_font_override("font", font_ar if ar else font_en)
 	delivery.text = Lang.t("First delivery · Reach the gold door", "أول توصيلة · روح للباب الدهبي")
 	for l in [title, title2, map_title]:
@@ -260,6 +267,9 @@ func _refresh() -> void:
 		map_title.text = Lang.t("Pick a room · Right ▲ marks it · ✦ clears it", "اختار أوضة · ▲ اليمين يحط علامة · ✦ يشيلها")
 	else:
 		map_title.text = Lang.t("Map: arrows pick a room, jump sets a waypoint, throw clears it", "الخريطة: الأسهم تختار أوضة، النط يحط علامة، الرمي يشيلها")
+	map_guide.text = Lang.t("▯ Delivery door   ● Kiosk   ■ Chest   ◇ Waypoint   ◉ Trial", "▯ باب التوصيل   ● كشك   ■ صندوق   ◇ علامة الطريق   ◉ تحدّي")
+	if map_full.travel:
+		map_guide.text = Lang.t("Only discovered kiosks are available for travel.", "تقدر تتنقّل للأكشاك اللي اكتشفتها.")
 	var pad_k: String = Controls.pad_kind()
 	if touch:
 		hint.text = ""   # the on-screen buttons explain themselves
