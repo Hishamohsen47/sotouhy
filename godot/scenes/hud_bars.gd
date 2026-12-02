@@ -193,6 +193,14 @@ func _draw_trial_status(arena: Dictionary) -> void:
 	var width := 280.0
 	var x := (size.x - width) / 2.0
 	var accent := Color(arena.trial.color)
-	draw_rect(Rect2(x, 92, width, 39), Color("21192fe6"))
+	draw_rect(Rect2(x, 92, width, 58), Color("21192fe6"))
 	_text(Vector2(x, 115), status, 16, accent, HORIZONTAL_ALIGNMENT_CENTER, width)
 	draw_rect(Rect2(x, 128, width * progress, 3), accent)
+	var seconds: float = arena.mastery.seconds
+	var mastery_status := Lang.t("Mastery lost", "الإتقان ضاع")
+	if seconds > 0.0 and arena.elapsed <= seconds:
+		var remaining := ceili(seconds - arena.elapsed)
+		mastery_status = Lang.t("Mastery · %d s left" % remaining, "الإتقان · فاضل %d ثانية" % remaining)
+	elif seconds == 0.0 and not arena.took_hit:
+		mastery_status = Lang.t("Mastery · No damage taken", "الإتقان · لسه ما اتصبتش")
+	_text(Vector2(x, 145), mastery_status, 13, Color("ffda92"), HORIZONTAL_ALIGNMENT_CENTER, width)
