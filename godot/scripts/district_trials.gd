@@ -59,6 +59,7 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 	var spot := candidates[rng.randi_range(0, candidates.size() - 1)]
 	var arena := {x = spot.x, y = spot.y, st = "idle", wave = 0, t = 0.0, l = spot.x - spot.z, r = spot.x + spot.z,
 		msg = false, trial = spec, baseline = 0, nudge = false}
+	arena.cell = room.cell_of(spot.x, spot.y - 18.0)
 	room.lv.props = room.lv.props.filter(func(o): return absf(o.x - spot.x) > 145 or absf(o.y - spot.y) > 40)
 	room.lv.gas = room.lv.get("gas", []).filter(func(g): return absf(g.x - spot.x) > 175 or absf(g.y - spot.y) > 40)
 	if spec.has("tune_secs"):

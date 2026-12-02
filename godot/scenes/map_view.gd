@@ -41,6 +41,9 @@ func known(i: int) -> bool:
 	var m: Dictionary = room.lv.maze
 	if m.seen[i]:
 		return true
+	var arena: Dictionary = room.lv.get("arena", {})
+	if i == arena.get("cell", -1):
+		return true
 	if i >= m.cols and m.get("drops", {}).has(i - m.cols) and m.seen[i - m.cols]:
 		return true
 	for j in m.adj[i]:
@@ -241,7 +244,8 @@ func _draw() -> void:
 	var trial_arena: Dictionary = room.lv.get("arena", {})
 	var trial_prize: Dictionary = trial_arena.get("prize", {})
 	var prize_waiting: bool = not trial_prize.is_empty() and not trial_prize.gone
-	if trial_arena.has("trial") and (trial_arena.st in ["idle", "fight"] or prize_waiting):
+	var retry_ready: bool = trial_arena.get("st") == "lost" and not trial_arena.get("retried", false)
+	if trial_arena.has("trial") and (trial_arena.st in ["idle", "fight"] or prize_waiting or retry_ready):
 		var marker := Vector2(trial_prize.x, trial_prize.y) if prize_waiting else Vector2(trial_arena.x, trial_arena.y - 18)
 		var position_on_map := _pos(origin, marker.x, marker.y, cw, ch)
 		var radius := 7.0 if full else 3.0
@@ -255,6 +259,8 @@ func _draw() -> void:
 		if full and room.cell_of(marker.x, marker.y) == self.cur:
 			var caption := Lang.t("Trial reward", "جايزة التحدّي") if prize_waiting else Lang.t(trial_arena.trial.title[0], trial_arena.trial.title[1])
 			selected_details.append(caption)
+			if retry_ready:
+				selected_details.append(Lang.t("Retry available", "تقدر تحاول تاني"))
 	if not signal_route.is_empty() and signal_route.stage < 4:
 		var stage: int = signal_route.stage
 		var target: Vector2 = signal_route.relays[stage - 1] if stage == 1 or stage == 2 else signal_route.desk

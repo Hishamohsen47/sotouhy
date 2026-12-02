@@ -2490,7 +2490,7 @@ func _draw_arena(t: float) -> void:
 			draw_circle(point, 20, Color(accent, 0.20))
 		draw_rect(Rect2(point - Vector2(8, 12), Vector2(16, 24)), Color("493233"))
 		draw_rect(Rect2(point - Vector2(5, 8), Vector2(10, 16)), accent if lit else accent.darkened(0.65))
-	if ar.st == "idle":   # a little bobbing arrow over the rug
+	if ar.st == "idle" or (ar.st == "lost" and ar.has("trial") and not ar.get("retried", false)):
 		var by := Y - 40 + sin(t * 4) * 4
 		draw_colored_polygon(PackedVector2Array([Vector2(X - 6, by), Vector2(X + 6, by), Vector2(X, by + 8)]), Color("ffd36b"))
 
