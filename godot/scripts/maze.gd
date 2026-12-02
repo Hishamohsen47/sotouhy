@@ -748,3 +748,83 @@ func _runs(ch: String, f: Callable) -> void:
 			while x + w < w2 and tiles[y][x + w] == ch and (x + w) % TCOL != 0:
 				w += 1
 			f.call(x, y, w)
+
+## Authored shoreline and highland finales keep every route playable with the starting jump.
+func landscape_finale(district: Dictionary, district_id: int, night: int, seed_value: int) -> Dictionary:
+	rng = Rng.new(seed_value + district_id * 7919)
+	diff = district.diff + night * 2
+	di = district_id
+	cols = 2
+	rows = 1
+	_new_level(district)
+	tiles.clear()
+	cells.clear()
+	for y in TROW:
+		var row: Array = []
+		for x in cols * TCOL:
+			row.append("#" if y == TROW - 1 or x == 0 or x == cols * TCOL - 1 else ".")
+		tiles.append(row)
+	for i in cols:
+		cells.append({i = i, c = i, r = 0, kind = "roof", tpl = district.art + str(i), art = "",
+			flip = false, up = false, down = false, left = i > 0, right = i == 0,
+			x = i * CW, y = 0, col = district.bld[i]})
+	tiles_to_level()
+	_edges()
+	var finish_y := 390.0
+	match district.art:
+		"harbour":
+			for pier in [Vector2(30, 310), Vector2(780, 340), Vector2(1570, 320)]:
+				_landscape_deck(pier.x, 390, pier.y)
+			_landscape_deck(240, 450, 140)
+			_landscape_deck(760, 450, 140)
+			_landscape_deck(1060, 450, 140)
+			_landscape_deck(1540, 450, 140)
+			_landscape_deck(300, 402, 112, "dock", 735.0, 118.0, 16.0)
+			_landscape_deck(1090, 402, 112, "dock", 1515.0, 118.0, 16.0)
+			lv.landmark = {x = 914.0, y = 315.0, w = 72.0, h = 75.0, visited = false}
+		"ridge":
+			_landscape_deck(30, 390, 240)
+			_landscape_deck(212, 315, 155)
+			_landscape_deck(335, 246, 150, "rig", 585.0, 80.0, 0.0, 30.0)
+			_landscape_deck(715, 212, 190)
+			_landscape_deck(875, 278, 175)
+			_landscape_deck(1000, 350, 178)
+			for ledge in [Vector2(290, 450), Vector2(550, 450), Vector2(805, 450), Vector2(1045, 450)]:
+				_landscape_deck(ledge.x, ledge.y, 145.0)
+			_landscape_deck(1120, 390, 760)
+			lv.landmark = {x = 1280.0, y = 315.0, w = 105.0, h = 75.0, visited = false}
+			lv.enemies.append(_enemy("smoke", 620, 478, 23, 32, 38 + night * 6, 1.0, 390, 780))
+		"islands":
+			_landscape_deck(30, 390, 260)
+			_landscape_deck(255, 450, 120)
+			_landscape_deck(710, 450, 180)
+			_landscape_deck(280, 401, 160, "ferry", 710, 104, 5)
+			_landscape_deck(745, 390, 260)
+			_landscape_deck(950, 324, 205)
+			_landscape_deck(1110, 255, 230)
+			_landscape_deck(1320, 188, 350)
+			_landscape_deck(1630, 248, 250)
+			lv.landmark = {x = 1430.0, y = 120.0, w = 90.0, h = 68.0, visited = false}
+			finish_y = 248.0
+	var door := {x = 1770.0, y = finish_y - 70.0, w = 42.0, h = 70.0, to = null, cell = 1,
+		bld = {x = float(CW), w = CW, top = finish_y}}
+	door.zone = {x = door.x - 20.0, y = door.y - 15.0, w = 82.0, h = 85.0}
+	lv.door = door
+	lv.exits.append(door)
+	lv.spawn = {x = 126.0, y = 356.0}
+	lv.len = float(cols * CW)
+	lv.maze = {cols = cols, rows = rows, cells = cells, tiles = tiles, adj = [[1], [0]], seen = [1, 0],
+		exits = [{cell = 1}], vault = -1, key_cell = -1, kiosk_cells = [], dist = [0, 1]}
+	lv.bounds = {x0 = 0.0, y0 = 0.0, x1 = float(cols * CW), y1 = float(CH)}
+	lv.boss_pending = false
+	lv.event = ""
+	lv.landscape = district.art
+	return lv
+
+func _landscape_deck(x: float, y: float, width: float, style := "stone", end_x := 0.0,
+		speed := 0.0, swell := 0.0, rise := 0.0) -> void:
+	var deck := {x = x, y = y, w = width, h = 10.0, plank = true, route_platform = style}
+	if speed > 0.0:
+		deck.mover = {x0 = x, x1 = end_x, sp = speed, dir = 1, wait = 0.0,
+			y0 = y, y1 = y - rise, swell = swell, phase = x * 0.01}
+	lv.oneway.append(deck)

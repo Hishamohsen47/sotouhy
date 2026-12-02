@@ -399,6 +399,7 @@ func next_night(blackout := false, final_signal := false) -> void:
 	run.late_shift = blackout and not run.daily
 	run.final_signal = final_signal and not run.daily
 	run.new_pages = []
+	run.district_times = []
 	unlock_page("repeat")
 	di = 0
 	run.stage = 0
@@ -558,8 +559,11 @@ func start_district() -> void:
 		Audio.district_song(di)
 		var split_finale: bool = run.stage == 1 and loop > 0 and not run.daily
 		var regional_exit: int = EgyptRoutes.GATEWAYS.get(di, -1) if split_finale else -1
-		lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale, regional_exit)
-		Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
+		if EgyptRoutes.TRANSFERS.has(di):
+			lvd = MazeGen.new().landscape_finale(district, di, loop, seed_value)
+		else:
+			lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale, regional_exit)
+			Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
 		_pick_doors(lvd)
 		if run.get("rule", "") in ["wedding", "power"]:
 			lvd.event = run.rule
@@ -573,7 +577,7 @@ func start_district() -> void:
 		platform = "planter"
 	elif di == 8:
 		platform = "scaffold"
-	if not platform.is_empty():
+	if not platform.is_empty() and not lvd.has("landscape"):
 		_add_route_platforms(platform, district.get("speed", 65.0 if di == 7 else 115.0))
 	backdrop.event = room.lv.get("event", "")
 	backdrop.setup(district, seed_value)
@@ -708,6 +712,13 @@ func _pick_doors(lv: Dictionary) -> void:
 
 func room_label(i: int) -> Array:
 	var c: Dictionary = room.cells[i]
+	match room.lv.get("landscape", ""):
+		"harbour":
+			return [["Eastern Harbour", "المينا الشرقي"], ["Outer pier", "الرصيف الخارجي"]][i]
+		"ridge":
+			return [["Granite pass", "ممر الجرانيت"], ["Sheltered oasis", "الواحة المحمية"]][i]
+		"islands":
+			return [["Nile crossing", "معدّية النيل"], ["Temple terraces", "مصاطب المعبد"]][i]
 	if room.lv.has("relays"):
 		return [["Antenna deck", "سطح الهوائي"], ["Relay rig", "سقالة الإرسال"], ["Tower entrance", "مدخل البرج"]][i]
 	return room_names.get(c.tpl, [c.tpl, c.tpl])
@@ -1443,6 +1454,7 @@ func _upd_maze() -> void:
 	_upd_express(get_physics_process_delta_time())
 	_upd_cats(get_physics_process_delta_time())
 	_upd_arena(get_physics_process_delta_time())
+	_update_landscape()
 	var ci: int = room.cell_of(nour.x + 10, nour.y + 17)
 	if not m.seen[ci]:
 		m.seen[ci] = 1
@@ -1543,6 +1555,35 @@ func _upd_maze() -> void:
 			unlock_page("dogs")
 	if combat.boss_kills > 0:
 		unlock_page("mansi")
+func _update_landscape() -> void:
+	var landmark: Dictionary = room.lv.get("landmark", {})
+	if landmark.is_empty():
+		return
+	var feet: float = nour.y + nour.H
+	var sea: bool = room.lv.landscape == "harbour"
+	var river: bool = room.lv.landscape == "islands"
+	if feet >= 507.0 and (sea or (river and nour.x < 745.0)):
+		var shore := 126.0
+		if sea and landmark.visited:
+			shore = 950.0
+		nour.place(Vector2(shore, 390.0 - nour.H))
+		hud.say("Back on the landing. Watch for the next boat.", "رجعت للمرسى. استنى المركب اللي جاية.", 3.0)
+		return
+	if landmark.visited or not nour._overlap(landmark):
+		return
+	landmark.visited = true
+	room.refresh()
+	Audio.sfx("pick")
+	match room.lv.landscape:
+		"harbour":
+			hud.say("Harbour lantern relit. Follow the light to the keeper.", "فانوس المينا نوّر. امشي ورا النور لحد عمّ المينا.", 4.0)
+		"ridge":
+			nour.hp = mini(nour.max_hp, nour.hp + 25)
+			nour.trail = nour.hp
+			hud.say("Oasis rest · recovered up to 25 health.", "استراحة الواحة · رجع لك لحد ٢٥ صحة.", 4.0)
+		"islands":
+			hud.say("The carved boat points toward the keeper’s landing.", "المركب المنحوتة بتشاور ناحية مرسى صاحبة المعدّية.", 4.0)
+
 func near_delivery_door() -> Dictionary:
 	if practice or state != "play" or map_open:
 		return {}
@@ -1582,6 +1623,9 @@ func _try_delivery_door() -> bool:
 	if exit_door.is_empty():
 		return false
 	var lv: Dictionary = room.lv
+	if lv.get("landscape", "") == "harbour" and not lv.landmark.visited:
+		hud.say("Fit the replacement lens in the harbour lantern first.", "ركّب العدسة الجديدة في فانوس المينا الأول.", 4.0)
+		return true
 	if lv.has("relays"):
 		if lv.relays_lit < lv.relays.size():
 			hud.say("Tune all three relays first.", "ظبّط التلات محطات الأول.", 3.0)
@@ -2068,8 +2112,12 @@ func _show_over(won: bool) -> void:
 	var receipt := [
 		[Lang.t("SOTOUHY COURIERS", "سطوحي للتوصيل"), (Lang.t("Daily ", "يومي ") + _today()) if run.daily else (Lang.t("City #", "مدينة #") + str(run.seed))], [],
 		[Lang.t("Rooms explored", "الأوض اللي اكتشفتها"), str(run.rooms)]]
-	for i in run.district_times.size():
-		receipt.append([D.call(run.route[i]), "%.1f%s" % [run.district_times[i], Lang.t(" s", " ث")]])
+	# Older saves carried times from previous nights. The route only describes this night.
+	var completed := clampi(int(run.stage) + int(won), 0, run.route.size())
+	completed = mini(completed, run.district_times.size())
+	var first_time: int = run.district_times.size() - completed
+	for i in completed:
+		receipt.append([D.call(run.route[i]), "%.1f%s" % [run.district_times[first_time + i], Lang.t(" s", " ث")]])
 	if not won:
 		receipt.append([D.call(di), Lang.t("not delivered", "موصلش")])
 	receipt.append([])

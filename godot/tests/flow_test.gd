@@ -1373,12 +1373,37 @@ func _ready() -> void:
 			"regional finales have their own terminal delivery")
 		check(main.room.oneway.any(func(platform): return platform.get("route_platform") == main.room.lv.D.platform),
 			"each regional finale puts its traversal equipment in the playable maze")
+		var site: Dictionary = main.room.lv.landmark
+		if destination == egypt.ALEXANDRIA:
+			P.place(Vector2(final_door.x + 4, final_door.y + final_door.h - P.H))
+			main._unhandled_input(delivery_press)
+			check(main.state == "play", "the harbour delivery waits for the lantern")
+			var raft: Dictionary = main.room.oneway.filter(func(deck): return deck.get("route_platform") == "dock")[0]
+			var initial_height: float = raft.y
+			main.room.update_movers(0.15, P)
+			check(not is_equal_approx(raft.y, initial_height), "the harbour raft rises and falls")
+		if destination == egypt.SINAI:
+			P.hp = P.max_hp - 30
+		P.place(Vector2(site.x + 12, site.y + site.h - P.H))
+		main._update_landscape()
+		check(site.visited, "the landscape landmark can be reached and activated")
+		if destination == egypt.SINAI:
+			check(P.hp == P.max_hp - 5, "the oasis restores 25 health")
+			main._update_landscape()
+			check(P.hp == P.max_hp - 5, "the oasis only restores health once")
 		P.place(Vector2(final_door.x + 4, final_door.y + final_door.h - P.H))
 		main._unhandled_input(delivery_press)
 		if main.state == "deliver":
 			main._after_deliver()
 		check(main.state == "cut" and main.menus._story.cards[0][1] == main.room.lv.D.ending[0],
 			"the final delivery plays the destination's own ending")
+	# Reproduce a Round 52 save that retained the previous night's split times.
+	main.run.district_times = [22.0, 23.0, 24.0, 25.0, 26.0, 27.0]
+	main.run.delivered = 6
+	main.menus._story_end()
+	check(main.state == "over" and main.menus.page == "over", "a later-night receipt survives extra times from an old save")
+	main.next_night()
+	check(main.run.district_times.is_empty(), "a new night starts fresh receipt times")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")
