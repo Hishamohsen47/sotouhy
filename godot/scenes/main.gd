@@ -393,9 +393,12 @@ func replay() -> void:
 	run.live = true
 	start_district()
 
-func next_night(blackout := false, final_signal := false) -> void:
+func next_night(blackout := false, final_signal := false, destination := -1) -> void:
 	menus.close()
 	loop += 1
+	run.preferred_gateway = -1
+	if not run.daily and EgyptRoutes.TRANSFERS.has(destination) and not journal_entry(str(destination)).get("cards", []).is_empty():
+		run.preferred_gateway = int(journal_entry(str(destination)).gateway)
 	run.late_shift = blackout and not run.daily
 	run.final_signal = final_signal and not run.daily
 	run.new_pages = []
@@ -709,6 +712,9 @@ func _pick_doors(lv: Dictionary) -> void:
 		var gateways := EgyptRoutes.GATEWAYS.keys()
 		gateways.erase(lv.exits[0].to)
 		lv.exits[1].to = gateways[rr.randi_range(0, gateways.size() - 1)]
+		var preferred: int = run.get("preferred_gateway", -1)
+		if EgyptRoutes.GATEWAYS.has(preferred) and preferred != lv.exits[0].to:
+			lv.exits[1].to = preferred
 
 func room_label(i: int) -> Array:
 	var c: Dictionary = room.cells[i]
@@ -1459,6 +1465,7 @@ func _upd_maze() -> void:
 	if not m.seen[ci]:
 		m.seen[ci] = 1
 		run.rooms += 1
+	_discover_exits(ci)
 	Audio.set_room(room.cells[ci].kind)   # muffled music indoors and underground (Music.room)
 	if hud.map_full.wp == ci:
 		hud.map_full.wp = -1
@@ -1583,6 +1590,45 @@ func _update_landscape() -> void:
 			hud.say("Oasis rest · recovered up to 25 health.", "استراحة الواحة · رجع لك لحد ٢٥ صحة.", 4.0)
 		"islands":
 			hud.say("The carved boat points toward the keeper’s landing.", "المركب المنحوتة بتشاور ناحية مرسى صاحبة المعدّية.", 4.0)
+
+func door_destination(door: Dictionary) -> String:
+	if door.get("final_signal", false):
+		return Lang.t("Last Call", "اخر ندا")
+	var id: int = int(door.to) if door.get("to") != null else di
+	var district: Dictionary = data.districts[id]
+	if door.get("to") == null and id == 3 and run.get("final_signal", false):
+		return Lang.t("Last Call", "اخر ندا")
+	return Lang.t(district.name, district.ar)
+
+func door_preview(door: Dictionary) -> String:
+	var label := door_destination(door)
+	if door.get("to") == null:
+		return label
+	var destination: int = EgyptRoutes.GATEWAYS.get(int(door.to), -1)
+	if di == 0 and loop > 0 and not run.daily and destination >= 0:
+		var region: Dictionary = data.districts[destination]
+		return Lang.t("%s · route to %s" % [label, region.name], "%s · طريق %s" % [label, region.ar])
+	return label
+
+func journal_entry(key: String) -> Dictionary:
+	return Save.meta.get("route_journal", {}).get(key, {})
+
+func _mark_journal(key: String, gateway: int, cards: Array) -> void:
+	var journal: Dictionary = Save.meta.get("route_journal", {})
+	var entry: Dictionary = journal.get(key, {})
+	if cards.is_empty() and not entry.is_empty():
+		return
+	journal[key] = {gateway = gateway, cards = cards.duplicate(true)}
+	Save.meta.route_journal = journal
+	Save.save_meta()
+
+func _discover_exits(cell: int) -> void:
+	if run.daily or not run.get("live", false) or run.stage != 1:
+		return
+	for door in room.lv.exits:
+		if door.cell == cell:
+			var key := "signal" if door.get("final_signal", false) else str(door.to)
+			_mark_journal(key, di, [])
 
 func near_delivery_door() -> Dictionary:
 	if practice or state != "play" or map_open:
@@ -1755,6 +1801,9 @@ func _after_deliver() -> void:
 		if di == 3 and run.get("final_signal", false):
 			cards += [["", "Abu Saree sets the parcel beside the microphone. For a moment, every radio on the rooftops carries the same voice.", "أبو سريع حطّ الطرد جنب الميكروفون. للحظة، كل راديو فوق السطوح جاب نفس الصوت.", "radio"],
 				["", "This is Afareet Radio. If you can hear us, leave a light on for the next courier.", "معاكم إذاعة العفاريت. لو سامعينا، سيبوا نور للطيّار اللي جاي بعدنا.", "lights"]]
+		if run.get("live", false):
+			var key := "signal" if di == 3 and run.get("final_signal", false) else str(di)
+			_mark_journal(key, run.route[1], cards)
 		Save.save_meta()
 		state = "cut"
 		menus.play_story(cards, func(): _show_over(true))

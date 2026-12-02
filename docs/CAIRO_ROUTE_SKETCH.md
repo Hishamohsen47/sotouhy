@@ -25,6 +25,10 @@ flowchart LR
     Aswan --> AswanEnding["Repaired radio for the ferry keeper"]
 ```
 
+## In-game route journal
+
+Open **Route journal** from the title screen to see both maps. Viewed finale doors become discoveries and finished deliveries store their ending cards. On the receipt after a regular win, **Choose a route for next night** can guarantee a completed region's Cairo gateway. The other Downtown door remains available.
+
 ## Geographic map
 
 ### Egypt overview
