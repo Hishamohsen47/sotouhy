@@ -186,7 +186,10 @@ func _draw_trial_status(arena: Dictionary) -> void:
 	elif arena.has("mirrors"):
 		var lit := roundi(progress * arena.mirrors.size())
 		objective = Lang.t("Moon marks %d/3" % lit, "علامات القمر %d/٣" % lit)
-	var status := Lang.t("Wave %d/%d" % [arena.wave + 1, total], "موجة %d/%d" % [arena.wave + 1, total]) + "  ·  " + objective
+	var wave_status := Lang.t("Wave %d/%d" % [arena.wave + 1, total], "موجة %d/%d" % [arena.wave + 1, total])
+	if arena.get("nudge", false):
+		wave_status = Lang.t("Waves cleared", "الموجات خلصت")
+	var status := wave_status + "  ·  " + objective
 	var width := 280.0
 	var x := (size.x - width) / 2.0
 	var accent := Color(arena.trial.color)

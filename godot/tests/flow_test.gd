@@ -1184,6 +1184,16 @@ func _ready() -> void:
 		P.place(Vector2(relay.r + 50, relay.y - P.H))
 		main._upd_arena(0.02)
 		check(relay.st == "lost" and main.combat.lv.enemies.size() == local_count, "leaving a trial removes its wave and keeps local afareet")
+		check(main.hud.map_full.known(relay.cell), "the trial room can be selected on the map")
+		relay.tuned = 2.0
+		P.place(Vector2(relay.x - 10, relay.y - P.H))
+		check(main._arena_near(), "the rug offers a retry after the first forfeit")
+		main.start_arena()
+		check(relay.st == "fight" and relay.wave == 0 and relay.tuned == 0.0, "the retry starts with a fresh wave and objective")
+		P.place(Vector2(relay.r + 50, relay.y - P.H))
+		main._upd_arena(0.02)
+		main.start_arena()
+		check(relay.st == "lost", "a second forfeit closes that trial for the visit")
 		main.start_district()
 		relay = main.room.lv.arena
 		main.start_arena()

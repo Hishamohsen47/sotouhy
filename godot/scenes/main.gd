@@ -882,12 +882,22 @@ func _setup_arena() -> void:
 
 func _arena_near() -> bool:
 	var ar: Dictionary = room.lv.get("arena", {})
-	return state == "play" and not ar.is_empty() and ar.st == "idle" and absf(nour.x + 10 - ar.x) < 44 and absf(nour.y + nour.H - ar.y) < 26
+	return state == "play" and _arena_can_start(ar) and absf(nour.x + 10 - ar.x) < 44 and absf(nour.y + nour.H - ar.y) < 26
+
+func _arena_can_start(ar: Dictionary) -> bool:
+	return ar.get("st") == "idle" or (ar.get("st") == "lost" and ar.has("trial") and not ar.get("retried", false))
 
 func start_arena() -> void:
 	var ar: Dictionary = room.lv.arena
-	if ar.is_empty() or ar.st != "idle":
+	if not _arena_can_start(ar):
 		return
+	if ar.st == "lost":
+		ar.retried = true
+		ar.nudge = false
+		if ar.has("tuned"):
+			ar.tuned = 0.0
+		for objective in ar.get("lanterns", ar.get("mirrors", [])):
+			objective.lit = false
 	ar.st = "fight"; ar.wave = 0; ar.t = 0.0
 	if ar.has("landmark"):
 		ar.baseline = ar.landmark.landings
@@ -949,7 +959,11 @@ func _upd_arena(dt: float) -> void:
 		ar.st = "lost"
 		combat.lv.enemies = combat.lv.enemies.filter(func(enemy): return not enemy.get("arena", false) or enemy.dead)
 		Audio.sfx("blip")
-		hud.say("You left the arena. The prize is gone.", "خرجت برّه الحلبة. الجايزة راحت.", 3.0)
+		if _arena_can_start(ar):
+			var button := Controls.key_name("move_down")
+			hud.say("Return to the rug and press %s for one retry." % button, "ارجع للسجادة ودوس %s عشان تحاول مرة كمان." % button, 4.0)
+		else:
+			hud.say("You left the arena. The prize is gone.", "خرجت برّه الحلبة. الجايزة راحت.", 3.0)
 		return
 	if ar.has("tuned") and ar.tuned < ar.trial.tune_secs:
 		if nour.ground and absf(nour.x + 10 - ar.x) <= ar.trial.width / 2.0 and absf(nour.y + nour.H - ar.y) <= 24.0:
