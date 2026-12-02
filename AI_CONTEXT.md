@@ -86,7 +86,7 @@ You are continuing development of **Sotouhy (سطوحي)**, an original browser 
 - I'm a beginner coder (I'm a materials engineer and data analyst), so explain new concepts simply.
 - Be honest: if an idea of mine hurts the game, say so and suggest something better.
 
-## Current state: Godot 0.7.0 (2026-11-30)
+## Current state: Godot 0.8.47
 **The Godot version (`godot/`) is now the main game.** 0.7.0 is its first release, packaged for itch.io (Windows, Linux and a web build; see `docs/itch/UPLOAD_STEPS.md`). It has everything the web 0.6.0 has. Since 0.7.0 the Godot version also has map waypoints, the radio stations, remappable keys, muffled sound indoors, hit sparks, rim light, a stats page with charts and an afareet guide, 26 achievements, a football throwable, a second full boss (En-Nadaha, Giza on night 2, 4...), continuing a saved run, a damage assist setting, a photo mode, new stall items, three new afareet (spark afreet, laundry wraith, satellite dish afreet) and a mid-boss, El-Ghaffir, with his own story cards and a bonus notebook page, district events (power cut, wedding, football match), the brass kettle, three more perks, a colour-blind friendly setting, first-time tips, a daily twist and pad rebinding (`scripts/extras.gd` places them after the maze is built, so maze parity with the web holds) (see CHANGELOG, not released yet). The web game in `game/` is frozen at 0.6.0. Rules for work in `godot/`, the phase checklist and the port log are in `docs/GODOT_PORT.md`. The list below describes the web game's features, which the Godot version ports one to one.
 
 The Godot development build also has district trials. The Nile relay in Zamalek combines two enemy waves with a signal-tuning objective and unlocks a bonus page in Teta's notebook.
@@ -147,7 +147,7 @@ Done since the old roadmap: the ledge mantle (0.3), the down-slam (v9), volume s
 5. ~~More stall items and a stall discount~~: done in Godot.
 6. **A native Masri review** of all lines.
 7. ~~Packaging for itch.io~~: done with the Godot 0.7.0 release (`docs/itch/`).
-8. **Godot 4 port:** done through Phase 9 (0.7.0), plus upgrade rounds 2–30 (see CHANGELOG "next version"). Next in Godot: package 0.8.0 for itch.io once Hisham has played the upgrades, an Android build tested on a phone, more districts, and Steam (GodotSteam, achievements already have stable ids). Do new features in `godot/`, never in `game/`.
+8. **Godot 4 port:** done through Phase 9 (0.7.0), plus upgrade rounds 2–30 (see CHANGELOG "next version"). The current focus is development in the Godot build. Do new features in `godot/`, never in `game/`.
 
 ## Files in the package
 `README.md`, `CHANGELOG.md`, `docs/SPRITES.md` (sprite sheet layouts), `game/sprites/*.png`, `tools/make_sprites.py`, `docs/TECHNICAL.md` (architecture and recipes for adding a weapon, enemy, perk or district), `docs/DESIGN.md`, `docs/GUIDE.md`, `docs/STORY.md`, `docs/HANDOFF.md` (how to pick up this project and release a version), `docs/GODOT_PORT.md` (Godot 4 port plan and resume checklist), `game/index.html`, `src/sotouhy.artifact.html`, and `tests/*.js` (run with `npm test`).

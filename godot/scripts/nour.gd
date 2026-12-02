@@ -174,7 +174,7 @@ func step(dt: float) -> void:
 		if dash_t <= 0:
 			vx *= 0.45
 	else:
-		var acc := 2600.0 if ground else 1700.0
+		var acc := 3400.0 if ground else 1950.0
 		var mx := 110.0 if (atk and ground) else 270.0
 		if atk and ground and combat:
 			match weapon:
@@ -195,11 +195,10 @@ func step(dt: float) -> void:
 			if absf(vx) > mx and signf(vx) == want:
 				vx = want * maxf(mx, absf(vx) - 2400 * dt)
 			else:
-				vx += want * acc * dt
-				if absf(vx) > mx:
-					vx = signf(vx) * mx
+				var turning := vx * want < 0.0
+				vx = move_toward(vx, want * mx, acc * dt * (1.35 if turning and ground else 1.0))
 		else:
-			var fr := (2400.0 if ground else 500.0) * dt
+			var fr := (3200.0 if ground else 500.0) * dt
 			if ground and combat != null and combat.lv.get("event", "") == "rain":   # rain night: wet roofs, you slide a little
 				fr *= 0.3
 			vx = 0.0 if absf(vx) <= fr else vx - signf(vx) * fr
@@ -229,9 +228,10 @@ func step(dt: float) -> void:
 			_sfx("djump")
 			jumped.emit()
 	if dash_t <= 0:
-		vy += GRAVITY * dt
-		if atk and not ground and vy > 0:
-			vy *= 0.92
+		var gravity_scale := 1.15 if vy > 65.0 and not ground else 1.0
+		vy += GRAVITY * gravity_scale * dt
+		if atk and not ground and vy > 0 and not slam:
+			vy *= exp(-5.0 * dt)
 		glide = (perks.glide or (combat != null and combat.WEAPONS[weapon].get("float", false))) and inp.jump and vy > 0
 		sliding = wall_t > 0 and vy > 0 and want != -wall_dir and wall_j < same_max and wall_all < WALL.total
 		var ff: bool = inp.down and vy > 0 and not sliding and not glide and not slam   # fast-fall: hold down in the air
@@ -516,7 +516,9 @@ func _process(_dt: float) -> void:
 	sprite.frame = f
 	sprite.flip_h = fc < 0
 	sprite.scale = Vector2(2 * sx, 2 * sy)
-	var lean := clampf(vx / 2400.0, -0.12, 0.12) if not slam and dash_t <= 0.0 and not sliding else 0.0
+	var lean := clampf(vx / 1700.0, -0.17, 0.17) if not slam and dash_t <= 0.0 and not sliding else 0.0
+	if not ground and not slam and dash_t <= 0.0 and not sliding:
+		lean += fc * clampf(vy / 5000.0, -0.07, 0.08)
 	sprite.rotation = lerp_angle(sprite.rotation, lean, minf(_dt * 16.0, 1.0))
 	queue_redraw()
 	# blink while invincible after a hit

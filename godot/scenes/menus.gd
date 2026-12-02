@@ -9,7 +9,7 @@ var main: Node
 var root: Control
 var page := ""          # which screen is showing ("" when none)
 var _back: Callable     # what Esc / B does on this screen
-var font_en: Font = preload("res://fonts/ComicNeue-Bold.ttf")
+var font_en: Font = preload("res://fonts/DejaVuSans-Bold.ttf")
 var font_ar: Font = preload("res://fonts/BalooBhaijaan2.ttf")
 var font_title_en: Font = preload("res://fonts/Bangers-Regular.ttf")
 var font_title_ar: Font = preload("res://fonts/Lalezar-Regular.ttf")
@@ -79,7 +79,7 @@ func _open(name: String, redraw: Callable, back: Callable) -> VBoxContainer:
 	root.layout_direction = Control.LAYOUT_DIRECTION_RTL if Lang.is_ar() else Control.LAYOUT_DIRECTION_LTR
 	root.theme = _theme()
 	var bg := ColorRect.new()
-	bg.color = C_BG
+	bg.color = Color("171125da") if name == "title" else C_BG
 	root.add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var sc := ScrollContainer.new()
@@ -223,7 +223,8 @@ func _unhandled_input(e: InputEvent) -> void:
 func show_title() -> void:
 	var box := _open("title", show_title, Callable())
 	_label(box, T("Sotouhy", "سطوحي"), 72, C_GOLD, true, true)
-	_label(box, T("Deliver across the rooftops of Cairo. The afareet are out tonight.", "وصّل الأوردرات على سطوح القاهرة. العفاريت طالعة النهارده."), 20, C_DIM, false, true)
+	var version := "v" + str(ProjectSettings.get_setting("application/config/version", ""))
+	_label(box, T("Deliver across Cairo's rooftops", "وصّل الأوردرات على سطوح القاهرة") + "  ·  " + version, 18, C_DIM, false, true)
 	var best := int(Save.meta.get("best", 0))
 	if best:
 		_label(box, T("Your best score: %d" % best, "أحسن سكور ليك: %d" % best), 18, C_TEXT, false, true)
@@ -237,24 +238,55 @@ func show_title() -> void:
 		_button(col, T("Continue: %s, night %d" % [cl[0], cl[2]], "كمّل: %s، الليلة %d" % [cl[1], cl[2]]), func(): main.continue_run())
 		var at_kiosk: bool = Save.meta.suspend.get("kiosk", false)
 		_label(col, T("From Am Sayed's kiosk", "من كشك عم سيد") if at_kiosk else T("From the district entrance", "من مدخل الحي"), 15, C_DIM, false, true)
-	_button(col, T("Start a run", "ابدأ جولة"), func(): main.start_run(false))
+	var start_button := _button(col, T("Start a run", "ابدأ جولة"), func(): main.start_run(false))
+	start_button.add_theme_color_override("font_color", C_GOLD)
+	start_button.add_theme_font_size_override("font_size", 23)
+	var start_style := start_button.get_theme_stylebox("normal", "Button").duplicate() as StyleBoxFlat
+	if start_style:
+		start_style.bg_color = Color("422b41")
+		start_style.border_color = C_GOLD
+		start_button.add_theme_stylebox_override("normal", start_style)
+	_button(col, T("Weapon practice", "تجربة السلاح"), show_practice)
 	var hn: int = main.heat_on().size()
 	_button(col, T("Teta's challenges (%d on · score ×%.1f)" % [hn, main.heat_mul(main.heat_on())], "تحديات تيتا (%d شغّالين · السكور ×%.1f)" % [hn, main.heat_mul(main.heat_on())]) if hn
 		else T("Teta's challenges (off)", "تحديات تيتا (مقفولة)"), func(): show_challenges())
 	var rule: Dictionary = main.daily_rule()
 	_button(col, T("Daily city · " + rule.n[0], "مدينة النهارده · " + rule.n[1]), func(): main.start_run(true))
 	_label(col, T(rule.d[0], rule.d[1]), 15, C_DIM, false, true)
-	_button(col, T("Workshop (%d noor)" % Save.meta.noor, "الورشة (%d نور)" % Save.meta.noor), show_workshop)
-	_button(col, T("Teta's notebook (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()], "كشكول تيتا (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()]), show_notebook)
-	_button(col, T("Sketchbook and guide", "كراسة الرسم والدليل"), func(): show_sketchbook("people", show_title))
-	_button(col, T("Your stats and achievements (%d / %d)" % [Save.meta.get("ach", {}).size(), Save.ACH.size()], "إحصائياتك وإنجازاتك (%d / %d)" % [Save.meta.get("ach", {}).size(), Save.ACH.size()]), show_stats)
-	_button(col, T("Settings", "الإعدادات"), func(): show_settings(show_title))
-	_button(col, T("عربي · Arabic", "English · الإنجليزي"), func(): Lang.toggle())
+	var library := _grid(col)
+	_button(library, T("Workshop (%d noor)" % Save.meta.noor, "الورشة (%d نور)" % Save.meta.noor), show_workshop)
+	_button(library, T("Teta's notebook (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()], "كشكول تيتا (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()]), show_notebook)
+	_button(library, T("Sketchbook and guide", "كراسة الرسم والدليل"), func(): show_sketchbook("people", show_title))
+	_button(library, T("Stats and achievements", "إحصائياتك وإنجازاتك"), show_stats)
+	_button(library, T("Settings", "الإعدادات"), func(): show_settings(show_title))
+	_button(library, T("عربي · Arabic", "English · الإنجليزي"), func(): Lang.toggle())
+	for button in library.get_children():
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not OS.has_feature("web"):   # a browser tab can't be quit from inside
 		_button(col, T("Quit", "خروج"), func(): get_tree().quit())
-	var ver := "v" + str(ProjectSettings.get_setting("application/config/version", ""))
-	_label(box, T("Keyboard, mouse, Xbox and PlayStation pads all work. T switches the language.  ·  ", "الكيبورد والماوس ودراعات Xbox وPlayStation كلهم شغالين. T بتغيّر اللغة.  ·  ") + ver, 15, C_DIM, false, true)
 	_focus_first()
+
+func show_practice() -> void:
+	var box := _open("practice", show_practice, func(): main.to_title())
+	_label(box, T("Weapon practice", "تجربة السلاح"), 52, C_GOLD, true, true)
+	_label(box, T("Try a loadout against targets at three distances.", "جرّب السلاح على تلات أهداف بمسافات مختلفة."), 17, C_DIM, false, true)
+	var weapons: Array = main.combat.WEAPONS.keys()
+	var throwables: Array = main.combat.SECONDS.keys()
+	var weapon_picker := _practice_picker(box, T("Weapon", "السلاح"), weapons, main.combat.WEAPONS, main.nour.weapon)
+	var throwable_picker := _practice_picker(box, T("Throwable", "المقذوف"), throwables, main.combat.SECONDS, main.nour.sec)
+	_button(box, T("Enter practice room", "ادخل أوضة التجربة"), func():
+		main.start_practice(weapons[weapon_picker.selected], throwables[throwable_picker.selected]))
+	_button(box, T("Back to title", "ارجع للبداية"), func(): main.to_title())
+	_focus_first()
+
+func _practice_picker(box: VBoxContainer, caption: String, ids: Array, gear: Dictionary, current: String) -> OptionButton:
+	_label(box, caption, 18, C_TEXT)
+	var picker := OptionButton.new()
+	for id in ids:
+		picker.add_item(T(gear[id].name, gear[id].ar))
+	picker.select(maxi(0, ids.find(current)))
+	box.add_child(picker)
+	return picker
 
 # ---------------------------------------------------------------- Teta's challenges (main.HEAT, Godot only)
 
@@ -692,6 +724,13 @@ func _input(e: InputEvent) -> void:
 
 func show_pause() -> void:
 	var box := _open("pause", show_pause, func(): main.resume())
+	if main.practice:
+		_label(box, T("Weapon practice", "تجربة السلاح"), 52, C_GOLD, true, true)
+		_button(box, T("Resume practice", "كمّل التجربة"), func(): main.resume())
+		_button(box, T("Change loadout", "غيّر السلاح"), show_practice)
+		_button(box, T("Back to title", "ارجع للبداية"), func(): main.to_title())
+		_focus_first()
+		return
 	_label(box, T("Paused", "استراحة"), 52, C_GOLD, true, true)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

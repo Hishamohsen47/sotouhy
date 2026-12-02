@@ -45,6 +45,7 @@ var _event_t := 0.0     # then her warning about tonight's district event, if th
 var _boops_seen := 0
 var state := "title"    # title, play, paused, deliver, kiosk, dying, over (state on the web)
 var run: Dictionary = {}
+var practice := false
 var d_time := 0.0       # seconds in this district (dTime)
 
 var data: Dictionary = {}
@@ -127,6 +128,7 @@ func _ready() -> void:
 		new_run(seed_value, false)
 		start_district()
 		state = "title"
+		hud.hide()
 		Audio.song("title")
 		menus.show_title()
 		return
@@ -142,6 +144,7 @@ func _ready() -> void:
 		run.route[1] = 1
 	start_district()
 	match _menu_for_shot:
+		"practice": start_practice("motaaded", "qulla")
 		"kiosk": _show_kiosk()
 		"over": combat.died.emit("Burned by a possessed lantern"); _show_over(false)
 		"workshop": state = "title"; Save.meta.noor = maxi(Save.meta.noor, 120); menus.show_workshop()
@@ -293,7 +296,7 @@ func new_run(seed: int, daily: bool) -> void:
 	combat.heat = run.heat
 
 func first_delivery_door() -> Dictionary:
-	if di != 0 or run.get("daily", false) or run.get("delivered", 0) != 0:
+	if practice or di != 0 or run.get("daily", false) or run.get("delivered", 0) != 0:
 		return {}
 	if not Save.settings.get("tips", true) or Save.meta.get("ach", {}).has("first_delivery"):
 		return {}
@@ -339,6 +342,7 @@ func daily_rule() -> Dictionary:
 
 ## the button on the title or receipt screens
 func start_run(daily: bool) -> void:
+	practice = false
 	menus.close()
 	var go := func():
 		new_run(_daily_seed() if daily else randi_range(1, 999999999), daily)
@@ -356,6 +360,8 @@ func start_run(daily: bool) -> void:
 
 ## unlockPage(id): a notebook page, once ever; the last page ("His name") comes when the other 11 are found
 func unlock_page(id: String) -> void:
+	if practice:
+		return
 	if not Save.meta.has("story"):
 		Save.meta.story = []
 	if Save.meta.story.has(id):
@@ -446,10 +452,55 @@ func continue_run() -> void:
 		start_district()
 
 func to_title() -> void:
+	practice = false
 	get_tree().paused = false
 	state = "title"
+	hud.hide()
 	Audio.song("title")
 	menus.show_title()
+
+func start_practice(weapon: String, throwable: String) -> void:
+	menus.close()
+	get_tree().paused = false
+	new_run(47, false)
+	practice = true
+	var tiles: Array = []
+	for row in 18:
+		tiles.append("################################" if row >= 16 else "#..............................#")
+	tiles[11] = "#................====..........#"
+	var level := MazeGen.new().strip([{id = "practice", kind = "roof", rows = tiles}])
+	level.D = data.districts[0]
+	room.load_level(level)
+	combat.reset(room.lv, 0)
+	combat.heat = []
+	combat.rule = ""
+	backdrop.event = ""
+	backdrop.setup(level.D, seed_value)
+	for station in [400.0, 610.0, 810.0]:
+		combat.lv.enemies.append({type = "ghoul", x = station, y = 422.0, w = 42, h = 58, hp = 1000.0, max = 1000.0,
+			vx = 0.0, vy = 0.0, face = -1, state = "idle", t = 0.0, cd = 0.0, min_x = station, max_x = station,
+			flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true, practice_dummy = true})
+	nour.weapon = weapon
+	nour.sec = throwable
+	nour.mana = nour.mana_max
+	nour.place(Vector2(195, 430))
+	map_open = false
+	hud.close_map()
+	hud.map_full.wp = -1
+	hud._card_t = hud._card_len
+	hud.cine.intro_t = 0.0
+	hud.cine.iris_v = 1.0
+	hud.cine.iris_t = 1.0
+	hud.show()
+	hitstop = 0.0
+	slowmo = 1.0
+	_call_t = 0.0
+	_event_t = 0.0
+	state = "play"
+	cam_tl = _cam_target()
+	_apply_cam()
+	Audio.district_song(0)
+	hud.say("Weapon practice · Pause to change gear or leave.", "تجربة السلاح · افتح الاستراحة عشان تغيّر السلاح أو تخرج.", 6.0)
 
 func resume() -> void:
 	menus.close()
@@ -470,6 +521,7 @@ func _daily_seed() -> int:
 	return int(_today().replace("-", ""))
 
 func start_district() -> void:
+	hud.show()
 	if run.get("live", false):
 		_suspend()
 	has_key = false
@@ -570,7 +622,7 @@ func _physics_process(dt: float) -> void:
 	run.time += dt
 	d_time += dt
 	_music_combat()
-	if _shot == "":
+	if _shot == "" and not practice:
 		tips.update(self, dt)   # first-time tips (scenes/tips.gd)
 		_look_around(dt)
 	if _call_t > 0:
@@ -626,7 +678,10 @@ func _physics_process(dt: float) -> void:
 	nour.step(dt)
 	if state != "play":
 		return
-	_upd_maze()
+	if practice:
+		nour.mana = nour.mana_max
+	else:
+		_upd_maze()
 	# camera: same lead and easing as the web (look ahead where Abu Saree faces)
 	var t := _cam_target()
 	cam_tl.x = _clamp_x(lerpf(cam_tl.x, t.x, dt * 4))
@@ -1410,6 +1465,10 @@ func open_chest(c: Dictionary) -> void:
 func _on_died(cause: String) -> void:
 	if state != "play":
 		return
+	if practice:
+		nour.hp = nour.max_hp
+		nour.place(Vector2(195, 430))
+		return
 	Save.meta.deaths = int(Save.meta.get("deaths", 0)) + 1
 	Save.save_meta()
 	if Save.meta.deaths >= 3:
@@ -1879,6 +1938,8 @@ func _show_over(won: bool) -> void:
 # ---------------------------------------------------------------- achievements (Godot only; the table is Save.ACH)
 
 func _ach(id: String) -> void:
+	if practice:
+		return
 	if not Save.award(id):
 		return
 	var a: Dictionary = Save.ACH.filter(func(q): return q.id == id)[0]
@@ -1985,6 +2046,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				hud.map_full.wp = -1
 				_close_map()
 				hud.say("Waypoint cleared", "العلامة اتشالت", 2.0)
+		return
+	if practice and e.is_action_pressed("map"):
 		return
 	if e.is_action_pressed("map"):
 		_open_map(false)

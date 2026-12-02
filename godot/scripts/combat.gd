@@ -570,6 +570,13 @@ func combo_hit() -> float:
 func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "") -> void:
 	if e.dead:
 		return
+	if e.get("practice_dummy", false):
+		e.flash = 0.12
+		sfx("hit", 1.2 if crit else 1.0)
+		float_text(e.x + e.w / 2, e.y - 8, label + " " + str(roundi(dmg)), "#ffd36b" if crit else "#ffffff", crit)
+		sparks(e.x + e.w / 2, e.y + e.h / 2, kb, 8 if crit else 5, Color("ffe08a"))
+		hitstop(0.07 if crit else 0.04)
+		return
 	if e.get("armor", 0) > 0:
 		if crit:
 			e.armor = 0
@@ -1001,6 +1008,9 @@ func _upd_enemies(dt: float) -> void:
 				break
 
 func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
+	if e.get("practice_dummy", false):
+		e.flash = maxf(0.0, e.flash - dt)
+		return
 	if e.get("slow", 0.0) > 0:   # soaked by the clay pot: everything it does takes twice as long
 		e.slow -= dt * 2
 		dt *= 0.5
@@ -1953,6 +1963,14 @@ func _draw() -> void:
 	for e in lv.enemies:
 		if e.dead or not view.has_point(Vector2(e.x, e.y)):
 			continue
+		if e.get("practice_dummy", false):
+			var center := Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0)
+			draw_rect(Rect2(center.x - 4, center.y, 8, 29), Color("714931"))
+			draw_circle(center, 23, Color("392437"))
+			draw_circle(center, 19, Color("fff0bb") if e.flash > 0.0 else Color("daaa66"))
+			draw_arc(center, 13, 0.0, TAU, 18, Color("862f45"), 3)
+			draw_circle(center, 5, Color("862f45"))
+			continue
 		var col := (Color(1.6, 1.5, 1.4) if soft_flash() else Color(3, 3, 3)) if e.flash > 0 else (Color(1.25, 1.1, 0.7) if e.get("elite", false) else Color.WHITE)
 		var a: float = e.anim
 		var f := 0
@@ -2115,6 +2133,8 @@ func _soul(e: Dictionary) -> void:
 		parts.append({x = cx + R(-e.w / 2.0, e.w / 2.0), y = e.y + R(0, e.h), vx = R(-25, 25), vy = R(-160, -60), g = -40.0, life = R(0.5, 0.9), max = 0.9, col = col.lightened(0.3), s = R(1.5, 3.0)})
 
 func Save_meta_add(k: String, n: int) -> void:
+	if main and main.practice:
+		return
 	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
 	if sv:
 		sv.meta[k] = int(sv.meta.get(k, 0)) + n
@@ -2604,21 +2624,35 @@ func _draw_front() -> void:
 	if lv.is_empty():
 		return
 	var P := nour
-	if WorkshopGear.GEAR.has(P.weapon) and main and main.state in ["play", "deliver", "kiosk"]:
-		var hand := Vector2(P.x + 10 + P.face * 14, P.y + 15 + sin(P.time * 8.0))
-		var angle := 0.0
+	if P.weapon != "fanous" and main and main.state in ["play", "deliver", "kiosk"]:
+		var stride := sin(P.anim * 11.0) * clampf(absf(P.vx) / 100.0, 0.0, 2.5)
+		var hand := Vector2(P.x + 10 + P.face * 14, P.y + 15 + stride)
+		var angle := stride * 0.08
 		if P.atk:
 			var gear := cur_w(P.atk)
 			if gear.get("pulse", false):
-				var recoil: bool = P.atk.ph == "act" and P.atk.t - P.atk.get("pulse_t", -1.0) < 0.04
-				hand.x += P.face * (-3 if recoil else 3)
+				var shot_age: float = P.atk.t - P.atk.get("pulse_t", -1.0)
+				var recoil := clampf(1.0 - shot_age / 0.09, 0.0, 1.0) if P.atk.ph == "act" else 0.0
+				hand.x += P.face * (4.0 - 9.0 * recoil)
+				angle = -0.23 * recoil
 			else:
+				var heavy: bool = P.atk.get("heavy", false)
+				var wind_angle := -1.60 if heavy else -1.12
+				var follow_angle := 1.34 if heavy else 0.93
 				match P.atk.ph:
-					"wind": angle = -0.85
-					"act": angle = lerpf(-0.85, 0.8, clampf(P.atk.t / gear.act, 0.0, 1.0))
-					"rec": angle = lerpf(0.8, 0.0, clampf(P.atk.t / gear.rec, 0.0, 1.0))
+					"wind": angle = lerpf(0.0, wind_angle, smoothstep(0.0, gear.wind, P.atk.t))
+					"act": angle = lerpf(wind_angle, follow_angle, smoothstep(0.0, gear.act, P.atk.t))
+					"rec": angle = lerpf(follow_angle, 0.0, smoothstep(0.0, gear.rec, P.atk.t))
+				hand += Vector2(P.face * cos(angle) * 5.0, sin(angle) * 7.0)
 		_front.draw_set_transform(hand.round(), angle * P.face, Vector2(P.face, 1))
-		WorkshopGear.draw_icon(_front, P.weapon, Vector2.ZERO, 2.0)
+		if WorkshopGear.GEAR.has(P.weapon):
+			WorkshopGear.draw_icon(_front, P.weapon, Vector2.ZERO, 2.0)
+		else:
+			var icon := _item_icon({kind = "w", id = P.weapon})
+			if icon >= 100:
+				_front.draw_texture_rect_region(tex_icons2, Rect2(-5, -10, 20, 20), Rect2((icon - 100) * 14, 0, 14, 14))
+			elif icon >= 0:
+				_front.draw_texture_rect_region(tex_icons, Rect2(-5, -10, 20, 20), Rect2(icon * 14, 0, 14, 14))
 		_front.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if P.weapon == "fanous" and main and main.state in ["play", "deliver", "kiosk"]:   # Teta's fanous, swinging from Abu Saree's hand
 		var hx: float = P.x + 10 + P.face * 12

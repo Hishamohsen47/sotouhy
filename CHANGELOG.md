@@ -1,6 +1,7 @@
 # Changelog
 
-## Godot: next version (not released yet; 0.7.0 is the itch.io build)
+## Godot 0.8.47
+- **Game feel and weapon practice (round 47):** Faster grounded turns and stops, more deliberate aerial movement, eased weapon swings and recoil, a practice room with selectable loadouts, and a refreshed title menu with a new English interface font.
 - **Rooftop mastery (round 46):** District trials offer an optional timed or no-damage goal. Mastery earns 20 extra noor and 350 points, with status in the trial HUD and a separate line on the run receipt.
 - **Rooftop trial navigation and retries (round 45):** Trial rooms can be selected for a waypoint before you visit them. Returning to the rug after a forfeit gives you one retry per visit. The HUD tells you when the waves are cleared and an objective remains.
 - **Moon Mirror Roof and combat art (round 44):** Jump through three moon marks while clearing two waves in a new Giza trial. Finishing earns a crafted weapon and Teta's notebook story about Aunt Hoda. Abu Saree leans into movement with a trailing scarf, several afareet have new motion effects, and critical hits and Noor weapon trails are more distinct.
