@@ -113,9 +113,9 @@ func song(name: String) -> void:
 	# the playing track becomes the fading one
 	var t := _old; _old = _a; _a = t
 	t = _old_b; _old_b = _b; _b = t
-	if name in ["st_signal", "broadcast_reprise"]:
+	if name in ["st_signal", "broadcast_reprise", "menu_theme"]:
 		if not _cache.has(name):
-			_cache[name] = SignalMusic.render(name == "broadcast_reprise")
+			_cache[name] = SignalMusic.render(name == "broadcast_reprise", name == "menu_theme")
 		_a.stream = _cache[name]
 		_b.stream = null
 	else:

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Opening and late shift (round 48):** A replayable bilingual opening, credits for Hisham Mohsen, Claude, and ChatGPT, an original main-menu theme, and an optional post-clear Blackout Shift with a score bonus.
 - **Game feel and weapon practice (round 47):** Faster grounded turns and stops, more deliberate aerial movement, eased weapon swings and recoil, a practice room with selectable loadouts, and a refreshed title menu with a new English interface font.
 - **Rooftop mastery (round 46):** District trials offer an optional timed or no-damage goal. Mastery earns 20 extra noor and 350 points, with status in the trial HUD and a separate line on the run receipt.
 - **Rooftop trial navigation and retries (round 45):** Trial rooms can be selected for a waypoint before you visit them. Returning to the rug after a forfeit gives you one retry per visit. The HUD tells you when the waves are cleared and an objective remains.
