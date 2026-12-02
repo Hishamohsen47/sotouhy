@@ -248,6 +248,10 @@ func _ready() -> void:
 	Save.meta.tips = []
 	main.tips._cool = 0.0
 	C2.lv.enemies = [{type = "smoke", x = P.x + 60, y = P.y, w = 24, h = 40, hp = 30.0, max = 30.0, vx = 0.0, vy = 0.0, face = -1, state = "wind", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false}]
+	main.hud.say("Delivery", "Delivery", 4.0)
+	main.tips.update(main, 0.01)
+	check(not Save.meta.tips.has("counter"), "tips wait for an active HUD message")
+	main.hud.say("", "", 0.0)
 	main.tips.update(main, 0.01)
 	var first_tip: bool = Save.meta.tips.has("counter") and main.hud._msg[0].begins_with("Tip:")
 	main.tips._cool = 0.0

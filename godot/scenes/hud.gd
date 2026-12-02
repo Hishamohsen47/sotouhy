@@ -166,6 +166,9 @@ func say(en: String, ar: String, secs: float) -> void:
 	_msg_t = secs
 	msg.text = Lang.t(en, ar)
 
+func has_message() -> bool:
+	return _msg_t > 0.0
+
 func open_map(travel: bool) -> void:
 	map_full.travel = travel
 	map_full.sel = 0

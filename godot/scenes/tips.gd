@@ -39,7 +39,7 @@ func update(main: Node, dt: float) -> void:
 		_hurt = true
 	_last_hp = P.hp
 	_cool -= dt
-	if _cool > 0 or not Save.settings.get("tips", true):
+	if _cool > 0 or not Save.settings.get("tips", true) or main.hud.has_message():
 		return
 	var seen: Array = Save.meta.get("tips", [])
 	for tp in TIPS:
@@ -65,10 +65,10 @@ func _due(main: Node, id: String) -> bool:
 		"counter": return _near(main, "", 240, "wind")
 		"roll": return _hurt
 		"wall": return P.wall_dir != 0 and not P.ground
-		"heavy": return main.run.time > 30
+		"heavy": return main.run.delivered > 0 and P.weapon != "motaaded" and main.run.time > 30
 		"map": return main.run.rooms >= 4
 		"skill": return P.skill != "" and P.mana >= P.mana_max - 0.5
-		"slam": return main.run.time > 75
+		"slam": return main.run.delivered > 0 and not P.ground and main.run.time > 75
 		"spark": return _near(main, "spark", 420)
 		"wraith": return _near(main, "wraith", 380)
 		"dish": return _near(main, "dish", 440)
@@ -76,5 +76,5 @@ func _due(main: Node, id: String) -> bool:
 		"tower": return _near(main, "tower", 460)
 		"tuktuk": return _near(main, "tuktuk", 460)
 		"props": return main.room.lv.get("props", []).any(func(o): return absf(o.x - main.nour.x) < 360 and absf(o.y - main.nour.y) < 200)
-		"airdash": return main.run.time > 25 and not P.ground
+		"airdash": return main.run.delivered > 0 and main.run.time > 25 and not P.ground
 	return false
