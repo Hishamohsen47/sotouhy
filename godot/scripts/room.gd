@@ -102,8 +102,14 @@ func update_movers(dt: float, nour) -> void:
 				m.wait = 0.7
 		var dx: float = nx - o.x
 		o.x = nx
+		var dy := 0.0
+		if m.has("y1"):
+			var ny := lerpf(m.y0, m.y1, inverse_lerp(m.x0, m.x1, nx))
+			dy = ny - o.y
+			o.y = ny
 		if is_same(nour.on, o):
 			nour.x += dx
+			nour.y += dy
 		moved = true
 	for o in oneway:
 		if o.get("springy", false) and o.wob > 0:
@@ -235,6 +241,26 @@ func _draw_dynamic() -> void:
 					_r(o.x + o.w - 7, o.y - 46, 2, 46, "aa96a8")
 					for offset in [8, 28, 48, 68]:
 						_r(o.x + offset, o.y + 2, 9, 4, "efb55b")
+				"maintenance":
+					_r(o.x + 4, o.y - 26, 2, 26, "a8d3df")
+					_r(o.x + o.w - 6, o.y - 26, 2, 26, "a8d3df")
+					_r(o.x + 4, o.y - 24, o.w - 8, 2, "79b9c5")
+				"cargo":
+					_r(o.x, o.y + 4, o.w, 10, "79523b")
+					for stripe in range(6, 76, 14):
+						_r(o.x + stripe, o.y + 5, 6, 7, "edaa55")
+				"dock":
+					_r(o.x, o.y + 4, o.w, 9, "6b524c")
+					_r(o.x + 5, o.y - 12, 4, 12, "b2cdc4")
+					_r(o.x + o.w - 9, o.y - 12, 4, 12, "b2cdc4")
+				"rig":
+					_r(o.x, o.y + 5, o.w, 4, "d68b65")
+					_r(o.x + 7, o.y - 20, 2, 20, "e2b488")
+					_r(o.x + o.w - 8, o.y - 20, 2, 20, "e2b488")
+				"ferry":
+					_r(o.x + 4, o.y + 6, o.w - 8, 8, "427e82")
+					_r(o.x + 8, o.y + 14, o.w - 16, 4, "b37252")
+					_r(o.x + 9, o.y - 11, 3, 11, "e9ba78")
 	for d in dishes:
 		_r(d.x + 4, d.y, d.w - 8, d.h, C_DISH.lerp(Color.WHITE, d.glint))
 		_r(d.x + d.w * 0.5 - 2, d.y + d.h, 4, 6, C_REBAR)

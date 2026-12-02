@@ -925,7 +925,7 @@ func _ready() -> void:
 	check(main.menus.page == "sketchbook", "and on the afareet tab")
 	main.menus.close()
 	# round 29: Maadi, Helwan and El-Shobak El-Gharbi, and the fork out of Downtown
-	check(main.data.districts.size() == 9 and main.data.sizes.size() == 9 and main.ROUTES.size() == 7, "nine districts, and seven places to go after Downtown")
+	check(main.data.districts.size() == 14 and main.data.sizes.size() == 14 and main.ROUTES.size() == 12, "fourteen locations have maze sizes and route descriptions")
 	var tos29 := {}
 	for sd29 in [3, 7, 11, 42, 99, 1234, 5, 8]:
 		var lv29: Dictionary = main.MazeGen.new().generate(0, 0, sd29, main.data)
@@ -946,7 +946,7 @@ func _ready() -> void:
 			n29 += lv29.enemies.filter(func(e): return e.type == fl29[d29] or (d29 == 6 and e.type == "rigl") or (d29 == 5 and e.type == "spark")).size()
 			if d29 == 4 and sd29 == 3: check(lv29.mid_pending, "El-Ghaffir guards the door in the new middle districts too")
 		check(n29 >= 2, "%s has its own afareet (%d %s over 4 nights)" % [main.data.districts[d29].name, n29, fl29[d29]])
-	check(Audio.DISTRICT_SONGS.size() == 9 and ResourceLoader.exists("res://audio/music/shobak_fight.ogg"), "every district has a music assignment")
+	check(Audio.DISTRICT_SONGS.size() == main.data.districts.size() and ResourceLoader.exists("res://audio/music/shobak_fight.ogg"), "every district has a music assignment")
 	Save.meta.ach = {}; Save.meta.newd = {"4": true, "5": true}
 	main.new_run(7, false); main.di = 6; main.run.stage = 1; main.run.route[1] = 6
 	main.start_district()
@@ -1326,6 +1326,59 @@ func _ready() -> void:
 	main.run.final_signal = false
 	main.start_district()
 	check(not main.room.lv.has("relays") and main.room.lv.boss_pending, "the regular Giza door keeps its own finale")
+	var egypt = main.EgyptRoutes
+	var explored_gateways := {}
+	for sd52 in [3, 7, 11, 42, 99, 1234, 5, 8, 16, 32, 64, 128]:
+		main.new_run(sd52, false)
+		main.loop = 1
+		var downtown52: Dictionary = main.MazeGen.new().generate(0, 1, sd52, main.data, true)
+		main._pick_doors(downtown52)
+		check(downtown52.exits[0].to in main.MIDDLE and downtown52.exits[1].to in egypt.GATEWAYS
+			and downtown52.exits[0].to != downtown52.exits[1].to, "later nights offer two distinct signed doors from Downtown")
+		explored_gateways[downtown52.exits[1].to] = true
+	check(explored_gateways.has(egypt.FIFTH) and explored_gateways.has(egypt.OCTOBER), "both new Cairo gateways appear across seeds")
+	var daily52: Dictionary = main.MazeGen.new().generate(0, 1, 7, main.data, true)
+	main.new_run(7, true)
+	main.loop = 1
+	main._pick_doors(daily52)
+	check(daily52.exits.all(func(door): return door.to in main.MIDDLE), "daily routes keep the classic Cairo pool")
+	for source in egypt.GATEWAYS:
+		var destination: int = egypt.GATEWAYS[source]
+		main.new_run(7, false)
+		main.loop = 1
+		main.di = source
+		main.run.stage = 1
+		main.run.route[1] = source
+		main.start_district()
+		var departure: Array = main.room.lv.exits
+		check(departure.size() == 3 and departure[0].to == 3 and departure[1].get("final_signal", false)
+			and departure[2].to == destination and departure[2].cell != departure[0].cell
+			and departure[2].cell != departure[1].cell, "the gateway has three distinct destinations")
+		if departure.size() != 3:
+			continue
+		main.room.lv.mid_pending = false
+		var intercity: Dictionary = departure[2]
+		P.place(Vector2(intercity.x + 4, intercity.y + intercity.h - P.H))
+		main._unhandled_input(delivery_press)
+		check(main.state == "deliver" and main.run.route[2] == destination and not main.run.final_signal, "Down books the signed intercity route")
+		# Advance through the same kiosk transition and first-visit cards used on a real run.
+		main._advance()
+		check(main.state == "cut" and main.menus._story.cards[0][1] == egypt.TRANSFERS[destination][0],
+			"the intercity transition explains how Abu Saree gets there")
+		if main.state == "cut":
+			main.menus._story_end()
+		check(main.di == destination and main.run.stage == 2 and main.state == "play", "the intercity route loads its regional finale")
+		var final_door: Dictionary = main.room.lv.exits[0]
+		check(final_door.to == null and not main.room.lv.boss_pending and not main.room.lv.has("relays"),
+			"regional finales have their own terminal delivery")
+		check(main.room.oneway.any(func(platform): return platform.get("route_platform") == main.room.lv.D.platform),
+			"each regional finale puts its traversal equipment in the playable maze")
+		P.place(Vector2(final_door.x + 4, final_door.y + final_door.h - P.H))
+		main._unhandled_input(delivery_press)
+		if main.state == "deliver":
+			main._after_deliver()
+		check(main.state == "cut" and main.menus._story.cards[0][1] == main.room.lv.D.ending[0],
+			"the final delivery plays the destination's own ending")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

@@ -93,6 +93,7 @@ func _ready() -> void:
 	STORY = _load_json("res://data/story.json")
 	STORY.dist.append_array(GODOT_STORY_DIST)   # round 29: the new districts' story cards and Mona's calls
 	STORY.calls.append_array(GODOT_CALLS)
+	EgyptRoutes.append_to(data, STORY, ROUTES)
 	STORY.monaRoute = ["mona", "Two doors out of Downtown tonight, and they don't lead to the same places every night. Read the sign over the door. The app says both are \"fine\". The app lies.",
 		"فيه بابين تطلع منهم من وسط البلد الليلة، ومش كل ليلة بيودّوا نفس الحتت. اقرا اليافطة اللي فوق الباب. الأبلكيشن بيقول الاتنين «تمام». الأبلكيشن بيكدب."]
 	WHO = _load_json("res://data/story_who.json")
@@ -556,7 +557,8 @@ func start_district() -> void:
 	else:
 		Audio.district_song(di)
 		var split_finale: bool = run.stage == 1 and loop > 0 and not run.daily
-		lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale)
+		var regional_exit: int = EgyptRoutes.GATEWAYS.get(di, -1) if split_finale else -1
+		lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale, regional_exit)
 		Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
 		_pick_doors(lvd)
 		if run.get("rule", "") in ["wedding", "power"]:
@@ -566,8 +568,13 @@ func start_district() -> void:
 		if run.get("late_shift", false) and run.stage == 1:
 			lvd.event = "power"
 	room.load_level(lvd)
-	if di == 7 or di == 8:
-		_add_route_platforms()
+	var platform: String = district.get("platform", "")
+	if di == 7:
+		platform = "planter"
+	elif di == 8:
+		platform = "scaffold"
+	if not platform.is_empty():
+		_add_route_platforms(platform, district.get("speed", 65.0 if di == 7 else 115.0))
 	backdrop.event = room.lv.get("event", "")
 	backdrop.setup(district, seed_value)
 	combat.reset(room.lv, loop)
@@ -607,6 +614,7 @@ func start_district() -> void:
 ## seed (own stream), so each night offers a different fork, like the branching paths between biomes in
 ## a roguelike. Each door has its district's name over it (combat._draw_door_signs).
 const MIDDLE := [1, 2, 4, 5, 6, 7, 8]
+const EgyptRoutes := preload("res://scripts/egypt_routes.gd")
 
 func _add_rooftop_districts() -> void:
 	var garden: Dictionary = data.districts[6].duplicate(true)
@@ -620,7 +628,10 @@ func _add_rooftop_districts() -> void:
 	data.districts.append_array([garden, scaffold])
 	data.sizes.append_array([{c = 6, r = 2}, {c = 5, r = 4}])
 
-func _add_route_platforms() -> void:
+func _add_route_platforms(platform: String, speed: float) -> void:
+	if platform not in ["planter", "scaffold"]:
+		_add_regional_platforms(platform, speed)
+		return
 	var added := 0
 	for cell in room.cells:
 		if cell.kind != "roof":
@@ -635,13 +646,51 @@ func _add_route_platforms() -> void:
 					break
 			if not clear:
 				continue
-			room.oneway.append({x = x, y = floor_y - 60.0, w = 84.0, h = 8.0, plank = true,
-				route_platform = "planter" if di == 7 else "scaffold",
-				mover = {x0 = x, x1 = x + 150.0, sp = 65.0 if di == 7 else 115.0, dir = 1, wait = 0.0}})
+			var platform_y := floor_y - 60.0
+			var mover := {x0 = x, x1 = x + 150.0, sp = speed, dir = 1, wait = 0.0}
+
+			room.oneway.append({x = x, y = platform_y, w = 84.0, h = 8.0, plank = true,
+				route_platform = platform,
+				mover = mover})
 			added += 1
 			break
 		if added >= 4:
 			return
+func _add_regional_platforms(platform: String, speed: float) -> void:
+	var added := 0
+	for cell in room.cells:
+		if cell.kind != "roof":
+			continue
+		var pad := _regional_platform_pad(cell, platform == "rig")
+		if pad == Rect2():
+			continue
+		var mover := {x0 = pad.position.x, x1 = pad.end.x, sp = speed, dir = 1, wait = 0.0}
+		if platform == "rig":
+			mover.y0 = pad.position.y
+			mover.y1 = pad.position.y - 32.0
+		room.oneway.append({x = pad.position.x, y = pad.position.y, w = 72.0, h = 8.0, plank = true,
+			route_platform = platform, mover = mover})
+		added += 1
+		if added >= 4:
+			return
+
+func _regional_platform_pad(cell: Dictionary, slope: bool) -> Rect2:
+	# Three clear tiles fit the deck at either end. The extra tile above a rig
+	# lets the player ride uphill without brushing an overhang.
+	var clearance := 4 if slope else 3
+	for row in range(8, 18):
+		var span := 0
+		for col in range(2, 30):
+			var x: float = cell.x + col * room.TS
+			var y: float = cell.y + row * room.TS
+			var clear: bool = room.tile_at(x + 4, y + 4) == "#"
+			for step in range(1, clearance + 1):
+				clear = clear and room.tile_at(x + 4, y + 4 - step * room.TS) == "."
+			span = span + 1 if clear else 0
+			if span == 5:
+				return Rect2(x - 4 * room.TS, y - 52.0, 72.0, 0.0)
+	return Rect2()
+
 func _pick_doors(lv: Dictionary) -> void:
 	if di != 0 or lv.get("exits", []).size() < 2:
 		return
@@ -652,6 +701,10 @@ func _pick_doors(lv: Dictionary) -> void:
 		var k := rr.randi_range(0, pool.size() - 1)
 		ex.to = pool[k]
 		pool.remove_at(k)
+	if loop > 0 and not run.daily:
+		var gateways := EgyptRoutes.GATEWAYS.keys()
+		gateways.erase(lv.exits[0].to)
+		lv.exits[1].to = gateways[rr.randi_range(0, gateways.size() - 1)]
 
 func room_label(i: int) -> Array:
 	var c: Dictionary = room.cells[i]
@@ -1605,12 +1658,14 @@ func _deliver(ex: Dictionary) -> void:
 		run.route[1] = int(ex.to)
 	elif run.stage == 1 and room.lv.exits.size() > 1:
 		run.final_signal = ex.get("final_signal", false)
+		if ex.get("regional", false):
+			run.route[2] = ex.to
 	run.delivered += 1
-	if di >= 4:   # round 29: deliver in all three new districts
+	if di in [4, 5, 6]:   # Beyond Cairo tracks the original three destinations
 		var seen29: Dictionary = Save.meta.get("newd", {})
 		seen29[str(di)] = true
 		Save.meta.newd = seen29
-		if seen29.size() >= 3: _ach("beyond")
+		if ["4", "5", "6"].all(func(id): return seen29.has(id)): _ach("beyond")
 	run.district_times.append(d_time)
 	var bonus := maxi(0, roundi((room.lv.len / 270.0 * 1.6 - d_time) * 5))
 	run.time_bonus += bonus
@@ -1644,11 +1699,16 @@ func _after_deliver() -> void:
 		if run.daily:
 			unlock_page("daily")
 		var has_name: bool = Save.meta.get("story", []).has("name")
-		var cards: Array = STORY.ending.duplicate() if first else [STORY.epilogue.pick_random()]
+		var cards: Array = []
+		if EgyptRoutes.TRANSFERS.has(di):
+			var ending: Array = room.lv.D.ending
+			cards.append(["", ending[0], ending[1], "radio"])
+		else:
+			cards = STORY.ending.duplicate() if first else [STORY.epilogue.pick_random()]
 		if has_name and (first or not Save.meta.get("trueSeen", 0)):
 			cards += STORY.truend
 			Save.meta.trueSeen = 1
-		if run.get("final_signal", false):
+		if di == 3 and run.get("final_signal", false):
 			cards += [["", "Abu Saree sets the parcel beside the microphone. For a moment, every radio on the rooftops carries the same voice.", "أبو سريع حطّ الطرد جنب الميكروفون. للحظة، كل راديو فوق السطوح جاب نفس الصوت.", "radio"],
 				["", "This is Afareet Radio. If you can hear us, leave a light on for the next courier.", "معاكم إذاعة العفاريت. لو سامعينا، سيبوا نور للطيّار اللي جاي بعدنا.", "lights"]]
 		Save.save_meta()
@@ -1946,16 +2006,21 @@ func _advance() -> void:
 	menus.close()
 	run.stage += 1
 	di = run.route[run.stage]
-	# the first visit to a district plays its story cards
+	var cards: Array = []
+	if EgyptRoutes.TRANSFERS.has(di):
+		var trip: Array = EgyptRoutes.TRANSFERS[di]
+		cards.append(["", trip[0], trip[1], "skyline"])
 	var seen: Array = Save.meta.get("seenD", [])
 	if STORY.dist[di] != null and not seen.has(di):
 		seen.append(di)
 		Save.meta.seenD = seen
 		Save.save_meta()
-		state = "cut"
-		menus.play_story(STORY.dist[di], start_district)
-	else:
+		cards.append_array(STORY.dist[di])
+	if cards.is_empty():
 		start_district()
+	else:
+		state = "cut"
+		menus.play_story(cards, start_district)
 
 ## Music.combat on the web: the fight stem comes in when afareet are close (the boss counts 4, elites 2)
 func _music_combat() -> void:
@@ -1996,7 +2061,10 @@ func _show_over(won: bool) -> void:
 		if sc > best:
 			Save.meta.best = sc
 	var is_best := sc > best
-	var D := func(i): return Lang.t(data.districts[i].name, data.districts[i].ar)
+	var D := func(i):
+		if i == 3 and run.get("final_signal", false):
+			return Lang.t("Last Call", "اخر ندا")
+		return Lang.t(data.districts[i].name, data.districts[i].ar)
 	var receipt := [
 		[Lang.t("SOTOUHY COURIERS", "سطوحي للتوصيل"), (Lang.t("Daily ", "يومي ") + _today()) if run.daily else (Lang.t("City #", "مدينة #") + str(run.seed))], [],
 		[Lang.t("Rooms explored", "الأوض اللي اكتشفتها"), str(run.rooms)]]

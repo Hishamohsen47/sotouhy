@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Intercity routes (round 52):** Fifth Settlement and 6th of October City join the later-night Downtown fork. Signed departures from Cairo lead to Alexandria, South Sinai, and Aswan with their own skylines, moving platforms, deliveries, and endings. The campaign map now includes an Egypt overview and a Greater Cairo inset.
 - **Last Call tower (round 51):** The second finale door leads to a vertical broadcast tower with moving platforms, three interactive relays, and a haunted dish on the antenna deck. Tune in to إذاعة العفاريت and finish the delivery to unlock the broadcast ending.
 - **Door choices and feedback (round 50):** Delivery doors require Down. Later-night middle maps can branch toward the Giza ending or the اخر ندا broadcast epilogue. Helwan and El-Shobak have more compact layouts, music fades cleanly when muted, and melee trails follow the swing.
 - **Cairo routes (round 49):** سطح الغية and السقالة join the district rotation with moving platforms. Later nights add the optional العنتيل trial. اخر ندا adds a broadcast epilogue, and إذاعة العفاريت has a new original tune.

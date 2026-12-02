@@ -880,6 +880,8 @@ func show_routes() -> void:
 	var box := _open("routes", show_routes, Callable())
 	_label(box, T("Where to next?", "رايح فين؟"), 44, C_GOLD, true, true)
 	for r in main.ROUTES:
+		if r.d not in main.MIDDLE and (main.loop == 0 or main.run.daily or not main.EgyptRoutes.GATEWAYS.has(r.d)):
+			continue
 		var D: Dictionary = main.data.districts[r.d]
 		var d: int = r.d
 		var title: String = (D.ar + " · " + D.name) if Lang.is_ar() else (D.name + " · " + D.ar)
@@ -950,7 +952,7 @@ func show_over(o: Dictionary) -> void:
 		if not o.daily:
 			_button(box, T("Blackout shift · +500 for a full clear", "وردية من غير كهربا · +٥٠٠ لو خلّصت الليلة"), func(): main.next_night(true))
 			_label(box, T("The middle district will be without power.", "الكهربا هتقطع في حيّ التوصيلة التانية."), 15, C_DIM, false, true)
-			_label(box, T("On later nights, look for the Last Call door in the middle district.", "في الليالي اللي بعدها، دوّر على باب اخر ندا في حيّ التوصيلة التانية."), 15, C_DIM, false, true)
+			_label(box, T("On later nights, look for Last Call and intercity departures in the middle district.", "في الليالي اللي بعدها، دوّر على باب اخر ندا وأبواب السفر في حيّ التوصيلة التانية."), 15, C_DIM, false, true)
 		_button(box, T("Credits", "أسماء فريق العمل"), func(): show_credits(func(): show_over(o)))
 	_button(row, T("Retry the daily city", "عيد مدينة النهارده") if o.daily else T("Replay this city", "عيد نفس المدينة"), func(): main.replay())
 	_button(row, T("New city", "مدينة جديدة"), func(): main.start_run(false))

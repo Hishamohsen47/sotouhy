@@ -55,7 +55,7 @@ static func jclamp(v: float, a: float, b: float) -> float:
 # ---------------------------------------------------------------- genMaze
 
 ## data = {rooms, districts, sizes} from data/*.json; seed = run.seed (the web adds di and loop itself)
-func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false) -> Dictionary:
+func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1) -> Dictionary:
 	di = district
 	var D: Dictionary = data.districts[di]
 	diff = int(D.diff) + loop * 2
@@ -120,11 +120,17 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 		exits.append({cell = b, to = 2 if s else 1})
 	else:
 		var primary: int = far.call(func(i): return i % cols >= cols - 2)
-		exits.append({cell = primary, to = 3})
+		exits.append({cell = primary, to = null if D.has("ending") else 3})
 		if split_finale:
 			var alternate: int = far.call(func(i): return i > 0 and i != primary and i / cols != primary / cols and not adjs[primary].has(i))
 			if alternate >= 0:
 				exits.append({cell = alternate, to = 3, final_signal = true})
+			if regional_exit >= 0:
+				var regional: int = far.call(func(i): return i != primary and i != alternate and not adjs[primary].has(i))
+				if regional < 0:
+					regional = far.call(func(i): return i != primary and i != alternate)
+				if regional >= 0:
+					exits.append({cell = regional, to = regional_exit, regional = true})
 	var is_exit := func(i: int) -> bool:
 		for e in exits:
 			if e.cell == i:
@@ -224,6 +230,8 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 		var door := {x = m.x - 21, y = m.y - 70, w = 42, h = 70, to = e.to, cell = e.cell, bld = {x = c.x, w = CW, top = m.y}}
 		if e.get("final_signal", false):
 			door.final_signal = true
+		if e.get("regional", false):
+			door.regional = true
 		door.zone = {x = door.x - 20, y = door.y - 30, w = 82, h = 100}
 		lv.exits.append(door)
 	# treasure, the vault and its key
