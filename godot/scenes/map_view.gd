@@ -25,9 +25,9 @@ var namer: Callable # room index -> [en, ar] (main.room_label)
 var delivery_door: Callable
 const C_WP := Color("bff3ea")
 
-const C_SEEN := Color("4a3a5e")
-const C_KNOWN := Color(0.29, 0.23, 0.37, 0.35)
-const C_LINK := Color("8a7aa0")
+const C_SEEN := Color("3e3657")
+const C_KNOWN := Color("2b2338")
+const C_LINK := Color("736682")
 const C_HERE := Color("ffd36b")
 const C_KIOSK := Color("2fb7a6")
 const C_EXIT := Color("ffcf6e")
@@ -162,16 +162,23 @@ func _draw() -> void:
 	var ch: float
 	var origin: Vector2
 	if full:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.08, 0.86))
+		draw_rect(Rect2(Vector2.ZERO, size), Color("100d1beb"))
 		cw = minf(96.0, 760.0 / cols)
 		ch = cw * 0.5625
 		origin = (size - Vector2(cw * cols, ch * rows)) / 2 + Vector2(0, 10)
+		var plate := Rect2(origin, Vector2(cw * cols, ch * rows)).grow(18.0)
+		draw_rect(plate, Color("191426"))
+		draw_rect(plate, Color("584862"), false, 1)
+		draw_line(plate.position + Vector2(0, 2), plate.position + Vector2(plate.size.x, 2), Color("a68476"), 2)
 	else:
 		cw = 22.0
 		ch = 13.0
 		origin = Vector2(size.x - 24 - cw * cols, 20)
-		draw_rect(Rect2(origin - Vector2(6, 6), Vector2(cw * cols + 12, ch * rows + 12)), Color(0.05, 0.03, 0.08, 0.6))
+		var plate := Rect2(origin - Vector2(6, 6), Vector2(cw * cols + 12, ch * rows + 12))
+		draw_rect(plate, Color("120e23d6"))
+		draw_rect(plate, Color("655270"), false, 1)
 	var cur: int = room.cell_of(nour.x + 10, nour.y + 17)
+	var selected_details: Array[String] = []
 	var gap := 7.0 if full else 2.0
 	# links between known rooms
 	for i in m.cells.size():
@@ -186,11 +193,13 @@ func _draw() -> void:
 		var r := Rect2(origin + Vector2((i % cols) * cw + gap, (i / cols) * ch + gap), Vector2(cw - gap * 2, ch - gap * 2))
 		if m.seen[i]:
 			draw_rect(r, C_SEEN)
+			if full:
+				draw_line(r.position, r.position + Vector2(r.size.x, 0), Color("6a5b81"), 2)
 		elif known(i):
 			draw_rect(r, C_KNOWN)
 			if full:
 				draw_string(ThemeDB.fallback_font, r.get_center() + Vector2(-5, 7), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.5))
-		if i == cur and fmod(t, 0.8) < 0.55:
+		if i == cur:
 			draw_rect(r, C_HERE, false, 2.0)
 		if m.seen[i] and m.get("drops", {}).has(i):
 			var marker := _pos(origin, m.drops[i], (i / cols + 1) * room.CH - 22, cw, ch)
@@ -200,7 +209,9 @@ func _draw() -> void:
 	var s := 7.0 if full else 3.0
 	for e in room.lv.exits:
 		if m.seen[e.cell]:
-			_dot(origin, e.x + e.w / 2.0, e.y + e.h / 2.0, cw, ch, s, C_EXIT)
+			var end := _pos(origin, e.x + e.w / 2.0, e.y + e.h / 2.0, cw, ch)
+			draw_rect(Rect2(end - Vector2(s * 0.65, s), Vector2(s * 1.3, s * 2)), Color("20172d"))
+			draw_rect(Rect2(end - Vector2(s * 0.65, s), Vector2(s * 1.3, s * 2)), C_EXIT, false, 1.5)
 	var landmarks := {}
 	for prop in room.lv.get("props", []):
 		var cell: int = room.cell_of(prop.x, prop.y - 8)
@@ -220,7 +231,8 @@ func _draw() -> void:
 			draw_circle(ep, (6.0 if full else 2.6) + sin(t * 8) * (1.5 if full else 0.6), Color("ffd36b"))
 			draw_arc(ep, (9.0 if full else 4.0), 0, TAU, 16, Color.WHITE, 1.0)
 		elif m.seen[c.cell] and not c.open:
-			_dot(origin, c.x + 16, c.y + 12, cw, ch, s * 0.8, C_CHEST)
+			var chest := _pos(origin, c.x + 16, c.y + 12, cw, ch)
+			draw_rect(Rect2(chest - Vector2(s * 0.8, s * 0.55), Vector2(s * 1.6, s * 1.1)), C_CHEST)
 	var key = room.lv.key
 	if key and not key.got and m.seen[key.cell]:
 		_dot(origin, key.x, key.y, cw, ch, s * 0.8, C_HERE)
@@ -235,11 +247,14 @@ func _draw() -> void:
 		var radius := 7.0 if full else 3.0
 		var color := C_CHEST.lightened(0.25) if prize_waiting else Color(trial_arena.trial.color)
 		draw_circle(position_on_map, radius + 2, Color("242033"))
-		draw_arc(position_on_map, radius, 0.0, TAU, 16, color, 2.0)
-		draw_line(position_on_map - Vector2(0, radius - 2), position_on_map + Vector2(0, radius - 2), color, 2.0)
-		if full:
+		if prize_waiting:
+			draw_rect(Rect2(position_on_map - Vector2(radius, radius * 0.65), Vector2(radius * 2, radius * 1.3)), color, false, 2)
+		else:
+			draw_arc(position_on_map, radius, 0.0, TAU, 16, color, 2.0)
+			draw_line(position_on_map - Vector2(0, radius - 2), position_on_map + Vector2(0, radius - 2), color, 2.0)
+		if full and room.cell_of(marker.x, marker.y) == self.cur:
 			var caption := Lang.t("Trial reward", "جايزة التحدّي") if prize_waiting else Lang.t(trial_arena.trial.title[0], trial_arena.trial.title[1])
-			draw_string(get_theme_default_font(), position_on_map - Vector2(0, 12), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)
+			selected_details.append(caption)
 	if not signal_route.is_empty() and signal_route.stage < 4:
 		var stage: int = signal_route.stage
 		var target: Vector2 = signal_route.relays[stage - 1] if stage == 1 or stage == 2 else signal_route.desk
@@ -247,9 +262,9 @@ func _draw() -> void:
 		var radius := 7.0 if full else 3.0
 		draw_colored_polygon(PackedVector2Array([beacon + Vector2(0, -radius), beacon + Vector2(radius, 0),
 			beacon + Vector2(0, radius), beacon + Vector2(-radius, 0)]), Color("71eadb"))
-		if full:
+		if full and room.cell_of(target.x, target.y) == self.cur:
 			var caption := Lang.t("Relay %d / 2" % stage, "محطة %d / ٢" % stage) if stage == 1 or stage == 2 else Lang.t("Salma", "سلمى")
-			draw_string(get_theme_default_font(), beacon + Vector2(12, 4), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("c4fff1"))
+			selected_details.append(caption)
 	if not sd.is_empty() and not sd.done:
 		var sp: Vector2
 		if not sd.got:
@@ -295,12 +310,15 @@ func _draw() -> void:
 			var lab: Array = namer.call(cur)
 			nm = Lang.t(lab[0], lab[1])
 		if landmarks.has(cur):
-			nm += " · " + landmarks[cur]
+			selected_details.push_front(landmarks[cur])
+		selected_details.push_front(nm)
+		nm = " · ".join(selected_details)
 		var f: Font = get_theme_default_font()
 		var tw := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		draw_string(f, Vector2(cr.get_center().x - tw / 2, cr.end.y + 18), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, C_WP)
+		draw_string(f, Vector2((size.x - tw) / 2, origin.y - 29), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, C_WP)
 	# Abu Saree
 	var np := _pos(origin, nour.x + 10, nour.y + 17, cw, ch)
+	draw_circle(np, 7.0 if full else 3.5, Color("20172d"))
 	draw_circle(np, 5.0 if full else 2.5, Color("e8643a"))
 
 func _pos(origin: Vector2, x: float, y: float, cw: float, ch: float) -> Vector2:
