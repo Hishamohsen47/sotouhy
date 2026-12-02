@@ -1083,6 +1083,16 @@ func _ready() -> void:
 			var restored35: Array = main.combat.lv.items.filter(func(it): return it.get("trial_prize", false))
 			check(main.room.lv.arena.st == "won" and restored35.size() == 1 and restored35[0].id == old_prize, "%s restores its unclaimed reward" % spec.title[0])
 	main.run.live = false
+	main.new_run(7, false)
+	Save.meta.story = ["salma"]
+	Save.meta.nickSeen = 1
+	main._show_kiosk()
+	check(not Save.meta.story.has("second_broadcast"), "The follow-up waits for a later night")
+	main.loop = 1
+	main._show_kiosk()
+	check(main.state == "cut" and Save.meta.story.has("second_broadcast"), "The later Downtown kiosk plays the follow-up and unlocks the page")
+	main._show_kiosk()
+	check(main.state == "kiosk", "The follow-up does not repeat")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])

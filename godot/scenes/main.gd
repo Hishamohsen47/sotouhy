@@ -1125,6 +1125,12 @@ const SIGNAL_STORY := [
 	["nour", "Leave the radio on, then. Somebody else might be waiting, too.",
 		"سيبي الراديو شغّال بقى. يمكن فيه حد تاني مستني برضه.", "radio"],
 ]
+const SECOND_BROADCAST := [
+	["leila", "Evening, rooftops. The bakery is closing. If you're still out, there's a light on at Am Sayed's kiosk.", "مسا الخير يا سطوح. الفرن بيقفل. لو لسه برّه، فيه نور شغّال عند كشك عم سيد.", "phone"],
+	["salma", "Last night we were checking whether the relay worked. Tonight people are calling in to tell us who's still on the roofs.", "امبارح كنا بنجرّب المحطة شغالة ولا لأ. النهارده الناس بتتصل تقولنا مين لسه عالسطوح.", "salma"],
+	["sayed", "When I first opened the kiosk, I kept a lamp on for my son coming home from his shift. Now I leave it on for whoever's late.", "أول ما فتحت الكشك كنت بسيب النور شغّال لابني وهو راجع من الوردية. دلوقتي بسيبه لأي حد لسه متأخر.", "sayed"],
+	["nour", "Tell them the tea's still hot. I'll take the next delivery from here.", "قوليلهم الشاي لسه سخن. أنا هاخد التوصيلة الجاية من هنا.", "tea"],
+]
 
 func _signal_key() -> String:
 	return "%d:%d" % [loop, di]
@@ -1416,6 +1422,16 @@ func _show_kiosk() -> void:
 			state = "kiosk"
 			menus.show_kiosk(true))
 		return
+	if loop > 0 and run.get("stage", -1) == 0 and _shot == "" and Save.meta.get("story", []).has("salma") and not Save.meta.story.has("second_broadcast"):
+		unlock_page("second_broadcast")
+		if Audio.station() == "auto":
+			Audio.song("broadcast_reprise")
+		state = "cut"
+		menus.play_story(SECOND_BROADCAST, func():
+			state = "kiosk"
+			Audio.song("kiosk")
+			menus.show_kiosk(true))
+		return
 	menus.show_kiosk(true)
 
 func pick_say(kind: String) -> Array:
@@ -1571,6 +1587,10 @@ const GODOT_ROUTES := [
 ]
 
 const GODOT_PAGES := [
+	{id = "second_broadcast", bonus = true, n = "A light for the late shift", nA = "نور للي راجع متأخر",
+		h = "Restore Salma's signal, then visit Am Sayed after Downtown on a later night", hA = "رجّع إشارة سلمى، وبعدين عدّي على عم سيد بعد وسط البلد في ليلة تانية",
+		t = "They used to read the weather on the radio. Now Leila reads out which kiosks are still open. If you're carrying an order, sometimes that's the forecast you need. — Z",
+		tA = "زمان كانوا بيقولوا حالة الجو في الراديو. دلوقتي ليلى بتقول أنهي أكشاك لسه فاتحة. لو شايل أوردر، ساعات دي النشرة اللي محتاجها. — ز"},
 	{id = "salma", bonus = true, n = "Between Roofs", nA = "بين السطوح", h = "Restore both of Salma's relays in the middle district", hA = "رجّع الإشارة لمحطتين سلمى في الحي التاني",
 		t = "Salma said distance isn't measured in streets. It's measured in how long you wait to hear a voice you know. Tonight her sister called before the tea went cold. — Z",
 		tA = "سلمى قالت إن المسافة مش بعدد الشوارع. المسافة قد إيه بتستنى عشان تسمع صوت حد تعرفه. النهارده أختها ردّت قبل ما الشاي يبرد. — ز"},

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot: next version (not released yet; 0.7.0 is the itch.io build)
+- **A light for the late shift:** After restoring Salma's signal, visit Am Sayed after Downtown on a later night to hear Leila's new broadcast. The scene adds a notebook page, a story about Am Sayed's kiosk light, and a quieter reprise of Between Roofs on Auto radio.
 - **District trials (round 35):** Maadi's poolside ambush, Helwan's boiler roof, and El-Shobak's haystack lookout each have two local enemy waves and a landmark challenge. Route signs and the map identify them. Completing one earns a district-specific craft mark, and an unclaimed prize survives Continue. Steam bursts now hit each afreet once per burst.
 - **Combat clarity (round 34):** متعدد is a heavy machine gun with a wind-up, sustained Noor fire and a cooldown. آلي fires quick bursts while moving, and مقروطة has a wide blast strongest up close. Walls stop Noor fire. New symbols distinguish drops and pickup types, and attack warnings stay steady with Reduced Flashing.
 - **Between Roofs (round 33):** Meet Salma in the middle district, tune two rooftop radio relays and return to restore her signal. There is a new sketchbook portrait, bilingual dialogue and a bonus notebook page, plus an original Bayati track on Teta's radio. The bilingual guide now has illustrated gear and progression catalogs. Open surface gaps lead directly to the lower room with no fall damage or stairs, while underground cisterns remain hazards.
