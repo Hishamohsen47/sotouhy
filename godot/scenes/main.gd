@@ -129,7 +129,7 @@ func _ready() -> void:
 		start_district()
 		state = "title"
 		hud.hide()
-		Audio.song("title")
+		Audio.song("menu_theme")
 		menus.show_title()
 		return
 	var want_di := di
@@ -144,6 +144,8 @@ func _ready() -> void:
 		run.route[1] = 1
 	start_district()
 	match _menu_for_shot:
+		"opening": state = "cut"; hud.hide(); menus.play_story(OPENING + STORY.prologue, to_title)
+		"credits": state = "title"; hud.hide(); menus.show_credits(to_title)
 		"practice": start_practice("motaaded", "qulla")
 		"kiosk": _show_kiosk()
 		"over": combat.died.emit("Burned by a possessed lantern"); _show_over(false)
@@ -341,6 +343,11 @@ func daily_rule() -> Dictionary:
 	return DAILY_RULES[_daily_seed() % DAILY_RULES.size()]
 
 ## the button on the title or receipt screens
+const OPENING := [
+	["", "Cairo, just after sunset. Shop shutters come down. The work on the rooftops begins.", "القاهرة بعد المغرب بشويّة. المحلات بتنزّل الرول، والشغل ع السطوح بيبدأ.", "downtown"],
+	["", "Abu Saree knows the city by its rooftops. Tonight, every delivery takes him a little farther from home.", "أبو سريع عارف البلد من فوق سطوحها. الليلة دي كل توصيلة هتبعده عن البيت شوية.", "nour"],
+]
+
 func start_run(daily: bool) -> void:
 	practice = false
 	menus.close()
@@ -354,7 +361,8 @@ func start_run(daily: bool) -> void:
 		Save.meta.intro = 1
 		Save.save_meta()
 		state = "cut"
-		menus.play_story(STORY.prologue, go)
+		Audio.song("title")
+		menus.play_story(OPENING + STORY.prologue, go)
 	else:
 		go.call()
 
@@ -383,9 +391,10 @@ func replay() -> void:
 	run.live = true
 	start_district()
 
-func next_night() -> void:
+func next_night(blackout := false) -> void:
 	menus.close()
 	loop += 1
+	run.late_shift = blackout and not run.daily
 	run.new_pages = []
 	unlock_page("repeat")
 	di = 0
@@ -456,7 +465,7 @@ func to_title() -> void:
 	get_tree().paused = false
 	state = "title"
 	hud.hide()
-	Audio.song("title")
+	Audio.song("menu_theme")
 	menus.show_title()
 
 func start_practice(weapon: String, throwable: String) -> void:
@@ -539,6 +548,8 @@ func start_district() -> void:
 	if run.get("rule", "") in ["wedding", "power"]:   # the daily twist makes every district's event the same
 		lvd.event = run.rule
 	if run.get("heat", []).has("dark") and not data.districts[di].get("storm", false):   # the "Blackout" challenge
+		lvd.event = "power"
+	if run.get("late_shift", false) and run.stage == 1:
 		lvd.event = "power"
 	room.load_level(lvd)
 	backdrop.event = room.lv.get("event", "")
@@ -1526,6 +1537,8 @@ func _after_deliver() -> void:
 		# once Teta's last page ("His name") is in the notebook
 		var first: bool = not Save.meta.get("wins", 0)
 		Save.meta.wins = int(Save.meta.get("wins", 0)) + 1
+		if run.get("late_shift", false):
+			run.late_shift_wins = int(run.get("late_shift_wins", 0)) + 1
 		if run.daily:
 			unlock_page("daily")
 		var has_name: bool = Save.meta.get("story", []).has("name")
@@ -1849,7 +1862,7 @@ func score() -> int:
 func base_score() -> int:
 	return combat.boss_kills * 1500 + (nour.coins + run.spent) * 10 + run.delivered * 500 + combat.boops * 25 + combat.kills * 30 \
 		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400 + combat.nadaha_kills * 1500 + int(run.get("sides", 0)) * 300 + int(run.get("tags", 0)) * 100 + int(run.get("arenas", 0)) * 250 + int(run.get("express", 0)) * 100 \
-		+ run.get("trial_masteries", []).size() * DistrictTrials.MASTERY_SCORE
+		+ run.get("trial_masteries", []).size() * DistrictTrials.MASTERY_SCORE + int(run.get("late_shift_wins", 0)) * 500
 
 ## showOver(won) + logRun: the receipt, the best score and one row in the run log
 func _show_over(won: bool) -> void:
@@ -1903,6 +1916,8 @@ func _show_over(won: bool) -> void:
 	var masteries: int = run.get("trial_masteries", []).size()
 	if masteries > 0:
 		receipt.append([Lang.t("Trial masteries × %d" % DistrictTrials.MASTERY_SCORE, "تحدّيات أتقنتها × %d" % DistrictTrials.MASTERY_SCORE), str(masteries * DistrictTrials.MASTERY_SCORE)])
+	if run.get("late_shift_wins", 0):
+		receipt.append([Lang.t("Blackout shifts × 500", "ورديات من غير كهربا × ٥٠٠"), str(int(run.late_shift_wins) * 500)])
 	if run.get("express", 0):
 		receipt.append([Lang.t("Express chests × 100", "صناديق الإكسبريس × 100"), str(int(run.express) * 100)])
 	if combat.best_streak >= 3:

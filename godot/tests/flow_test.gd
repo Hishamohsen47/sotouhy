@@ -27,6 +27,10 @@ func _ready() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	check(main.state == "title" and main.menus.page == "title", "the game opens on the title screen")
+	check(Audio._song == "menu_theme" and Audio._a.stream is AudioStreamWAV, "the title plays its dedicated theme")
+	main.menus.show_credits(main.menus.show_title)
+	check(main.menus.page == "credits", "the title opens the credits")
+	main.menus.show_title()
 	# workshop
 	Save.meta.noor = 100
 	var soles: Dictionary = main.META_DEF.filter(func(m): return m.id == "soles")[0]
@@ -36,6 +40,7 @@ func _ready() -> void:
 	# a run: the very first one starts with the prologue cards
 	main.start_run(false)
 	check(main.menus.page == "story" and main.state == "cut", "the first run starts with the story")
+	check(main.menus._story.cards[0] == main.OPENING[0], "the original opening precedes the prologue")
 	main.menus._story_end()
 	var P = main.nour
 	check(Save.meta.story.has("city"), "and unlocks the first notebook page")
@@ -143,6 +148,12 @@ func _ready() -> void:
 	check(main.state == "over" and int(Save.meta.wins) == 1, "then the receipt, and the win is saved")
 	main.next_night()
 	check(main.loop == 1 and main.di == 0 and main.state == "play" and Save.meta.story.has("repeat"), "Next night starts night 2 in Downtown")
+	main.next_night(true)
+	check(main.run.get("late_shift", false) and main.di == 0, "a winning courier can opt into a blackout shift")
+	main.run.stage = 1
+	main.di = 2
+	main.start_district()
+	check(main.room.lv.event == "power", "the blackout shift changes the middle district")
 	# charm
 	main.start_run(false)
 	P.perks.charm = true; P.inv = 0; P.hp = 3

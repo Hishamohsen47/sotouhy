@@ -12,21 +12,33 @@ const BARS := [
 	[4, -1, 5, 6, 7, -1, 6, 5], [4, 3, 2, -1, 4, 3, 2, 1],
 	[0, 2, 3, -1, 2, 1, 2, -1], [3, 2, 1, -1, 0, -1, -1, -1],
 ]
+const TITLE_BARS := [
+	[0, -1, 2, -1, 4, 3, 2, -1], [1, -1, 2, 3, 2, -1, 0, -1],
+	[0, 2, -1, 4, 5, -1, 4, 3], [2, -1, 1, -1, 0, -1, -1, -1],
+	[3, -1, 4, 5, 6, -1, 5, -1], [4, -1, 3, 2, 3, -1, 4, -1],
+	[2, -1, 4, -1, 3, 2, 1, -1], [0, -1, 2, 1, 0, -1, -1, -1],
+]
 
-static func render(reprise := false) -> AudioStreamWAV:
+static func render(reprise := false, title_theme := false) -> AudioStreamWAV:
+	var bars := TITLE_BARS if title_theme else BARS
+	var beat := 0.58 if title_theme else BEAT
+	var root := 130.813 if title_theme else ROOT
 	var samples := PackedFloat32Array()
-	samples.resize(roundi(RATE * BEAT * 32))
-	for bar in BARS.size():
+	samples.resize(roundi(RATE * beat * 4.0 * bars.size()))
+	for bar in bars.size():
 		for eighth in 8:
-			var start := roundi((bar * 4.0 + eighth * 0.5) * BEAT * RATE)
-			var melody_bar := (bar + 4) % BARS.size() if reprise else bar
-			var note: int = BARS[melody_bar][eighth]
+			var start := roundi((bar * 4.0 + eighth * 0.5) * beat * RATE)
+			var melody_bar := (bar + 4) % bars.size() if reprise else bar
+			var note: int = bars[melody_bar][eighth]
 			if note >= 0:
-				_pluck(samples, start, ROOT * 2.0 * pow(2.0, SCALE[note] / 12.0), 0.22, 0.29)
+				var hz := root * 2.0 * pow(2.0, SCALE[note] / 12.0)
+				_pluck(samples, start, hz, 0.22, 0.29)
+				if title_theme:
+					_pluck(samples, start + roundi(RATE * beat * 0.75), hz, 0.035, 0.32)
 			if eighth in [0, 3, 6]:
-				var bass := ROOT if bar in [0, 3, 6, 7] else ROOT * pow(2.0, 5.0 / 12.0)
+				var bass := root if bar in [0, 3, 6, 7] else root * pow(2.0, 5.0 / 12.0)
 				_pluck(samples, start, bass, 0.12, 0.45)
-			if eighth in ([0, 4, 7] if reprise else [0, 3, 4, 6, 7]):
+			if eighth in ([0, 4, 7] if reprise or title_theme else [0, 3, 4, 6, 7]):
 				_drum(samples, start, eighth == 0 or eighth == 4)
 	var pcm := PackedByteArray()
 	pcm.resize(samples.size() * 2)

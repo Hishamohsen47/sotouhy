@@ -260,10 +260,28 @@ func show_title() -> void:
 	_button(library, T("Stats and achievements", "إحصائياتك وإنجازاتك"), show_stats)
 	_button(library, T("Settings", "الإعدادات"), func(): show_settings(show_title))
 	_button(library, T("عربي · Arabic", "English · الإنجليزي"), func(): Lang.toggle())
+	_button(library, T("Play opening", "شوف المقدّمة"), func():
+		Audio.song("title")
+		play_story(main.OPENING + main.STORY.prologue, func(): main.to_title()))
+	_button(library, T("Credits", "أسماء فريق العمل"), func(): show_credits(show_title))
 	for button in library.get_children():
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not OS.has_feature("web"):   # a browser tab can't be quit from inside
 		_button(col, T("Quit", "خروج"), func(): get_tree().quit())
+	_focus_first()
+
+func show_credits(back: Callable) -> void:
+	var box := _open("credits", func(): show_credits(back), back)
+	_label(box, T("Sotouhy", "سطوحي"), 58, C_GOLD, true, true)
+	_label(box, T("Credits", "فريق العمل"), 25, C_DIM, false, true)
+	var art := StoryArt.new()
+	art.scene = "downtown"
+	art.custom_minimum_size = Vector2(600, 180)
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(art)
+	for name in [T("Hisham Mohsen", "هشام محسن"), "Claude", "ChatGPT"]:
+		_label(box, name, 23, C_TEXT, false, true)
+	_button(box, T("Back", "رجوع"), back)
 	_focus_first()
 
 func show_practice() -> void:
@@ -929,12 +947,17 @@ func show_over(o: Dictionary) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	if won:
 		_button(row, T("Next night (harder)", "الليلة اللي بعدها (أصعب)"), func(): main.next_night())
+		if not o.daily:
+			_button(box, T("Blackout shift · +500 for a full clear", "وردية من غير كهربا · +٥٠٠ لو خلّصت الليلة"), func(): main.next_night(true))
+			_label(box, T("The middle district will be without power.", "الكهربا هتقطع في حيّ التوصيلة التانية."), 15, C_DIM, false, true)
+		_button(box, T("Credits", "أسماء فريق العمل"), func(): show_credits(func(): show_over(o)))
 	_button(row, T("Retry the daily city", "عيد مدينة النهارده") if o.daily else T("Replay this city", "عيد نفس المدينة"), func(): main.replay())
 	_button(row, T("New city", "مدينة جديدة"), func(): main.start_run(false))
 	_button(row, T("Workshop (%d noor)" % Save.meta.noor, "الورشة (%d نور)" % Save.meta.noor), show_workshop)
 	_button(row, T("Export runs (CSV)", "صدّر الجولات (CSV)"), func():
 		var p: String = Save.export_csv()
 		main.hud.say("Saved the run log to " + p, "اتحفظ سجل الجولات في " + p, 4.0))
+	_button(box, T("Back to title", "ارجع للبداية"), func(): main.to_title())
 	_focus_first(T("Next night (harder)", "الليلة اللي بعدها (أصعب)") if won else "")
 
 # ---------------------------------------------------------------- story cards (playStory) and Teta's notebook
