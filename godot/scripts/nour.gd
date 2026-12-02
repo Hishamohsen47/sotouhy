@@ -457,6 +457,12 @@ func _ghost_step(dt: float) -> void:
 	_was_hexed = curse > 0
 
 func _draw() -> void:
+	if sprite != null and sprite.visible and (absf(vx) > 30.0 or not ground):
+		var collar := Vector2(W / 2.0 - face * 3.0, 12.0)
+		var tail := collar + Vector2(-face * (10.0 + minf(absf(vx) / 22.0, 16.0)), -4.0 + sin(time * 15.0) * 3.0)
+		var fold := collar.lerp(tail, 0.55) + Vector2(0, 3)
+		draw_polyline(PackedVector2Array([collar, fold, tail]), Color("582636"), 5)
+		draw_polyline(PackedVector2Array([collar, fold, tail]), Color("e89468"), 2)
 	if curse > 0:   # hexed: violet wisps circle him and an eye glows over his head
 		for k in 5:
 			var a := time * 2.2 + k * TAU / 5
@@ -510,6 +516,9 @@ func _process(_dt: float) -> void:
 	sprite.frame = f
 	sprite.flip_h = fc < 0
 	sprite.scale = Vector2(2 * sx, 2 * sy)
+	var lean := clampf(vx / 2400.0, -0.12, 0.12) if not slam and dash_t <= 0.0 and not sliding else 0.0
+	sprite.rotation = lerp_angle(sprite.rotation, lean, minf(_dt * 16.0, 1.0))
+	queue_redraw()
 	# blink while invincible after a hit
 	# (with "Reduced flashing" he goes see-through instead of blinking, and the charge glow is steady)
 	var soft: bool = combat != null and combat.soft_flash()

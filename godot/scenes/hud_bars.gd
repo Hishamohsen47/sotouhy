@@ -183,6 +183,9 @@ func _draw_trial_status(arena: Dictionary) -> void:
 	elif arena.has("lanterns"):
 		var lit := roundi(progress * arena.lanterns.size())
 		objective = Lang.t("Lanterns %d/2" % lit, "الفوانيس %d/٢" % lit)
+	elif arena.has("mirrors"):
+		var lit := roundi(progress * arena.mirrors.size())
+		objective = Lang.t("Moon marks %d/3" % lit, "علامات القمر %d/٣" % lit)
 	var status := Lang.t("Wave %d/%d" % [arena.wave + 1, total], "موجة %d/%d" % [arena.wave + 1, total]) + "  ·  " + objective
 	var width := 280.0
 	var x := (size.x - width) / 2.0

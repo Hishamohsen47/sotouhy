@@ -10,6 +10,9 @@ const TRIALS := {
 		task = ["Stay near the relay to tune it, and clear both waves.", "خليك جنب المحطة عشان تظبّطها، وغلّب الموجتين."],
 		color = "8ccfff", width = 92.0, tune_secs = 6.0, page = "nile_relay",
 		waves = [["dish", "lantern"], ["dish", "spark", "lantern"]], mark = "hot"},
+	3: {kind = "observatory", title = ["Moon mirror roof", "سطح مرايات القمر"], tag = ["Catch the moonlight", "الحق ضي القمر"],
+		task = ["Jump into all three moon marks and clear both waves.", "نطّ لعلامات القمر التلاتة وغلّب الموجتين."],
+		color = "cabdff", page = "moon_mirrors", waves = [["dish", "wraith"], ["wraith", "spark", "dish"]], mark = "thirsty"},
 	4: {kind = "pool", title = ["Poolside ambush", "كمين حمّام السباحة"], tag = ["Heal and counter", "عالج نفسك وصدّ الهجوم"],
 		task = ["Step into the pool, then clear both waves.", "انزل حمّام السباحة وغلّب الموجتين."],
 		color = "77e6f2", width = 96.0, waves = [["lantern", "dish"], ["dish", "lantern", "smoke"]], mark = "thirsty"},
@@ -25,7 +28,7 @@ const ENEMIES := {
 	lantern = {w = 24, h = 32, hp = 24.0}, smoke = {w = 24, h = 40, hp = 30.0},
 	dish = {w = 30, h = 42, hp = 34.0}, spark = {w = 26, h = 34, hp = 27.0},
 	ghoul = {w = 42, h = 58, hp = 65.0}, tower = {w = 34, h = 56, hp = 40.0},
-	rigl = {w = 26, h = 60, hp = 37.0},
+	rigl = {w = 26, h = 60, hp = 37.0}, wraith = {w = 28, h = 34, hp = 30.0},
 }
 
 static func place(room: Node, di: int, seed_value: int) -> Dictionary:
@@ -45,7 +48,7 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 					continue
 				for row in range(5, 17):
 					var floor_y: float = row * room.TS
-					if _clear_roof(room, center, floor_y, span):
+					if _clear_roof(room, center, floor_y, span, spec.kind == "observatory"):
 						candidates.append(Vector3(center, floor_y, span * room.TS - 8))
 		if not candidates.is_empty():
 			break
@@ -62,6 +65,12 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 		arena.tuned = 0.0
 	elif spec.kind == "lanterns":
 		arena.lanterns = [{x = arena.l + 22.0, lit = false}, {x = arena.r - 22.0, lit = false}]
+	elif spec.kind == "observatory":
+		arena.mirrors = [
+			{at = Vector2(arena.l + 26.0, arena.y - 68.0), lit = false},
+			{at = Vector2(arena.x, arena.y - 92.0), lit = false},
+			{at = Vector2(arena.r - 26.0, arena.y - 68.0), lit = false},
+		]
 	else:
 		var prop := {kind = spec.kind, x = spot.x, y = spot.y, w = spec.width, t = 0.0, on = false, used = false, wob = 0.0, landings = 0}
 		room.lv.props.append(prop)
@@ -71,22 +80,25 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 static func objective_progress(arena: Dictionary) -> float:
 	if arena.has("tuned"):
 		return clampf(arena.tuned / arena.trial.tune_secs, 0.0, 1.0)
-	if arena.has("lanterns"):
+	var lights: Array = arena.get("mirrors", arena.get("lanterns", []))
+	if not lights.is_empty():
 		var lit := 0
-		for lantern in arena.lanterns:
-			lit += int(lantern.lit)
-		return float(lit) / arena.lanterns.size()
+		for light_source in lights:
+			lit += int(light_source.lit)
+		return float(lit) / lights.size()
 	return float(arena.landmark.landings > arena.baseline)
 
-static func _clear_roof(room: Node, center: float, y: float, span: int) -> bool:
+static func _clear_roof(room: Node, center: float, y: float, span: int, high_clearance: bool) -> bool:
+	var heights := [5, 35, 65, 95, 115] if high_clearance else [5, 35, 65]
 	for dx in range(-span, span + 1):
 		if room.tile_at(center + dx * 30, y + 5) != "#":
 			return false
-		for height in [5, 35, 65]:
+		for height in heights:
 			if room.tile_at(center + dx * 30, y - height) in ["#", "p", "^", "P", "~", "=", "D"]:
 				return false
 	var half := float(span * 30 - 7)
-	var space := Rect2(center - half, y - 66, half * 2, 66)
+	var clearance := 116.0 if high_clearance else 66.0
+	var space := Rect2(center - half, y - clearance, half * 2, clearance)
 	for solid in room.solids:
 		if not solid.get("wall", false) and space.intersects(Rect2(solid.x, solid.y, solid.w, solid.h)):
 			return false

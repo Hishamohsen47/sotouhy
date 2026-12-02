@@ -1126,6 +1126,32 @@ func _ready() -> void:
 			var restored35: Array = main.combat.lv.items.filter(func(it): return it.get("trial_prize", false))
 			check(main.room.lv.arena.st == "won" and restored35.size() == 1 and restored35[0].id == old_prize, "%s restores its unclaimed reward" % spec.title[0])
 	main.run.live = false
+	var observatories := 0
+	for city_seed in [3, 7, 11, 42, 99, 1234]:
+		main.new_run(city_seed, false)
+		main.di = 3
+		main.run.stage = 2
+		main.start_district()
+		if main.room.lv.arena.has("mirrors"):
+			observatories += 1
+	check(observatories == 6, "Moon Mirror Roof generates across the tested Giza seeds")
+	var observatory: Dictionary = main.room.lv.arena
+	if observatory.has("mirrors"):
+		main.start_arena()
+		P.place(Vector2(observatory.x - 10, observatory.y - P.H))
+		for wave in observatory.trial.waves.size():
+			for enemy in main.combat.lv.enemies:
+				if enemy.get("arena", false):
+					enemy.dead = true
+			main._upd_arena(1.1)
+		check(observatory.st == "fight", "Giza's trial still needs the moon marks after combat")
+		for mirror in observatory.mirrors:
+			P.place(mirror.at - Vector2(P.W / 2.0, P.H / 2.0))
+			P.ground = false
+			main._upd_arena(1.1)
+		check(observatory.st == "won" and Save.meta.story.has("moon_mirrors"), "all three moon marks unlock the Giza reward and story")
+		main.start_district()
+		check(main.room.lv.arena.st == "won" and main.room.lv.arena.has("prize"), "the Moon Mirror Roof reward survives district restoration")
 	main.new_run(7, false)
 	main.di = 1
 	main.run.stage = 1
