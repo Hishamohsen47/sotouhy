@@ -916,7 +916,7 @@ func _ready() -> void:
 	check(main.menus.page == "sketchbook", "and on the afareet tab")
 	main.menus.close()
 	# round 29: Maadi, Helwan and El-Shobak El-Gharbi, and the fork out of Downtown
-	check(main.data.districts.size() == 7 and main.data.sizes.size() == 7 and main.ROUTES.size() == 5, "seven districts, and five places to go after Downtown")
+	check(main.data.districts.size() == 9 and main.data.sizes.size() == 9 and main.ROUTES.size() == 7, "nine districts, and seven places to go after Downtown")
 	var tos29 := {}
 	for sd29 in [3, 7, 11, 42, 99, 1234, 5, 8]:
 		var lv29: Dictionary = main.MazeGen.new().generate(0, 0, sd29, main.data)
@@ -937,7 +937,7 @@ func _ready() -> void:
 			n29 += lv29.enemies.filter(func(e): return e.type == fl29[d29] or (d29 == 6 and e.type == "rigl") or (d29 == 5 and e.type == "spark")).size()
 			if d29 == 4 and sd29 == 3: check(lv29.mid_pending, "El-Ghaffir guards the door in the new middle districts too")
 		check(n29 >= 2, "%s has its own afareet (%d %s over 4 nights)" % [main.data.districts[d29].name, n29, fl29[d29]])
-	check(Audio.DISTRICT_SONGS.size() == 7 and ResourceLoader.exists("res://audio/music/shobak_fight.ogg"), "each new district has its own music and fight version")
+	check(Audio.DISTRICT_SONGS.size() == 9 and ResourceLoader.exists("res://audio/music/shobak_fight.ogg"), "every district has a music assignment")
 	Save.meta.ach = {}; Save.meta.newd = {"4": true, "5": true}
 	main.new_run(7, false); main.di = 6; main.run.stage = 1; main.run.route[1] = 6
 	main.start_district()
@@ -1241,6 +1241,16 @@ func _ready() -> void:
 	check(main.state == "cut" and Save.meta.story.has("second_broadcast"), "The later Downtown kiosk plays the follow-up and unlocks the page")
 	main._show_kiosk()
 	check(main.state == "kiosk", "The follow-up does not repeat")
+	for district_id in [7, 8]:
+		main.new_run(7, false)
+		main.di = district_id
+		main.run.stage = 1
+		main.loop = 1
+		main.start_district()
+		check(main.room.oneway.any(func(platform): return platform.has("route_platform")), "the new district has a rideable route platform")
+	check(main.room.lv.arena.get("trial", {}).get("kind") == "antel", "the Scaffold offers the heavyweight trial on a later night")
+	main.next_night(false, true)
+	check(main.run.get("final_signal", false) and main.di == 0, "the optional broadcast night starts in Downtown")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

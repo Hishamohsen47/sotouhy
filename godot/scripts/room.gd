@@ -220,6 +220,16 @@ func _draw_dynamic() -> void:
 		elif o.get("plank", false):
 			_r(o.x, o.y, o.w, o.h, C_PLAT.lightened(0.15))
 			_r(o.x, o.y, o.w, 2, C_PLAT.lightened(0.4))
+			match o.get("route_platform", ""):
+				"planter":
+					_r(o.x + 6, o.y + 2, o.w - 12, 12, "8f503c")
+					for offset in [12, 28, 44, 60]:
+						_r(o.x + offset, o.y - 8, 8, 8, "7cb879")
+				"scaffold":
+					_r(o.x + 5, o.y - 46, 2, 46, "aa96a8")
+					_r(o.x + o.w - 7, o.y - 46, 2, 46, "aa96a8")
+					for offset in [8, 28, 48, 68]:
+						_r(o.x + offset, o.y + 2, 9, 4, "efb55b")
 	for d in dishes:
 		_r(d.x + 4, d.y, d.w - 8, d.h, C_DISH.lerp(Color.WHITE, d.glint))
 		_r(d.x + d.w * 0.5 - 2, d.y + d.h, 4, 6, C_REBAR)

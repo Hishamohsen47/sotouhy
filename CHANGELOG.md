@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Cairo routes (round 49):** سطح الغية and السقالة join the district rotation with moving platforms. Later nights add the optional العنتيل trial. اخر ندا adds a broadcast epilogue, and إذاعة العفاريت has a new original tune.
 - **Opening and late shift (round 48):** A replayable bilingual opening, credits for Hisham Mohsen, Claude, and ChatGPT, an original main-menu theme, and an optional post-clear Blackout Shift with a score bonus.
 - **Game feel and weapon practice (round 47):** Faster grounded turns and stops, more deliberate aerial movement, eased weapon swings and recoil, a practice room with selectable loadouts, and a refreshed title menu with a new English interface font.
 - **Rooftop mastery (round 46):** District trials offer an optional timed or no-damage goal. Mastery earns 20 extra noor and 350 points, with status in the trial HUD and a separate line on the run receipt.
