@@ -40,6 +40,19 @@ func _ready() -> void:
 	var P = main.nour
 	check(Save.meta.story.has("city"), "and unlocks the first notebook page")
 	check(main.state == "play" and main.menus.page == "" and P.max_hp == 125 and P.sec == "slipper", "a run starts with the workshop upgrades (125 life, shibshib)")
+	var delivery_map = main.hud.map_full
+	var delivery_door: Dictionary = main.first_delivery_door()
+	check(not delivery_door.is_empty() and delivery_map.wp_aim().get("delivery", false), "the first courier has a route to the delivery door")
+	delivery_map.wp = main.room.cell_of(P.x + 10, P.y + 17)
+	check(not delivery_map.wp_aim().get("delivery", false), "a manual waypoint takes priority over the delivery guide")
+	delivery_map.wp = -1
+	var tips_enabled: bool = Save.settings.get("tips", true)
+	Save.settings.tips = false
+	check(delivery_map.wp_aim().is_empty(), "turning off tips hides the delivery guide")
+	Save.settings.tips = tips_enabled
+	main.run.delivered = 1
+	check(delivery_map.wp_aim().is_empty(), "the guide ends after the first delivery")
+	main.run.delivered = 0
 	# touch controls: the on-screen jump button presses the same "jump" action as the keyboard
 	var pad = main.hud.pad
 	pad.force = true
