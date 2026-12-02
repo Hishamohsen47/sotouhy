@@ -16,6 +16,15 @@ const W := 960.0
 const H := 540.0
 const LW := 1600.0
 const CH := 540.0   # one maze room's height (Room.CH)
+const CITY_COLORS := {
+	"Downtown": ["e68b72", "f9c079"],
+	"Islamic Cairo": ["ba708d", "f4c885"],
+	"Zamalek": ["629cae", "b7e5dd"],
+	"Giza": ["9f85bf", "e4bef5"],
+	"Maadi": ["79a68c", "e5d5a3"],
+	"Helwan": ["a27383", "f7ac7c"],
+	"El-Shobak El-Gharbi": ["7d9eb1", "d1e8ff"],
+}
 
 var D: Dictionary = {}
 var rng: Rng
@@ -35,6 +44,7 @@ var _sky_cd := 1.5
 var _root: Node2D
 var _sky: Sprite2D
 var _sky_fx: Node2D     # stars and the orb, redrawn every frame (they twinkle and drift)
+var _clouds: Node2D
 var _far: Node2D
 var _haze: ColorRect
 var _mid: Node2D
@@ -57,6 +67,7 @@ func _init() -> void:
 	_root = Node2D.new(); add_child(_root)
 	_sky = Sprite2D.new(); _sky.centered = false; _sky.scale = Vector2(2, 2); _root.add_child(_sky)
 	_sky_fx = _node(_root, "sky_fx"); _sky_fx.draw.connect(_draw_sky_fx)
+	_clouds = _layer_node(_root, "clouds")
 	_far = _layer_node(_root, "far")
 	_haze = ColorRect.new(); _haze.size = Vector2(W, H); _haze.mouse_filter = Control.MOUSE_FILTER_IGNORE; _root.add_child(_haze)
 	_mid = _layer_node(_root, "mid")
@@ -243,6 +254,10 @@ func setup(district: Dictionary, seed_value: int) -> void:
 	var river: bool = D.get("river", false)
 	var farc := Color(D.far)
 	var midc := Color(D.mid)
+	var palette: Array = CITY_COLORS.get(name, CITY_COLORS.Downtown)
+	var sky_tint := Color(palette[0])
+	var trim := Color(palette[1])
+	_setup_clouds(seed_value, sky_tint)
 	var base := H * 0.74
 	# far skyline
 	_cur = []
@@ -255,6 +270,9 @@ func setup(district: Dictionary, seed_value: int) -> void:
 		var tx := LW * 0.62
 		_poly([Vector2(tx - 9, base), Vector2(tx - 5, base - 250), Vector2(tx - 12, base - 268), Vector2(tx + 12, base - 268), Vector2(tx + 5, base - 250), Vector2(tx + 9, base)], farc)
 		_rect(tx - 1, base - 300, 2, 34, farc)
+		for y in range(0, 230, 24):
+			_stroke([Vector2(tx - 5, base - y), Vector2(tx + 5, base - y - 12)], Color(trim, 0.22), 1.5)
+		_rect(tx - 2, base - 301, 4, 5, Color("f39e87"))
 		for i in 6:
 			var bx := R(0, LW); var by := base - R(140, 190)
 			_rect(bx, by, R(30, 46), 300, farc)
@@ -268,9 +286,15 @@ func setup(district: Dictionary, seed_value: int) -> void:
 			var mx := R(0, LW); var mh := R(120, 210); var mw := R(6, 10)
 			_minaret(mx, base, mh, mw, farc)
 	if name == "Giza":
-		var pc := Color("2a3160")
 		for p in [[LW * 0.3, 190.0], [LW * 0.3 + 230, 160.0], [LW * 0.3 + 400, 80.0]]:
-			_poly([Vector2(p[0] - p[1], base + 10), Vector2(p[0], base + 10 - p[1] * 0.95), Vector2(p[0] + p[1], base + 10)], pc)
+			var peak := Vector2(p[0], base + 10 - p[1] * 0.95)
+			var ridge := Vector2(p[0] + p[1] * 0.32, base + 10)
+			_poly([Vector2(p[0] - p[1], base + 10), peak, ridge], farc.lerp(trim, 0.26))
+			_poly([peak, ridge, Vector2(p[0] + p[1], base + 10)], farc.darkened(0.12))
+			for course in [0.44, 0.60, 0.76, 0.90]:
+				var a := peak.lerp(Vector2(p[0] - p[1], base + 10), course)
+				var b := peak.lerp(ridge, course)
+				_stroke([a, b], Color(farc, 0.28), 1.5)
 		var xx := 0.0
 		while xx < LW:
 			var w := R(30, 70); var h := R(10, 50)
@@ -330,12 +354,18 @@ func setup(district: Dictionary, seed_value: int) -> void:
 			arc.append_array(quad(Vector2(x2, wy - 26), Vector2(x2 + 100, wy - 40), Vector2(x2 + 200, wy - 26), 8).slice(1))
 			x2 += 200
 		_stroke(arc, bc, 6)
+		_stroke(arc, Color(trim, 0.26), 1.5)
 		x2 = 0.0
 		while x2 <= LW:
 			_rect(x2 - 4, wy - 26, 8, 40, bc); x2 += 200
 		x2 = 20.0
 		while x2 < LW:
-			_rect(x2, wy - 38 - sin(fmod(x2, 200.0) / 200.0 * PI) * 12, 2, 2, css("rgba(255,215,140,.9)")); x2 += 40
+			var bridge_y := wy - 26 - sin(fmod(x2, 200.0) / 200.0 * PI) * 8
+			_rect(x2, bridge_y - 9, 2, 10, bc)
+			_rect(x2 - 1, bridge_y - 11, 4, 3, Color(trim, 0.82))
+			_rect(x2 - 6, wy + 9, 14, 1, Color(trim, 0.28))
+			_rect(x2 - 4, wy + 16, 9, 1, Color(trim, 0.14))
+			x2 += 40
 		for i in 7:
 			var fx := R(0, LW); var fy := R(wy + 14, H - 30); var sc := R(0.6, 1.1)
 			_poly([Vector2(fx - 22 * sc, fy), Vector2(fx + 22 * sc, fy), Vector2(fx + 16 * sc, fy + 6 * sc), Vector2(fx - 16 * sc, fy + 6 * sc)], Color("0b1222"))
@@ -351,6 +381,9 @@ func setup(district: Dictionary, seed_value: int) -> void:
 		var mh2: Array = D.get("mid_h", [70, 200])
 		var w := R(60, 150); var h := R(mh2[0], mh2[1]); var top := mb - h
 		_rect(x, top, w, H, midc)
+		_rect(x + w - 12, top + 4, 12, H - top, midc.darkened(0.16))
+		_rect(x, top, w, 3, midc.lerp(trim, 0.20))
+		_rect(x + 4, top + 6, w - 8, 2, midc.darkened(0.20))
 		var wy := top + 12
 		while wy < H:
 			var wx := x + 8
@@ -358,7 +391,10 @@ func setup(district: Dictionary, seed_value: int) -> void:
 				var r := rng.next()
 				if r < 0.22:
 					var c := css("rgba(130,170,255,.55)") if r < 0.04 else Color(win, R(0.35, 0.8))
-					_rect(wx, wy, 6, 8, c)
+					_rect(wx - 2, wy - 2, 10, 12, midc.darkened(0.32))
+					_rect(wx, wy, 6, 8, c.lerp(Color(trim, c.a), 0.26))
+					_rect(wx, wy + 4, 6, 1, midc.darkened(0.2))
+					_rect(wx - 2, wy + 9, 10, 2, midc.lerp(trim, 0.18))
 				wx += 14
 			wy += 18
 		var nd := RI(0, 4)
@@ -446,8 +482,25 @@ func setup(district: Dictionary, seed_value: int) -> void:
 	for i in int(D.stars):
 		stars.append([randf_range(0, W), randf_range(0, H * 0.55), randf_range(0.4, 1.4), randf_range(0, 6)])
 	_haze.color = css(D.haze)
-	for n in [_far, _mid, _fog_b, _fog_f, _fore]:
+	for n in [_clouds, _far, _mid, _fog_b, _fog_f, _fore]:
 		n.queue_redraw()
+
+func _setup_clouds(seed_value: int, tint: Color) -> void:
+	var cosmetic := RandomNumberGenerator.new()
+	cosmetic.seed = hash([seed_value, "city_clouds"])
+	_cur = []
+	for i in 13:
+		var x := cosmetic.randf_range(0, LW)
+		var y := cosmetic.randf_range(45, 245)
+		var width := cosmetic.randf_range(110, 360)
+		var depth := cosmetic.randf_range(8, 22)
+		_poly([
+			Vector2(x, y), Vector2(x + width * 0.19, y - depth * 0.55),
+			Vector2(x + width * 0.46, y - depth), Vector2(x + width * 0.76, y - depth * 0.62),
+			Vector2(x + width, y), Vector2(x + width * 0.68, y + depth * 0.24),
+		], Color(tint, 0.17))
+		_rect(x + width * 0.23, y + depth * 0.4, width * 0.60, 2, Color(tint.lightened(0.3), 0.10))
+	_lists.clouds = _cur
 
 static func _sky_image(s: Array) -> Image:
 	var w := int(W / 2); var h := int(H / 2)
@@ -499,6 +552,8 @@ func follow(cam: Vector2, dt: float, deep: bool) -> void:
 	if D.is_empty():
 		return
 	t += dt
+	_clouds.position = Vector2(SN(wrapx(cam.x * 0.055 - t * 3.0)), SN(-cam.y * 0.03))
+	_clouds.visible = not light and not deep
 	_far.position = Vector2(SN(wrapx(cam.x * 0.12)), SN(-cam.y * 0.05 - 10))
 	_mid.position = Vector2(SN(wrapx(cam.x * 0.32)), SN(-cam.y * 0.15 + 10))
 	# drawFog(f, yf, dy, al): the sheet drifts with time too
