@@ -165,6 +165,12 @@ func _collect_glows(view: Rect2) -> void:
 	for k in lv.get("kiosks", []):
 		if k.on:
 			_g(k.x + 30, k.y + 30, 60, "255,216,138", 0.16, view)
+	var arena: Dictionary = lv.get("arena", {})
+	for lantern in arena.get("lanterns", []):
+		if lantern.lit or arena.st == "won":
+			_g(lantern.x, arena.y - 32, 66, "255,196,109", 0.24, view)
+	if arena.has("tuned") and arena.st in ["fight", "won"]:
+		_g(arena.x, arena.y - 26, 56, "116,196,255", 0.22 if arena.st == "won" else 0.12, view)
 	var key = lv.get("key")
 	if key and not key.got:
 		_g(key.x, key.y, 40, "255,211,107", 0.3, view)

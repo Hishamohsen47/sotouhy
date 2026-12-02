@@ -10,6 +10,7 @@ const Cine = preload("res://scenes/cine.gd")
 const TouchPad = preload("res://scenes/touch_pad.gd")
 
 var root: Control
+var card_plate: Control
 var title: Label
 var title2: Label   # the name in the other language, in orange (cine.text.b on the web)
 var sub: Label
@@ -65,6 +66,12 @@ func _ready() -> void:
 	ach.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ach.add_theme_color_override("font_color", Color("ffd36b"))
 	ach.modulate.a = 0.0
+	card_plate = Control.new()
+	card_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(card_plate)
+	card_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card_plate.draw.connect(_draw_card_plate)
+	card_plate.hide()
 	title = _label(56, 168, 60)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title2 = _label(34, 240, 60)
@@ -137,6 +144,8 @@ func _process(dt: float) -> void:
 		and _card_t >= _card_len and not main.first_delivery_door().is_empty()
 	# fade in fast, hold, fade out (the web's clamp(min(t*1.6, len - t), 0, 1)), drifting up into place
 	var a := clampf(minf(_card_t * 1.6, _card_len - _card_t), 0.0, 1.0)
+	card_plate.visible = a > 0.0
+	card_plate.modulate.a = a
 	for l in [title, title2, sub, warn]:
 		l.modulate.a = a
 	title.offset_top = 168 - (1 - a) * 10
@@ -148,11 +157,28 @@ func _process(dt: float) -> void:
 	_ach_t -= dt
 	ach.modulate.a = clampf(minf(_ach_t * 2, (3.5 - _ach_t) * 4), 0.0, 1.0)
 
+func _draw_card_plate() -> void:
+	var inset := (card_plate.size.x - minf(card_plate.size.x - 48.0, 760.0)) / 2.0
+	var height := 229.0 if not _card.get("d", [""])[0].is_empty() else 202.0
+	var panel := Rect2(inset, 143, card_plate.size.x - inset * 2, height)
+	var accent := Color(_card.get("accent", "#ffd36b"))
+	card_plate.draw_rect(Rect2(panel.position + Vector2(0, 6), panel.size), Color("100a19a0"))
+	card_plate.draw_rect(panel, Color("221629df"))
+	card_plate.draw_rect(panel, Color(accent, 0.33), false, 1.0)
+	card_plate.draw_rect(Rect2(panel.get_center().x - 96, panel.position.y, 192, 3), accent)
+	card_plate.draw_rect(Rect2(panel.get_center().x - 46, panel.end.y - 2, 92, 2), Color(accent, 0.75))
+	for side in [-1, 1]:
+		var x: float = panel.get_center().x + side * (panel.size.x / 2.0 - 14)
+		var y: float = panel.position.y + 13
+		card_plate.draw_circle(Vector2(x, y), 2, accent)
+
 ## the district intro card (cine.text on the web)
 func district_card(D: Dictionary, loop: int, seed_value: int) -> void:
 	var en := " · Night %d" % (loop + 1) if loop else ""
 	var ar := " · الليلة %d" % (loop + 1) if loop else ""
 	_card = {a = [D.name, D.ar], c = [D.sub + en, D.get("subA", D.sub) + ar], d = [D.get("warn", ""), D.get("warnA", "")]}
+	_card.accent = D.get("win", "#ffd36b")
+	card_plate.queue_redraw()
 	_seed = str(seed_value)
 	_card_t = 0.0
 	_card_len = 3.6 if D.get("warn", "") != "" else 3.2
@@ -162,6 +188,7 @@ func district_card(D: Dictionary, loop: int, seed_value: int) -> void:
 ## "Order delivered" with the time, speed bonus and banked noor (cine.text after deliver() on the web)
 func deliver_card(secs: float, bonus: int, noor: int) -> void:
 	_card = {a = ["Order delivered", "تم التوصيل"], c = ["%.1f s · speed bonus +%d · %d noor banked" % [secs, bonus, noor], "%.1f ث · بونص سرعة +%d · %d نور اتشال" % [secs, bonus, noor]], d = ["", ""]}
+	card_plate.queue_redraw()
 	_card_t = 0.0
 	_card_len = 2.6
 	_refresh()
@@ -221,6 +248,7 @@ func _refresh() -> void:
 		var i := 1 if ar else 0
 		title.text = _card.a[i]
 		title2.text = _card.a[1 - i]
+		title2.add_theme_color_override("font_color", Color(_card.get("accent", "#ffd36b")))
 		title2.add_theme_font_override("font", font_title_en if ar else font_title_ar)
 		sub.text = _card.c[i] if ar else _card.c[i].to_upper()
 		warn.text = _card.d[i]

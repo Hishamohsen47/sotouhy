@@ -274,7 +274,14 @@ func _draw_dynamic() -> void:
 		var beam := Color(1, 210 / 255.0, 130 / 255.0, 0)
 		_dyn.draw_polygon(PackedVector2Array([Vector2(X + 4, Y + d.h), Vector2(X - 26, Y - 520), Vector2(X + d.w + 26, Y - 520), Vector2(X + d.w - 4, Y + d.h)]),
 			PackedColorArray([Color(beam, 0.16 * pulse), beam, beam, Color(beam, 0.16 * pulse)]))
-		_r(X, Y, d.w, d.h, "ffd88a"); _r(X + 4, Y + 4, d.w - 8, d.h - 4, "5a3a2a"); _r(X + d.w - 12, Y + 36, 4, 4, "ffd88a")
+		_r(X - 4, Y - 4, d.w + 8, d.h + 4, "332035")
+		_r(X, Y, d.w, d.h, "ffd88a")
+		_r(X + 4, Y + 4, d.w - 8, d.h - 4, "52332c")
+		_r(X + 8, Y + 8, d.w - 16, 17, "8f5942")
+		_r(X + 10, Y + 10, d.w - 20, 13, "ffce87")
+		_r(X + d.w * 0.5 - 1, Y + 10, 2, 13, "8f5942")
+		_r(X + 8, Y + 31, d.w - 16, d.h - 37, "6d473c")
+		_r(X + d.w - 12, Y + 36, 4, 4, "ffd88a")
 		var b := sin(t * 5) * 3
 		_dyn.draw_colored_polygon(PackedVector2Array([Vector2(X + 21, Y - 14 + b), Vector2(X + 14, Y - 24 + b), Vector2(X + 28, Y - 24 + b)]), Color("ffd88a"))
 	# Am Sayed's kiosks: striped awning, lit shelves when found (drawKiosks on the web)

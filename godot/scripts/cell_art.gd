@@ -77,6 +77,7 @@ func _draw() -> void:
 	var sky: Array = D.get("sky", ["#2a1d45", "#9a4560", "#f39a52"])   # test strips have no district
 	var sky0 := Color(sky[0])
 	var sky1 := Color(sky[1])
+	var window_trim := Color(D.get("win", "#e8a85a"))
 	if not roof:   # the back wall
 		fr(0, 0, CW, CH, shade(base, -0.74 if under else -0.6))
 		if under:
@@ -115,8 +116,11 @@ func _draw() -> void:
 					var px := x * TS + 8
 					var py := y * TS + 6
 					if not under and hv < 3:   # a window onto the evening outside
+						fr(px - 6, py - 6, 68, 76, shade(base, -0.45))
 						fr(px - 4, py - 4, 64, 72, "#2a1c16")
 						vgrad(px, py, 56, 64, sky0, sky1)
+						vgrad(px + 3, py + 64, 50, 26, Color(window_trim, 0.13), Color(window_trim, 0.0))
+						fr(px - 7, py + 64, 70, 4, shade(base, 0.18))
 						for k in 5:
 							var q := hh(x + k, y)
 							if q % 3 == 0:
@@ -176,12 +180,13 @@ func _draw() -> void:
 						fr(px + (hv >> 5) % 26, py + (hv >> 9) % 26, 2, 2, Color(1, 1, 1, 0.06))
 				if roof and sol(x, y - 1) and x % 3 == 1 and y % 2 == 0 and sol(x - 1, y) and sol(x + 1, y) and sol(x, y + 1):
 					var lit := 2 if hv % 7 == 0 else 1 if hv % 3 == 0 else 0
-					draw_texture_rect_region(tex_win, Rect2(px + 6, py + 2, 16, 22), Rect2(lit * 8, 0, 8, 11))
-					if hv % 11 == 0:   # green shutters
-						fr(px + 2, py + 3, 5, 20, "#3d5a48"); fr(px + 21, py + 3, 5, 20, "#3d5a48")
+					_facade_window(px, py, col, window_trim, lit, hv)
 				if not sol(x, y - 1):
 					if roof:
 						fr(px, py, TS, 3, Color(1, 1, 1, 0.14)); fr(px, py + 3, TS, 5, Color(0, 0, 0, 0.25))
+						fr(px, py + 8, TS, 2, Color(window_trim, 0.14))
+						if x % 2 == 0:
+							fr(px + 3, py + 10, 10, 2, Color(0, 0, 0, 0.14))
 					else:
 						fr(px, py, TS, 4, shade(col, 0.16)); fr(px, py + 4, TS, 2, Color(0, 0, 0, 0.3))
 						if x % 2 == 0:
@@ -207,6 +212,28 @@ func _draw() -> void:
 					fr(x * TS, y * TS, TS, 10, Color(0, 0, 0, 0.16))
 
 # ---------------------------------------------------------------- set pieces (roomArt)
+
+func _facade_window(px: int, py: int, wall: Color, trim: Color, lit: int, pattern: int) -> void:
+	fr(px + 4, py + 1, 21, 25, wall.darkened(0.32))
+	draw_texture_rect_region(tex_win, Rect2(px + 6, py + 2, 16, 22), Rect2(lit * 8, 0, 8, 11))
+	fr(px + 4, py + 24, 22, 2, wall.lerp(trim, 0.27))
+	match D.get("name", ""):
+		"Islamic Cairo":
+			fr(px + 5, py, 18, 3, wall.lerp(trim, 0.43))
+			for offset in [8, 14, 20]:
+				fr(px + offset, py + 4, 2, 18, Color(wall.darkened(0.6), 0.65))
+		"Zamalek", "Maadi":
+			fr(px + 2, py + 3, 4, 20, Color("41665e"))
+			fr(px + 22, py + 3, 4, 20, Color("41665e"))
+		"Helwan":
+			fr(px + 6, py + 9, 16, 2, Color("302830"))
+			fr(px + 13, py + 3, 2, 20, Color("302830"))
+		"El-Shobak El-Gharbi":
+			fr(px + 4, py + 1, 21, 3, wall.lerp(trim, 0.45))
+			fr(px + 3, py + 21, 23, 3, wall.lerp(trim, 0.36))
+		_:
+			if pattern % 4 == 0:
+				fr(px + 2, py + 12, 25, 2, Color("423342"))
 
 func X(x: float, w: float) -> float:
 	return CW - x - w if c.flip else x
