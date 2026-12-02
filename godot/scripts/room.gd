@@ -104,7 +104,8 @@ func update_movers(dt: float, nour) -> void:
 		o.x = nx
 		var dy := 0.0
 		if m.has("y1"):
-			var ny := lerpf(m.y0, m.y1, inverse_lerp(m.x0, m.x1, nx))
+			m.phase = fposmod(m.get("phase", 0.0) + dt * 2.7, TAU)
+			var ny: float = lerpf(m.y0, m.y1, inverse_lerp(m.x0, m.x1, nx)) + sin(m.phase) * m.get("swell", 0.0)
 			dy = ny - o.y
 			o.y = ny
 		if is_same(nour.on, o):
@@ -119,7 +120,7 @@ func update_movers(dt: float, nour) -> void:
 		if d.glint > 0:
 			d.glint = maxf(0.0, d.glint - dt * 2)
 			moved = true
-	if moved:
+	if moved or lv.has("landscape"):
 		_dyn.queue_redraw()
 
 func refresh() -> void:
@@ -212,6 +213,8 @@ func _r(x: float, y: float, w: float, h: float, c) -> void:
 
 func _draw_dynamic() -> void:
 	preload("res://scripts/roof_signal.gd").draw_world(_dyn, lv.get("signal_route", {}), t)
+	if lv.has("landscape"):
+		_draw_landscape(t)
 	if lv.has("relays"):
 		_draw_broadcast_mast(t)
 	for relay in lv.get("relays", []):
@@ -260,7 +263,12 @@ func _draw_dynamic() -> void:
 				"ferry":
 					_r(o.x + 4, o.y + 6, o.w - 8, 8, "427e82")
 					_r(o.x + 8, o.y + 14, o.w - 16, 4, "b37252")
-					_r(o.x + 9, o.y - 11, 3, 11, "e9ba78")
+					_r(o.x + 23, o.y - 46, 3, 46, "cda675")
+					_dyn.draw_colored_polygon(PackedVector2Array([Vector2(o.x + 27, o.y - 47),
+						Vector2(o.x + 27, o.y - 7), Vector2(o.x + 101, o.y - 7)]), Color("e7c9a0"))
+				"stone":
+					_r(o.x, o.y + 3, o.w, 12, Color(district.bld[0]).darkened(0.4))
+					_r(o.x, o.y, o.w, 3, Color(district.bld[0]))
 	for d in dishes:
 		_r(d.x + 4, d.y, d.w - 8, d.h, C_DISH.lerp(Color.WHITE, d.glint))
 		_r(d.x + d.w * 0.5 - 2, d.y + d.h, 4, 6, C_REBAR)
@@ -381,3 +389,46 @@ func _draw_broadcast_mast(time: float) -> void:
 		var glow := Color("71eadb") if lv.relays_lit == lv.relays.size() else Color("fa705e")
 		_dyn.draw_circle(beacon, 8 + sin(time * 4) * 2, Color(glow, 0.22))
 		_dyn.draw_circle(beacon, 3, glow)
+
+func _draw_landscape(time: float) -> void:
+	var site: Dictionary = lv.landmark
+	var origin := Vector2(site.x + site.w * 0.5, site.y + site.h)
+	if lv.landscape in ["harbour", "islands"]:
+		var sea: bool = lv.landscape == "harbour"
+		var water := Color("194e66") if sea else Color("27586c")
+		var crest := Color("78b8c1") if sea else Color("caaf85")
+		_dyn.draw_rect(Rect2(30, 470, 1860, 40), water)
+		for i in 54:
+			var x := 34.0 + i * 34.0
+			var y := 475.0 + posmod(i * 11, 31)
+			_dyn.draw_line(Vector2(x, y + sin(i * 0.55 + time * 2.5) * 4), Vector2(x + 20, y), Color(crest, 0.48), 1.5)
+	match lv.landscape:
+		"harbour":
+			var light := origin - Vector2(0, 66)
+			_dyn.draw_rect(Rect2(origin - Vector2(11, 55), Vector2(22, 55)), Color("624f57"))
+			var lamp := Color("ffe599") if site.visited else Color("a66355")
+			_dyn.draw_circle(light, 10.0, lamp)
+			if site.visited:
+				var point := Vector2(490, sin(time * 1.8) * 85)
+				_dyn.draw_colored_polygon(PackedVector2Array([light, light + point - Vector2(0, 36),
+					light + point + Vector2(0, 36)]), Color(lamp, 0.19))
+		"ridge":
+			_dyn.draw_set_transform(origin)
+			_dyn.draw_rect(Rect2(-90, -20, 180, 20), Color("5b5947"))
+			_dyn.draw_circle(Vector2(1, -9), 18, Color("70bbab"))
+			for x in [-78, -48, 43, 74]:
+				var palm_top := Vector2(x + 4, -83)
+				_dyn.draw_line(Vector2(x, -20), palm_top, Color("79513f"), 5)
+				for tip in [-23, -12, 0, 12, 23]:
+					_dyn.draw_line(palm_top, palm_top + Vector2(tip, 12 - absf(tip) * 0.45), Color("74af79"), 4)
+			_dyn.draw_set_transform(Vector2.ZERO)
+		"islands":
+			var stone := Color("bd9169")
+			for x in range(-126, 146, 55):
+				_dyn.draw_rect(Rect2(origin + Vector2(x, -104), Vector2(15, 104)), stone.darkened(0.16))
+				_dyn.draw_rect(Rect2(origin + Vector2(x - 4, -108), Vector2(23, 9)), stone)
+			_dyn.draw_rect(Rect2(origin - Vector2(134, 124), Vector2(273, 18)), stone)
+			var tablet := origin - Vector2(22, 37)
+			_dyn.draw_rect(Rect2(tablet, Vector2(44, 32)), Color("7b594a"))
+			_dyn.draw_polyline(PackedVector2Array([tablet + Vector2(6, 14), tablet + Vector2(13, 21),
+				tablet + Vector2(31, 21), tablet + Vector2(39, 11)]), Color("ffdc9c"), 2)

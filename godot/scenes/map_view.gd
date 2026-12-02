@@ -220,6 +220,16 @@ func _draw() -> void:
 		if m.seen[floor_index]:
 			_dot(origin, relay.x, relay.y - 20.0, cw, ch, s * 0.6, Color("71eadb") if relay.lit else Color("ffc079"))
 	var landmarks := {}
+	var site: Dictionary = room.lv.get("landmark", {})
+	if not site.is_empty():
+		var center := Vector2(site.x + site.w * 0.5, site.y + site.h * 0.5)
+		var site_cell: int = room.cell_of(center.x, center.y)
+		if m.seen[site_cell]:
+			var titles := {"harbour": ["Harbour lantern", "فانوس المينا"],
+				"ridge": ["Oasis", "الواحة"], "islands": ["Temple terraces", "مصاطب المعبد"]}
+			var title: Array = titles[room.lv.landscape]
+			landmarks[site_cell] = Lang.t(title[0], title[1])
+			_dot(origin, center.x, center.y, cw, ch, s * 0.65, Color("7ae0bc") if site.visited else Color("ffd38a"))
 	for prop in room.lv.get("props", []):
 		var cell: int = room.cell_of(prop.x, prop.y - 8)
 		if cell < 0 or cell >= m.seen.size() or not m.seen[cell] or landmarks.has(cell):

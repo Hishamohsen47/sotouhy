@@ -370,7 +370,8 @@ func _draw_pigeon(t: float) -> void:
 	draw_circle(o + Vector2(6 * d, -3), 3, Color("a4a6b6"))
 	draw_rect(Rect2(o.x + (8.5 if d > 0 else -11.5), o.y - 3.5, 3, 1.5), Color("e8a33a"))
 	draw_rect(Rect2(o.x + (6 if d > 0 else -7), o.y - 4, 1, 1), Color("1a1020"))
-	draw_colored_polygon(PackedVector2Array([o + Vector2(2 * d, -1), o + Vector2(-5 * d, -1 - fl * 9), o + Vector2(-7 * d, 1)]), Color("7c7e8e"))
+	var wing_tip := o + Vector2(-8 * d, -1 - fl * 9)
+	draw_line(o + Vector2(2 * d, -1), wing_tip, Color("7c7e8e"), 3.0)
 	draw_rect(Rect2(o.x - 2, o.y - 1, 4, 2), Color("78b8a0"))   # the green neck sheen of Teta's birds
 
 func _upd_birds(dt: float) -> void:

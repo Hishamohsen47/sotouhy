@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Egyptian landscapes and receipt fix (round 53):** Ride Mediterranean swells and relight Alexandria's harbour lantern, cross Sinai's ridge or wadi and rest at the oasis, or sail the Nile and climb Aswan's temple terraces. Later-night receipts handle saves with old split times, and Teta's pigeon no longer submits a degenerate wing polygon.
 - **Intercity routes (round 52):** Fifth Settlement and 6th of October City join the later-night Downtown fork. Signed departures from Cairo lead to Alexandria, South Sinai, and Aswan with their own skylines, moving platforms, deliveries, and endings. The campaign map now includes an Egypt overview and a Greater Cairo inset.
 - **Last Call tower (round 51):** The second finale door leads to a vertical broadcast tower with moving platforms, three interactive relays, and a haunted dish on the antenna deck. Tune in to إذاعة العفاريت and finish the delivery to unlock the broadcast ending.
 - **Door choices and feedback (round 50):** Delivery doors require Down. Later-night middle maps can branch toward the Giza ending or the اخر ندا broadcast epilogue. Helwan and El-Shobak have more compact layouts, music fades cleanly when muted, and melee trails follow the swing.
