@@ -46,6 +46,7 @@ var _combat_target := 0.0
 var _fade_in := 1.0
 var _cache := {}
 var _pool: Array[AudioStreamPlayer] = []
+var _voice_cursor := 0
 var _lp: AudioEffectLowPassFilter
 var _verb: AudioEffectReverb
 var _room := "roof"
@@ -178,8 +179,9 @@ func _process(dt: float) -> void:
 	_b.volume_db = _db(m * _fade_in * _combat)
 	for p in [_old, _old_b]:
 		if p.playing:
-			p.volume_db = _db(db_to_linear(p.volume_db) - dt / FADE * m)
-			if db_to_linear(p.volume_db) <= 0.001:
+			var gain := minf(m, move_toward(db_to_linear(p.volume_db), 0.0, dt / FADE))
+			p.volume_db = _db(gain)
+			if gain <= 0.001:
 				p.stop()
 
 ## play a sound effect
@@ -193,7 +195,8 @@ func sfx(name: String, vol := 1.0, pitch_spread := 0.08) -> void:
 			p = q
 			break
 	if p == null:
-		p = _pool[0]
+		p = _pool[_voice_cursor]
+		_voice_cursor = (_voice_cursor + 1) % _pool.size()
 	p.stream = s
 	p.pitch_scale = 1.0 + randf_range(-pitch_spread, pitch_spread)
 	p.volume_db = _db(_vol("sfx") * vol)

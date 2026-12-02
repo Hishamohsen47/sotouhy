@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Door choices and feedback (round 50):** Delivery doors require Down. Later-night middle maps can branch toward the Giza ending or the اخر ندا broadcast epilogue. Helwan and El-Shobak have more compact layouts, music fades cleanly when muted, and melee trails follow the swing.
 - **Cairo routes (round 49):** سطح الغية and السقالة join the district rotation with moving platforms. Later nights add the optional العنتيل trial. اخر ندا adds a broadcast epilogue, and إذاعة العفاريت has a new original tune.
 - **Opening and late shift (round 48):** A replayable bilingual opening, credits for Hisham Mohsen, Claude, and ChatGPT, an original main-menu theme, and an optional post-clear Blackout Shift with a score bonus.
 - **Game feel and weapon practice (round 47):** Faster grounded turns and stops, more deliberate aerial movement, eased weapon swings and recoil, a practice room with selectable loadouts, and a refreshed title menu with a new English interface font.
