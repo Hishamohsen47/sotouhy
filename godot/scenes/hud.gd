@@ -76,6 +76,7 @@ func _ready() -> void:
 	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	warn.add_theme_color_override("font_color", Color("ffcf8a"))
 	map_full = _map(true)
+	map_mini.waypoint_source = map_full
 	map_full.visible = false
 	map_title = _label(30, 22, 40)
 	map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
