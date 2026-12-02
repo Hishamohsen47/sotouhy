@@ -22,6 +22,8 @@ func _ready() -> void:
 	_add("move_left", Vector2(58, 478), "left", true)
 	_add("move_right", Vector2(138, 478), "right", true)
 	_add("move_down", Vector2(98, 404), "down", true, true)
+	_add("move_up", Vector2(98, 346), "jump", false, true)
+	_buttons.back().hide()
 	_add("dash", Vector2(616, 478), "roll")
 	_add("secondary", Vector2(688, 478), "throw")
 	_add("skill", Vector2(760, 478), "skill")
@@ -63,8 +65,16 @@ func _add(action: String, center: Vector2, glyph: String, passby := false, small
 
 func _process(_dt: float) -> void:
 	var st: String = main.state if main else "play"
-	# the map screen uses them too (◀ ▶ pick, ▲ travel, map closes)
 	visible = st == "play" and (force or DisplayServer.is_touchscreen_available())
+	if not visible:
+		return
+	var map_open: bool = main != null and main.map_open
+	var travel: bool = map_open and main.hud.map_full.travel
+	for button in _buttons:
+		match button.action:
+			"move_up": button.visible = map_open and not travel
+			"move_down", "secondary": button.visible = not travel
+			"attack", "skill", "dash", "pause": button.visible = not map_open
 
 func _tri(g: Node2D, pts: Array) -> void:
 	g.draw_colored_polygon(PackedVector2Array(pts), INK)
