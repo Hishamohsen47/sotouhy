@@ -904,7 +904,8 @@ func _arena_wave() -> void:
 	var n: int = (ARENA_WAVES[ar.wave] if trial.is_empty() else waves[ar.wave].size()) + (1 if loop > 0 else 0)
 	var total := ARENA_WAVES.size() if trial.is_empty() else waves.size()
 	var hp_s := 1.0 + 0.22 * di + 0.3 * loop
-	combat.float_text(ar.x, ar.y - 90, Lang.t("Wave %d of %d" % [ar.wave + 1, total], "الموجة %d من %d" % [ar.wave + 1, total]), "#ffd36b", true, 1.6)
+	if trial.is_empty():
+		combat.float_text(ar.x, ar.y - 90, Lang.t("Wave %d of %d" % [ar.wave + 1, total], "الموجة %d من %d" % [ar.wave + 1, total]), "#ffd36b", true, 1.6)
 	for i in n:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var px: float = ar.x + side * (randf_range(70, 150) if trial.is_empty() else 77.0 + (i / 2) * 42.0)
@@ -921,7 +922,7 @@ func _arena_wave() -> void:
 		else:
 			e = {type = "smoke", w = 24, h = 40, hp = 30.0 * hp_s}
 		px = clampf(px, ar.l + e.w / 2.0, ar.r - e.w / 2.0)
-		var flyer: bool = e.type == "lantern"
+		var flyer: bool = e.type in ["lantern", "wraith"]
 		e.merge({x = px - e.w / 2.0, y = ar.y - e.h - (70.0 if flyer else 0.0), max = e.hp, vx = 0.0, vy = 0.0, face = -int(side), state = "chase", t = 0.0, cd = randf_range(0.6, 1.4),
 			min_x = ar.l, max_x = ar.r - e.w, flash = 0.0, kb_t = 0.0, anim = randf_range(0, 6), dead = false, ground = not flyer, arena = true})
 		if flyer:
@@ -961,6 +962,13 @@ func _upd_arena(dt: float) -> void:
 			if not lantern.lit and absf(nour.x + 10 - lantern.x) < 23.0:
 				lantern.lit = true
 				Audio.sfx("pick", 0.8)
+	if ar.has("mirrors") and not nour.ground:
+		var center := Vector2(nour.x + nour.W / 2.0, nour.y + nour.H / 2.0)
+		for mirror in ar.mirrors:
+			if not mirror.lit and center.distance_squared_to(mirror.at) <= 484.0:
+				mirror.lit = true
+				Audio.sfx("pick", 0.8)
+				combat.lv.fx.append({kind = "ring", x = mirror.at.x, y = mirror.at.y, r = 6.0, max = 38.0, t = 0.0, col = Color(ar.trial.color)})
 	var alive: bool = combat.lv.enemies.any(func(e): return e.get("arena", false) and not e.dead)
 	if alive:
 		ar.t = 0.0
@@ -1611,6 +1619,10 @@ const GODOT_ROUTES := [
 ]
 
 const GODOT_PAGES := [
+	{id = "moon_mirrors", bonus = true, n = "A little moon in every window", nA = "حتّة قمر في كل شباك",
+		h = "Finish the Moon mirror roof trial in Giza", hA = "خلّص تحدّي سطح مرايات القمر في الجيزة",
+		t = "Aunt Hoda set three mirrors on the roof so the children downstairs could catch the moon in their windows. She claimed it worked best when someone stayed up there to aim them. I think she just liked the quiet. — Z",
+		tA = "طنط هدى حطّت تلات مرايات ع السطح عشان عيال الدور اللي تحت يشوفوا القمر في الشبابيك. كانت بتقول بتظبط أكتر لو حد فضل فوق يوجّهها. أظن كانت بس بتحب الهدوء. — ز"},
 	{id = "lantern_roof", bonus = true, n = "A light on each corner", nA = "نور على كل ناصية",
 		h = "Finish the Lantern roof trial in Islamic Cairo", hA = "خلّص تحدّي سطح الفوانيس في القاهرة الإسلامية",
 		t = "The baker lit one lantern when there was bread left and two when it was time to share it. I never asked who taught him that. I just learned to look up. — Z",

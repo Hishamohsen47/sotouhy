@@ -582,6 +582,9 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 			return
 	e.hp -= dmg
 	e.flash = 0.12
+	if crit:
+		lv.fx.append({kind = "impact", x = e.x + e.w / 2.0, y = e.y + e.h / 2.0,
+			r = 8.0, max = 31.0, t = 0.0, col = Color("ffdb92"), dir = -1.0 if kb < 0 else 1.0})
 	sfx("hit", 1.2 if crit else 1.0)
 	var armored: bool = e.type == "boss" or e.type == "watch" or e.type == "nadaha" or e.type == "tower" or (e.type == "tuktuk" and e.state == "charge") or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
 	if not armored:
@@ -1984,6 +1987,9 @@ func _draw() -> void:
 			_draw_nadaha(e, t)
 		else:
 			var by: float = e.y + e.h + (4 if e.type == "lantern" else 2)
+			_draw_enemy_motion(e, t)
+			if e.type == "lantern":
+				by += sin(t * 5.5 + a) * 3.0
 			_sprite(e.type, f, e.x + e.w / 2.0, by, e.type != "lantern" and e.face < 0, col)
 		if e.get("burn", 0.0) > 0:
 			draw_circle(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.6, Color(1, 0.55, 0.2, 0.15 + 0.08 * sin(t * 20)))
@@ -2014,6 +2020,22 @@ func _draw() -> void:
 			draw_rect(Rect2(e.x, e.y - 6, e.w * maxf(0, e.hp / e.max), 3), Color("f0e442") if cb else Color("ff5f6d"))
 
 	_draw_pigeon(t)
+
+func _draw_enemy_motion(e: Dictionary, t: float) -> void:
+	var center := Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0)
+	if e.type == "smoke" and e.state in ["wind", "lunge"]:
+		for i in 3:
+			var drift := fposmod(t * 30.0 + i * 9.0, 27.0)
+			var wisp := center + Vector2(-e.face * (8 + drift), -drift * 0.35 + i * 3)
+			draw_circle(wisp, 5.0 - i, Color(0.60, 0.49, 0.78, 0.27 * (1.0 - drift / 27.0)))
+	elif e.type == "lantern":
+		var ember := center + Vector2(sin(t * 5.5 + e.anim) * 4.0, -13.0)
+		draw_circle(ember, 12.0 if e.state == "wind" else 8.0, Color("f6ae542f"))
+		draw_rect(Rect2(ember - Vector2.ONE, Vector2(2, 2)), Color("ffdb94"))
+	elif e.type == "ghoul" and e.state == "slam":
+		var feet := center + Vector2(0, e.h / 2.0 - 3)
+		for side in [-1, 1]:
+			draw_line(feet + Vector2(side * 8, 0), feet + Vector2(side * 24, -4), Color("c69a695e"), 2)
 
 func _rline(a: Vector2, b: Vector2, c: Color, w: float) -> void:   # a round-capped line (lineCap round)
 	draw_line(a, b, c, w)
@@ -2421,7 +2443,7 @@ func _draw_arena(t: float) -> void:
 	# the rug: deep red with a gold border, a medallion and a fringe
 	draw_rect(Rect2(X - 46, Y - 4, 92, 4), Color("7a1e2a"))
 	draw_rect(Rect2(X - 46, Y - 4, 92, 1.5), accent)
-	if not trial.is_empty():
+	if not trial.is_empty() and ar.st == "idle":
 		var caption := T(trial.title[0], trial.title[1])
 		var tw: float = font_tag.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 		draw_rect(Rect2(X - tw / 2 - 10, Y - 103, tw + 20, 30), Color("272037"))
@@ -2447,6 +2469,19 @@ func _draw_arena(t: float) -> void:
 				draw_rect(Rect2(px - 1, Y - q * 160, 2, 18), Color(1, 0.45, 0.35, 0.5 * (1.0 - q)))
 	if ar.has("tuned"):
 		_draw_trial_relay(ar, accent)
+	for mirror in ar.get("mirrors", []):
+		var point: Vector2 = mirror.at
+		var lit: bool = mirror.lit or ar.st == "won"
+		var color := accent.lightened(0.30) if lit else accent
+		draw_line(Vector2(point.x, Y - 4), point + Vector2(0, 9), Color(color, 0.20), 2)
+		draw_rect(Rect2(point.x - 10, Y - 7, 20, 7), Color("554769"))
+		if lit:
+			draw_circle(point, 16.0, Color(color, 0.15))
+		var outline := PackedVector2Array([point + Vector2(0, -10), point + Vector2(8, 0), point + Vector2(0, 10), point + Vector2(-8, 0), point + Vector2(0, -10)])
+		draw_colored_polygon(outline.slice(0, 4), Color("2c2543"))
+		draw_polyline(outline, color, 2)
+		if lit:
+			draw_circle(point, 3.0, color.lightened(0.35))
 	for lantern in ar.get("lanterns", []):
 		var point := Vector2(lantern.x, Y - 32)
 		var lit: bool = lantern.lit or ar.st == "won"
@@ -2717,6 +2752,9 @@ func _draw_front() -> void:
 				_front.draw_circle(Vector2(p.x, p.y - 5), 5, Color(0.6, 0.9, 1.0, 0.45))
 	for f in lv.fx:
 		var c: Color = f.get("col", Color("bfe9ff"))
+		if f.kind == "impact":
+			_draw_impact(f, c)
+			continue
 		if f.kind == "portal":   # round 26: a swirling smoke portal an afreet steps out of
 			var q2: float = clampf(f.t / 0.5, 0, 1)
 			var pr: float = 26.0 * sin(q2 * PI)
@@ -3286,6 +3324,21 @@ func _draw_watch_warning(e: Dictionary, x: float, y: float) -> void:
 		"lantern":
 			draw_colored_polygon(PackedVector2Array([origin + Vector2(0, -7), origin + Vector2(5, 1), origin + Vector2(0, 7), origin + Vector2(-5, 1)]), accent)
 
+func _draw_impact(effect: Dictionary, tint: Color) -> void:
+	var fade := clampf(1.0 - effect.t / 0.22, 0.0, 1.0) * (0.55 if soft_flash() else 1.0)
+	if fade <= 0.0:
+		return
+	var center := Vector2(effect.x, effect.y)
+	var radius: float = effect.r
+	for sector in [-1, 0, 1]:
+		var angle: float = sector * 0.75
+		var ray := Vector2(cos(angle) * effect.dir, sin(angle))
+		var cross := ray.orthogonal() * (2.0 if sector else 4.0)
+		var inner := center + ray * (radius * 0.30)
+		var outer := center + ray * radius
+		var middle := inner.lerp(outer, 0.42)
+		_front.draw_colored_polygon(PackedVector2Array([inner, middle + cross, outer, middle - cross]), Color(tint, fade))
+
 func _draw_noor_shot(box: Dictionary, direction: float, tint: Color, age: float) -> void:
 	var y: float = box.y + box.h / 2.0
 	var start := Vector2(box.x if direction > 0 else box.x + box.w, y)
@@ -3293,7 +3346,16 @@ func _draw_noor_shot(box: Dictionary, direction: float, tint: Color, age: float)
 	var strength := clampf(1.0 - age / 0.07, 0.0, 1.0) * (0.55 if soft_flash() else 1.0)
 	var spread := minf(12.0, box.h * 0.32) if nour.weapon == "maqroota" else 2.0
 	_front.draw_colored_polygon(PackedVector2Array([start + Vector2(0, -3), end + Vector2(0, -spread), end + Vector2(0, spread), start + Vector2(0, 3)]), Color(tint, strength * 0.30))
-	_front.draw_line(start, end, Color(tint.lightened(0.35), strength), 2.0)
+	match nour.weapon:
+		"maqroota":
+			for offset in [-spread, 0.0, spread]:
+				_front.draw_line(start, end + Vector2(0, offset), Color(tint.lightened(0.35), strength * 0.75), 1.5)
+		"motaaded":
+			_front.draw_line(start, end, Color(tint.lightened(0.35), strength), 3.0)
+			for offset in [-3.0, 3.0]:
+				_front.draw_line(start + Vector2(0, offset), end, Color(tint, strength * 0.45), 1)
+		_:
+			_front.draw_line(start, end, Color(tint.lightened(0.35), strength), 2.0)
 	_front.draw_circle(start, 4.0, Color(tint, strength * 0.7))
 
 func _draw_watch(e: Dictionary, t: float) -> void:

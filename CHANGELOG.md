@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot: next version (not released yet; 0.7.0 is the itch.io build)
+- **Moon Mirror Roof and combat art (round 44):** Jump through three moon marks while clearing two waves in a new Giza trial. Finishing earns a crafted weapon and Teta's notebook story about Aunt Hoda. Abu Saree leans into movement with a trailing scarf, several afareet have new motion effects, and critical hits and Noor weapon trails are more distinct.
 - **District map refresh (round 43):** The full map and minimap have new panels, a steady current-room outline, and distinct marker shapes for delivery doors, chests, and unclaimed trial prizes. The full map includes an English and Masri key.
 - **Combat visuals (round 42):** El-Ghaffir has a separate warning for each attack and a highlighted sweep lane. Swings have layered trails, Noor shots stop visually at the same wall as their damage, and Reduced Flashing keeps warning rings still.
 - **City visual overhaul (round 41):** All seven districts gain distinct sunset or night accents, drifting parallax clouds, and deeper skyline façades. Giza's pyramids have shaded faces, Zamalek's bridge lights reflect in the Nile, and rooftop windows vary by district. District and delivery cards have a new layout, and delivery doors and lit trial landmarks are easier to spot.
