@@ -72,8 +72,29 @@ func _ready() -> void:
 	tch = tch.duplicate(); tch.pressed = false
 	Input.parse_input_event(tch)
 	await get_tree().process_frame
-	check(acts.size() == 10 and ["move_left", "move_right", "jump", "attack", "dash", "secondary", "skill", "pause"].all(func(a): return acts.has(a)) and held and not Input.is_action_pressed("jump"),
+	check(acts.size() == 11 and ["move_left", "move_right", "jump", "attack", "dash", "secondary", "skill", "pause"].all(func(a): return acts.has(a)) and held and not Input.is_action_pressed("jump"),
 		"touch buttons cover every action, and tapping ▲ presses jump")
+	var map_up: TouchScreenButton = pad._buttons[acts.find("move_up")]
+	check(not map_up.visible, "the map up control stays hidden while running")
+	main._open_map(false)
+	await get_tree().process_frame
+	var maze: Dictionary = main.room.lv.maze
+	var old_seen: Array = maze.seen.duplicate()
+	maze.seen.fill(1)
+	main.hud.map_full.cur = maze.cols
+	var map_touch := InputEventScreenTouch.new()
+	map_touch.index = 0
+	map_touch.position = get_viewport().get_final_transform() * (map_up.get_global_transform_with_canvas() * Vector2(22, 22))
+	map_touch.pressed = true
+	Input.parse_input_event(map_touch)
+	await get_tree().process_frame
+	check(map_up.visible and main.hud.map_full.cur == 0, "touch can move the map cursor up a row")
+	map_touch = map_touch.duplicate()
+	map_touch.pressed = false
+	Input.parse_input_event(map_touch)
+	await get_tree().process_frame
+	maze.seen = old_seen
+	main._close_map()
 	pad.force = false
 	steps(main, 0.5)
 	P.noor = 17; P.coins = 80

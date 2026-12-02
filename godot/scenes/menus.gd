@@ -235,6 +235,8 @@ func show_title() -> void:
 	if main.can_continue():   # a run saved at the start of a district (Godot only)
 		var cl: Array = main.continue_label()
 		_button(col, T("Continue: %s, night %d" % [cl[0], cl[2]], "كمّل: %s، الليلة %d" % [cl[1], cl[2]]), func(): main.continue_run())
+		var at_kiosk: bool = Save.meta.suspend.get("kiosk", false)
+		_label(col, T("From Am Sayed's kiosk", "من كشك عم سيد") if at_kiosk else T("From the district entrance", "من مدخل الحي"), 15, C_DIM, false, true)
 	_button(col, T("Start a run", "ابدأ جولة"), func(): main.start_run(false))
 	var hn: int = main.heat_on().size()
 	_button(col, T("Teta's challenges (%d on · score ×%.1f)" % [hn, main.heat_mul(main.heat_on())], "تحديات تيتا (%d شغّالين · السكور ×%.1f)" % [hn, main.heat_mul(main.heat_on())]) if hn

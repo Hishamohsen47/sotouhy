@@ -193,12 +193,18 @@ func open_map(travel: bool) -> void:
 	map_full.visible = true
 	map_title.visible = true
 	map_mini.visible = false
+	top.hide()
+	hint.hide()
+	msg.hide()
 	_refresh()
 
 func close_map() -> void:
 	map_full.visible = false
 	map_title.visible = false
 	map_mini.visible = true
+	top.show()
+	hint.show()
+	msg.show()
 
 func _refresh() -> void:
 	var ar := Lang.is_ar()
@@ -219,12 +225,15 @@ func _refresh() -> void:
 		sub.text = _card.c[i] if ar else _card.c[i].to_upper()
 		warn.text = _card.d[i]
 	msg.text = Lang.t(_msg[0], _msg[1])
+	var touch: bool = DisplayServer.is_touchscreen_available() or pad.force
 	if map_full.travel:
 		map_title.text = Lang.t("Travel: ← → pick a kiosk, jump to go", "تنقّل: ← → اختار كشك، ونط عشان تروح")
+	elif touch:
+		map_title.text = Lang.t("Pick a room · Right ▲ marks it · ✦ clears it", "اختار أوضة · ▲ اليمين يحط علامة · ✦ يشيلها")
 	else:
 		map_title.text = Lang.t("Map: arrows pick a room, jump sets a waypoint, throw clears it", "الخريطة: الأسهم تختار أوضة، النط يحط علامة، الرمي يشيلها")
 	var pad_k: String = Controls.pad_kind()
-	if DisplayServer.is_touchscreen_available() or pad.force:
+	if touch:
 		hint.text = ""   # the on-screen buttons explain themselves
 	elif pad_k == "sony":
 		hint.text = Lang.t("✕ jump · ○ roll · □ hit (hold: heavy) · △ throw · R1 Noor · Create map · Options pause", "✕ نط · ○ دحرجة · □ اضرب (اضغط كتير: تقيلة) · △ ارمي · R1 نور · Create الخريطة · Options استراحة")

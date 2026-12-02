@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot: next version (not released yet; 0.7.0 is the itch.io build)
+- **Controls and Continue (round 39):** The touch map has four-way cursor controls and shows only the buttons needed for the current map mode. Continue now says whether the run resumes at a district entrance or Am Sayed's kiosk.
 - **Navigation and trial polish (round 38):** Both maps follow the same waypoint, unclaimed trial rewards stay marked, and trial enemies stop pursuing couriers who forfeit.
 - **The Nile relay (round 37):** Tune Leila’s rooftop relay in Zamalek while fighting two waves of afareet. Completing the optional trial earns a crafted weapon and a notebook page. The trial HUD shows the current wave and objective progress.
 - **First delivery (round 36):** New couriers see a gold route on the map and a guide arrow through Downtown, with an English or Masri objective. Manual waypoints take priority. Turning off Tips hides the guide.
