@@ -3,6 +3,9 @@ extends RefCounted
 ## landmark, enemy formations, and reward.
 
 const TRIALS := {
+	1: {kind = "lanterns", title = ["Lantern roof", "سطح الفوانيس"], tag = ["Light both lanterns", "نوّر الفانوسين"],
+		task = ["Reach the lantern on each side of the roof and clear both waves.", "روح للفانوس اللي على كل ناحية من السطح وغلّب الموجتين."],
+		color = "ffd68a", page = "lantern_roof", waves = [["lantern", "smoke"], ["lantern", "lantern", "ghoul"]], mark = "sharp"},
 	2: {kind = "relay", title = ["The Nile relay", "محطة النيل"], tag = ["Keep the signal alive", "خلّي الإشارة شغّالة"],
 		task = ["Stay near the relay to tune it, and clear both waves.", "خليك جنب المحطة عشان تظبّطها، وغلّب الموجتين."],
 		color = "8ccfff", width = 92.0, tune_secs = 6.0, page = "nile_relay",
@@ -53,12 +56,14 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 	var spot := candidates[rng.randi_range(0, candidates.size() - 1)]
 	var arena := {x = spot.x, y = spot.y, st = "idle", wave = 0, t = 0.0, l = spot.x - spot.z, r = spot.x + spot.z,
 		msg = false, trial = spec, baseline = 0, nudge = false}
-	var prop := {kind = spec.kind, x = spot.x, y = spot.y, w = spec.width, t = 0.0, on = false, used = false, wob = 0.0, landings = 0}
 	room.lv.props = room.lv.props.filter(func(o): return absf(o.x - spot.x) > 145 or absf(o.y - spot.y) > 40)
 	room.lv.gas = room.lv.get("gas", []).filter(func(g): return absf(g.x - spot.x) > 175 or absf(g.y - spot.y) > 40)
 	if spec.has("tune_secs"):
 		arena.tuned = 0.0
+	elif spec.kind == "lanterns":
+		arena.lanterns = [{x = arena.l + 22.0, lit = false}, {x = arena.r - 22.0, lit = false}]
 	else:
+		var prop := {kind = spec.kind, x = spot.x, y = spot.y, w = spec.width, t = 0.0, on = false, used = false, wob = 0.0, landings = 0}
 		room.lv.props.append(prop)
 		arena.landmark = prop
 	return arena
@@ -66,6 +71,11 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 static func objective_progress(arena: Dictionary) -> float:
 	if arena.has("tuned"):
 		return clampf(arena.tuned / arena.trial.tune_secs, 0.0, 1.0)
+	if arena.has("lanterns"):
+		var lit := 0
+		for lantern in arena.lanterns:
+			lit += int(lantern.lit)
+		return float(lit) / arena.lanterns.size()
 	return float(arena.landmark.landings > arena.baseline)
 
 static func _clear_roof(room: Node, center: float, y: float, span: int) -> bool:
