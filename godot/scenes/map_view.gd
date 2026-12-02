@@ -215,6 +215,10 @@ func _draw() -> void:
 			var end := _pos(origin, e.x + e.w / 2.0, e.y + e.h / 2.0, cw, ch)
 			draw_rect(Rect2(end - Vector2(s * 0.65, s), Vector2(s * 1.3, s * 2)), Color("20172d"))
 			draw_rect(Rect2(end - Vector2(s * 0.65, s), Vector2(s * 1.3, s * 2)), C_EXIT, false, 1.5)
+	for relay in room.lv.get("relays", []):
+		var floor_index: int = room.cell_of(relay.x, relay.y - 20.0)
+		if m.seen[floor_index]:
+			_dot(origin, relay.x, relay.y - 20.0, cw, ch, s * 0.6, Color("71eadb") if relay.lit else Color("ffc079"))
 	var landmarks := {}
 	for prop in room.lv.get("props", []):
 		var cell: int = room.cell_of(prop.x, prop.y - 8)

@@ -1272,6 +1272,60 @@ func _ready() -> void:
 		P.place(Vector2(broadcast_door.x + 4, broadcast_door.y + broadcast_door.h - P.H))
 		main._try_delivery_door()
 		check(main.state == "deliver" and main.run.final_signal, "using the alternate door selects the broadcast epilogue")
+	main.di = 3
+	main.run.stage = 2
+	main.run.final_signal = true
+	main.start_district()
+	var tower: Dictionary = main.room.lv
+	check(tower.D.name == "Last Call" and tower.maze.rows == 3, "the broadcast door leads to a distinct vertical finale")
+	steps(main, 0.2)
+	# Exercise every transfer with the normal jump and collision code, without upgrades.
+	var jumper: Node = load("res://scripts/nour.gd").new()
+	jumper.room = main.room
+	jumper.reset_perks()
+	var takeoff := main.room.spawn_point() as Vector2
+	var cleared := 0
+	for landing in tower.oneway:
+		jumper.place(takeoff)
+		for frame in 4:
+			jumper.step(1.0 / 60)
+		jumper.on_jump()
+		for frame in 45:
+			var shift: float = landing.x + landing.w * 0.5 - (jumper.x + jumper.W * 0.5)
+			jumper.inp.left = shift < -25.0
+			jumper.inp.right = shift > 25.0
+			jumper.step(1.0 / 60)
+			if jumper.ground and is_equal_approx(jumper.y + jumper.H, landing.y):
+				cleared += 1
+				break
+		jumper.inp.left = false
+		jumper.inp.right = false
+		takeoff = Vector2(landing.x + minf(landing.w * 0.5, 56.0) - jumper.W * 0.5, landing.y - jumper.H)
+	jumper.free()
+	check(cleared == tower.oneway.size(), "every tower landing is reachable with an unupgraded jump")
+	var summit: Dictionary = tower.door
+	P.place(Vector2(summit.x + 4, summit.y + summit.h - P.H))
+	main._unhandled_input(delivery_press)
+	check(main.state == "play", "the summit is locked before tuning the relays")
+	for tower_relay in tower.relays:
+		P.place(Vector2(tower_relay.x - P.W / 2.0, tower_relay.y - P.H))
+		for frame in 4:
+			P.step(1.0 / 60)
+		main._unhandled_input(delivery_press)
+		main._unhandled_input(delivery_press)
+	check(tower.relays_lit == 3, "Down tunes each relay once from its landing")
+	P.place(Vector2(summit.x + 4, summit.y + summit.h - P.H))
+	main._unhandled_input(delivery_press)
+	check(main.state == "play", "the summit is locked while the haunted dish lives")
+	main.combat.damage_enemy(tower.tower_guard, 2000.0, 0.0, false)
+	main._unhandled_input(delivery_press)
+	check(main.state == "deliver", "the cleared tower accepts the parcel")
+	if main.state == "deliver":
+		main._after_deliver()
+	check(main.state == "cut", "the tower delivery opens the ending")
+	main.run.final_signal = false
+	main.start_district()
+	check(not main.room.lv.has("relays") and main.room.lv.boss_pending, "the regular Giza door keeps its own finale")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

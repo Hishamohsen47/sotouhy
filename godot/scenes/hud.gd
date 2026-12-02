@@ -152,7 +152,12 @@ func _process(dt: float) -> void:
 	var main = bars.main
 	delivery.visible = main != null and main.state == "play" and not main.map_open \
 		and _card_t >= _card_len and not main.first_delivery_door().is_empty()
-	door_action.visible = main != null and _card_t >= _card_len and not main.near_delivery_door().is_empty()
+	var relay_near: bool = main != null and not main.near_tower_relay().is_empty()
+	door_action.visible = main != null and _card_t >= _card_len and (relay_near or not main.near_delivery_door().is_empty())
+	if door_action.visible:
+		var down := Controls.key_name("move_down")
+		door_action.text = Lang.t("Press %s to tune relay" % down, "دوس %s عشان تظبّط المحطة" % down) if relay_near \
+			else Lang.t("Press %s to deliver" % down, "دوس %s عشان تسلّم" % down)
 	# fade in fast, hold, fade out (the web's clamp(min(t*1.6, len - t), 0, 1)), drifting up into place
 	var a := clampf(minf(_card_t * 1.6, _card_len - _card_t), 0.0, 1.0)
 	card_plate.visible = a > 0.0

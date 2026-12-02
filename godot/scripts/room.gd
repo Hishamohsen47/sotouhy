@@ -206,6 +206,11 @@ func _r(x: float, y: float, w: float, h: float, c) -> void:
 
 func _draw_dynamic() -> void:
 	preload("res://scripts/roof_signal.gd").draw_world(_dyn, lv.get("signal_route", {}), t)
+	if lv.has("relays"):
+		_draw_broadcast_mast(t)
+	for relay in lv.get("relays", []):
+		_r(relay.x - 3, relay.y - 24, 6, 24, "514461")
+		preload("res://scripts/roof_signal.gd").draw_relay(_dyn, Vector2(relay.x, relay.y - 23), relay.lit, t)
 	for l in lines:   # clotheslines sag a little
 		var pts := PackedVector2Array()
 		for i in 9:
@@ -336,3 +341,17 @@ func _draw_dynamic() -> void:
 	for c in coins:
 		if not c.taken:
 			_icon(8, Vector2(c.x, c.y), 20)
+
+func _draw_broadcast_mast(time: float) -> void:
+	var steel := Color("30263c")
+	var trim := Color("614764")
+	for y in range(66, 1580, 84):
+		_dyn.draw_line(Vector2(188, y), Vector2(792, y), steel, 7)
+		_dyn.draw_line(Vector2(188, y), Vector2(792, y + 84), steel, 3)
+		_dyn.draw_line(Vector2(792, y), Vector2(188, y + 84), steel, 3)
+	for x in [184.0, 788.0]:
+		_dyn.draw_rect(Rect2(x, 38, 8, 1546), trim)
+		var beacon := Vector2(x + 4.0, 38.0)
+		var glow := Color("71eadb") if lv.relays_lit == lv.relays.size() else Color("fa705e")
+		_dyn.draw_circle(beacon, 8 + sin(time * 4) * 2, Color(glow, 0.22))
+		_dyn.draw_circle(beacon, 3, glow)
