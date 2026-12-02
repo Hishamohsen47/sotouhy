@@ -1138,6 +1138,7 @@ func _ready() -> void:
 	var observatory: Dictionary = main.room.lv.arena
 	if observatory.has("mirrors"):
 		main.start_arena()
+		P.hurt.emit(1, "test")
 		P.place(Vector2(observatory.x - 10, observatory.y - P.H))
 		for wave in observatory.trial.waves.size():
 			for enemy in main.combat.lv.enemies:
@@ -1150,6 +1151,7 @@ func _ready() -> void:
 			P.ground = false
 			main._upd_arena(1.1)
 		check(observatory.st == "won" and Save.meta.story.has("moon_mirrors"), "all three moon marks unlock the Giza reward and story")
+		check(not observatory.get("mastered", false), "taking damage loses clean mastery but keeps the normal trial reward")
 		main.start_district()
 		check(main.room.lv.arena.st == "won" and main.room.lv.arena.has("prize"), "the Moon Mirror Roof reward survives district restoration")
 	main.new_run(7, false)
@@ -1211,7 +1213,10 @@ func _ready() -> void:
 					enemy.dead = true
 			main._upd_arena(1.1)
 		check(relay.st == "won" and Save.meta.story.has("nile_relay"), "finishing the relay unlocks Leila's notebook page")
+		check(relay.get("mastered", false) and main.run.get("trial_masteries", []).size() == 1 and P.noor == 40,
+			"finishing the timed trial earns the mastery bonus once")
 		main.start_district()
+		check(main.room.lv.arena.get("mastered", false) and P.noor == 40, "continuing restores mastery without paying the bonus again")
 		check(main.room.lv.arena.st == "won", "continuing a district preserves the cleared relay")
 		var restored_prize: Dictionary = main.room.lv.arena.get("prize", {})
 		check(not restored_prize.is_empty() and main.combat.lv.items.has(restored_prize), "the map reward marker tracks the restored weapon")

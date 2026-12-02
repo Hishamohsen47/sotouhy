@@ -31,6 +31,17 @@ const ENEMIES := {
 	rigl = {w = 26, h = 60, hp = 37.0}, wraith = {w = 28, h = 34, hp = 30.0},
 }
 
+const MASTERY_NOOR := 20
+const MASTERY_SCORE := 350
+const TIME_TARGETS := {1: 45.0, 2: 50.0, 5: 45.0}
+
+static func mastery_rule(district: int) -> Dictionary:
+	return {seconds = TIME_TARGETS.get(district, 0.0)}
+
+static func mastery_met(arena: Dictionary) -> bool:
+	var seconds: float = arena.mastery.seconds
+	return arena.elapsed <= seconds if seconds > 0.0 else not arena.took_hit
+
 static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 	var spec: Dictionary = TRIALS.get(di, {})
 	if spec.is_empty():
@@ -60,6 +71,7 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 	var arena := {x = spot.x, y = spot.y, st = "idle", wave = 0, t = 0.0, l = spot.x - spot.z, r = spot.x + spot.z,
 		msg = false, trial = spec, baseline = 0, nudge = false}
 	arena.cell = room.cell_of(spot.x, spot.y - 18.0)
+	arena.mastery = mastery_rule(di)
 	room.lv.props = room.lv.props.filter(func(o): return absf(o.x - spot.x) > 145 or absf(o.y - spot.y) > 40)
 	room.lv.gas = room.lv.get("gas", []).filter(func(g): return absf(g.x - spot.x) > 175 or absf(g.y - spot.y) > 40)
 	if spec.has("tune_secs"):

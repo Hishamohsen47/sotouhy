@@ -830,6 +830,7 @@ func show_routes() -> void:
 		var detail := T(r.txt, r.txtA)
 		if not trial.is_empty():
 			detail += "\n" + T(trial.title[0], trial.title[1]) + " · " + T(trial.task[0], trial.task[1])
+			detail += "\n" + main.trial_mastery_hint(d)
 		_card(box, r.g, T(r.t, r.tA), title, detail, "", false, func(): main.pick_route(d))
 	_focus_first()
 

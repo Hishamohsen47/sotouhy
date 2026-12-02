@@ -2461,6 +2461,8 @@ func _draw_arena(t: float) -> void:
 		draw_rect(Rect2(px - 2, Y - 70, 4, 70), Color("2a2c32"))
 		draw_rect(Rect2(px - 7, Y - 76, 14, 7), Color("3a3d44"))
 		var lc := Color(1, 0.4, 0.3) if on else (Color(0.5, 1, 0.6) if ar.st == "won" else accent)
+		if ar.get("mastered", false):
+			lc = Color("ffda92")
 		draw_circle(Vector2(px, Y - 68), 16 + (sin(t * 8) * 3 if on else 0.0), Color(lc, 0.18))
 		draw_circle(Vector2(px, Y - 68), 4, lc)
 		if on:   # the curtain: thin rising light at the edges

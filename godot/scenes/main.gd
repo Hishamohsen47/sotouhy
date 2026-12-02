@@ -110,7 +110,7 @@ func _ready() -> void:
 		run.secrets += 1
 		_ach("secret"))
 	nour.fell.connect(func(_d): shake = 8.0; Audio.sfx("hurt"))
-	nour.hurt.connect(func(_d, _c): shake = 12.0; Audio.sfx("hurt"))
+	nour.hurt.connect(_on_courier_hurt)
 	nour.landed.connect(func(hard):
 		Audio.sfx("land", 1.0 if hard else 0.45)
 		combat.land_dust(nour.x + 10, nour.y + nour.H, hard)
@@ -840,6 +840,19 @@ func _trial_key() -> String:
 func route_trial(district: int) -> Dictionary:
 	return DistrictTrials.TRIALS.get(district, {})
 
+func trial_mastery_hint(district: int) -> String:
+	var seconds: float = DistrictTrials.mastery_rule(district).seconds
+	if seconds > 0.0:
+		return Lang.t("Mastery: finish in %d s" % int(seconds), "إتقان: خلّص في %d ثانية" % int(seconds))
+	return Lang.t("Mastery: finish without taking damage", "إتقان: خلّص من غير ما تتصاب")
+
+func _on_courier_hurt(_damage: int, _cause: String) -> void:
+	shake = 12.0
+	Audio.sfx("hurt")
+	var arena: Dictionary = room.lv.get("arena", {})
+	if arena.get("st") == "fight" and arena.has("mastery"):
+		arena.took_hit = true
+
 func _setup_arena() -> void:
 	var lv: Dictionary = room.lv
 	lv.arena = {}
@@ -848,6 +861,7 @@ func _setup_arena() -> void:
 		if not lv.arena.is_empty():
 			if run.get("trials", []).has(_trial_key()):
 				lv.arena.st = "won"
+				lv.arena.mastered = run.get("trial_masteries", []).has(_trial_key())
 				var saved_prize: Dictionary = run.get("trial_prizes", {}).get(_trial_key(), {})
 				if not saved_prize.is_empty():
 					_place_trial_prize(lv.arena, saved_prize.id, saved_prize.mark)
@@ -899,6 +913,8 @@ func start_arena() -> void:
 		for objective in ar.get("lanterns", ar.get("mirrors", [])):
 			objective.lit = false
 	ar.st = "fight"; ar.wave = 0; ar.t = 0.0
+	ar.elapsed = 0.0
+	ar.took_hit = false
 	if ar.has("landmark"):
 		ar.baseline = ar.landmark.landings
 		if ar.trial.kind == "pool" and ar.landmark.on:
@@ -965,6 +981,8 @@ func _upd_arena(dt: float) -> void:
 		else:
 			hud.say("You left the arena. The prize is gone.", "خرجت برّه الحلبة. الجايزة راحت.", 3.0)
 		return
+	if ar.has("mastery"):
+		ar.elapsed += dt
 	if ar.has("tuned") and ar.tuned < ar.trial.tune_secs:
 		if nour.ground and absf(nour.x + 10 - ar.x) <= ar.trial.width / 2.0 and absf(nour.y + nour.H - ar.y) <= 24.0:
 			ar.tuned = minf(ar.tuned + dt, ar.trial.tune_secs)
@@ -1003,7 +1021,15 @@ func _upd_arena(dt: float) -> void:
 		return
 	ar.st = "won"
 	var n: int = 40 * nour.perks.mult
-	nour.coins += n; nour.noor += 20
+	var noor_award := 20
+	if ar.has("mastery") and DistrictTrials.mastery_met(ar):
+		ar.mastered = true
+		if not run.has("trial_masteries"):
+			run.trial_masteries = []
+		run.trial_masteries.append(_trial_key())
+		noor_award += DistrictTrials.MASTERY_NOOR
+	nour.coins += n
+	nour.noor += noor_award
 	run.arenas = int(run.get("arenas", 0)) + 1
 	Save.meta.arenas = int(Save.meta.get("arenas", 0)) + 1
 	var pool: Array = Save.pool("w").filter(func(w): return w != nour.weapon)
@@ -1021,7 +1047,9 @@ func _upd_arena(dt: float) -> void:
 	shake = 6.0
 	Controls.rumble(0.6, 0.6, 300)
 	combat.lv.fx.append({kind = "ring", x = ar.x, y = ar.y - 30, r = 10.0, max = 200.0, t = 0.0, col = Color("ffd36b")})
-	combat.float_text(ar.x, ar.y - 90, Lang.t("Arena cleared! +%s · +20 noor · a crafted weapon" % Menus.money(n), "الحلبة خلصت! +%s · +20 نور · سلاح صنعة" % Menus.money(n)), "#ffd36b", true, 2.6)
+	var clear_label := Lang.t("Trial mastered!", "أتقنت التحدّي!") if ar.get("mastered", false) else Lang.t("Arena cleared!", "الحلبة خلصت!")
+	var reward := Lang.t("+%s · +%d noor · a crafted weapon" % [Menus.money(n), noor_award], "+%s · +%d نور · سلاح صنعة" % [Menus.money(n), noor_award])
+	combat.float_text(ar.x, ar.y - 90, clear_label + " " + reward, "#ffd36b", true, 2.6)
 	if int(Save.meta.arenas) >= 3: _ach("arena3")
 	if ar.has("trial"):
 		if not run.has("trials"):
@@ -1761,7 +1789,8 @@ func score() -> int:
 ## the score before Teta's challenges multiply it
 func base_score() -> int:
 	return combat.boss_kills * 1500 + (nour.coins + run.spent) * 10 + run.delivered * 500 + combat.boops * 25 + combat.kills * 30 \
-		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400 + combat.nadaha_kills * 1500 + int(run.get("sides", 0)) * 300 + int(run.get("tags", 0)) * 100 + int(run.get("arenas", 0)) * 250 + int(run.get("express", 0)) * 100
+		+ combat.offroof * 20 + run.time_bonus + loop * 1000 + run.chests * 40 + run.secrets * 100 + combat.elites * 150 + combat.mid_kills * 400 + combat.nadaha_kills * 1500 + int(run.get("sides", 0)) * 300 + int(run.get("tags", 0)) * 100 + int(run.get("arenas", 0)) * 250 + int(run.get("express", 0)) * 100 \
+		+ run.get("trial_masteries", []).size() * DistrictTrials.MASTERY_SCORE
 
 ## showOver(won) + logRun: the receipt, the best score and one row in the run log
 func _show_over(won: bool) -> void:
@@ -1812,6 +1841,9 @@ func _show_over(won: bool) -> void:
 		receipt.append([Lang.t("Graffiti tags × 100", "الجرافيتي × 100"), str(int(run.tags) * 100)])
 	if run.get("arenas", 0):   # round 28: the newer feats on the receipt too
 		receipt.append([Lang.t("Rooftop arenas × 250", "حلبات السطح × 250"), str(int(run.arenas) * 250)])
+	var masteries: int = run.get("trial_masteries", []).size()
+	if masteries > 0:
+		receipt.append([Lang.t("Trial masteries × %d" % DistrictTrials.MASTERY_SCORE, "تحدّيات أتقنتها × %d" % DistrictTrials.MASTERY_SCORE), str(masteries * DistrictTrials.MASTERY_SCORE)])
 	if run.get("express", 0):
 		receipt.append([Lang.t("Express chests × 100", "صناديق الإكسبريس × 100"), str(int(run.express) * 100)])
 	if combat.best_streak >= 3:
