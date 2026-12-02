@@ -454,6 +454,9 @@ func _upd_attack(dt: float) -> void:
 			if W.has("cadence"):
 				rumble(0.17, 0.24, 55)
 		var hb := atk_box(W)
+		if W.get("pulse", false):
+			a.pulse_box = hb
+			a.pulse_face = P.face
 		for e in lv.enemies:
 			if hb.w <= 0 or e.dead or _has(a.hit, e) or not _ov(hb, e):
 				continue
@@ -1990,8 +1993,9 @@ func _draw() -> void:
 			for k in 3:
 				var sa: float = t * 5 + k * TAU / 3
 				draw_circle(Vector2(e.x + e.w / 2.0 + cos(sa) * 10, e.y - 6 + sin(sa) * 3), 2, Color("ffd36b"))
-		if cb and e.state == "wind":   # colour-blind friendly: a white ring as well as the !
-			draw_arc(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.75 + sin(t * 18) * 2, 0, TAU, 20, Color(1, 1, 1, 0.85), 2)
+		if tells and cb and e.state == "wind":   # colour-blind friendly: a white ring as well as the !
+			var pulse := 0.0 if soft_flash else sin(t * 18) * 2.0
+			draw_arc(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.75 + pulse, 0, TAU, 20, Color(1, 1, 1, 0.85), 2)
 		if tells and e.state == "wind":   # attack warning: a ! that pops over the afreet (Settings → Attack warnings)
 			var wx: float = e.x + e.w / 2.0
 			var wy: float = e.y - (24 if e.get("elite", false) else 14) - minf(e.t * 40, 4)
@@ -2003,6 +2007,8 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(0, -8), Vector2(6, 3), Vector2(-6, 3)]), Color("ffd36b"))
 			draw_rect(Rect2(-1, -5, 2, 5), Color("1a1222")); draw_rect(Rect2(-1, 1, 2, 1.5), Color("1a1222"))
 			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+			if e.type == "watch":
+				_draw_watch_warning(e, wx, wy - 28)
 		if not is_boss(e) and e.hp < e.max:
 			draw_rect(Rect2(e.x, e.y - 6, e.w, 3), Color(0, 0, 0, 0.5))
 			draw_rect(Rect2(e.x, e.y - 6, e.w * maxf(0, e.hp / e.max), 3), Color("f0e442") if cb else Color("ff5f6d"))
@@ -2587,7 +2593,6 @@ func _draw_front() -> void:
 	# the swing: an arc in the weapon's colour while the hit is active
 	if P.atk and P.atk.ph == "act":
 		var W := cur_w(P.atk)
-		var hb := atk_box(W)
 		var c := Color(W.col)
 		c.a = 0.75
 		var cx: float = P.x + 10
@@ -2595,22 +2600,23 @@ func _draw_front() -> void:
 		var rad: float = W.reach + 6
 		var a0 := -1.1 if P.face > 0 else PI - 1.1
 		if W.get("pulse", false):
-			if P.atk.t - P.atk.get("pulse_t", -1.0) < 0.05 and hb.w > 0:
-				var tip := Vector2(hb.x + hb.w if P.face > 0 else hb.x, cy)
-				var start := Vector2(cx + P.face * 8, cy)
-				var spread := 12.0 if P.weapon == "maqroota" else 3.0
-				for line in [-1.0, 0.0, 1.0]:
-					_front.draw_line(start, tip + Vector2(0, spread * line), c, 2.0 if line != 0 else 3.0)
-				_front.draw_circle(start, 5.0, Color(c, 0.6))
+			var hb: Dictionary = P.atk.get("pulse_box", {})
+			var age: float = P.atk.t - P.atk.get("pulse_t", -1.0)
+			if age < 0.07 and not hb.is_empty() and hb.w > 0:
+				_draw_noor_shot(hb, P.atk.pulse_face, c, age)
 		else:
-			_front.draw_arc(Vector2(cx, cy), rad, a0, a0 + 2.2, 20, c, 6 if P.atk.get("heavy", false) else 4)
+			var heavy: bool = P.atk.get("heavy", false)
+			var center := Vector2(cx, cy)
+			var opacity := 0.60 if soft_flash() else 1.0
+			_front.draw_arc(center, rad, a0, a0 + 2.2, 24, Color(c, 0.27 * opacity), 12 if heavy else 8)
+			_front.draw_arc(center, rad - 2, a0 + 0.12, a0 + 2.08, 24, Color(c, 0.85 * opacity), 5 if heavy else 3)
+			_front.draw_arc(center, rad - 6, a0 + 0.35, a0 + 1.8, 16, Color(c.lightened(0.27), 0.65 * opacity), 2)
 		if P.mark != "" and not W.get("pulse", false):
 			var mc := Color(MARKS[P.mark].col)
 			_front.draw_arc(Vector2(cx, cy), rad - 6, a0 + 0.2, a0 + 2.0, 14, Color(mc, 0.8), 3)
 			if P.mark == "hot" and randf() < 0.5:
 				var aa := a0 + randf() * 2.2
 				parts.append({x = cx + cos(aa) * rad, y = cy + sin(aa) * rad, vx = R(-20, 20), vy = R(-80, -30), g = -30.0, life = 0.35, max = 0.35, col = Color("ffb347"), s = 2.0})
-		_front.draw_rect(Rect2(hb.x, hb.y, hb.w, hb.h), Color(1, 1, 1, 0.05))
 	if P.wrap > 0:   # caught by a laundry wraith: a sheet wrapped round Abu Saree
 		var wy: float = P.y + 6 + sin(P.time * 9) * 1.5
 		_front.draw_rect(Rect2(P.x - 3, wy, P.W + 6, 18), Color(0.95, 0.94, 0.9, 0.85))
@@ -2852,7 +2858,7 @@ func _upd_watch(e: Dictionary, dt: float, pcx: float) -> void:
 					sfx("whistle")
 					e.state = "rec"
 		"sweep":
-			var box := {x = ecx if e.face > 0 else ecx - 100, y = e.y + 8, w = 100, h = e.h - 8}
+			var box := _watch_sweep_box(e)
 			if _ov(box, P): hurt(ecx, "Swept by the watchman's stick", 18)
 			e.vx *= 0.9
 			if e.t > 0.25:
@@ -3252,6 +3258,43 @@ func _draw_wraith(e: Dictionary, t: float) -> void:
 	var eye := Color("ff3a2a") if e.state == "wind" or e.state == "drop" else Color("2a1a30")
 	draw_rect(Rect2(cx - 7 + shake_x, ty + 13, 5, 6), eye)
 	draw_rect(Rect2(cx + 2 + shake_x, ty + 13, 5, 6), eye)
+
+static func _watch_sweep_box(e: Dictionary) -> Dictionary:
+	var center: float = e.x + e.w / 2.0
+	return {x = center if e.face > 0 else center - 100.0, y = e.y + 8.0, w = 100.0, h = e.h - 8.0}
+
+func _draw_watch_warning(e: Dictionary, x: float, y: float) -> void:
+	var origin := Vector2(x, y)
+	var ink := Color("21172b")
+	var accent := Color("ffd78f")
+	draw_circle(origin, 11, ink)
+	match e.get("atk", ""):
+		"sweep":
+			var box := _watch_sweep_box(e)
+			var lane := Rect2(box.x, box.y, box.w, box.h)
+			draw_rect(lane, Color(accent, 0.11))
+			draw_rect(lane, Color(accent, 0.6), false, 2)
+			var direction: float = e.face
+			draw_polyline(PackedVector2Array([origin + Vector2(-3 * direction, -5), origin + Vector2(4 * direction, 0), origin + Vector2(-3 * direction, 5)]), accent, 2)
+		"stomp":
+			draw_polyline(PackedVector2Array([origin + Vector2(-5, -4), origin + Vector2(0, 3), origin + Vector2(5, -4)]), accent, 2)
+			draw_line(origin + Vector2(-6, 7), origin + Vector2(6, 7), accent, 2)
+		"whistle":
+			for radius in [4.0, 7.0]:
+				draw_arc(origin, radius, -0.85, 0.85, 8, accent, 1.5)
+			draw_circle(origin, 2, accent)
+		"lantern":
+			draw_colored_polygon(PackedVector2Array([origin + Vector2(0, -7), origin + Vector2(5, 1), origin + Vector2(0, 7), origin + Vector2(-5, 1)]), accent)
+
+func _draw_noor_shot(box: Dictionary, direction: float, tint: Color, age: float) -> void:
+	var y: float = box.y + box.h / 2.0
+	var start := Vector2(box.x if direction > 0 else box.x + box.w, y)
+	var end := Vector2(box.x + box.w if direction > 0 else box.x, y)
+	var strength := clampf(1.0 - age / 0.07, 0.0, 1.0) * (0.55 if soft_flash() else 1.0)
+	var spread := minf(12.0, box.h * 0.32) if nour.weapon == "maqroota" else 2.0
+	_front.draw_colored_polygon(PackedVector2Array([start + Vector2(0, -3), end + Vector2(0, -spread), end + Vector2(0, spread), start + Vector2(0, 3)]), Color(tint, strength * 0.30))
+	_front.draw_line(start, end, Color(tint.lightened(0.35), strength), 2.0)
+	_front.draw_circle(start, 4.0, Color(tint, strength * 0.7))
 
 func _draw_watch(e: Dictionary, t: float) -> void:
 	var fl: bool = e.flash > 0
