@@ -950,6 +950,7 @@ func show_over(o: Dictionary) -> void:
 		if not o.daily:
 			_button(box, T("Blackout shift · +500 for a full clear", "وردية من غير كهربا · +٥٠٠ لو خلّصت الليلة"), func(): main.next_night(true))
 			_label(box, T("The middle district will be without power.", "الكهربا هتقطع في حيّ التوصيلة التانية."), 15, C_DIM, false, true)
+			_button(box, T("Last Call · Next night", "اخر ندا · الليلة الجاية"), func(): main.next_night(false, true))
 		_button(box, T("Credits", "أسماء فريق العمل"), func(): show_credits(func(): show_over(o)))
 	_button(row, T("Retry the daily city", "عيد مدينة النهارده") if o.daily else T("Replay this city", "عيد نفس المدينة"), func(): main.replay())
 	_button(row, T("New city", "مدينة جديدة"), func(): main.start_run(false))

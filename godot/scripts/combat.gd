@@ -1838,10 +1838,10 @@ func _upd_parts(dt: float) -> void:
 
 # ---------------------------------------------------------------- drawing
 
-func _sprite(sheet: String, f: int, cx: float, by: float, flip: bool, col := Color.WHITE) -> void:
+func _sprite(sheet: String, f: int, cx: float, by: float, flip: bool, col := Color.WHITE, sprite_scale := 1.0) -> void:
 	var sz: Array = SHEET[sheet]
-	var w: float = sz[0] * 2
-	var h: float = sz[1] * 2
+	var w: float = sz[0] * 2 * sprite_scale
+	var h: float = sz[1] * 2 * sprite_scale
 	var r := Rect2(cx - w / 2, by - h, w, h)
 	var src := Rect2(f * sz[0], 0, sz[0], sz[1])
 	if flip:
@@ -2008,7 +2008,7 @@ func _draw() -> void:
 			_draw_enemy_motion(e, t)
 			if e.type == "lantern":
 				by += sin(t * 5.5 + a) * 3.0
-			_sprite(e.type, f, e.x + e.w / 2.0, by, e.type != "lantern" and e.face < 0, col)
+			_sprite(e.type, f, e.x + e.w / 2.0, by, e.type != "lantern" and e.face < 0, col, 1.35 if e.get("antel", false) else 1.0)
 		if e.get("burn", 0.0) > 0:
 			draw_circle(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.6, Color(1, 0.55, 0.2, 0.15 + 0.08 * sin(t * 20)))
 		if e.get("elite", false):

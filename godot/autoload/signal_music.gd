@@ -19,10 +19,19 @@ const TITLE_BARS := [
 	[2, -1, 4, -1, 3, 2, 1, -1], [0, -1, 2, 1, 0, -1, -1, -1],
 ]
 
-static func render(reprise := false, title_theme := false) -> AudioStreamWAV:
+const FOLKLORE_BARS := [
+	[0, 2, 1, -1, 0, 3, 2, -1], [1, 4, 3, 2, -1, 1, 0, -1],
+	[0, -1, 3, 4, 6, 5, 4, 3], [2, 3, 2, -1, 1, -1, 0, -1],
+]
+
+static func render(reprise := false, title_theme := false, folklore := false) -> AudioStreamWAV:
 	var bars := TITLE_BARS if title_theme else BARS
 	var beat := 0.58 if title_theme else BEAT
 	var root := 130.813 if title_theme else ROOT
+	if folklore:
+		bars = FOLKLORE_BARS
+		beat = 0.43
+		root = 110.0
 	var samples := PackedFloat32Array()
 	samples.resize(roundi(RATE * beat * 4.0 * bars.size()))
 	for bar in bars.size():

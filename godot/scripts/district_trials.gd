@@ -3,6 +3,9 @@ extends RefCounted
 ## landmark, enemy formations, and reward.
 
 const TRIALS := {
+	8: {kind = "antel", title = ["The Heavyweight", "العنتيل"], tag = ["Face the heavyweight below", "واجه العنتيل تحت"],
+		task = ["Clear the first wave, then beat the heavyweight.", "غلّب الموجة الأولى وبعدين واجه العنتيل."],
+		color = "ef9d7e", waves = [["spark", "smoke"], ["antel"]], mark = "heavy"},
 	1: {kind = "lanterns", title = ["Lantern roof", "سطح الفوانيس"], tag = ["Light both lanterns", "نوّر الفانوسين"],
 		task = ["Reach the lantern on each side of the roof and clear both waves.", "روح للفانوس اللي على كل ناحية من السطح وغلّب الموجتين."],
 		color = "ffd68a", page = "lantern_roof", waves = [["lantern", "smoke"], ["lantern", "lantern", "ghoul"]], mark = "sharp"},
@@ -25,6 +28,7 @@ const TRIALS := {
 }
 
 const ENEMIES := {
+	antel = {w = 62, h = 82, hp = 180.0},
 	lantern = {w = 24, h = 32, hp = 24.0}, smoke = {w = 24, h = 40, hp = 30.0},
 	dish = {w = 30, h = 42, hp = 34.0}, spark = {w = 26, h = 34, hp = 27.0},
 	ghoul = {w = 42, h = 58, hp = 65.0}, tower = {w = 34, h = 56, hp = 40.0},
@@ -49,8 +53,12 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 	var candidates: Array[Vector3] = []
 	var maze: Dictionary = room.lv.maze
 	var spawn: Vector2 = room.spawn_point()
+	var underground: bool = spec.kind == "antel"
+	var candidate_cells: int = maze.cells.size() if underground else maze.cols
 	for span in [5, 4, 3, 2]:
-		for cell in range(0, maze.cols):
+		for cell in candidate_cells:
+			if underground and maze.cells[cell].kind != "under":
+				continue
 			if cell == maze.vault or maze.exits.any(func(e): return e.cell == cell):
 				continue
 			for tx in range(span + 1, 31 - span):
@@ -58,8 +66,8 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 				if cell == 0 and absf(center - spawn.x) < 205:
 					continue
 				for row in range(5, 17):
-					var floor_y: float = row * room.TS
-					if _clear_roof(room, center, floor_y, span, spec.kind == "observatory"):
+					var floor_y: float = maze.cells[cell].y + row * room.TS
+					if _clear_roof(room, center, floor_y, span, spec.kind in ["observatory", "antel"]):
 						candidates.append(Vector3(center, floor_y, span * room.TS - 8))
 		if not candidates.is_empty():
 			break
@@ -84,6 +92,8 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 			{at = Vector2(arena.x, arena.y - 92.0), lit = false},
 			{at = Vector2(arena.r - 26.0, arena.y - 68.0), lit = false},
 		]
+	elif spec.kind == "antel":
+		pass
 	else:
 		var prop := {kind = spec.kind, x = spot.x, y = spot.y, w = spec.width, t = 0.0, on = false, used = false, wob = 0.0, landings = 0}
 		room.lv.props.append(prop)
@@ -91,6 +101,8 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 	return arena
 
 static func objective_progress(arena: Dictionary) -> float:
+	if arena.trial.kind == "antel":
+		return 1.0
 	if arena.has("tuned"):
 		return clampf(arena.tuned / arena.trial.tune_secs, 0.0, 1.0)
 	var lights: Array = arena.get("mirrors", arena.get("lanterns", []))

@@ -69,6 +69,7 @@ func _ready() -> void:
 	data = {rooms = _load_json("res://data/rooms.json"), districts = _load_json("res://data/districts.json"), sizes = _load_json("res://data/maze_sizes.json")}
 	data.districts.append_array(GODOT_DISTRICTS.duplicate(true))   # Godot-only districts go after the web's four (CI re-exports districts.json)
 	data.sizes.append_array([{c = 6, r = 3}, {c = 5, r = 4}, {c = 7, r = 2}])   # Maadi wide, Helwan tall blocks, El-Shobak low and long
+	_add_rooftop_districts()
 	room_names = _load_json("res://data/room_names.json")
 	causes_ar = _load_json("res://data/causes_ar.json")
 	causes_ar.merge(GODOT_CAUSES_AR)
@@ -391,10 +392,11 @@ func replay() -> void:
 	run.live = true
 	start_district()
 
-func next_night(blackout := false) -> void:
+func next_night(blackout := false, final_signal := false) -> void:
 	menus.close()
 	loop += 1
 	run.late_shift = blackout and not run.daily
+	run.final_signal = final_signal and not run.daily
 	run.new_pages = []
 	unlock_page("repeat")
 	di = 0
@@ -552,6 +554,8 @@ func start_district() -> void:
 	if run.get("late_shift", false) and run.stage == 1:
 		lvd.event = "power"
 	room.load_level(lvd)
+	if di == 7 or di == 8:
+		_add_route_platforms()
 	backdrop.event = room.lv.get("event", "")
 	backdrop.setup(data.districts[di], seed_value)
 	combat.reset(room.lv, loop)
@@ -584,6 +588,9 @@ func start_district() -> void:
 	nour.place(room.spawn_point())
 	cam_tl = _cam_target(); zoom = 1.22; _apply_cam()
 	var D: Dictionary = data.districts[di]
+	if di == 3 and run.get("final_signal", false):
+		D = D.duplicate()
+		D.merge({name = "Last Call", ar = "اخر ندا", sub = "One delivery left for the broadcast crew", subA = "فاضل أوردر لفريق الإذاعة"}, true)
 	hud.district_card(D, loop, seed_value)
 	hud.map_full.wp = -1
 	hud.close_map()
@@ -591,7 +598,42 @@ func start_district() -> void:
 ## Godot round 29: Downtown's two delivery doors lead to two of the five middle districts, drawn from the
 ## seed (own stream), so each night offers a different fork, like the branching paths between biomes in
 ## a roguelike. Each door has its district's name over it (combat._draw_door_signs).
-const MIDDLE := [1, 2, 4, 5, 6]
+const MIDDLE := [1, 2, 4, 5, 6, 7, 8]
+
+func _add_rooftop_districts() -> void:
+	var garden: Dictionary = data.districts[6].duplicate(true)
+	garden.merge({name = "Pigeon Loft Roof", ar = "سطح الغية", sub = "Pigeon lofts and roof gardens", subA = "غيّات الحمام وزرع السطوح",
+		warn = "Ride the planter lifts and watch for diving pigeons.", warnA = "اركب أحواض الزرع اللي بتتحرّك وخد بالك من الحمام وهو بينزل.",
+		sky = ["#25283c", "#3c675c", "#e8bc7c"], far = "#485954", mid = "#314840", win = "#e5d697", dark = 0.08}, true)
+	var scaffold: Dictionary = data.districts[5].duplicate(true)
+	scaffold.merge({name = "The Scaffold", ar = "السقالة", sub = "Unfinished floors and hanging lifts", subA = "أدوار لسه بتتبني وسقالات معلّقة",
+		warn = "Time your jump onto the hanging platforms.", warnA = "استنى السقالة تقرّب وبعدين نطّ عليها.",
+		sky = ["#171930", "#4f3e57", "#d29271"], far = "#4b394b", mid = "#36283b", win = "#ffd795"}, true)
+	data.districts.append_array([garden, scaffold])
+	data.sizes.append_array([{c = 6, r = 2}, {c = 5, r = 4}])
+
+func _add_route_platforms() -> void:
+	var added := 0
+	for cell in room.cells:
+		if cell.kind != "roof":
+			continue
+		for row in range(12, 17):
+			var x: float = cell.x + 270.0
+			var floor_y: float = cell.y + row * room.TS
+			var clear := true
+			for offset in range(0, 241, 30):
+				if room.tile_at(x + offset, floor_y + 4) != "#" or room.tile_at(x + offset, floor_y - 60) != ".":
+					clear = false
+					break
+			if not clear:
+				continue
+			room.oneway.append({x = x, y = floor_y - 60.0, w = 84.0, h = 8.0, plank = true,
+				route_platform = "planter" if di == 7 else "scaffold",
+				mover = {x0 = x, x1 = x + 150.0, sp = 65.0 if di == 7 else 115.0, dir = 1, wait = 0.0}})
+			added += 1
+			break
+		if added >= 4:
+			return
 func _pick_doors(lv: Dictionary) -> void:
 	if di != 0 or lv.get("exits", []).size() < 2:
 		return
@@ -904,6 +946,8 @@ func _trial_key() -> String:
 	return "%d:%d" % [loop, di]
 
 func route_trial(district: int) -> Dictionary:
+	if district == 8 and loop == 0:
+		return {}
 	return DistrictTrials.TRIALS.get(district, {})
 
 func trial_mastery_hint(district: int) -> String:
@@ -1005,7 +1049,9 @@ func _arena_wave() -> void:
 		if not trial.is_empty():
 			var kind: String = waves[ar.wave][i] if i < waves[ar.wave].size() else "smoke"
 			e = DistrictTrials.ENEMIES[kind].duplicate()
-			e.type = kind
+			e.type = "ghoul" if kind == "antel" else kind
+			if kind == "antel":
+				e.antel = true
 			e.hp *= 1.0 + 0.26 * loop
 		elif ar.wave == 2 and i == 0 and di >= 1:
 			e = {type = "ghoul", w = 42, h = 58, hp = 90.0 * hp_s}
@@ -1546,6 +1592,9 @@ func _after_deliver() -> void:
 		if has_name and (first or not Save.meta.get("trueSeen", 0)):
 			cards += STORY.truend
 			Save.meta.trueSeen = 1
+		if run.get("final_signal", false):
+			cards += [["", "Abu Saree sets the parcel beside the microphone. For a moment, every radio on the rooftops carries the same voice.", "أبو سريع حطّ الطرد جنب الميكروفون. للحظة، كل راديو فوق السطوح جاب نفس الصوت.", "radio"],
+				["", "This is Afareet Radio. If you can hear us, leave a light on for the next courier.", "معاكم إذاعة العفاريت. لو سامعينا، سيبوا نور للطيّار اللي جاي بعدنا.", "lights"]]
 		Save.save_meta()
 		state = "cut"
 		menus.play_story(cards, func(): _show_over(true))
@@ -1720,16 +1769,22 @@ const GODOT_STORY_DIST := [
 	[["", "El-Shobak El-Gharbi. Palms, fields, canals, low mud-brick roofs, and pigeon towers taller than the houses.", "الشوبك الغربي. نخل وغيطان وترع، وسطوح طين واطية، وأبراج حمام أعلى من البيوت.", "a_tower"],
 		["nour", "This is where Teta grew up. She says the stories she tells me all started on these roofs.", "هنا تيتا اتربّت. بتقول إن الحواديت اللي بتحكيهالي كلها بدأت على السطوح دي.", "nour"],
 		["teta", "(the radio crackles) ...out here the old ones never left. They only waited for someone to remember them...", "(الراديو بيخرفش) ...هنا القدام عمرهم ما مشيوا. كانوا بس مستنيين حد يفتكرهم...", "radio"]],
+	[["", "The pigeon keeper waters the mint before he feeds the birds. Tonight the birds are already waiting.", "صاحب الغيّة بيسقي النعناع قبل ما يأكّل الحمام. الليلة الحمام مستنيه من بدري.", "a_tower"]],
+	[["", "The builders went home. The scaffold is still moving.", "الصنايعية روّحوا. السقالة لسه بتتحرّك.", "skyline"]],
 ]
 const GODOT_CALLS := [
 	["Maadi. Fancy roofs, and the dishes up there are possessed. Get behind them when they aim.", "المعادي. سطوح شيك، والدشات اللي فوق ملبوسة. استخبى وراهم لما ينشّنوا."],
 	["Helwan. Watch the floor: sparking cables, and the tuk-tuks don't brake for anyone.", "حلوان. خلّي عينك على الأرض: سلوك بتطق شرار، والتوكتوك مبيفرملش لحد."],
 	["El-Shobak. No signal half the time. If a pigeon tower starts cooing, step out of the line.", "الشوبك. الشبكة بتقطع نص الوقت. لو برج حمام ابتدى يهدل، اطلع من الخط."],
+	["Pigeon Loft Roof. The planters are moving, so catch one when it comes back.", "سطح الغية. أحواض الزرع بتتحرّك، استنّى الحوض يرجع واركبه."],
+	["The Scaffold. Wait until a platform comes close before you jump.", "السقالة. استنى المنصّة تقرّب منك قبل ما تنطّ."],
 ]
 const GODOT_ROUTES := [
 	{d = 4, g = "◒", t = "Villas and pools", tA = "فلل وحمامات سباحة", txt = "Haunted dishes watch the villa roofs. Stop in a rooftop pool to recover life.", txtA = "الدشوش الملبوسة بتراقب سطوح الفلل. اقف شوية في حمّام سباحة عالسطح عشان ترجع دم."},
 	{d = 5, g = "▥", t = "Factories and brick", tA = "مصانع وطوب أحمر", txt = "Watch for phantom tuk-tuks. Catch a burst from a steam vent to launch over the rooftops.", txtA = "خد بالك من التوكاتك المسكونة. استنى دفعة البخار عشان تطير فوق السطوح."},
 	{d = 6, g = "♣", t = "Palms and fields", tA = "نخل وغيطان", txt = "Pigeon towers watch the mud-brick roofs. Land in a haystack for a high bounce, or hit it once for coins.", txtA = "أبراج الحمام بتراقب سطوح الطين. انزل على كومة قش عشان تنط لفوق، أو اضربها مرة عشان تاخد فلوس."},
+	{d = 7, g = "♣", t = "Roof gardens", tA = "زرع السطوح", txt = "Moving planters carry you past pigeon lofts.", txtA = "أحواض الزرع المتحرّكة بتعدّيك من جنب غيّات الحمام."},
+	{d = 8, g = "▥", t = "Hanging scaffolds", tA = "سقالات معلّقة", txt = "Cross unfinished roofs on hanging platforms.", txtA = "عدّي السطوح اللي لسه بتتبني على سقالات معلّقة."},
 ]
 
 const GODOT_PAGES := [
@@ -2340,7 +2395,7 @@ func _parse_args() -> void:
 		if a.begins_with("--shot="):
 			_shot = a.substr(7)
 		elif a.begins_with("--district="):
-			di = clampi(int(a.substr(11)), 0, 6)
+			di = clampi(int(a.substr(11)), 0, data.districts.size() - 1)
 		elif a.begins_with("--seed="):
 			seed_value = int(a.substr(7))
 		elif a == "--lang=ar" and not Lang.is_ar():
