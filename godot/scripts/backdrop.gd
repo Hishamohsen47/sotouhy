@@ -371,6 +371,7 @@ func setup(district: Dictionary, seed_value: int) -> void:
 			_poly([Vector2(fx - 22 * sc, fy), Vector2(fx + 22 * sc, fy), Vector2(fx + 16 * sc, fy + 6 * sc), Vector2(fx - 16 * sc, fy + 6 * sc)], Color("0b1222"))
 			_poly([Vector2(fx - 2 * sc, fy), Vector2(fx - 2 * sc, fy - 44 * sc), Vector2(fx + 22 * sc, fy - 4 * sc)], css("rgba(240,230,210,.85)"))
 			_rect(fx + 10 * sc, fy - 3 * sc, 3, 3, css("rgba(255,200,110,.9)"))
+	_draw_regional_skyline(D.get("art", ""), base, farc, trim)
 	_lists.far = _cur
 	# mid layer: closer blocks with lit windows and dishes
 	_cur = []
@@ -680,3 +681,51 @@ func _draw_motes() -> void:
 	var c := css("rgba(200,210,255,.35)") if D.name == "Giza" else css("rgba(255,220,170,.35)")
 	for m in motes:
 		_motes.draw_rect(Rect2(m.x, m.y, m.s, m.s), c)
+
+func _draw_regional_skyline(art: String, base: float, silhouette: Color, trim: Color) -> void:
+	if art.is_empty():
+		return
+	var rr := RandomNumberGenerator.new()
+	rr.seed = hash([D.name, D.len])
+	if art in ["harbour", "islands"]:
+		var water := Color("294e64") if art == "harbour" else Color("344b61")
+		_rect(0, base - 8, LW, H, water)
+		for glint in 160:
+			_rect(rr.randf_range(0, LW), base + rr.randf_range(0, 135), rr.randf_range(3, 25), 1, Color(trim, 0.22))
+	for x in range(0, int(LW), 420):
+		var ink := silhouette.darkened(rr.randf_range(0.05, 0.25))
+		var y := base - rr.randf_range(8, 32)
+		match art:
+			"avenue":
+				_rect(x + 10, y - 70, 145, 134, ink)
+				_rect(x + 180, y - 105, 114, 155, ink)
+				for pane in range(0, 96, 16):
+					_rect(x + 190 + pane, y - 90, 6, 74, Color(trim, 0.37))
+				_stroke([Vector2(x, y + 25), Vector2(x + 160, y + 25), Vector2(x + 380, y + 64)], Color(trim, 0.5), 2)
+			"workshops":
+				_rect(x + 44, y - 18, 247, 72, ink)
+				for bay in range(0, 210, 52):
+					_poly([Vector2(x + 45 + bay, y - 18), Vector2(x + 95 + bay, y - 43), Vector2(x + 95 + bay, y - 18)], ink)
+				_rect(x + 263, y - 89, 12, 75, ink)
+				_rect(x + 265, y - 88, 8, 4, Color(trim, 0.4))
+			"harbour":
+				_rect(x + 8, y + 25, 280, 7, ink)
+				for post in range(16, 264, 48):
+					_rect(x + post, y + 21, 5, 18, ink)
+					_rect(x + post, y + 16, 5, 4, Color(trim, 0.8))
+				if x == 420:
+					_rect(x + 170, y - 48, 122, 76, ink.lightened(0.15))
+					for tower in [165, 274]:
+						_rect(x + tower, y - 60, 25, 90, ink.lightened(0.09))
+			"ridge":
+				var summit := y - rr.randf_range(145, 260)
+				_poly([Vector2(x - 45, base + 50), Vector2(x + 70, y - 58), Vector2(x + 165, summit),
+					Vector2(x + 206, summit + 42), Vector2(x + 291, y - 107), Vector2(x + 478, base + 50)], ink)
+				_stroke([Vector2(x + 165, summit), Vector2(x + 130, y - 68), Vector2(x + 95, y - 24)], Color(trim, 0.21), 3)
+			"islands":
+				_poly([Vector2(x - 16, y + 50), Vector2(x + 53, y + 8), Vector2(x + 200, y + 2),
+					Vector2(x + 310, y + 37), Vector2(x + 262, y + 63)], ink)
+				for house in [68, 112, 162, 203]:
+					_rect(x + house, y - 17, 36, 28, silhouette.lightened(0.18))
+					_rect(x + house + 14, y - 6, 6, 9, Color(trim, 0.75))
+				_poly([Vector2(x + 290, y + 84), Vector2(x + 290, y + 36), Vector2(x + 319, y + 79)], Color(trim, 0.52))

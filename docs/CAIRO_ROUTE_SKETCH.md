@@ -1,50 +1,78 @@
 # Sotouhy campaign map
 
-The seed picks two of seven middle districts to display as doors in Downtown. A courier chooses by finding and using a door in the level. Later, a middle district can offer two signed doors in different rooms. The regular door leads to Giza. The اخر ندا door leads to a separate broadcast tower on the west bank, where three relays and a haunted antenna stand between the courier and the broadcast ending.
+The campaign starts in Downtown and takes three deliveries. On the first night and in Daily City, Downtown's two doors use the original Cairo pool. On later regular nights, one door still uses that pool and the other points to a gateway district.
+
+Find the signed door in its room and press Down to commit. On later nights the gateways can offer a third door for an intercity departure. The trip happens between districts and the destination has its own delivery and ending.
 
 ```mermaid
 flowchart LR
     Start["Downtown · وسط البلد"] --> Fork{"Two seeded doors"}
-    Fork --> Islamic["Islamic Cairo · القاهرة الإسلامية"]
-    Fork --> Zamalek["Zamalek · الزمالك"]
-    Fork --> Maadi["Maadi · المعادي"]
-    Fork --> Helwan["Helwan · حلوان"]
-    Fork --> Shobak["El-Shobak El-Gharbi · الشوبك الغربي"]
-    Fork --> Garden["سطح الغية"]
-    Fork --> Scaffold["السقالة"]
-    Scaffold -. "Later nights" .-> Antel["العنتيل · optional underground trial"]
-    Islamic --> Finish
-    Zamalek --> Finish
-    Maadi --> Finish
-    Helwan --> Finish
-    Shobak --> Finish
-    Garden --> Finish
-    Scaffold --> Finish
-    Finish{"Middle-district exit"} --> Giza["Giza · الجيزة"]
-    Finish -->|"Later-night second door"| Signal["اخر ندا · Broadcast tower"]
-    Giza --> Receipt["Ending and receipt"]
-    Signal --> Relays["Tune three relays"] --> Deck["Clear the antenna deck"] --> Broadcast["Broadcast epilogue and receipt"]
+    Fork -->|"Original pool"| Local["Islamic Cairo · Zamalek · Maadi<br/>Helwan · El-Shobak El-Gharbi<br/>سطح الغية · السقالة"]
+    Fork -->|"Later-night gateway"| Gateway["التجمع الخامس · ٦ أكتوبر<br/>Helwan · El-Shobak El-Gharbi"]
+    Local --> Choices{"Signed exit rooms"}
+    Gateway --> Choices
+    Choices --> Giza["Giza · الجيزة"]
+    Choices -->|"Later nights"| Signal["اخر ندا · Broadcast tower"]
+    Signal --> Relays["Tune three relays, then clear the antenna deck"] --> Broadcast["Broadcast ending"]
+    Giza --> GizaEnding["Giza ending"]
+    Gateway -->|"التجمع الخامس · eastbound coach"| Sinai["South Sinai · سيناء"]
+    Gateway -->|"٦ أكتوبر · northwest courier van"| Alex["Alexandria · الإسكندرية"]
+    Local -. "السقالة · later nights" .-> Antel["العنتيل · underground trial"]
+    Gateway -->|"حلوان or الشوبك الغربي · Nile Valley transfer"| Aswan["Aswan · أسوان"]
+    Local -->|"حلوان or الشوبك الغربي · later nights"| Aswan
+    Sinai --> SinaiEnding["Weather log for the ridge guide"]
+    Alex --> AlexEnding["Glass lens for the harbour keeper"]
+    Aswan --> AswanEnding["Repaired radio for the ferry keeper"]
 ```
 
-## Geographic sketch
+## Geographic map
+
+### Egypt overview
 
 ```text
-                         NORTH
-
-   WEST BANK               NILE                 EAST BANK
-   Giza / pyramids      Zamalek island        Downtown / Islamic Cairo
-                                                | two fictional rooftop sites
-                                                | سطح الغية / السقالة
-                                                |
-                                              Maadi
-                                                |
-                                              Helwan
-
-   Giza Governorate, farther south
-   El-Shobak El-Gharbi · village in the Badrashin area
-                         SOUTH
+                             NORTH ↑
+                                Mediterranean Sea
+       Alexandria ●                                      North Sinai
+                  \ northwest                        ║
+                   \              Nile Delta        ║ Suez Canal
+                    \                 │             ║
+                     Greater Cairo ● ─────────→ Suez crossing
+                                      │                  \     Gulf of Aqaba
+                                      │           Gulf of \
+                                      │             Suez   ● South Sinai highlands
+                                      │
+                                  Nile Valley
+                                      │
+                                      ● Aswan · Elephantine and the Nile islands
+                             SOUTH ↓
 ```
 
-The drawing shows general geographic relationships. Campaign arrows represent gameplay choices. Central Cairo spans multiple dense maps, Maadi has more open villa roofs, Helwan uses a compact industrial map, and El-Shobak uses a shallow village map with canals, fields, and pigeon lofts. The rooftop sites and broadcast tower are fictional. اخر ندا is placed on the west bank as a separate destination within the campaign.
+The eastbound trip crosses the Suez corridor before reaching the South Sinai highlands. Alexandria sits on the Mediterranean northwest of Cairo. Aswan lies far upstream along the Nile, south of Greater Cairo. The intercity links compress travel time to the kiosk transition.
 
-Geography references. [Cairo Governorate South Area](https://www.cairo.gov.eg/en/governorate-entities/areas/south-area/) · [Greater Cairo regional map](https://www.egyptarch.gov.eg/sites/default/files/pdf/Books/Cairo%20Contested_2517_0.pdf#page=15) · [Egyptian gazette listing El-Shobak El-Gharbi](https://mediadr.sis.gov.eg/bitstream/handle/123456789/17956/WQ269_20221203_0226.pdf?isAllowed=y&sequence=1#page=21)
+### Greater Cairo inset
+
+```text
+             WEST OF THE NILE        NILE                EAST OF THE NILE
+
+                                     Zamalek             Downtown · Islamic Cairo
+   6th of October City ── Giza       island
+                   اخر ندا (fictional)                  Fifth Settlement · New Cairo
+                                     │                   Maadi
+                                     │                   Helwan
+   El-Shobak El-Gharbi · Badrashin   │
+                                     ↓ Nile Valley
+```
+
+The inset preserves approximate directions. Central Cairo spans several dense routes. Helwan condenses an industrial city into a compact map and El-Shobak condenses a village into a shallow route with canals, fields, and pigeon lofts. سطح الغية and السقالة are fictional Cairo rooftop sites, and اخر ندا is a fictional west-bank tower.
+
+## Place research and game adaptation
+
+| Place | Geography and setting | In Sotouhy |
+| --- | --- | --- |
+| التجمع الخامس | Fifth Settlement is part of New Cairo on the eastern side of the metro area. South Teseen is a real corridor. [Cairo Governorate](https://www.cairo.gov.eg/ar/news/2026/may/4253955bffa3430db442f6aafa7f3054) | Glass-fronted blocks, maintenance cradles, and the coach departure toward Sinai. |
+| ٦ أكتوبر | A planned city west of the Nile in Greater Cairo. The route represents 6th of October City itself. [EBRD Green Cities](https://www.ebrdgreencities.com/our-cities/cities/6th-of-october-city) | Workshop roofs, cargo platforms, steam vents, and a northwest courier van to Alexandria. |
+| الإسكندرية | Mediterranean port city. The Eastern Harbour extends westward toward Qaitbay. [Egyptian Ministry of Tourism and Antiquities](https://egymonuments.gov.eg/en/sunken-monuments/eastern-harbor/) | A wide harbour route with sliding dock planks, a distant fort silhouette and a lantern repair delivery. |
+| سيناء | A peninsula east of the Suez corridor. The playable route focuses on the mountains and wadis of the South Sinai interior around Saint Catherine. [State Information Service](https://sis.gov.eg/en/egypt/tourism/environmental-tourism/saint-catherine-nature-reserve/) · [Egypt geography](https://sis.gov.eg/en/egypt/basic-information/) | The deepest new map. Supply rigs climb diagonally across the paths and the parcel is a weather log for a fictional guide. |
+| أسوان | Upper Egyptian Nile city with the island of Elephantine, granite quarries and a long connection to Nubia. [Egyptian Ministry of Tourism and Antiquities](https://egymonuments.gov.eg/archaeological-sites/aswan/) | A shallow island route with ferry platforms, shoreline rooftops, and a radio delivery to a fictional ferry keeper. |
+
+[Greater Cairo regional map](https://www.egyptarch.gov.eg/sites/default/files/pdf/Books/Cairo%20Contested_2517_0.pdf#page=15) · [Cairo Governorate South Area](https://www.cairo.gov.eg/en/governorate-entities/areas/south-area/) · [Egyptian gazette listing El-Shobak El-Gharbi](https://mediadr.sis.gov.eg/bitstream/handle/123456789/17956/WQ269_20221203_0226.pdf?isAllowed=y&sequence=1#page=21)
