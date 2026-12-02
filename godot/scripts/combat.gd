@@ -2345,10 +2345,12 @@ func _draw_door_signs(t: float) -> void:
 	if main == null:
 		return
 	for d in lv.get("exits", []):
-		if d.get("to", null) == null or int(d.to) == 3 or int(d.to) >= main.data.districts.size():
+		if d.get("to", null) == null or int(d.to) >= main.data.districts.size():
+			continue
+		if int(d.to) == 3 and lv.exits.size() < 2:
 			continue
 		var D: Dictionary = main.data.districts[int(d.to)]
-		var txt: String = T(D.name, D.ar)
+		var txt: String = T("Last Call", "اخر ندا") if d.get("final_signal", false) else T(D.name, D.ar)
 		var fs := 26
 		var tw: float = font_tag.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var cx: float = d.x + d.w / 2.0
@@ -2637,8 +2639,9 @@ func _draw_front() -> void:
 				angle = -0.23 * recoil
 			else:
 				var heavy: bool = P.atk.get("heavy", false)
-				var wind_angle := -1.60 if heavy else -1.12
-				var follow_angle := 1.34 if heavy else 0.93
+				var long_weapon: bool = gear.reach >= 65.0
+				var wind_angle := -1.60 if heavy else -1.34 if long_weapon else -0.95
+				var follow_angle := 1.34 if heavy else 1.18 if long_weapon else 0.78
 				match P.atk.ph:
 					"wind": angle = lerpf(0.0, wind_angle, smoothstep(0.0, gear.wind, P.atk.t))
 					"act": angle = lerpf(wind_angle, follow_angle, smoothstep(0.0, gear.act, P.atk.t))
@@ -2679,9 +2682,13 @@ func _draw_front() -> void:
 			var heavy: bool = P.atk.get("heavy", false)
 			var center := Vector2(cx, cy)
 			var opacity := 0.60 if soft_flash() else 1.0
-			_front.draw_arc(center, rad, a0, a0 + 2.2, 24, Color(c, 0.27 * opacity), 12 if heavy else 8)
-			_front.draw_arc(center, rad - 2, a0 + 0.12, a0 + 2.08, 24, Color(c, 0.85 * opacity), 5 if heavy else 3)
-			_front.draw_arc(center, rad - 6, a0 + 0.35, a0 + 1.8, 16, Color(c.lightened(0.27), 0.65 * opacity), 2)
+			var phase := clampf(float(P.atk.t) / float(W.act), 0.0, 1.0)
+			var sweep := 0.65 + 1.55 * smoothstep(0.0, 1.0, phase)
+			var tip := center + Vector2.from_angle(a0 + sweep) * rad
+			_front.draw_circle(tip, 3.0 if heavy else 2.0, Color(c.lightened(0.35), 0.65 * opacity))
+			_front.draw_arc(center, rad, a0, a0 + sweep, 24, Color(c, 0.27 * opacity), 12 if heavy else 8)
+			_front.draw_arc(center, rad - 2, a0 + 0.12, a0 + sweep, 24, Color(c, 0.85 * opacity), 5 if heavy else 3)
+			_front.draw_arc(center, rad - 6, a0 + 0.35, a0 + sweep, 16, Color(c.lightened(0.27), 0.65 * opacity), 2)
 		if P.mark != "" and not W.get("pulse", false):
 			var mc := Color(MARKS[P.mark].col)
 			_front.draw_arc(Vector2(cx, cy), rad - 6, a0 + 0.2, a0 + 2.0, 14, Color(mc, 0.8), 3)

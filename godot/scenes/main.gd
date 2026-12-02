@@ -68,7 +68,7 @@ var causes_ar: Dictionary = {}
 func _ready() -> void:
 	data = {rooms = _load_json("res://data/rooms.json"), districts = _load_json("res://data/districts.json"), sizes = _load_json("res://data/maze_sizes.json")}
 	data.districts.append_array(GODOT_DISTRICTS.duplicate(true))   # Godot-only districts go after the web's four (CI re-exports districts.json)
-	data.sizes.append_array([{c = 6, r = 3}, {c = 5, r = 4}, {c = 7, r = 2}])   # Maadi wide, Helwan tall blocks, El-Shobak low and long
+	data.sizes.append_array([{c = 6, r = 3}, {c = 4, r = 3}, {c = 5, r = 2}])   # Maadi spans several blocks; Helwan and El-Shobak use compact maps.
 	_add_rooftop_districts()
 	room_names = _load_json("res://data/room_names.json")
 	causes_ar = _load_json("res://data/causes_ar.json")
@@ -544,7 +544,8 @@ func start_district() -> void:
 	d_time = 0.0
 	state = "play"
 	Audio.district_song(di)
-	var lvd: Dictionary = MazeGen.new().generate(di, loop, seed_value, data, true)
+	var split_finale: bool = run.stage == 1 and loop > 0 and not run.daily
+	var lvd: Dictionary = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale)
 	Extras.apply(lvd, di, loop, seed_value, data.districts[di], run.get("stage", -1))   # Godot-only enemies and the mid-boss
 	_pick_doors(lvd)
 	if run.get("rule", "") in ["wedding", "power"]:   # the daily twist makes every district's event the same
@@ -1480,19 +1481,33 @@ func _upd_maze() -> void:
 			unlock_page("dogs")
 	if combat.boss_kills > 0:
 		unlock_page("mansi")
-	for ex in lv.exits:
-		if nour._overlap(ex.zone):
-			if not lv.boss_pending and not lv.get("mid_pending", false) and (combat.boss == null or combat.boss.dead) and state == "play":
-				_deliver(ex)
-				return
-			elif not lv.get("lock_msg", false):
-				lv.lock_msg = true
-				if combat.boss != null and combat.boss.type == "watch" or lv.get("mid_pending", false):
-					hud.say("El-Ghaffir guards this door. Beat him first.", "الغفير واقف على الباب ده. اغلبه الأول.", 3.0)
-				elif combat.boss != null and combat.boss.type == "nadaha":
-					hud.say("The door won't open while En-Nadaha is calling", "الباب مش هيتفتح طول ما النداهة بتنادي", 3.0)
-				else:
-					hud.say("The door is sealed while the Great Afreet lives", "الباب مقفول طول ما العفريت الكبير عايش", 3.0)
+func near_delivery_door() -> Dictionary:
+	if practice or state != "play" or map_open:
+		return {}
+	var nearest: Dictionary = {}
+	var distance := INF
+	for exit_door in room.lv.get("exits", []):
+		var offset := absf(nour.x + nour.W / 2.0 - exit_door.x - exit_door.w / 2.0)
+		if offset < distance and nour._overlap(exit_door.zone):
+			distance = offset
+			nearest = exit_door
+	return nearest
+
+func _try_delivery_door() -> bool:
+	var exit_door := near_delivery_door()
+	if exit_door.is_empty():
+		return false
+	var lv: Dictionary = room.lv
+	var boss: Dictionary = combat.boss if combat.boss != null and not combat.boss.dead else {}
+	if not lv.boss_pending and not lv.get("mid_pending", false) and boss.is_empty():
+		_deliver(exit_door)
+	elif lv.get("mid_pending", false) or boss.get("type") == "watch":
+		hud.say("El-Ghaffir guards this door. Beat him first.", "الغفير واقف على الباب ده. اغلبه الأول.", 3.0)
+	elif boss.get("type") == "nadaha":
+		hud.say("The door won't open while En-Nadaha is calling.", "الباب مش هيتفتح طول ما النداهة بتنادي.", 3.0)
+	else:
+		hud.say("The door is sealed while the Great Afreet lives.", "الباب مقفول طول ما العفريت الكبير عايش.", 3.0)
+	return true
 
 func open_chest(c: Dictionary) -> void:
 	c.open = true
@@ -1549,6 +1564,8 @@ func _deliver(ex: Dictionary) -> void:
 	shake = 3.0
 	if run.stage == 0 and ex.get("to", null) != null:
 		run.route[1] = int(ex.to)
+	elif run.stage == 1 and room.lv.exits.size() > 1:
+		run.final_signal = ex.get("final_signal", false)
 	run.delivered += 1
 	if di >= 4:   # round 29: deliver in all three new districts
 		var seen29: Dictionary = Save.meta.get("newd", {})
@@ -2121,6 +2138,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("map"):
 		_open_map(false)
+	elif e.is_action_pressed("move_down", false) and _try_delivery_door():
+		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("move_down") and _arena_near():
 		start_arena()
 	elif e.is_action_pressed("move_down") and _hex_near():

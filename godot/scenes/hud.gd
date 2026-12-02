@@ -26,6 +26,7 @@ var _ach_t := 0.0
 var _ach_txt := ["", ""]
 var map_title: Label
 var map_guide: Label
+var door_action: Label
 var map_mini: Control
 var map_full: Control
 var bars: Control
@@ -60,6 +61,10 @@ func _ready() -> void:
 	delivery.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	delivery.add_theme_color_override("font_color", Color("ffcf6e"))
 	delivery.visible = false
+	door_action = _label(18, 157, 24)
+	door_action.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	door_action.add_theme_color_override("font_color", Color("ffcf6e"))
+	door_action.hide()
 	hint = _label(15, 500, 24)
 	msg = _label(24, 400, 24)
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -147,6 +152,7 @@ func _process(dt: float) -> void:
 	var main = bars.main
 	delivery.visible = main != null and main.state == "play" and not main.map_open \
 		and _card_t >= _card_len and not main.first_delivery_door().is_empty()
+	door_action.visible = main != null and _card_t >= _card_len and not main.near_delivery_door().is_empty()
 	# fade in fast, hold, fade out (the web's clamp(min(t*1.6, len - t), 0, 1)), drifting up into place
 	var a := clampf(minf(_card_t * 1.6, _card_len - _card_t), 0.0, 1.0)
 	card_plate.visible = a > 0.0
@@ -246,9 +252,11 @@ func _refresh() -> void:
 	# the minimap stays top right in both languages, so the stats line keeps clear of it on whichever side it starts
 	top.offset_left = 24.0 + (254.0 if ar else 0.0)
 	top.offset_right = -24.0 - (0.0 if ar else 254.0)
-	for l in [top, delivery, hint, msg, sub, warn, map_guide]:
+	for l in [top, delivery, door_action, hint, msg, sub, warn, map_guide]:
 		l.add_theme_font_override("font", font_ar if ar else font_en)
 	delivery.text = Lang.t("First delivery · Reach the gold door", "أول توصيلة · روح للباب الدهبي")
+	var down := "▼" if DisplayServer.is_touchscreen_available() or pad.force else Controls.key_name("move_down")
+	door_action.text = Lang.t("Press %s to deliver" % down, "دوس %s عشان تسلّم" % down)
 	for l in [title, title2, map_title]:
 		l.add_theme_font_override("font", font_title_ar if ar else font_title_en)
 	if not _card.is_empty():

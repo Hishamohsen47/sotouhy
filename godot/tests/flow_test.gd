@@ -225,6 +225,7 @@ func _ready() -> void:
 	check(wb != null and wb.type == "watch" and not lv2.mid_pending and main.state == "cut" and main.menus._story.cards == main.GODOT_STORY.ghaffir, "he steps out near the door, with his story the first time")
 	main.menus._story_end()
 	main._upd_maze()
+	main._try_delivery_door()
 	check(main.state == "play", "and the door stays shut while he stands")
 	main.combat.kill_enemy(wb, true)
 	main._upd_maze()
@@ -232,7 +233,15 @@ func _ready() -> void:
 	main.menus._story_end()
 	P.place(Vector2(lv2.door.x + 4, lv2.door.y + 70 - P.H))
 	main._upd_maze()
-	check(main.state == "deliver", "and then the door opens")
+	check(main.state == "play", "walking through an unlocked door does not deliver")
+	var delivery_press := InputEventAction.new()
+	delivery_press.action = "move_down"
+	delivery_press.pressed = true
+	main._unhandled_input(delivery_press)
+	check(main.state == "deliver", "pressing Down at the unlocked door delivers")
+	var fork: Dictionary = main.MazeGen.new().generate(2, 1, 7, main.data, true, true)
+	check(fork.exits.size() == 2 and fork.exits[0].cell != fork.exits[1].cell and fork.exits[1].get("final_signal", false),
+		"later-night middle maps can lead to either Giza ending from two different rooms")
 	# district events: seeded, never in the first district of night 1, and the wedding pays out
 	var evs := {}
 	for sd in range(1, 40):
@@ -1251,6 +1260,18 @@ func _ready() -> void:
 	check(main.room.lv.arena.get("trial", {}).get("kind") == "antel", "the Scaffold offers the heavyweight trial on a later night")
 	main.next_night(false, true)
 	check(main.run.get("final_signal", false) and main.di == 0, "the optional broadcast night starts in Downtown")
+	main.new_run(7, false)
+	main.di = 2
+	main.loop = 1
+	main.run.stage = 1
+	main.start_district()
+	var doors: Array = main.room.lv.exits
+	if doors.size() == 2:
+		main.room.lv.mid_pending = false
+		var broadcast_door: Dictionary = doors[1]
+		P.place(Vector2(broadcast_door.x + 4, broadcast_door.y + broadcast_door.h - P.H))
+		main._try_delivery_door()
+		check(main.state == "deliver" and main.run.final_signal, "using the alternate door selects the broadcast epilogue")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")
