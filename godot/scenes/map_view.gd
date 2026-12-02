@@ -212,6 +212,9 @@ func _draw() -> void:
 	var s := 7.0 if full else 3.0
 	for e in room.lv.exits:
 		if m.seen[e.cell]:
+			if full and e.cell == self.cur and namer.is_valid():
+				var main := namer.get_object()
+				selected_details.append(Lang.t("Door to ", "باب لـ ") + main.door_preview(e))
 			var end := _pos(origin, e.x + e.w / 2.0, e.y + e.h / 2.0, cw, ch)
 			draw_rect(Rect2(end - Vector2(s * 0.65, s), Vector2(s * 1.3, s * 2)), Color("20172d"))
 			draw_rect(Rect2(end - Vector2(s * 0.65, s), Vector2(s * 1.3, s * 2)), C_EXIT, false, 1.5)

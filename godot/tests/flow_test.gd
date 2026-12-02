@@ -1394,7 +1394,9 @@ func _ready() -> void:
 		P.place(Vector2(final_door.x + 4, final_door.y + final_door.h - P.H))
 		main._unhandled_input(delivery_press)
 		if main.state == "deliver":
+			main.run.live = true
 			main._after_deliver()
+		check(not main.journal_entry(str(destination)).get("cards", []).is_empty(), "the delivery stores its ending in the route journal")
 		check(main.state == "cut" and main.menus._story.cards[0][1] == main.room.lv.D.ending[0],
 			"the final delivery plays the destination's own ending")
 	# Reproduce a Round 52 save that retained the previous night's split times.
@@ -1404,6 +1406,28 @@ func _ready() -> void:
 	check(main.state == "over" and main.menus.page == "over", "a later-night receipt survives extra times from an old save")
 	main.next_night()
 	check(main.run.district_times.is_empty(), "a new night starts fresh receipt times")
+	Save.meta.route_journal = {}
+	main.menus.show_route_journal(main.menus.show_title)
+	check(main.menus.page == "route_journal", "the route journal opens")
+	main.new_run(7, false)
+	main.loop = 1
+	main.run.live = true
+	main.run.stage = 1
+	main.run.route[1] = egypt.FIFTH
+	main.di = egypt.FIFTH
+	main.start_district()
+	var sinai_door53: Dictionary = main.room.lv.exits.filter(func(door): return door.get("regional", false))[0]
+	main._discover_exits(sinai_door53.cell)
+	check(main.journal_entry(str(egypt.SINAI)).gateway == egypt.FIFTH and main.journal_entry(str(egypt.SINAI)).cards.is_empty(),
+		"discovering the Sinai door records its gateway")
+	main._mark_journal(str(egypt.SINAI), egypt.FIFTH, [["", "A tested ending", "نهاية", "radio"]])
+	main._discover_exits(sinai_door53.cell)
+	check(main.journal_entry(str(egypt.SINAI)).cards.size() == 1, "rediscovery preserves a completed route")
+	main.next_night(false, false, egypt.SINAI)
+	check(main.room.lv.exits.any(func(door): return door.to == egypt.FIFTH), "choosing completed Sinai guarantees Fifth Settlement at Downtown")
+	check(main.room.lv.exits[0].to != main.room.lv.exits[1].to, "the guaranteed route still has a distinct alternate")
+	main.continue_run()
+	check(main.room.lv.exits.any(func(door): return door.to == egypt.FIFTH), "Continue preserves the guaranteed gateway")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

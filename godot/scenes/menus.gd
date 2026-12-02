@@ -256,6 +256,7 @@ func show_title() -> void:
 	var library := _grid(col)
 	_button(library, T("Workshop (%d noor)" % Save.meta.noor, "الورشة (%d نور)" % Save.meta.noor), show_workshop)
 	_button(library, T("Teta's notebook (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()], "كشكول تيتا (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()]), show_notebook)
+	_button(library, T("Route journal", "خريطة المراسيل"), func(): show_route_journal(show_title))
 	_button(library, T("Sketchbook and guide", "كراسة الرسم والدليل"), func(): show_sketchbook("people", show_title))
 	_button(library, T("Stats and achievements", "إحصائياتك وإنجازاتك"), show_stats)
 	_button(library, T("Settings", "الإعدادات"), func(): show_settings(show_title))
@@ -950,6 +951,7 @@ func show_over(o: Dictionary) -> void:
 	if won:
 		_button(row, T("Next night (harder)", "الليلة اللي بعدها (أصعب)"), func(): main.next_night())
 		if not o.daily:
+			_button(box, T("Choose a route for next night", "اختار مشوار لليلة الجاية"), func(): show_route_journal(func(): show_over(o), true))
 			_button(box, T("Blackout shift · +500 for a full clear", "وردية من غير كهربا · +٥٠٠ لو خلّصت الليلة"), func(): main.next_night(true))
 			_label(box, T("The middle district will be without power.", "الكهربا هتقطع في حيّ التوصيلة التانية."), 15, C_DIM, false, true)
 			_label(box, T("On later nights, look for Last Call and intercity departures in the middle district.", "في الليالي اللي بعدها، دوّر على باب اخر ندا وأبواب السفر في حيّ التوصيلة التانية."), 15, C_DIM, false, true)
@@ -1039,4 +1041,34 @@ func show_notebook() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_button(row, T("Read the prologue again", "اقرا البداية تاني"), func(): play_story(main.STORY.prologue, show_notebook))
 	_button(row, T("Back", "رجوع"), show_title)
+	_focus_first()
+
+func show_route_journal(back: Callable, plan_next := false) -> void:
+	var redraw := func(): show_route_journal(back, plan_next)
+	var box := _open("route_journal", redraw, back)
+	_label(box, T("Route journal", "خريطة المراسيل"), 44, C_GOLD, true, true)
+	var atlas := preload("res://scenes/route_atlas.gd").new()
+	atlas.main = main
+	box.add_child(atlas)
+	for key in ["11", "12", "13", "3", "signal"]:
+		var entry: Dictionary = main.journal_entry(key)
+		var finished: bool = not entry.get("cards", []).is_empty()
+		var id := 3 if key == "signal" else int(key)
+		var district: Dictionary = main.data.districts[id]
+		var title := T("Last Call", "اخر ندا") if key == "signal" else T(district.name, district.ar)
+		var status := T("Completed", "وصلت") if finished else (T("Discovered", "اتكشفت") if not entry.is_empty() else T("Unexplored", "لسه ما اتكشفتش"))
+		var description := T(district.sub, district.subA)
+		match key:
+			"11": description = T("Via 6th of October · time the harbour swells", "عن طريق ٦ أكتوبر · ظبّط توقيتك مع الموج")
+			"12": description = T("Via Fifth Settlement · ridge, wadi and oasis", "عن طريق التجمع الخامس · الجبل والوادي والواحة")
+			"13": description = T("Via Helwan or El-Shobak · felucca and temple terraces", "عن طريق حلوان أو الشوبك · فلوكة ومصاطب المعبد")
+			"signal": description = T("Via later-night Cairo exits · tune the tower relays", "من أبواب القاهرة في الليالي اللي بعدها · ظبّط محطات البرج")
+		_label(box, title + " · " + status, 22, C_TEXT)
+		_label(box, description, 17, C_DIM, false, true)
+		if finished:
+			var choices := _row(box)
+			_button(choices, T("Replay ending", "شوف النهاية"), func(): play_story(entry.cards, redraw))
+			if plan_next and main.EgyptRoutes.TRANSFERS.has(id):
+				_button(choices, T("Choose " + title, "اختار " + title), func(): main.next_night(false, false, id))
+	_button(box, T("Back", "رجوع"), back)
 	_focus_first()
