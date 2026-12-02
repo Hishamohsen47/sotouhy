@@ -438,7 +438,6 @@ func _upd_attack(dt: float) -> void:
 			shake(5)
 			puff(P.x + 10 + P.face * 30, P.y + P.H, 8, "#dcc8aa", 90, 120, 3, 0.4)
 	if a.ph == "act":
-		var hb := atk_box(W)
 		if W.get("pulse", false):
 			if a.t >= W.act:
 				a.ph = "rec"; a.t = 0.0
@@ -454,6 +453,7 @@ func _upd_attack(dt: float) -> void:
 				sfx("fire", 0.36 if W.has("cadence") else 0.55)
 			if W.has("cadence"):
 				rumble(0.17, 0.24, 55)
+		var hb := atk_box(W)
 		for e in lv.enemies:
 			if hb.w <= 0 or e.dead or _has(a.hit, e) or not _ov(hb, e):
 				continue

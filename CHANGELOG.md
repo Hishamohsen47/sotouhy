@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot: next version (not released yet; 0.7.0 is the itch.io build)
+- First-delivery tips prioritize basic survival and navigation. Advanced attacks are introduced after the first delivery, and tips wait until the current HUD message has finished.
 - **A light for the late shift:** After restoring Salma's signal, visit Am Sayed after Downtown on a later night to hear Leila's new broadcast. The scene adds a notebook page, a story about Am Sayed's kiosk light, and a quieter reprise of Between Roofs on Auto radio.
 - **District trials (round 35):** Maadi's poolside ambush, Helwan's boiler roof, and El-Shobak's haystack lookout each have two local enemy waves and a landmark challenge. Route signs and the map identify them. Completing one earns a district-specific craft mark, and an unclaimed prize survives Continue. Steam bursts now hit each afreet once per burst.
 - **Combat clarity (round 34):** متعدد is a heavy machine gun with a wind-up, sustained Noor fire and a cooldown. آلي fires quick bursts while moving, and مقروطة has a wide blast strongest up close. Walls stop Noor fire. New symbols distinguish drops and pickup types, and attack warnings stay steady with Reduced Flashing.
