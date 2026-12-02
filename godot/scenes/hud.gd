@@ -17,6 +17,7 @@ var warn: Label     # a district warning line (D.warn)
 var cine: Control
 var pad: Node2D     # on-screen buttons on touch screens
 var top: Label
+var delivery: Label
 var hint: Label
 var msg: Label
 var ach: Label   # the achievement pop-up (Godot only)
@@ -53,6 +54,10 @@ func _ready() -> void:
 	bars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bars.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	top = _label(20, 18, 24, true)   # offsets set in _refresh
+	delivery = _label(18, 135, 24)
+	delivery.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	delivery.add_theme_color_override("font_color", Color("ffcf6e"))
+	delivery.visible = false
 	hint = _label(15, 500, 24)
 	msg = _label(24, 400, 24)
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -96,6 +101,8 @@ func setup(room, nour, main = null) -> void:
 	for m in [map_mini, map_full]:
 		m.room = room
 		m.nour = nour
+		if main:
+			m.delivery_door = main.first_delivery_door
 
 func _map(full: bool) -> Control:
 	var m := MapView.new()
@@ -124,6 +131,9 @@ func _label(size: int, y: float, margin: float, narrow := false) -> Label:
 func _process(dt: float) -> void:
 	_card_t += dt
 	_msg_t -= dt
+	var main = bars.main
+	delivery.visible = main != null and main.state == "play" and not main.map_open \
+		and _card_t >= _card_len and not main.first_delivery_door().is_empty()
 	# fade in fast, hold, fade out (the web's clamp(min(t*1.6, len - t), 0, 1)), drifting up into place
 	var a := clampf(minf(_card_t * 1.6, _card_len - _card_t), 0.0, 1.0)
 	for l in [title, title2, sub, warn]:
@@ -195,8 +205,9 @@ func _refresh() -> void:
 	# the minimap stays top right in both languages, so the stats line keeps clear of it on whichever side it starts
 	top.offset_left = 24.0 + (254.0 if ar else 0.0)
 	top.offset_right = -24.0 - (0.0 if ar else 254.0)
-	for l in [top, hint, msg, sub, warn]:
+	for l in [top, delivery, hint, msg, sub, warn]:
 		l.add_theme_font_override("font", font_ar if ar else font_en)
+	delivery.text = Lang.t("First delivery · Reach the gold door", "أول توصيلة · روح للباب الدهبي")
 	for l in [title, title2, map_title]:
 		l.add_theme_font_override("font", font_title_ar if ar else font_title_en)
 	if not _card.is_empty():

@@ -21,6 +21,7 @@ const LANDMARKS := {
 	hay = ["Haystack", "كومة قش", Color("edbd63")],
 }
 var namer: Callable # room index -> [en, ar] (main.room_label)
+var delivery_door: Callable
 const C_WP := Color("bff3ea")
 
 const C_SEEN := Color("4a3a5e")
@@ -46,10 +47,16 @@ func known(i: int) -> bool:
 			return true
 	return false
 
-## the shortest route through rooms you know, from Abu Saree's room to the waypoint (wpPath), or [] if there is none yet
 func wp_path() -> Array:
+	return _route(wp, false)
+
+func _delivery_door() -> Dictionary:
+	return delivery_door.call() if wp < 0 and delivery_door.is_valid() and not travel else {}
+
+## The first delivery can route through unexplored rooms. Manual waypoints keep the usual fog rules.
+func _route(target: int, allow_unseen: bool) -> Array:
 	var m: Dictionary = room.lv.maze
-	if wp < 0 or m.is_empty():
+	if target < 0 or m.is_empty():
 		return []
 	var s0: int = room.cell_of(nour.x + 10, nour.y + 17)
 	var prev := []
@@ -58,18 +65,18 @@ func wp_path() -> Array:
 	var q := [s0]
 	while not q.is_empty():
 		var i: int = q.pop_front()
-		if i == wp:
+		if i == target:
 			break
 		var neighbors: Array = m.adj[i]
 		if m.get("drops", {}).has(i) and not neighbors.has(i + m.cols):
 			neighbors = neighbors + [i + m.cols]
 		for j in neighbors:
-			if prev[j] == -2 and known(j):
+			if prev[j] == -2 and (allow_unseen or known(j)):
 				prev[j] = i; q.append(j)
-	if prev[wp] == -2:
+	if prev[target] == -2:
 		return []
 	var p := []
-	var i := wp
+	var i := target
 	while i != -1:
 		p.push_front(i); i = prev[i]
 	return p
@@ -78,16 +85,22 @@ func wp_path() -> Array:
 ## returns {x, y, n}: n = rooms left, -1 when no known route exists yet (then it points straight at the room)
 func wp_aim() -> Dictionary:
 	var m: Dictionary = room.lv.maze
-	if wp < 0 or m.is_empty():
+	var door := _delivery_door()
+	var target: int = wp if door.is_empty() else door.cell
+	if target < 0 or m.is_empty():
 		return {}
-	var p := wp_path()
+	var p := _route(target, not door.is_empty())
 	var CW: float = room.CW
 	var CH: float = room.CH
 	var TS: float = room.TS
 	if p.is_empty():
+		if not door.is_empty():
+			return {}
 		var w: Dictionary = m.cells[wp]
 		return {x = w.x + CW / 2, y = w.y + CH * 0.7, n = -1}
 	if p.size() < 2:
+		if not door.is_empty():
+			return {x = door.x + door.w / 2.0, y = door.y + door.h / 2.0, n = 0, delivery = true}
 		var c: Dictionary = m.cells[p[0]]
 		return {x = c.x + CW / 2, y = c.y + CH * 0.7, n = 0}
 	var a: Dictionary = m.cells[p[0]]
@@ -104,7 +117,7 @@ func wp_aim() -> Dictionary:
 		x = m.drops[a.i]; y = a.y + CH - TS
 	else:
 		x = a.x + 15.5 * TS; y = a.y + 16 * TS
-	return {x = x, y = y, n = p.size() - 1}
+	return {x = x, y = y, n = p.size() - 1, delivery = not door.is_empty()}
 
 ## arrows on the map: jump to the next known room in that direction (mapMove)
 func move_cur(dx: int, dy: int) -> bool:
@@ -248,18 +261,23 @@ func _draw() -> void:
 			var p := _pos(origin, k.x + 30, k.y + 40, cw, ch)
 			draw_arc(p, s + 6 + sin(t * 8) * 2, 0, TAU, 24, Color.WHITE, 2.0)
 	# the waypoint route (dashed) and its diamond
-	if wp >= 0:
+	var door := _delivery_door()
+	var target: int = wp if door.is_empty() else door.cell
+	if target >= 0:
+		var color := C_WP if door.is_empty() else C_EXIT
 		var pts := PackedVector2Array([_pos(origin, nour.x + 10, nour.y + 17, cw, ch)])
-		var path := wp_path()
+		var path := _route(target, not door.is_empty())
 		for k in range(1, path.size()):
 			var c: Dictionary = m.cells[path[k]]
 			pts.append(_pos(origin, c.x + room.CW / 2.0, c.y + room.CH * 0.7, cw, ch))
 		for k in range(pts.size() - 1):
-			draw_dashed_line(pts[k], pts[k + 1], Color(C_WP, 0.85), 3.0 if full else 1.5, 8.0 if full else 3.0)
-		var w: Dictionary = m.cells[wp]
+			draw_dashed_line(pts[k], pts[k + 1], Color(color, 0.85), 3.0 if full else 1.5, 8.0 if full else 3.0)
+		var w: Dictionary = m.cells[target]
 		var wpp := _pos(origin, w.x + room.CW / 2.0, w.y + room.CH * 0.7, cw, ch)
+		if not door.is_empty():
+			wpp = _pos(origin, door.x + door.w / 2.0, door.y + door.h / 2.0, cw, ch)
 		var r := 8.0 if full else 3.5
-		draw_colored_polygon(PackedVector2Array([wpp + Vector2(0, -r * 1.6), wpp + Vector2(r, -r * 0.2), wpp + Vector2(0, r), wpp + Vector2(-r, -r * 0.2)]), C_WP)
+		draw_colored_polygon(PackedVector2Array([wpp + Vector2(0, -r * 1.6), wpp + Vector2(r, -r * 0.2), wpp + Vector2(0, r), wpp + Vector2(-r, -r * 0.2)]), color)
 	# the cursor and the room's name (not in travel mode)
 	if full and not travel:
 		var pu := 2.0 + sin(t * 6) * 1.5

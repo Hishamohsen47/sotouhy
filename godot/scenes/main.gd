@@ -292,6 +292,14 @@ func new_run(seed: int, daily: bool) -> void:
 	run.heat = [] if daily else heat_on()   # Teta's challenges: normal runs only, so the daily city stays fair (Godot only)
 	combat.heat = run.heat
 
+func first_delivery_door() -> Dictionary:
+	if di != 0 or run.get("daily", false) or run.get("delivered", 0) != 0:
+		return {}
+	if not Save.settings.get("tips", true) or Save.meta.get("ach", {}).has("first_delivery"):
+		return {}
+	var exits: Array = room.lv.get("exits", [])
+	return exits[0] if not exits.is_empty() else {}
+
 ## Teta's challenges (تحديات تيتا): opt-in rules picked on the title screen, each one +20% score (Godot only)
 const HEAT := [
 	{id = "tough", n = ["Tough afareet", "عفاريت ناشفة"], d = ["Afareet and bosses have 50% more life.", "العفاريت والكبار عمرهم أطول بالنص."]},

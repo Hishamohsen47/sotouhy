@@ -73,12 +73,13 @@ func _process(dt: float) -> void:
 			_lines.append([Vector2(x, y), Vector2(x - nour.face * randf_range(40, 140), y)])
 	# the guide arrow by Abu Saree that points at the next doorway on the waypoint route (drawWpArrow)
 	_arrow = {}
-	if map and map.wp >= 0 and st == "play" and not main.map_open and nour and not map.room.lv.is_empty():
+	if map and st == "play" and not main.map_open and nour and not map.room.lv.is_empty():
 		var a: Dictionary = map.wp_aim()
 		if not a.is_empty():
 			var p := scr(nour.x + 10, nour.y + 8)
 			var tp := scr(a.x, a.y)
-			_arrow = {p = p, ang = (tp - p).angle(), r = 46 + sin(Time.get_ticks_msec() / 1000.0 * 6) * 3, n = a.n}
+			_arrow = {p = p, ang = (tp - p).angle(), r = 46 + sin(Time.get_ticks_msec() / 1000.0 * 6) * 3, n = a.n,
+				color = Color("ffcf6e") if a.get("delivery", false) else Color("bff3ea")}
 	queue_redraw()
 
 func _draw() -> void:
@@ -87,7 +88,7 @@ func _draw() -> void:
 		var at: Vector2 = _arrow.p + c * _arrow.r
 		draw_set_transform(at, _arrow.ang, Vector2(1.3, 1.3))
 		draw_colored_polygon(PackedVector2Array([Vector2(13, 0), Vector2(-8, -10), Vector2(-3, 0), Vector2(-8, 10)]), Color(0.04, 0.02, 0.06, 0.7))
-		draw_colored_polygon(PackedVector2Array([Vector2(10, 0), Vector2(-6, -7), Vector2(-2, 0), Vector2(-6, 7)]), Color("bff3ea"))
+		draw_colored_polygon(PackedVector2Array([Vector2(10, 0), Vector2(-6, -7), Vector2(-2, 0), Vector2(-6, 7)]), _arrow.color)
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		if _arrow.n != 0:
 			var n: int = _arrow.n
@@ -96,7 +97,7 @@ func _draw() -> void:
 			var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 			var tpos: Vector2 = _arrow.p + c * (_arrow.r + 22 + absf(c.x) * tw / 2) + Vector2(-tw / 2, 5)   # past the arrow tip, even when it points sideways
 			draw_string_outline(f, tpos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0.04, 0.02, 0.06, 0.85))
-			draw_string(f, tpos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("bff3ea"))
+			draw_string(f, tpos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, _arrow.color)
 	for l in _lines:
 		draw_line(l[0], l[1], Color(1, 1, 1, 0.35), 1.5)
 	var bh := bars * 62
