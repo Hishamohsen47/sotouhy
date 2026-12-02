@@ -889,7 +889,7 @@ func start_arena() -> void:
 	if ar.is_empty() or ar.st != "idle":
 		return
 	ar.st = "fight"; ar.wave = 0; ar.t = 0.0
-	if ar.has("trial"):
+	if ar.has("landmark"):
 		ar.baseline = ar.landmark.landings
 		if ar.trial.kind == "pool" and ar.landmark.on:
 			ar.landmark.landings += 1
@@ -949,6 +949,12 @@ func _upd_arena(dt: float) -> void:
 		Audio.sfx("blip")
 		hud.say("You left the arena. The prize is gone.", "خرجت برّه الحلبة. الجايزة راحت.", 3.0)
 		return
+	if ar.has("tuned") and ar.tuned < ar.trial.tune_secs:
+		if nour.ground and absf(nour.x + 10 - ar.x) <= ar.trial.width / 2.0 and absf(nour.y + nour.H - ar.y) <= 24.0:
+			ar.tuned = minf(ar.tuned + dt, ar.trial.tune_secs)
+			if ar.tuned == ar.trial.tune_secs:
+				Audio.sfx("blip")
+				hud.say("Relay tuned. Leila can hear you.", "المحطة اتظبّطت. ليلى سامعاك.", 3.0)
 	var alive: bool = combat.lv.enemies.any(func(e): return e.get("arena", false) and not e.dead)
 	if alive:
 		ar.t = 0.0
@@ -962,7 +968,7 @@ func _upd_arena(dt: float) -> void:
 		ar.wave += 1
 		_arena_wave()
 		return
-	if ar.has("trial") and ar.landmark.landings <= ar.baseline:
+	if ar.has("trial") and DistrictTrials.objective_progress(ar) < 1.0:
 		if not ar.nudge:
 			ar.nudge = true
 			hud.say(ar.trial.task[0], ar.trial.task[1], 5.0)
@@ -993,6 +999,8 @@ func _upd_arena(dt: float) -> void:
 		if not run.has("trials"):
 			run.trials = []
 		run.trials.append(_trial_key())
+		if ar.trial.has("page"):
+			unlock_page(ar.trial.page)
 		if run.get("live", false):
 			_suspend()
 
@@ -1595,6 +1603,10 @@ const GODOT_ROUTES := [
 ]
 
 const GODOT_PAGES := [
+	{id = "nile_relay", bonus = true, n = "Can you hear me across the Nile?", nA = "سامعاني من الناحية التانية؟",
+		h = "Finish the Nile relay trial in Zamalek", hA = "خلّص تحدّي محطة النيل في الزمالك",
+		t = "Leila asked me to count to ten. I got to six before she laughed. Turns out the signal had been clear the whole time. She just wanted to hear someone counting with her. — Z",
+		tA = "ليلى قالتلي أعدّ لحد عشرة. وصلت لستة قبل ما تضحك. طلعت سامعاني من الأول. كانت بس عايزة حد يعدّ معاها. — ز"},
 	{id = "second_broadcast", bonus = true, n = "A light for the late shift", nA = "نور للي راجع متأخر",
 		h = "Restore Salma's signal, then visit Am Sayed after Downtown on a later night", hA = "رجّع إشارة سلمى، وبعدين عدّي على عم سيد بعد وسط البلد في ليلة تانية",
 		t = "They used to read the weather on the radio. Now Leila reads out which kiosks are still open. If you're carrying an order, sometimes that's the forecast you need. — Z",

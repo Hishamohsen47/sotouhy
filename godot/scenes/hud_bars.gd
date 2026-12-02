@@ -18,6 +18,7 @@ const ICON_W := {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella =
 var tex_icons2: Texture2D = load("res://sprites/icons_godot.png")
 const ICON_SKILL := {nova = 5, bolts = 6, ward = 7, flock = 101}
 const WorkshopGear = preload("res://scripts/workshop_gear.gd")
+const DistrictTrials = preload("res://scripts/district_trials.gd")
 
 func _process(dt: float) -> void:
 	t += dt
@@ -151,6 +152,9 @@ func _draw() -> void:
 			var el: float = ec.left
 			var ecol := Color("7dff9b").lerp(Color("ff5f5f"), 1.0 - el / ec.limit)
 			_text(Vector2(x0, sy + 108), Lang.t("Express chest %d:%02d" % [int(el) / 60, int(el) % 60], "صندوق إكسبريس %d:%02d" % [int(el) / 60, int(el) % 60]), 16, ecol)
+	var arena: Dictionary = C.lv.get("arena", {})
+	if main.state == "play" and arena.get("st", "") == "fight" and arena.has("trial"):
+		_draw_trial_status(arena)
 	# boss bar
 	var b = C.boss
 	if b != null and not b.dead:
@@ -168,3 +172,18 @@ func _draw() -> void:
 		col.a = clampf(f.t * 2, 0, 1)
 		var sz := 26 if f.big else 17
 		_text(p - Vector2(100, 0), f.txt, sz, col, HORIZONTAL_ALIGNMENT_CENTER, 200)
+
+func _draw_trial_status(arena: Dictionary) -> void:
+	var total: int = arena.trial.waves.size()
+	var progress := DistrictTrials.objective_progress(arena)
+	var objective := Lang.t("Landmark used", "استخدمت علامة السطح") if progress >= 1.0 else Lang.t("Use the landmark", "استخدم علامة السطح")
+	if arena.has("tuned"):
+		var percent := floori(progress * 100.0)
+		objective = Lang.t("Signal %d%%" % percent, "الإشارة %d٪" % percent)
+	var status := Lang.t("Wave %d/%d" % [arena.wave + 1, total], "موجة %d/%d" % [arena.wave + 1, total]) + "  ·  " + objective
+	var width := 280.0
+	var x := (size.x - width) / 2.0
+	var accent := Color(arena.trial.color)
+	draw_rect(Rect2(x, 92, width, 39), Color("21192fe6"))
+	_text(Vector2(x, 115), status, 16, accent, HORIZONTAL_ALIGNMENT_CENTER, width)
+	draw_rect(Rect2(x, 128, width * progress, 3), accent)

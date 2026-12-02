@@ -1101,6 +1101,30 @@ func _ready() -> void:
 			check(main.room.lv.arena.st == "won" and restored35.size() == 1 and restored35[0].id == old_prize, "%s restores its unclaimed reward" % spec.title[0])
 	main.run.live = false
 	main.new_run(7, false)
+	main.di = 2
+	main.run.stage = 1
+	main.start_district()
+	var relay: Dictionary = main.room.lv.arena
+	check(relay.has("tuned"), "Zamalek has a Nile relay trial")
+	if relay.has("tuned"):
+		main.start_arena()
+		P.place(Vector2(relay.r - 25, relay.y - P.H))
+		P.ground = true
+		main._upd_arena(2.0)
+		check(relay.tuned == 0.0, "the relay only tunes while standing close")
+		P.place(Vector2(relay.x - 10, relay.y - P.H))
+		P.ground = true
+		main._upd_arena(relay.trial.tune_secs)
+		check(relay.tuned == relay.trial.tune_secs and relay.st == "fight", "tuning the relay still leaves both waves to clear")
+		for wave in relay.trial.waves.size():
+			for enemy in main.combat.lv.enemies:
+				if enemy.get("arena", false):
+					enemy.dead = true
+			main._upd_arena(1.1)
+		check(relay.st == "won" and Save.meta.story.has("nile_relay"), "finishing the relay unlocks Leila's notebook page")
+		main.start_district()
+		check(main.room.lv.arena.st == "won", "continuing a district preserves the cleared relay")
+	main.new_run(7, false)
 	Save.meta.story = ["salma"]
 	Save.meta.nickSeen = 1
 	main._show_kiosk()

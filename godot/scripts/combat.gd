@@ -2439,9 +2439,24 @@ func _draw_arena(t: float) -> void:
 			for k in 6:
 				var q := fmod(t * 0.8 + k / 6.0, 1.0)
 				draw_rect(Rect2(px - 1, Y - q * 160, 2, 18), Color(1, 0.45, 0.35, 0.5 * (1.0 - q)))
+	if ar.has("tuned"):
+		_draw_trial_relay(ar, accent)
 	if ar.st == "idle":   # a little bobbing arrow over the rug
 		var by := Y - 40 + sin(t * 4) * 4
 		draw_colored_polygon(PackedVector2Array([Vector2(X - 6, by), Vector2(X + 6, by), Vector2(X, by + 8)]), Color("ffd36b"))
+
+func _draw_trial_relay(ar: Dictionary, accent: Color) -> void:
+	var base := Vector2(ar.x, ar.y)
+	var progress := 1.0 if ar.st == "won" else clampf(ar.tuned / ar.trial.tune_secs, 0.0, 1.0)
+	var panel := Color("232937")
+	draw_rect(Rect2(base + Vector2(-22, -27), Vector2(44, 25)), panel)
+	draw_rect(Rect2(base + Vector2(-4, -55), Vector2(8, 29)), panel)
+	draw_line(base + Vector2(-18, -54), base + Vector2(18, -66), accent, 3)
+	draw_line(base + Vector2(-12, -64), base + Vector2(-7, -50), accent, 3)
+	draw_line(base + Vector2(10, -71), base + Vector2(15, -57), accent, 3)
+	for i in 6:
+		var lit := i < floori(progress * 6.0)
+		draw_rect(Rect2(base + Vector2(-17 + i * 6, -19), Vector2(4, 6)), accent if lit else accent.darkened(0.75))
 
 ## round 25: rooftop cats (main._setup_cats). Sitting: tail swaying, ears up; running: stretched out.
 const CAT_COLS := [["d9894a", "f0b070"], ["2a2430", "4a4058"], ["8a8a94", "b0b0ba"], ["e8e0d0", "c8783a"]]

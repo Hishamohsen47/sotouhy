@@ -1,8 +1,12 @@
 extends RefCounted
-## The three signature roofs share the arena lifecycle, with their own
+## The signature roofs share the arena lifecycle, with their own
 ## landmark, enemy formations, and reward.
 
 const TRIALS := {
+	2: {kind = "relay", title = ["The Nile relay", "محطة النيل"], tag = ["Keep the signal alive", "خلّي الإشارة شغّالة"],
+		task = ["Stay near the relay to tune it, and clear both waves.", "خليك جنب المحطة عشان تظبّطها، وغلّب الموجتين."],
+		color = "8ccfff", width = 92.0, tune_secs = 6.0, page = "nile_relay",
+		waves = [["dish", "lantern"], ["dish", "spark", "lantern"]], mark = "hot"},
 	4: {kind = "pool", title = ["Poolside ambush", "كمين حمّام السباحة"], tag = ["Heal and counter", "عالج نفسك وصدّ الهجوم"],
 		task = ["Step into the pool, then clear both waves.", "انزل حمّام السباحة وغلّب الموجتين."],
 		color = "77e6f2", width = 96.0, waves = [["lantern", "dish"], ["dish", "lantern", "smoke"]], mark = "thirsty"},
@@ -47,12 +51,22 @@ static func place(room: Node, di: int, seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var spot := candidates[rng.randi_range(0, candidates.size() - 1)]
+	var arena := {x = spot.x, y = spot.y, st = "idle", wave = 0, t = 0.0, l = spot.x - spot.z, r = spot.x + spot.z,
+		msg = false, trial = spec, baseline = 0, nudge = false}
 	var prop := {kind = spec.kind, x = spot.x, y = spot.y, w = spec.width, t = 0.0, on = false, used = false, wob = 0.0, landings = 0}
 	room.lv.props = room.lv.props.filter(func(o): return absf(o.x - spot.x) > 145 or absf(o.y - spot.y) > 40)
 	room.lv.gas = room.lv.get("gas", []).filter(func(g): return absf(g.x - spot.x) > 175 or absf(g.y - spot.y) > 40)
-	room.lv.props.append(prop)
-	return {x = spot.x, y = spot.y, st = "idle", wave = 0, t = 0.0, l = spot.x - spot.z, r = spot.x + spot.z,
-		msg = false, trial = spec, landmark = prop, baseline = 0, nudge = false}
+	if spec.has("tune_secs"):
+		arena.tuned = 0.0
+	else:
+		room.lv.props.append(prop)
+		arena.landmark = prop
+	return arena
+
+static func objective_progress(arena: Dictionary) -> float:
+	if arena.has("tuned"):
+		return clampf(arena.tuned / arena.trial.tune_secs, 0.0, 1.0)
+	return float(arena.landmark.landings > arena.baseline)
 
 static func _clear_roof(room: Node, center: float, y: float, span: int) -> bool:
 	for dx in range(-span, span + 1):
