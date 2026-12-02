@@ -1017,6 +1017,9 @@ func _ready() -> void:
 				C30.start_swing(0)
 				C30._upd_attack(gear31[id].wind + 0.01)
 				check(enemy.hp == 999.0, "A wall blocks Motaaded's lane")
+				var visible_shot: Dictionary = P.atk.get("pulse_box", {})
+				check(not visible_shot.is_empty() and is_equal_approx(visible_shot.x + visible_shot.w, P.x + 45.0),
+					"Motaaded's visible shot stops at the same wall as its damage")
 				main.room.solids = saved_solids
 	var weapon_solids: Array = main.room.solids
 	main.room.solids = []
