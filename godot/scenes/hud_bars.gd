@@ -180,6 +180,9 @@ func _draw_trial_status(arena: Dictionary) -> void:
 	if arena.has("tuned"):
 		var percent := floori(progress * 100.0)
 		objective = Lang.t("Signal %d%%" % percent, "الإشارة %d٪" % percent)
+	elif arena.has("lanterns"):
+		var lit := roundi(progress * arena.lanterns.size())
+		objective = Lang.t("Lanterns %d/2" % lit, "الفوانيس %d/٢" % lit)
 	var status := Lang.t("Wave %d/%d" % [arena.wave + 1, total], "موجة %d/%d" % [arena.wave + 1, total]) + "  ·  " + objective
 	var width := 280.0
 	var x := (size.x - width) / 2.0

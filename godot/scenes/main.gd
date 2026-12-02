@@ -956,6 +956,11 @@ func _upd_arena(dt: float) -> void:
 			if ar.tuned == ar.trial.tune_secs:
 				Audio.sfx("blip")
 				hud.say("Relay tuned. Leila can hear you.", "المحطة اتظبّطت. ليلى سامعاك.", 3.0)
+	if ar.has("lanterns") and nour.ground and absf(nour.y + nour.H - ar.y) < 24.0:
+		for lantern in ar.lanterns:
+			if not lantern.lit and absf(nour.x + 10 - lantern.x) < 23.0:
+				lantern.lit = true
+				Audio.sfx("pick", 0.8)
 	var alive: bool = combat.lv.enemies.any(func(e): return e.get("arena", false) and not e.dead)
 	if alive:
 		ar.t = 0.0
@@ -1606,6 +1611,10 @@ const GODOT_ROUTES := [
 ]
 
 const GODOT_PAGES := [
+	{id = "lantern_roof", bonus = true, n = "A light on each corner", nA = "نور على كل ناصية",
+		h = "Finish the Lantern roof trial in Islamic Cairo", hA = "خلّص تحدّي سطح الفوانيس في القاهرة الإسلامية",
+		t = "The baker lit one lantern when there was bread left and two when it was time to share it. I never asked who taught him that. I just learned to look up. — Z",
+		tA = "الفرّان كان بينوّر فانوس لو لسه فيه عيش، وفانوسين لما ييجي وقت ما يقسّمه على الناس. عمري ما سألته مين علّمه كده. اتعلّمت بس أبص لفوق. — ز"},
 	{id = "nile_relay", bonus = true, n = "Can you hear me across the Nile?", nA = "سامعاني من الناحية التانية؟",
 		h = "Finish the Nile relay trial in Zamalek", hA = "خلّص تحدّي محطة النيل في الزمالك",
 		t = "Leila asked me to count to ten. I got to six before she laughed. Turns out the signal had been clear the whole time. She just wanted to hear someone counting with her. — Z",

@@ -1124,6 +1124,26 @@ func _ready() -> void:
 			check(main.room.lv.arena.st == "won" and restored35.size() == 1 and restored35[0].id == old_prize, "%s restores its unclaimed reward" % spec.title[0])
 	main.run.live = false
 	main.new_run(7, false)
+	main.di = 1
+	main.run.stage = 1
+	main.start_district()
+	var lantern_trial: Dictionary = main.room.lv.arena
+	check(lantern_trial.has("lanterns"), "Islamic Cairo generates a lantern trial")
+	if lantern_trial.has("lanterns"):
+		main.start_arena()
+		P.place(Vector2(lantern_trial.x - 10, lantern_trial.y - P.H))
+		for wave in lantern_trial.trial.waves.size():
+			for enemy in main.combat.lv.enemies:
+				if enemy.get("arena", false):
+					enemy.dead = true
+			main._upd_arena(1.1)
+		check(lantern_trial.st == "fight", "clearing the waves alone does not finish the lantern trial")
+		for lantern in lantern_trial.lanterns:
+			P.place(Vector2(lantern.x - 10, lantern_trial.y - P.H))
+			P.ground = true
+			main._upd_arena(1.1)
+		check(lantern_trial.st == "won" and Save.meta.story.has("lantern_roof"), "lighting both lanterns finishes the trial and unlocks its story")
+	main.new_run(7, false)
 	main.di = 2
 	main.run.stage = 1
 	main.start_district()

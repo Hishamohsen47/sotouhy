@@ -2441,6 +2441,14 @@ func _draw_arena(t: float) -> void:
 				draw_rect(Rect2(px - 1, Y - q * 160, 2, 18), Color(1, 0.45, 0.35, 0.5 * (1.0 - q)))
 	if ar.has("tuned"):
 		_draw_trial_relay(ar, accent)
+	for lantern in ar.get("lanterns", []):
+		var point := Vector2(lantern.x, Y - 32)
+		var lit: bool = lantern.lit or ar.st == "won"
+		draw_line(point, point + Vector2(0, 32), Color("38313d"), 4)
+		if lit:
+			draw_circle(point, 20, Color(accent, 0.20))
+		draw_rect(Rect2(point - Vector2(8, 12), Vector2(16, 24)), Color("493233"))
+		draw_rect(Rect2(point - Vector2(5, 8), Vector2(10, 16)), accent if lit else accent.darkened(0.65))
 	if ar.st == "idle":   # a little bobbing arrow over the rug
 		var by := Y - 40 + sin(t * 4) * 4
 		draw_colored_polygon(PackedVector2Array([Vector2(X - 6, by), Vector2(X + 6, by), Vector2(X, by + 8)]), Color("ffd36b"))
