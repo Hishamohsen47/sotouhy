@@ -543,29 +543,40 @@ func start_district() -> void:
 	slowmo = 1.0
 	d_time = 0.0
 	state = "play"
-	Audio.district_song(di)
-	var split_finale: bool = run.stage == 1 and loop > 0 and not run.daily
-	var lvd: Dictionary = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale)
-	Extras.apply(lvd, di, loop, seed_value, data.districts[di], run.get("stage", -1))   # Godot-only enemies and the mid-boss
-	_pick_doors(lvd)
-	if run.get("rule", "") in ["wedding", "power"]:   # the daily twist makes every district's event the same
-		lvd.event = run.rule
-	if run.get("heat", []).has("dark") and not data.districts[di].get("storm", false):   # the "Blackout" challenge
-		lvd.event = "power"
-	if run.get("late_shift", false) and run.stage == 1:
-		lvd.event = "power"
+	var tower: bool = di == 3 and run.get("final_signal", false)
+	var district: Dictionary = data.districts[di]
+	var lvd: Dictionary
+	if tower:
+		district = district.duplicate()
+		district.merge({name = "Last Call", ar = "اخر ندا", storm = false,
+			sub = "Climb the mast and tune three relays", subA = "اطلع البرج وظبّط التلات محطات",
+			warn = "Press ↓ at each relay", warnA = "دوس ↓ عند كل محطة"}, true)
+		Audio.song("st_signal")
+		lvd = MazeGen.new().broadcast_tower(district)
+	else:
+		Audio.district_song(di)
+		var split_finale: bool = run.stage == 1 and loop > 0 and not run.daily
+		lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale)
+		Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
+		_pick_doors(lvd)
+		if run.get("rule", "") in ["wedding", "power"]:
+			lvd.event = run.rule
+		if run.get("heat", []).has("dark") and not district.get("storm", false):
+			lvd.event = "power"
+		if run.get("late_shift", false) and run.stage == 1:
+			lvd.event = "power"
 	room.load_level(lvd)
 	if di == 7 or di == 8:
 		_add_route_platforms()
 	backdrop.event = room.lv.get("event", "")
-	backdrop.setup(data.districts[di], seed_value)
+	backdrop.setup(district, seed_value)
 	combat.reset(room.lv, loop)
 	if ml("network"):   # "Am Sayed's network": every kiosk found from the start
 		for k in room.lv.kiosks:
 			k.on = true
 	if ml("thermos"):
 		nour.hp = mini(nour.max_hp, nour.hp + 15 * ml("thermos")); nour.trail = nour.hp
-	if data.districts[di].get("storm", false):
+	if district.get("storm", false):
 		unlock_page("khamaseen")
 	_call_t = 3.0
 	_event_t = 8.5 if room.lv.get("event", "") != "" else 0.0
@@ -588,11 +599,7 @@ func start_district() -> void:
 	nour.atk = null; nour.inv = 0.0; nour.sec_cd = 0.0
 	nour.place(room.spawn_point())
 	cam_tl = _cam_target(); zoom = 1.22; _apply_cam()
-	var D: Dictionary = data.districts[di]
-	if di == 3 and run.get("final_signal", false):
-		D = D.duplicate()
-		D.merge({name = "Last Call", ar = "اخر ندا", sub = "One delivery left for the broadcast crew", subA = "فاضل أوردر لفريق الإذاعة"}, true)
-	hud.district_card(D, loop, seed_value)
+	hud.district_card(district, loop, seed_value)
 	hud.map_full.wp = -1
 	hud.close_map()
 
@@ -648,6 +655,8 @@ func _pick_doors(lv: Dictionary) -> void:
 
 func room_label(i: int) -> Array:
 	var c: Dictionary = room.cells[i]
+	if room.lv.has("relays"):
+		return [["Antenna deck", "سطح الهوائي"], ["Relay rig", "سقالة الإرسال"], ["Tower entrance", "مدخل البرج"]][i]
 	return room_names.get(c.tpl, [c.tpl, c.tpl])
 
 # ---------------------------------------------------------------- the tick
@@ -682,7 +691,7 @@ func _physics_process(dt: float) -> void:
 	if _call_t > 0:
 		_call_t -= dt
 		if _call_t <= 0 and di < STORY.calls.size():
-			var c: Array = STORY.calls[di]
+			var c: Array = ["Restore the relays. The crew is waiting at the top.", "رجّع الإشارة. فريق الإذاعة مستنيك فوق."] if room.lv.has("relays") else STORY.calls[di]
 			hud.say("Mona: " + c[0], "منى: " + c[1], 4.5)
 	if room.lv.get("event", "") == "match" and _shot == "":
 		_goal_t -= dt
@@ -1493,11 +1502,41 @@ func near_delivery_door() -> Dictionary:
 			nearest = exit_door
 	return nearest
 
+func near_tower_relay() -> Dictionary:
+	if state != "play" or map_open or not nour.ground:
+		return {}
+	for relay in room.lv.get("relays", []):
+		if not relay.lit and absf(nour.x + nour.W / 2.0 - relay.x) < 42.0 and absf(nour.y + nour.H - relay.y) < 8.0:
+			return relay
+	return {}
+
+func _try_tower_relay() -> bool:
+	var relay := near_tower_relay()
+	if relay.is_empty():
+		return false
+	relay.lit = true
+	room.lv.relays_lit += 1
+	Audio.sfx("blip")
+	if room.lv.relays_lit == room.lv.relays.size():
+		Audio.song("st_afareet")
+		hud.say("Signal restored. Get to the antenna deck.", "الإشارة رجعت. اطلع لسطح الهوائي.", 4.0)
+	else:
+		hud.say("Relays tuned · %d / 3" % room.lv.relays_lit, "المحطات الشغالة · %d / 3" % room.lv.relays_lit, 3.0)
+	return true
+
 func _try_delivery_door() -> bool:
 	var exit_door := near_delivery_door()
 	if exit_door.is_empty():
 		return false
 	var lv: Dictionary = room.lv
+	if lv.has("relays"):
+		if lv.relays_lit < lv.relays.size():
+			hud.say("Tune all three relays first.", "ظبّط التلات محطات الأول.", 3.0)
+		elif not lv.tower_guard.dead:
+			hud.say("Clear the haunted dish off the antenna deck.", "خلّص من الدش المسكون على السطح.", 3.0)
+		else:
+			_deliver(exit_door)
+		return true
 	var boss: Dictionary = combat.boss if combat.boss != null and not combat.boss.dead else {}
 	if not lv.boss_pending and not lv.get("mid_pending", false) and boss.is_empty():
 		_deliver(exit_door)
@@ -2006,12 +2045,12 @@ func _show_over(won: bool) -> void:
 	var names := []
 	for i in run.route.slice(0, maxi(1, run.delivered + (0 if won else 1))):
 		if i >= 0:
-			names.append(data.districts[i].name)
+			names.append("Last Call" if i == 3 and run.get("final_signal", false) else data.districts[i].name)
 	var t := Time.get_datetime_dict_from_system()
 	Save.log_run({date = "%04d-%02d-%02d %02d:%02d" % [t.year, t.month, t.day, t.hour, t.minute], seed = run.seed, daily = 1 if run.daily else 0,
 		night = loop + 1, route = " > ".join(names), delivered = run.delivered, kills = combat.kills, banked = run.banked, coins = nour.coins,
 		score = sc, heat = run.get("heat", []).size(), sides = int(run.get("sides", 0)), time = roundi(run.time), rooms = run.rooms, chests = run.chests, secrets = run.secrets, elites = combat.elites,
-		result = "won" if won else (run.cause if run.cause != "" else "quit"), diedIn = "" if won else data.districts[di].name})
+		result = "won" if won else (run.cause if run.cause != "" else "quit"), diedIn = "" if won else room.lv.D.name})
 	Save.meta.boops = int(Save.meta.get("boops", 0)) + combat.boops
 	_bank_beasts()
 	_check_totals(won)
@@ -2138,7 +2177,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("map"):
 		_open_map(false)
-	elif e.is_action_pressed("move_down", false) and _try_delivery_door():
+	elif e.is_action_pressed("move_down", false) and (_try_tower_relay() or _try_delivery_door()):
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("move_down") and _arena_near():
 		start_arena()

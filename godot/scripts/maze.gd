@@ -292,6 +292,60 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	lv.boss_pending = D.get("storm", false)
 	return lv
 
+## The broadcast tower is one open shaft, with three map floors ordered from bottom to top.
+func broadcast_tower(district: Dictionary) -> Dictionary:
+	rng = Rng.new(51)
+	diff = 2
+	di = 3
+	cols = 1
+	rows = 3
+	_new_level(district)
+	tiles.clear()
+	cells.clear()
+	for y in range(rows * TROW):
+		var row: Array = []
+		for x in TCOL:
+			row.append("#" if x == 0 or x == TCOL - 1 or y == rows * TROW - 1 else ".")
+		tiles.append(row)
+	for floor_index in rows:
+		cells.append({i = floor_index, c = 0, r = floor_index, kind = "roof" if floor_index == 0 else "in",
+			tpl = "tower_%d" % floor_index, art = "scaffold", flip = false, up = floor_index > 0, down = floor_index < 2,
+			left = false, right = false, x = 0, y = floor_index * CH, col = "#534765"})
+	tiles_to_level()
+	_edges()
+	var relays: Array = []
+	var stations := [365.0, 460.0, 555.0, 650.0, 555.0, 460.0, 365.0, 270.0]
+	for step in range(17):
+		var x: float = stations[step % stations.size()]
+		var y := float(rows * CH - TS - (step + 1) * 84)
+		var platform := {x = x, y = y, w = 112.0, h = 8.0, plank = true, route_platform = "scaffold"}
+		if step in [3, 8, 13]:
+			platform.mover = {x0 = x - 12.0, x1 = x + 12.0, sp = 34.0, dir = 1, wait = 0.0}
+		lv.oneway.append(platform)
+		if step in [4, 9, 14]:
+			relays.append({x = x + 56.0, y = y, lit = false})
+	var summit: Dictionary = lv.oneway.back()
+	summit.w = 270.0
+	var guard := _enemy("dish", summit.x + 140.0, summit.y - 42.0, 30, 42, 86.0, 1.0, summit.x, summit.x + summit.w - 30)
+	guard.beam_len = 0.0
+	lv.enemies.append(guard)
+	lv.tower_guard = guard
+	var door := {x = summit.x + 215.0, y = summit.y - 70.0, w = 42.0, h = 70.0, to = null, cell = 0,
+		bld = {x = 0.0, w = CW, top = summit.y}}
+	door.zone = {x = door.x - 12.0, y = door.y, w = 66.0, h = 70.0}
+	lv.exits.append(door)
+	lv.door = door
+	lv.spawn = {x = 400.0, y = float(rows * CH - TS - 34)}
+	lv.len = float(rows * CH)
+	lv.maze = {cols = cols, rows = rows, cells = cells, tiles = tiles, adj = [[1], [0, 2], [1]],
+		seen = [0, 0, 1], exits = [{cell = 0}], vault = -1, key_cell = -1, kiosk_cells = [], dist = [2, 1, 0]}
+	lv.bounds = {x0 = 0.0, y0 = 0.0, x1 = float(CW), y1 = float(rows * CH)}
+	lv.boss_pending = false
+	lv.event = ""
+	lv.relays = relays
+	lv.relays_lit = 0
+	return lv
+
 ## A single row of rooms side by side, joined by doorways: the Phase 1 playground and the tests.
 func strip(templates: Array) -> Dictionary:
 	rng = Rng.new(1)

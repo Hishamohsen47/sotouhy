@@ -40,11 +40,11 @@ static func draw_world(canvas: CanvasItem, mission: Dictionary, time: float) -> 
 	canvas.draw_rect(Rect2(origin + Vector2(11, 13), Vector2(5, 5)), INK)
 	canvas.draw_rect(Rect2(origin + Vector2(18, -3), Vector2(27, 15)), INK)
 	canvas.draw_rect(Rect2(origin + Vector2(20, -1), Vector2(23, 3)), GOLD)
-	_draw_relay(canvas, origin + Vector2(31, 2), mission.stage == 3, time)
+	draw_relay(canvas, origin + Vector2(31, 2), mission.stage == 3, time)
 	for index in mission.relays.size():
-		_draw_relay(canvas, mission.relays[index], mission.stage == 4 or mission.stage > index + 1, time + index * 0.7)
+		draw_relay(canvas, mission.relays[index], mission.stage == 4 or mission.stage > index + 1, time + index * 0.7)
 
-static func _draw_relay(canvas: CanvasItem, point: Vector2, tuned: bool, time: float) -> void:
+static func draw_relay(canvas: CanvasItem, point: Vector2, tuned: bool, time: float) -> void:
 	var tint := SIGNAL if tuned else GOLD
 	canvas.draw_rect(Rect2(point - Vector2(11, 4), Vector2(22, 12)), INK)
 	canvas.draw_rect(Rect2(point - Vector2(8, 2), Vector2(16, 3)), Color("665478"))
