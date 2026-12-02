@@ -45,6 +45,8 @@ func _ready() -> void:
 	check(not delivery_door.is_empty() and delivery_map.wp_aim().get("delivery", false), "the first courier has a route to the delivery door")
 	delivery_map.wp = main.room.cell_of(P.x + 10, P.y + 17)
 	check(not delivery_map.wp_aim().get("delivery", false), "a manual waypoint takes priority over the delivery guide")
+	check(main.hud.map_mini.route_waypoint() == delivery_map.wp and not main.hud.map_mini.wp_aim().get("delivery", false),
+		"both maps use the manual waypoint")
 	delivery_map.wp = -1
 	var tips_enabled: bool = Save.settings.get("tips", true)
 	Save.settings.tips = false
@@ -1108,6 +1110,13 @@ func _ready() -> void:
 	check(relay.has("tuned"), "Zamalek has a Nile relay trial")
 	if relay.has("tuned"):
 		main.start_arena()
+		var local_count: int = main.combat.lv.enemies.filter(func(enemy): return not enemy.get("arena", false)).size()
+		P.place(Vector2(relay.r + 50, relay.y - P.H))
+		main._upd_arena(0.02)
+		check(relay.st == "lost" and main.combat.lv.enemies.size() == local_count, "leaving a trial removes its wave and keeps local afareet")
+		main.start_district()
+		relay = main.room.lv.arena
+		main.start_arena()
 		P.place(Vector2(relay.r - 25, relay.y - P.H))
 		P.ground = true
 		main._upd_arena(2.0)
@@ -1124,6 +1133,8 @@ func _ready() -> void:
 		check(relay.st == "won" and Save.meta.story.has("nile_relay"), "finishing the relay unlocks Leila's notebook page")
 		main.start_district()
 		check(main.room.lv.arena.st == "won", "continuing a district preserves the cleared relay")
+		var restored_prize: Dictionary = main.room.lv.arena.get("prize", {})
+		check(not restored_prize.is_empty() and main.combat.lv.items.has(restored_prize), "the map reward marker tracks the restored weapon")
 	main.new_run(7, false)
 	Save.meta.story = ["salma"]
 	Save.meta.nickSeen = 1

@@ -15,6 +15,7 @@ var sel := 0
 var t := 0.0
 var cur := 0        # the room under the map cursor (MAP.cur)
 var wp := -1        # the waypoint room, or -1 (MAP.wp)
+var waypoint_source: Control
 const LANDMARKS := {
 	vent = ["Steam vent", "فتحة بخار", Color("d3e5ed")],
 	pool = ["Rooftop pool", "حمّام سباحة", Color("69dcf3")],
@@ -48,10 +49,13 @@ func known(i: int) -> bool:
 	return false
 
 func wp_path() -> Array:
-	return _route(wp, false)
+	return _route(route_waypoint(), false)
+
+func route_waypoint() -> int:
+	return waypoint_source.wp if waypoint_source != null else wp
 
 func _delivery_door() -> Dictionary:
-	return delivery_door.call() if wp < 0 and delivery_door.is_valid() and not travel else {}
+	return delivery_door.call() if route_waypoint() < 0 and delivery_door.is_valid() and not travel else {}
 
 ## The first delivery can route through unexplored rooms. Manual waypoints keep the usual fog rules.
 func _route(target: int, allow_unseen: bool) -> Array:
@@ -86,7 +90,7 @@ func _route(target: int, allow_unseen: bool) -> Array:
 func wp_aim() -> Dictionary:
 	var m: Dictionary = room.lv.maze
 	var door := _delivery_door()
-	var target: int = wp if door.is_empty() else door.cell
+	var target: int = route_waypoint() if door.is_empty() else door.cell
 	if target < 0 or m.is_empty():
 		return {}
 	var p := _route(target, not door.is_empty())
@@ -96,7 +100,7 @@ func wp_aim() -> Dictionary:
 	if p.is_empty():
 		if not door.is_empty():
 			return {}
-		var w: Dictionary = m.cells[wp]
+		var w: Dictionary = m.cells[target]
 		return {x = w.x + CW / 2, y = w.y + CH * 0.7, n = -1}
 	if p.size() < 2:
 		if not door.is_empty():
@@ -223,15 +227,18 @@ func _draw() -> void:
 	var sd: Dictionary = room.lv.get("side", {})   # Mona's side order: the parcel, then the kiosk it goes to (Godot only)
 	var signal_route: Dictionary = room.lv.get("signal_route", {})
 	var trial_arena: Dictionary = room.lv.get("arena", {})
-	if trial_arena.has("trial") and trial_arena.st in ["idle", "fight"]:
-		var position_on_map := _pos(origin, trial_arena.x, trial_arena.y - 18, cw, ch)
+	var trial_prize: Dictionary = trial_arena.get("prize", {})
+	var prize_waiting: bool = not trial_prize.is_empty() and not trial_prize.gone
+	if trial_arena.has("trial") and (trial_arena.st in ["idle", "fight"] or prize_waiting):
+		var marker := Vector2(trial_prize.x, trial_prize.y) if prize_waiting else Vector2(trial_arena.x, trial_arena.y - 18)
+		var position_on_map := _pos(origin, marker.x, marker.y, cw, ch)
 		var radius := 7.0 if full else 3.0
-		var color := Color(trial_arena.trial.color)
+		var color := C_CHEST.lightened(0.25) if prize_waiting else Color(trial_arena.trial.color)
 		draw_circle(position_on_map, radius + 2, Color("242033"))
 		draw_arc(position_on_map, radius, 0.0, TAU, 16, color, 2.0)
 		draw_line(position_on_map - Vector2(0, radius - 2), position_on_map + Vector2(0, radius - 2), color, 2.0)
 		if full:
-			var caption := Lang.t(trial_arena.trial.title[0], trial_arena.trial.title[1])
+			var caption := Lang.t("Trial reward", "جايزة التحدّي") if prize_waiting else Lang.t(trial_arena.trial.title[0], trial_arena.trial.title[1])
 			draw_string(get_theme_default_font(), position_on_map - Vector2(0, 12), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)
 	if not signal_route.is_empty() and signal_route.stage < 4:
 		var stage: int = signal_route.stage
@@ -262,7 +269,7 @@ func _draw() -> void:
 			draw_arc(p, s + 6 + sin(t * 8) * 2, 0, TAU, 24, Color.WHITE, 2.0)
 	# the waypoint route (dashed) and its diamond
 	var door := _delivery_door()
-	var target: int = wp if door.is_empty() else door.cell
+	var target: int = route_waypoint() if door.is_empty() else door.cell
 	if target >= 0:
 		var color := C_WP if door.is_empty() else C_EXIT
 		var pts := PackedVector2Array([_pos(origin, nour.x + 10, nour.y + 17, cw, ch)])

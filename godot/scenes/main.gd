@@ -946,6 +946,7 @@ func _upd_arena(dt: float) -> void:
 		return
 	if nour.x + 10 < ar.l - 30 or nour.x + 10 > ar.r + 30 or nour.y + nour.H > ar.y + 120:
 		ar.st = "lost"
+		combat.lv.enemies = combat.lv.enemies.filter(func(enemy): return not enemy.get("arena", false) or enemy.dead)
 		Audio.sfx("blip")
 		hud.say("You left the arena. The prize is gone.", "خرجت برّه الحلبة. الجايزة راحت.", 3.0)
 		return
@@ -1005,8 +1006,10 @@ func _upd_arena(dt: float) -> void:
 			_suspend()
 
 func _place_trial_prize(ar: Dictionary, weapon: String, mark: String) -> void:
-	combat.lv.items.append({kind = "w", id = weapon, mark = mark, x = minf(ar.x + 95.0, ar.r - 15.0), y = ar.y - 20.0,
-		gone = false, block = false, trial_prize = true})
+	var prize := {kind = "w", id = weapon, mark = mark, x = minf(ar.x + 95.0, ar.r - 15.0), y = ar.y - 20.0,
+		gone = false, block = false, trial_prize = true}
+	ar.prize = prize
+	combat.lv.items.append(prize)
 
 func _trial_prize_taken() -> void:
 	run.get("trial_prizes", {}).erase(_trial_key())
