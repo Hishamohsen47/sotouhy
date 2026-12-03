@@ -79,7 +79,7 @@ func _make_buses() -> void:
 		_verb.room_size = 0.55; _verb.damping = 0.6; _verb.dry = 1.0; _verb.wet = 0.0; _verb.predelay_msec = 40.0
 		AudioServer.add_bus_effect(AudioServer.bus_count - 1, _verb)
 
-## the kind of room Abu Saree is in ("roof", "in" or "under")
+## the kind of room Sotouhy is in ("roof", "in" or "under")
 func set_room(kind: String) -> void:
 	_room = kind if ROOM_CUT.has(kind) else "roof"
 

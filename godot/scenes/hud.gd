@@ -17,8 +17,6 @@ var sub: Label
 var warn: Label     # a district warning line (D.warn)
 var cine: Control
 var pad: Node2D     # on-screen buttons on touch screens
-var top: Label
-var delivery: Label
 var hint: Label
 var msg: Label
 var ach: Label   # the achievement pop-up (Godot only)
@@ -33,7 +31,6 @@ var bars: Control
 var _card := {}
 var _card_t := 0.0     # seconds since the card appeared
 var _card_len := 0.0   # how long it stays
-var _seed := ""
 var _msg_t := 0.0
 var _msg := ["", ""]
 var font_en: Font = preload("res://fonts/ComicNeue-Bold.ttf")
@@ -56,19 +53,14 @@ func _ready() -> void:
 	root.add_child(bars)
 	bars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bars.layout_direction = Control.LAYOUT_DIRECTION_LTR
-	top = _label(20, 18, 24, true)   # offsets set in _refresh
-	delivery = _label(18, 135, 24)
-	delivery.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	delivery.add_theme_color_override("font_color", Color("ffcf6e"))
-	delivery.visible = false
-	door_action = _label(18, 157, 24)
+	door_action = _label(18, 457, 145)
 	door_action.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	door_action.add_theme_color_override("font_color", Color("ffcf6e"))
 	door_action.hide()
 	hint = _label(15, 500, 24)
-	msg = _label(24, 400, 24)
+	msg = _label(21, 398, 120)
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ach = _label(20, 96, 30)
+	ach = _label(17, 456, 145)
 	ach.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ach.add_theme_color_override("font_color", Color("ffd36b"))
 	ach.modulate.a = 0.0
@@ -133,11 +125,11 @@ func _map(full: bool) -> Control:
 	return m
 
 ## a label stretched across the screen (anchors, not position, so it mirrors cleanly in RTL)
-func _label(size: int, y: float, margin: float, narrow := false) -> Label:
+func _label(size: int, y: float, margin: float) -> Label:
 	var l := Label.new()
 	root.add_child(l)
 	l.anchor_left = 0.0; l.anchor_right = 1.0
-	l.offset_left = margin; l.offset_right = -margin - (230 if narrow else 0)
+	l.offset_left = margin; l.offset_right = -margin
 	l.offset_top = y; l.offset_bottom = y + size * 1.8
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", Color("f3e6c8"))
@@ -150,8 +142,7 @@ func _process(dt: float) -> void:
 	_card_t += dt
 	_msg_t -= dt
 	var main = bars.main
-	delivery.visible = main != null and main.state == "play" and not main.map_open \
-		and _card_t >= _card_len and not main.first_delivery_door().is_empty()
+
 	var relay_near: bool = main != null and not main.near_tower_relay().is_empty()
 	var near_door: Dictionary = main.near_delivery_door() if main != null else {}
 	door_action.visible = main != null and _card_t >= _card_len and (relay_near or not near_door.is_empty())
@@ -170,9 +161,17 @@ func _process(dt: float) -> void:
 	title.offset_bottom = title.offset_top + 56 * 1.8
 	msg.modulate.a = clampf(_msg_t * 2, 0.0, 1.0)
 	var bs = bars.main.combat.boss if bars.main else null
-	msg.offset_top = 360.0 if bs != null and not bs.dead else 400.0   # out of the boss bar's way
-	msg.offset_bottom = msg.offset_top + 24 * 1.8
+	var fighting_boss: bool = bs != null and not bs.dead
+	var touch: bool = DisplayServer.is_touchscreen_available() or pad.force
+	var dock := 370.0 if touch or fighting_boss else 403.0
+	msg.offset_top = dock
+	msg.offset_bottom = dock + 44.0
+	door_action.offset_top = dock + 47.0
+	door_action.offset_bottom = dock + 77.0
+	ach.offset_top = door_action.offset_top
+	ach.offset_bottom = door_action.offset_bottom
 	_ach_t -= dt
+	ach.visible = not door_action.visible and not map_full.visible and _card_t >= _card_len
 	ach.modulate.a = clampf(minf(_ach_t * 2, (3.5 - _ach_t) * 4), 0.0, 1.0)
 
 func _draw_card_plate() -> void:
@@ -191,13 +190,12 @@ func _draw_card_plate() -> void:
 		card_plate.draw_circle(Vector2(x, y), 2, accent)
 
 ## the district intro card (cine.text on the web)
-func district_card(D: Dictionary, loop: int, seed_value: int) -> void:
+func district_card(D: Dictionary, loop: int, _seed_value: int) -> void:
 	var en := " · Night %d" % (loop + 1) if loop else ""
 	var ar := " · الليلة %d" % (loop + 1) if loop else ""
 	_card = {a = [D.name, D.ar], c = [D.sub + en, D.get("subA", D.sub) + ar], d = [D.get("warn", ""), D.get("warnA", "")]}
 	_card.accent = D.get("win", "#ffd36b")
 	card_plate.queue_redraw()
-	_seed = str(seed_value)
 	_card_t = 0.0
 	_card_len = 3.6 if D.get("warn", "") != "" else 3.2
 	cine.district_start()
@@ -215,7 +213,7 @@ func deliver_card(secs: float, bonus: int, noor: int) -> void:
 func toast(en: String, ar: String) -> void:
 	_ach_txt = [en, ar]
 	_ach_t = 3.5
-	ach.text = Lang.t("★ Achievement: " + en, "★ إنجاز: " + ar)
+	ach.text = Lang.t("★ " + en, "★ " + ar)
 
 func say(en: String, ar: String, secs: float) -> void:
 	_msg = [en, ar]
@@ -239,7 +237,6 @@ func open_map(travel: bool) -> void:
 	map_title.visible = true
 	map_guide.visible = true
 	map_mini.visible = false
-	top.hide()
 	hint.hide()
 	msg.hide()
 	_refresh()
@@ -249,19 +246,14 @@ func close_map() -> void:
 	map_title.visible = false
 	map_guide.visible = false
 	map_mini.visible = true
-	top.show()
 	hint.show()
 	msg.show()
 
 func _refresh() -> void:
 	var ar := Lang.is_ar()
 	root.layout_direction = Control.LAYOUT_DIRECTION_RTL if ar else Control.LAYOUT_DIRECTION_LTR
-	# the minimap stays top right in both languages, so the stats line keeps clear of it on whichever side it starts
-	top.offset_left = 24.0 + (254.0 if ar else 0.0)
-	top.offset_right = -24.0 - (0.0 if ar else 254.0)
-	for l in [top, delivery, door_action, hint, msg, sub, warn, map_guide]:
+	for l in [door_action, hint, msg, ach, sub, warn, map_guide]:
 		l.add_theme_font_override("font", font_ar if ar else font_en)
-	delivery.text = Lang.t("First delivery · Reach the gold door", "أول توصيلة · روح للباب الدهبي")
 	var down := "▼" if DisplayServer.is_touchscreen_available() or pad.force else Controls.key_name("move_down")
 	door_action.text = Lang.t("Press %s to deliver" % down, "دوس %s عشان تسلّم" % down)
 	for l in [title, title2, map_title]:
@@ -275,6 +267,7 @@ func _refresh() -> void:
 		sub.text = _card.c[i] if ar else _card.c[i].to_upper()
 		warn.text = _card.d[i]
 	msg.text = Lang.t(_msg[0], _msg[1])
+	ach.text = Lang.t("★ " + _ach_txt[0], "★ " + _ach_txt[1])
 	var touch: bool = DisplayServer.is_touchscreen_available() or pad.force
 	if map_full.travel:
 		map_title.text = Lang.t("Travel: ← → pick a kiosk, jump to go", "تنقّل: ← → اختار كشك، ونط عشان تروح")
@@ -296,14 +289,6 @@ func _refresh() -> void:
 		var k := func(a): return Controls.key_name(a)   # the keys can be changed in Settings → Controls
 		hint.text = Lang.t("%s/%s move · %s jump · %s roll · %s hit (hold: heavy, %s in the air: slam) · %s throw · %s Noor · %s map · %s pause · T: عربي" % [k.call("move_left"), k.call("move_right"), k.call("jump"), k.call("dash"), k.call("attack"), k.call("move_down"), k.call("secondary"), k.call("skill"), k.call("map"), k.call("pause")],
 			"%s/%s تمشي · %s نط · %s دحرجة · %s اضرب (اضغط كتير: تقيلة، %s في الهوا: دبّة) · %s ارمي · %s نور · %s الخريطة · %s استراحة · T: English" % [k.call("move_left"), k.call("move_right"), k.call("jump"), k.call("dash"), k.call("attack"), k.call("move_down"), k.call("secondary"), k.call("skill"), k.call("map"), k.call("pause")])
-
-func update_stats(nour, room_name: Array, has_key: bool) -> void:
-	var key_en := " · ⚷ key" if has_key else ""
-	var key_ar := " · ⚷ المفتاح" if has_key else ""
-	var seed_txt: String = _seed
-	var money: String = Menus.money(nour.coins)
-	top.text = Lang.t("%s%s · %s · seed %s" % [money, key_en, room_name[0], seed_txt],
-		"%s%s · %s · رقم الليلة %s" % [money, key_ar, room_name[1], seed_txt])
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_IN and root:

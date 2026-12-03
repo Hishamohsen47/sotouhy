@@ -159,12 +159,12 @@ func _ready() -> void:
 	P.perks.charm = true; P.inv = 0; P.hp = 3
 	main.combat.hurt(P.x + 40, "Stepped on rebar", 10)
 	check(P.hp == 1 and main.state == "play" and not P.perks.charm, "the blue eye charm saves you once")
-	# waypoints: pick a room next to Abu Saree's on the map, the arrow points at the doorway, walking in clears it
+	# waypoints: pick a room next to Sotouhy's on the map, the arrow points at the doorway, walking in clears it
 	main.start_run(false)
 	var mv: Control = main.hud.map_full
 	var here: int = main.room.cell_of(P.x + 10, P.y + 17)
 	var nb: int = main.room.lv.maze.adj[here][0]
-	main._upd_maze()   # marks Abu Saree's room as seen, so the rooms next to it are known
+	main._upd_maze()   # marks Sotouhy's room as seen, so the rooms next to it are known
 	var set_ok: bool = mv.set_wp(nb)
 	var aim: Dictionary = mv.wp_aim()
 	check(set_ok and mv.wp_path() == [here, nb] and aim.n == 1, "a waypoint next door gives a one-room route and an arrow target")
@@ -257,7 +257,7 @@ func _ready() -> void:
 	main.combat.lv.enemies.append(we)
 	main.combat.kill_enemy(we, true)
 	check(main.combat.lv.coins.size() >= coins0 + 2, "at a wedding every afreet drops money")
-	# a wraith's drop wraps Abu Saree up and slows them down; a floor spark hurts
+	# a wraith's drop wraps Sotouhy up and slows them down; a floor spark hurts
 	main.di = 1
 	main.start_district()
 	P.hp = P.max_hp; P.inv = 0.0
@@ -265,7 +265,7 @@ func _ready() -> void:
 		cd = 1.0, min_x = 0.0, max_x = 9999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, home_y = P.y - 200}
 	main.combat.lv.enemies.append(wr)
 	main.combat._upd_enemies(1.0 / 120)
-	check(P.wrap > 0 and P.hp < P.max_hp, "a laundry wraith dropping on Abu Saree wraps Abu Saree up")
+	check(P.wrap > 0 and P.hp < P.max_hp, "a laundry wraith dropping on Sotouhy wraps Sotouhy up")
 	P.inv = 0.0; P.wrap = 0.0; P.dash_t = 0.0
 	var hp0: int = P.hp
 	main.combat.lv.proj.append({kind = "spark", x = P.x + 10, y = P.y + P.H, vx = 0.0, t = 0.0})
@@ -324,7 +324,7 @@ func _ready() -> void:
 	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0
 	var floor_y: float = P.y + P.H
 	var home_y: float = P.y
-	P.y = -5000.0   # out of the way while the lantern falls where Abu Saree stands
+	P.y = -5000.0   # out of the way while the lantern falls where Sotouhy stands
 	C2.lv.proj = [{kind = "lamp", x = P.x + 10, y = floor_y - 40, vx = 0.0, vy = 300.0, t = 0.0, floor = floor_y}]
 	for i in 30:
 		C2._upd_proj(1.0 / 60)
@@ -358,7 +358,7 @@ func _ready() -> void:
 	C2.lv.enemies = [{type = "wraith", x = P.x + 100, y = P.y - 80, w = 28, h = 34, dead = false}]
 	main._seen_t = 0.0
 	main._look_around(0.1)
-	check(C2.seen.has("wraith"), "an afreet near Abu Saree counts as met")
+	check(C2.seen.has("wraith"), "an afreet near Sotouhy counts as met")
 	C2.lv.enemies.clear()
 	check(["Zapped by a spark afreet", "Wrapped up by a laundry wraith", "Stomped by the watchman"].all(func(k): return main.causes_ar.get(k, k) != k), "the new death causes have Masri text")
 	main.menus.show_stats()
@@ -376,7 +376,7 @@ func _ready() -> void:
 		P.vx = 0.0
 		C2._upd_enemies(1.0 / 60)
 		if dish.state == "wind": aimed = true
-	check(aimed and P.hp < P.max_hp, "a satellite dish afreet aims, then its beam hurts Abu Saree")
+	check(aimed and P.hp < P.max_hp, "a satellite dish afreet aims, then its beam hurts Sotouhy")
 	dish.state = "idle"; dish.cd = 0.0; dish.face = 1; dish.turn_t = 0.0
 	P.inv = 9.0
 	for i in 20:
@@ -384,7 +384,7 @@ func _ready() -> void:
 	var slow_turn: bool = dish.face == 1
 	for i in 60:
 		C2._upd_enemies(1.0 / 60)
-	check(slow_turn and dish.face == -1, "it takes a moment to turn round when Abu Saree gets behind it")
+	check(slow_turn and dish.face == -1, "it takes a moment to turn round when Sotouhy gets behind it")
 	C2.lv.enemies.clear()
 	P.inv = 0.0
 	# round 17: En-Nadaha
@@ -406,7 +406,7 @@ func _ready() -> void:
 		if nd.state in ["call", "mist", "water"]: seen_atk[nd.state] = true
 		if nd.state == "call" and P.vx > 0: pulled = true
 		P.inv = 0.0; P.hp = P.max_hp
-	check(nd.type == "nadaha" and seen_atk.size() == 3 and pulled, "on night 2 En-Nadaha waits in Giza: she calls (pulling Abu Saree in), sends mist and raises water")
+	check(nd.type == "nadaha" and seen_atk.size() == 3 and pulled, "on night 2 En-Nadaha waits in Giza: she calls (pulling Sotouhy in), sends mist and raises water")
 	C2.damage_enemy(nd, 99999.0, 0, true, "")
 	check(nd.dead and C2.nadaha_kills == 1 and not C2.lv.enemies.any(func(e): return not e.dead), "beating her clears the roof and counts for the score")
 	C2.lv.proj.clear()
@@ -456,7 +456,7 @@ func _ready() -> void:
 	var fx0: float = fan.x
 	for i in 30:
 		C2._upd_enemies(1.0 / 60)
-	check(C2.goals == 1 and C2.freeze > 0 and fan.x == fx0 and P.rush > 0, "a goal on match night freezes the afareet and speeds Abu Saree up")
+	check(C2.goals == 1 and C2.freeze > 0 and fan.x == fx0 and P.rush > 0, "a goal on match night freezes the afareet and speeds Sotouhy up")
 	for i in 120:
 		C2.update(1.0 / 60)
 	check(C2.freeze == 0.0 and C2.fireworks.is_empty(), "the freeze ends and the fireworks go off")
@@ -572,7 +572,7 @@ func _ready() -> void:
 	Save.meta.nickSeen = 0
 	main.run.delivered = 1
 	main._show_kiosk()
-	check(main.state == "cut" and main.menus.page == "story", "after the first delivery Am Sayed tells how Abu Saree got his name")
+	check(main.state == "cut" and main.menus.page == "story", "after the first delivery Am Sayed tells how Sotouhy got his name")
 	main.menus._story_end()
 	check(main.state == "kiosk" and Save.meta.story.has("abusaree"), "then the kiosk opens, with Teta's page about the name")
 	main.menus.close()
@@ -872,7 +872,7 @@ func _ready() -> void:
 	for i in 20: C2._upd_gas(0.1)
 	check(g27.st == "gone" and es27.all(func(e): return e.dead), "it blows up, taking out the afareet around it")
 	check(g27b.st != "idle", "the blast sets off the cylinder next to it")
-	check(P.hp >= hp27, "Abu Saree is safe at 200 px (%d -> %d, curse %d)" % [hp27, P.hp, P.curse])
+	check(P.hp >= hp27, "Sotouhy is safe at 200 px (%d -> %d, curse %d)" % [hp27, P.hp, P.curse])
 	check(Save.has_ach("gasboom"), "three afareet in one blast earns Butagaz!")
 	C2.lv.enemies.clear(); C2.lv.fx.clear(); main.room.lv.gas = []
 	main.room.lv.cats = []
@@ -889,7 +889,7 @@ func _ready() -> void:
 	for i in 60:
 		C2.update(1.0 / 60)
 		if tk28.state == "rec": break
-	check(P.hp < hp28, "a charging tuk-tuk runs Abu Saree over (%d -> %d)" % [hp28, P.hp])
+	check(P.hp < hp28, "a charging tuk-tuk runs Sotouhy over (%d -> %d)" % [hp28, P.hp])
 	check(tk28.state == "rec", "it stalls at the end of its run (state %s)" % tk28.state)
 	var thp28: float = tk28.hp
 	C2.damage_enemy(tk28, 10.0, 0.0, false)
@@ -971,7 +971,7 @@ func _ready() -> void:
 	Save.meta.ach = {}; Save.meta.props = {}
 	main.room.lv.props = [{kind = "vent", x = P.x + P.W / 2, y = fy30, w = 26.0, t = C30.VENT_CYCLE - C30.VENT_ON + 0.05, on = false, used = false, wob = 0.0}]
 	C30._upd_props(0.02)
-	check(P.vy <= -890.0, "a blowing steam vent launches Abu Saree (vy %.0f)" % P.vy)
+	check(P.vy <= -890.0, "a blowing steam vent launches Sotouhy (vy %.0f)" % P.vy)
 	P.place(Vector2(P.x, fy30 - P.H)); P.vy = 0.0; P.ground = true
 	P.hp = 50
 	var pool30 := {kind = "pool", x = P.x + P.W / 2, y = fy30, w = 96.0, t = 0.0, on = false, used = false, wob = 0.0}
@@ -1020,7 +1020,7 @@ func _ready() -> void:
 			if id == "matwa":
 				check(enemy.get("slow", 0.0) > 0, "Matwa's finisher slows the target")
 			elif id == "tanaya":
-				check(enemy.vx < 0, "Tanaya pulls a target toward Abu Saree")
+				check(enemy.vx < 0, "Tanaya pulls a target toward Sotouhy")
 			elif id == "motaaded":
 				var behind := enemy.duplicate()
 				behind.x = P.x - 45; behind.hp = 999.0
@@ -1364,7 +1364,7 @@ func _ready() -> void:
 		# Advance through the same kiosk transition and first-visit cards used on a real run.
 		main._advance()
 		check(main.state == "cut" and main.menus._story.cards[0][1] == egypt.TRANSFERS[destination][0],
-			"the intercity transition explains how Abu Saree gets there")
+			"the intercity transition explains how Sotouhy gets there")
 		if main.state == "cut":
 			main.menus._story_end()
 		check(main.di == destination and main.run.stage == 2 and main.state == "play", "the intercity route loads its regional finale")
@@ -1469,6 +1469,35 @@ func _ready() -> void:
 	boss55.t = 1.0
 	main.combat._upd_boss(boss55, 0.1, target55 + 350.0)
 	check(boss55.state == "dive" and is_equal_approx(aim55, float(boss55.dive_target)), "moving away during the tell does not redirect the dive")
+	check(main.WHO.nour == ["Sotouhy", "سطوحي"], "cutscene speaker names use Sotouhy in both languages")
+	var ardi_count56 := 0
+	for seed56 in range(1, 26):
+		if posmod(hash([seed56, 1, "ardi"]), 4) != 0:
+			continue
+		main.new_run(seed56, false)
+		main.loop = 1
+		main.run.stage = 1
+		main.di = 2
+		main.start_district()
+		var origin56: Dictionary = main.room.lv.get("ardi_site", {})
+		if origin56.is_empty():
+			continue
+		ardi_count56 += 1
+		check(main.room.cells[origin56.cell].kind == "under", "Ardi waits underneath Sotouhy's rooftops")
+		P.place(Vector2(origin56.x - 60.0, origin56.y - P.H))
+		main._update_ardi()
+		main._update_ardi()
+		var matches56: Array = main.room.lv.enemies.filter(func(enemy): return enemy.get("ardi", false))
+		check(matches56.size() == 1 and matches56[0].state == "rise", "Ardi emerges once when the player approaches")
+		var noor56: int = P.noor
+		main.combat.kill_enemy(matches56[0], false)
+		check(P.noor == noor56 + 12, "defeating Ardi pays the encounter bonus")
+		main.start_district()
+		check(not main.room.lv.has("ardi_site"), "the defeated Ardi encounter stays cleared after reload")
+		break
+	check(ardi_count56 == 1, "a sampled later-night seed has an eligible rare encounter")
+	main.hud._process(0.0)
+	check(main.hud.door_action.offset_top > 400.0 and main.hud.msg.offset_top > 350.0, "gameplay prompts and notices stay in the lower HUD")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

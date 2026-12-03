@@ -141,7 +141,7 @@ func R(a: float, b: float) -> float:
 	return randf_range(a, b)
 
 func _ov(a, b) -> bool:
-	if b is Object:   # Abu Saree himself: his box is x, y, W, H
+	if b is Object:   # Sotouhy himself: his box is x, y, W, H
 		b = {x = b.x, y = b.y, w = b.W, h = b.H}
 	return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
 
@@ -182,7 +182,7 @@ func sparks(x: float, y: float, dir: float, n: int, col: Color) -> void:
 		parts.append({x = x, y = y, vx = cos(a) * spd, vy = sin(a) * spd - 60, g = 500.0, life = R(0.12, 0.24), max = 0.24, col = col, s = R(1.5, 2.5), streak = true})
 	lv.fx.append({kind = "pop", x = x, y = y, r = 4.0, max = 16.0, t = 0.0, col = Color(1, 1, 1, 0.9)})
 
-## dust where Abu Saree lands (Godot only): two little clouds rolling out to the sides
+## dust where Sotouhy lands (Godot only): two little clouds rolling out to the sides
 func land_dust(x: float, y: float, hard: bool) -> void:
 	var col := Color(0.86, 0.78, 0.67, 0.8)
 	for side in [-1.0, 1.0]:
@@ -321,7 +321,7 @@ func update(dt: float) -> void:
 
 ## pigeons: flocks that fly at you across open roofs (hurt unless you roll through them, then they scatter),
 ## and the ones sitting on stair huts that take off when you run past (L.birds and updPerch on the web)
-## Teta's pigeon (Godot-only perk): flies by Abu Saree's shoulder and every 1.6 s pecks the nearest afreet within reach
+## Teta's pigeon (Godot-only perk): flies by Sotouhy's shoulder and every 1.6 s pecks the nearest afreet within reach
 var pigeon := {x = 0.0, y = 0.0, cd = 1.0, tgt = null, t = 0.0, on = false}
 
 func _upd_pigeon(dt: float) -> void:
@@ -351,7 +351,7 @@ func _upd_pigeon(dt: float) -> void:
 	var sp := 9.0 if tg != null else 6.0
 	pigeon.x += to.x * minf(1.0, dt * sp); pigeon.y += to.y * minf(1.0, dt * sp)
 	if tg != null and to.length() < 14:
-		# a light peck: no hit-stop, shake or knockback (those are for Abu Saree's own hits)
+		# a light peck: no hit-stop, shake or knockback (those are for Sotouhy's own hits)
 		var dm := 6 * mul()
 		tg.hp -= dm; tg.flash = 0.08
 		float_text(tg.x + tg.w / 2.0, tg.y - 6, str(roundi(dm)), "#c8cad8", false, 0.7)
@@ -615,6 +615,8 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 	sfx("kill")
 	if e.get("elite", false):
 		elites += 1
+	if e.get("ardi", false) and main:
+		main._defeat_ardi()
 	if e.type == "boss":
 		boss_kills += 1
 	if e.type == "watch":
@@ -702,7 +704,7 @@ func assist_mul() -> float:
 	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
 	return [1.0, 0.75, 0.5][clampi(int(sv.settings.get("assist", 0)), 0, 2)] if sv else 1.0
 
-## match night (Godot only): Egypt scores. The afareet freeze, Abu Saree gets a burst of speed, fireworks go up.
+## match night (Godot only): Egypt scores. The afareet freeze, Sotouhy gets a burst of speed, fireworks go up.
 func goal() -> void:
 	goals += 1
 	freeze = 1.6
@@ -1312,7 +1314,12 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 				if e.x <= e.min_x: e.face = 1
 				if e.x >= e.max_x: e.face = -1
 	elif e.type == "ghoul":
-		if e.state == "hurt":
+		if e.state == "rise" and e.get("ardi", false):
+			e.vx = 0.0
+			if e.t >= 0.65:
+				e.state = "chase"
+				e.t = 0.0
+		elif e.state == "hurt":
 			e.vx *= 0.85
 			if e.t > 0.25: e.state = "chase"; e.t = 0.0
 		elif e.state == "wind":
@@ -1324,7 +1331,10 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 				puff(ecx + e.face * 50, e.y + e.h, 18, "#c8aa82", 200, 100, 4, 0.6)
 		elif e.state == "slam":
 			var box := {x = e.x + 10 if e.face > 0 else e.x - 100, y = e.y + e.h - 60, w = 130, h = 60}
-			if _ov(box, P): hurt(ecx, "Flattened by a tank ghoul", 26)
+			if e.get("ardi", false):
+				box = {x = ecx - 125.0, y = e.y + e.h - 17.0, w = 250.0, h = 18.0}
+			if _ov(box, P):
+				hurt(ecx, "Caught by Ardi's ground shock" if e.get("ardi", false) else "Flattened by a tank ghoul", 26)
 			if e.t > 0.15: e.state = "rec"; e.t = 0.0
 		elif e.state == "rec":
 			if e.t > 1.0: e.state = "chase"; e.t = 0.0; e.cd = 0.8
@@ -1756,7 +1766,7 @@ func _upd_proj(dt: float) -> void:
 		f.t += dt
 		f.r = lerpf(f.r, f.max, dt * 9)
 	lv.fx = lv.fx.filter(func(f): return f.t < 0.5)
-	# noor orbs fly to Abu Saree
+	# noor orbs fly to Sotouhy
 	for o in lv.orbs:
 		o.t += dt
 		if o.t < 0.45:
@@ -2008,10 +2018,17 @@ func _draw() -> void:
 			_draw_nadaha(e, t)
 		else:
 			var by: float = e.y + e.h + (4 if e.type == "lantern" else 2)
+			if e.get("ardi", false) and e.state == "rise":
+				# Scale the emergence in place so the feet stay planted at the crack.
+				var reveal := clampf(e.t / 0.65, 0.0, 1.0)
+				draw_set_transform(Vector2(0, by * (1.0 - reveal)), 0, Vector2(1.0, maxf(0.05, reveal)))
 			_draw_enemy_motion(e, t)
 			if e.type == "lantern":
 				by += sin(t * 5.5 + a) * 3.0
 			_sprite(e.type, f, e.x + e.w / 2.0, by, e.type != "lantern" and e.face < 0, col, 1.35 if e.get("antel", false) else 1.0)
+		if e.get("ardi", false):
+			draw_set_transform(Vector2.ZERO)
+			_draw_ardi(e, t)
 		if e.get("burn", 0.0) > 0:
 			draw_circle(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.6, Color(1, 0.55, 0.2, 0.15 + 0.08 * sin(t * 20)))
 		if e.get("elite", false):
@@ -2047,6 +2064,23 @@ func _draw() -> void:
 			draw_rect(Rect2(e.x, e.y - 6, e.w * maxf(0, e.hp / e.max), 3), Color("f0e442") if cb else Color("ff5f6d"))
 
 	_draw_pigeon(t)
+
+func _draw_ardi(e: Dictionary, time: float) -> void:
+	var feet := Vector2(e.x + e.w / 2.0, e.y + e.h)
+	var reveal := clampf(e.t / 0.65, 0.0, 1.0) if e.state == "rise" else 1.0
+	var mask := feet - Vector2(0, (e.h - 12.0) * reveal)
+	draw_colored_polygon(PackedVector2Array([mask + Vector2(-14, -5), mask + Vector2(13, -4),
+		mask + Vector2(9, 14), mask + Vector2(-10, 13)]), Color("72503f"))
+	draw_line(mask - Vector2(9, -2), mask + Vector2(8, 2), Color("9ae3bc"), 3)
+	if e.state in ["rise", "wind", "slam"]:
+		var reach := 125.0 if e.state != "rise" else 42.0
+		var accent := Color("eda778") if e.state == "wind" else Color("98d5ab")
+		for side in [-1, 1]:
+			draw_polyline(PackedVector2Array([feet, feet + Vector2(side * reach * 0.35, -3),
+				feet + Vector2(side * reach * 0.62, -1), feet + Vector2(side * reach, -3)]), Color(accent, 0.72), 2)
+		for i in 8:
+			var mote := feet + Vector2((i - 3.5) * reach / 4.0, -4.0 - fposmod(time * 32.0 + i * 7.0, 22.0))
+			draw_circle(mote, 1.75, Color(accent, 0.5))
 
 func _draw_enemy_motion(e: Dictionary, t: float) -> void:
 	var center := Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0)
@@ -2109,7 +2143,7 @@ func _draw_tags(t: float) -> void:
 			var ln := rr.randf_range(6, 18) * clampf(tg.t / 2.0, 0, 1)
 			draw_line(Vector2(dx, y + 10), Vector2(dx, y + 10 + ln), Color(cb, 0.85 * a), 2.0)
 			draw_circle(Vector2(dx, y + 11 + ln), 1.8, Color(cb, 0.85 * a))
-		if rr.randf() < 0.5:   # Abu Saree's mark: a little lightning bolt
+		if rr.randf() < 0.5:   # Sotouhy's mark: a little lightning bolt
 			var mx := x + tw / 2 + 8; var my := y - 10
 			draw_colored_polygon(PackedVector2Array([Vector2(mx, my), Vector2(mx + 7, my), Vector2(mx + 2, my + 7), Vector2(mx + 8, my + 7), Vector2(mx - 2, my + 18), Vector2(mx + 1, my + 9), Vector2(mx - 4, my + 9)]), Color(cb, a))
 
@@ -2149,7 +2183,7 @@ func Save_meta_add(k: String, n: int) -> void:
 	if sv:
 		sv.meta[k] = int(sv.meta.get(k, 0)) + n
 
-## round 24: soft contact shadows under Abu Saree and every afreet standing on something, so you can
+## round 24: soft contact shadows under Sotouhy and every afreet standing on something, so you can
 ## read where they are at a glance. In the air, his shadow shrinks with the height above the floor below.
 func _draw_shadows(view: Rect2) -> void:
 	var P := nour
@@ -2176,7 +2210,7 @@ func _ellipse(c: Vector2, r: float, col: Color) -> void:
 func room_ref():
 	return nour.room if nour else null
 
-## round 25: little puffs of roof dust behind Abu Saree's heels when he runs, and grit scraping off the
+## round 25: little puffs of roof dust behind Sotouhy's heels when he runs, and grit scraping off the
 ## wall while he slides down it. Respects Light graphics (fewer puffs).
 func _feet_fx(dt: float) -> void:
 	var P := nour
@@ -2382,7 +2416,7 @@ func _draw_door_signs(t: float) -> void:
 
 ## round 27: gas cylinders (أنبوبة بوتاجاز), placed by main._setup_gas(). Hit one (or let an afreet's fire
 ## touch it) and it hisses for about a second, then blows: 40 damage (more on later nights) to every
-## afreet within 110 px, 18 to Abu Saree within 80 px unless he's dashing, and it sets off any other
+## afreet within 110 px, 18 to Sotouhy within 80 px unless he's dashing, and it sets off any other
 ## cylinder close by. Three afareet in one blast earns "Butagaz!".
 func gas_box(g: Dictionary) -> Dictionary:
 	return {x = g.x - 9, y = g.y - 28, w = 18, h = 28}
@@ -2667,7 +2701,7 @@ func _draw_front() -> void:
 			elif icon >= 0:
 				_front.draw_texture_rect_region(tex_icons, Rect2(-5, -10, 20, 20), Rect2(icon * 14, 0, 14, 14))
 		_front.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if P.weapon == "fanous" and main and main.state in ["play", "deliver", "kiosk"]:   # Teta's fanous, swinging from Abu Saree's hand
+	if P.weapon == "fanous" and main and main.state in ["play", "deliver", "kiosk"]:   # Teta's fanous, swinging from Sotouhy's hand
 		var hx: float = P.x + 10 + P.face * 12
 		var hy: float = P.y + P.H / 2.0 + 2 + sin(P.time * 6) * 1.5
 		_front.draw_circle(Vector2(hx, hy + 6), 16, Color(1, 0.75, 0.35, 0.12))
@@ -2705,7 +2739,7 @@ func _draw_front() -> void:
 			if P.mark == "hot" and randf() < 0.5:
 				var aa := a0 + randf() * 2.2
 				parts.append({x = cx + cos(aa) * rad, y = cy + sin(aa) * rad, vx = R(-20, 20), vy = R(-80, -30), g = -30.0, life = 0.35, max = 0.35, col = Color("ffb347"), s = 2.0})
-	if P.wrap > 0:   # caught by a laundry wraith: a sheet wrapped round Abu Saree
+	if P.wrap > 0:   # caught by a laundry wraith: a sheet wrapped round Sotouhy
 		var wy: float = P.y + 6 + sin(P.time * 9) * 1.5
 		_front.draw_rect(Rect2(P.x - 3, wy, P.W + 6, 18), Color(0.95, 0.94, 0.9, 0.85))
 		_front.draw_line(Vector2(P.x - 3, wy + 6), Vector2(P.x + P.W + 3, wy + 9), Color(0.7, 0.68, 0.75, 0.8), 1)
@@ -2844,7 +2878,7 @@ func _draw_front() -> void:
 
 # ---------------------------------------------------------------- Godot-only afareet (scripts/extras.gd places them)
 
-## the laundry wraith (عفريت الغسيل): floats above you, shivers, then drops. A hit wraps Abu Saree up (slower for a moment)
+## the laundry wraith (عفريت الغسيل): floats above you, shivers, then drops. A hit wraps Sotouhy up (slower for a moment)
 func _upd_wraith(e: Dictionary, dt: float, P, pcx: float, ecx: float, adx: float) -> void:
 	var below: bool = P.y > e.y + 10 and P.y - e.y < 340
 	if e.state == "hurt":
@@ -2998,8 +3032,8 @@ func _watch_down(e: Dictionary) -> void:
 # ---------------------------------------------------------------- En-Nadaha (النداهة), the second full boss (Godot only)
 ## On night 2, 4... she waits on the last roof in Giza instead of the Great Afreet. From Egyptian folklore: a voice
 ## by the river that calls your name. She floats, keeps her distance, and between attacks she is open to hits.
-## Attacks: "call" (pulls Abu Saree towards her; roll to break free), "mist" (two waves along the roof; jump),
-## "water" (rings on the roof where Abu Saree stands, then columns of water). At half life she is faster and calls harder.
+## Attacks: "call" (pulls Sotouhy towards her; roll to break free), "mist" (two waves along the roof; jump),
+## "water" (rings on the roof where Sotouhy stands, then columns of water). At half life she is faster and calls harder.
 
 func spawn_nadaha() -> void:
 	lv.boss_pending = false
@@ -3020,7 +3054,7 @@ func _upd_nadaha(e: Dictionary, dt: float, pcx: float) -> void:
 	var dir := signf(pcx - ecx) if pcx != ecx else 1.0
 	if e.phase == 1 and e.hp < e.max * 0.5:
 		e.phase = 2
-		float_text(ecx, e.y - 20, T("Abu Saree... come to the river...", "يا أبو سريع... تعالى عند النيل..."), "#9fd8ff", true, 2.0)
+		say("Sotouhy... come to the river...", "يا سطوحي... تعالى عند النيل...", 2.0)
 		shake(8); rumble(0.5, 0.5, 250)
 	var sp := 1.25 if e.phase >= 2 else 1.0
 	var hover: float = e.top - e.h - 14 + sin(e.anim * 2) * 8
@@ -3047,13 +3081,13 @@ func _upd_nadaha(e: Dictionary, dt: float, pcx: float) -> void:
 				e.state = e.atk; e.t = 0.0
 				match e.atk:
 					"call":
-						float_text(ecx, e.y - 14, T("Abu Saree...", "يا أبو سريع..."), "#9fd8ff", true, 1.4)
+						say("Sotouhy...", "يا سطوحي...", 1.4)
 						sfx("whistle", 0.4)
 					"mist":
 						for s in [-1, 1]:
 							lv.proj.append({kind = "mist", x = ecx + s * 16, y = e.top, vx = s * 250.0 * sp, t = 0.0})
 						sfx("dash", 0.8)
-		"call":   # pulls Abu Saree in unless they roll
+		"call":   # pulls Sotouhy in unless they roll
 			if P.dash_t <= 0:
 				P.vx += signf(ecx - pcx) * 950.0 * sp * dt
 				P.vx = clampf(P.vx, -320, 320)

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **سطوحي and ارضي (round 56):** The protagonist is Sotouhy (سطوحي), and his underground opposite Ardi (ارضي) can emerge in optional later-night encounters. A coin icon replaces the money wording, and gameplay prompts and notices sit in the lower HUD.
 - **Whole-campaign pass (round 55):** A calmer first delivery and later-night Downtown shortcuts, seeded landmark stops across Cairo and its gateways, clearer Giza dive warnings and tower relay guidance, and new high or low route choices in the regional finales.
 - **Route journal (round 54):** Discovered doors show their destination on the district map and in the interaction prompt. The journal marks discoveries and completions on Egypt and Greater Cairo maps, keeps ending cards for replay, and lets a completed regional route guarantee its Cairo gateway on the next regular night.
 - **Egyptian landscapes and receipt fix (round 53):** Ride Mediterranean swells and relight Alexandria's harbour lantern, cross Sinai's ridge or wadi and rest at the oasis, or sail the Nile and climb Aswan's temple terraces. Later-night receipts handle saves with old split times, and Teta's pigeon no longer submits a degenerate wing polygon.

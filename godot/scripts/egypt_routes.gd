@@ -7,12 +7,12 @@ const SINAI := 12
 const ASWAN := 13
 const GATEWAYS := {FIFTH: SINAI, OCTOBER: ALEXANDRIA, 5: ASWAN, 6: ASWAN}
 const TRANSFERS := {
-	ALEXANDRIA: ["The courier van heads northwest. By the time Abu Saree sees the Mediterranean, the harbour lamps are coming on.",
-		"عربية التوصيل طلعت ناحية الشمال الغربي. لما أبو سريع شاف البحر، لمبات المينا كانت لسه بتنور."],
+	ALEXANDRIA: ["The courier van heads northwest. By the time Sotouhy sees the Mediterranean, the harbour lamps are coming on.",
+		"عربية التوصيل طلعت ناحية الشمال الغربي. لما سطوحي شاف البحر، لمبات المينا كانت لسه بتنور."],
 	SINAI: ["The coach crosses the Suez Canal and turns south toward the highlands.",
 		"الأتوبيس عدّى قناة السويس ولفّ جنوب ناحية الجبال."],
-	ASWAN: ["Abu Saree takes the southbound transfer up the Nile Valley. His last stop is the island landing in Aswan.",
-		"أبو سريع ركب المواصلة اللي نازلة جنوب على وادي النيل. آخر محطة ليه مرسى الجزيرة في أسوان."],
+	ASWAN: ["Sotouhy takes the southbound transfer up the Nile Valley. His last stop is the island landing in Aswan.",
+		"سطوحي ركب المواصلة اللي نازلة جنوب على وادي النيل. آخر محطة ليه مرسى الجزيرة في أسوان."],
 }
 
 const PLACES := [
@@ -50,8 +50,8 @@ const PLACES := [
 		signs = ["استراحة", "مؤن", "دليل الوادي", "مياه", "الطريق", "شاي"],
 		call = ["The guide keeps a light on above the wadi. Bring the weather log there.",
 			"الدليل سايب نور فوق الوادي. وصّل له دفتر الطقس."],
-		ending = ["The ridge guide unfolds Mona’s weather log, marks the safe crossing for dawn, and asks Abu Saree to stay for tea.",
-			"دليل الجبل فتح دفتر الطقس بتاع منى وعلّم على المعبر الآمن للفجر، وقال لأبو سريع يقعد يشرب شاي."]},
+		ending = ["The ridge guide unfolds Mona’s weather log, marks the safe crossing for dawn, and asks Sotouhy to stay for tea.",
+			"دليل الجبل فتح دفتر الطقس بتاع منى وعلّم على المعبر الآمن للفجر، وقال لسطوحي يقعد يشرب شاي."]},
 	{base = 6, size = Vector2i(6, 2), art = "islands", platform = "ferry", speed = 73.0,
 		name = "Aswan", ar = "أسوان", sub = "Nile islands and the granite shore", subA = "جزر النيل والشط الجرانيت",
 		warn = "Ride the ferry decks between the landings. Watch the pigeon towers.", warnA = "اركب ألواح المعدّيات بين المراسي وخد بالك من أبراج الحمام.",

@@ -1,7 +1,7 @@
 extends Node
 ## The game: title → a run of three deliveries → the receipt. Port of newRun, startDistrict, deliver, die,
 ## showKiosk, advance, showOver and logRun in game/index.html (web 0.6.0).
-## Abu Saree explores the seeded district mazes (scripts/maze.gd, identical to the web) and fights (scripts/combat.gd).
+## Sotouhy explores the seeded district mazes (scripts/maze.gd, identical to the web) and fights (scripts/combat.gd).
 ## Route: Downtown → (exit door or kiosk choice) Islamic Cairo or Zamalek → Giza → "next night" (loop + 1).
 ## Between deliveries Am Sayed's kiosk sells things for coins and gives one free perk; delivering banks the
 ## run's noor for the workshop (Save.meta). Menus are in scenes/menus.gd.
@@ -347,7 +347,7 @@ func daily_rule() -> Dictionary:
 ## the button on the title or receipt screens
 const OPENING := [
 	["", "Cairo, just after sunset. Shop shutters come down. The work on the rooftops begins.", "القاهرة بعد المغرب بشويّة. المحلات بتنزّل الرول، والشغل ع السطوح بيبدأ.", "downtown"],
-	["", "Abu Saree knows the city by its rooftops. Tonight, every delivery takes him a little farther from home.", "أبو سريع عارف البلد من فوق سطوحها. الليلة دي كل توصيلة هتبعده عن البيت شوية.", "nour"],
+	["", "Sotouhy knows the city by its rooftops. Tonight, every delivery takes him a little farther from home.", "سطوحي عارف البلد من فوق سطوحها. الليلة دي كل توصيلة هتبعده عن البيت شوية.", "nour"],
 ]
 
 func start_run(daily: bool) -> void:
@@ -607,6 +607,7 @@ func start_district() -> void:
 	_setup_gas()
 	_setup_props()
 	_setup_campaign_section()
+	_setup_ardi()
 	_setup_arena()
 	if not run.daily:
 		CampaignSections.space_encounters(room, di, loop)
@@ -819,7 +820,7 @@ func _physics_process(dt: float) -> void:
 		nour.mana = nour.mana_max
 	else:
 		_upd_maze()
-	# camera: same lead and easing as the web (look ahead where Abu Saree faces)
+	# camera: same lead and easing as the web (look ahead where Sotouhy faces)
 	var t := _cam_target()
 	cam_tl.x = _clamp_x(lerpf(cam_tl.x, t.x, dt * 4))
 	cam_tl.y = _clamp_y(lerpf(cam_tl.y, t.y, dt * 3))
@@ -872,10 +873,10 @@ func _upd_side(dt: float) -> void:
 		if int(Save.meta.sides) >= 5: _ach("sides5")
 
 ## Godot round 22: graffiti. Each maze district has two blank wall patches (lv.tags). Dash through one
-## (on the ground, in the air, or with the dash strike) and Abu Saree sprays a tag in Masri on it.
+## (on the ground, in the air, or with the dash strike) and Sotouhy sprays a tag in Masri on it.
 ## +6 noor and +100 score each; the art is drawn by combat._draw_tags().
 const TAG_WORDS := [
-	["أبو سريع عدّى من هنا", "Abu Saree passed by here"],
+	["سطوحي عدّى من هنا", "Sotouhy passed by here"],
 	["السطوح بتاعتنا", "The roofs are ours"],
 	["الشاي جاهز؟", "Is the tea ready?"],
 	["حاسب العفاريت", "Watch out for the afareet"],
@@ -1466,6 +1467,7 @@ func _upd_maze() -> void:
 	_upd_arena(get_physics_process_delta_time())
 	_update_landscape()
 	_update_campaign_section()
+	_update_ardi()
 	var ci: int = room.cell_of(nour.x + 10, nour.y + 17)
 	if not m.seen[ci]:
 		if di == 0 and loop == 0 and not run.daily and (run.get("live", false) or _shot != ""):
@@ -1623,6 +1625,47 @@ func _update_campaign_section() -> void:
 		nour.coins += 8
 	hud.say(stop.info[2], stop.info[3], 4.5)
 	Audio.sfx("pick")
+	if run.get("live", false):
+		_suspend()
+
+## Ardi keeps to the tunnels below Sotouhy's roofs. A separate seeded draw
+## keeps his visits repeatable on Continue and leaves daily runs alone.
+func _setup_ardi() -> void:
+	if run.daily or loop == 0 or run.stage != 1 or run.get("ardi_defeated_night", -1) == loop:
+		return
+	if posmod(hash([seed_value, loop, "ardi"]), 4) != 0:
+		return
+	for cell in room.cells:
+		if cell.kind != "under" or cell.i == room.lv.maze.vault:
+			continue
+		if room.lv.exits.any(func(door): return door.cell == cell.i):
+			continue
+		var floor_point := CampaignSections._find_floor(room, cell)
+		if floor_point != Vector2.ZERO:
+			room.lv.ardi_site = {x = floor_point.x, y = floor_point.y, cell = cell.i, active = false}
+			room.refresh()
+			return
+
+func _update_ardi() -> void:
+	var site: Dictionary = room.lv.get("ardi_site", {})
+	if site.is_empty() or site.active or absf(nour.x - site.x) > 195.0 or absf(nour.y + nour.H - site.y) > 58.0:
+		return
+	site.active = true
+	var life := 110.0 + 12.0 * loop
+	room.lv.enemies.append({type = "ghoul", ardi = true,
+		x = site.x - 22.0, y = site.y - 56.0, w = 44, h = 56, hp = life, max = life,
+		vx = 0.0, vy = 0.0, face = -1 if nour.x < site.x else 1, state = "rise", t = 0.0,
+		cd = 0.85, min_x = site.x - 105.0, max_x = site.x + 105.0, anim = 0.0,
+		flash = 0.0, kb_t = 0.0, dead = false})
+	combat.puff(site.x, site.y, 20, "#c69267", 150, -95, 5, 0.65)
+	Audio.sfx("boom", 0.6)
+	shake = maxf(shake, 5.0)
+	hud.say("Ardi: You take the roofs, Sotouhy. Everything underneath is mine.", "ارضي: ليك السطوح يا سطوحي. كل اللي تحت ليا.", 4.5)
+
+func _defeat_ardi() -> void:
+	run.ardi_defeated_night = loop
+	nour.noor += 12
+	hud.say("Ardi withdrew underground · +12 noor", "ارضي رجع تحت الأرض · +١٢ نور", 3.5)
 	if run.get("live", false):
 		_suspend()
 
@@ -1865,7 +1908,7 @@ func _after_deliver() -> void:
 			cards += STORY.truend
 			Save.meta.trueSeen = 1
 		if di == 3 and run.get("final_signal", false):
-			cards += [["", "Abu Saree sets the parcel beside the microphone. For a moment, every radio on the rooftops carries the same voice.", "أبو سريع حطّ الطرد جنب الميكروفون. للحظة، كل راديو فوق السطوح جاب نفس الصوت.", "radio"],
+			cards += [["", "Sotouhy sets the parcel beside the microphone. For a moment, every radio on the rooftops carries the same voice.", "سطوحي حطّ الطرد جنب الميكروفون. للحظة، كل راديو فوق السطوح جاب نفس الصوت.", "radio"],
 				["", "This is Afareet Radio. If you can hear us, leave a light on for the next courier.", "معاكم إذاعة العفاريت. لو سامعينا، سيبوا نور للطيّار اللي جاي بعدنا.", "lights"]]
 		if run.get("live", false):
 			var key := "signal" if di == 3 and run.get("final_signal", false) else str(di)
@@ -1884,7 +1927,7 @@ func _show_kiosk() -> void:
 		nour.hp = nour.max_hp if nour.perks.second else mini(nour.max_hp, nour.hp + 25)
 	nour.trail = nour.hp
 	nour.mana = nour.mana_max
-	if run.delivered >= 1 and not Save.meta.get("nickSeen", 0) and _shot == "":   # Am Sayed tells how Abu Saree got his name (once)
+	if run.delivered >= 1 and not Save.meta.get("nickSeen", 0) and _shot == "":   # Am Sayed tells how Sotouhy got his name (once)
 		Save.meta.nickSeen = 1
 		state = "cut"
 		menus.play_story(GODOT_STORY.nickname, func():
@@ -1976,15 +2019,15 @@ const GODOT_STORY := {
 		["", "He yawns for the first time in forty years and fades into the warm steam of a glass of tea.", "بيتاوب لأول مرة من أربعين سنة، ويختفي في بخار كوباية شاي سخنة.", "ghaffir_sleep"]],
 	nadaha = [
 		["", "On the last roof the wind drops. From the river comes a woman's voice, soft and sad, calling a name. Your name.", "على آخر سطح الهوا بيسكت. ومن ناحية النيل بييجي صوت ست، ناعم وحزين، بينادي على اسم. اسمك.", "nadaha"],
-		["nadaha", "Abu Saree... Abu Saree... the river is cool tonight. Leave the bag. Come and rest.", "يا أبو سريع... يا أبو سريع... النيل ساقع الليلة. سيب الشنطة. تعالى ارتاح.", "nadaha"],
+		["nadaha", "Sotouhy... Sotouhy... the river is cool tonight. Leave the bag. Come and rest.", "يا سطوحي... يا سطوحي... النيل ساقع الليلة. سيب الشنطة. تعالى ارتاح.", "nadaha"],
 		["nour", "Teta told me about you. Never answer, never turn around. I've got an order to deliver.", "تيتا حكتلي عنك. ماتردّش، وماتبصّش وراك. أنا معايا أوردر لازم يوصل.", "nour"],
 		["nadaha", "Everyone answers in the end...", "كلهم بيردّوا في الآخر...", "nadaha"]],
 	nickname = [
-		["sayed", "You know why the whole street calls you Abu Saree?", "عارف ليه الشارع كله بيقولك يا أبو سريع؟", "sayed"],
+		["sayed", "You know why the whole street calls you Sotouhy?", "عارف ليه الشارع كله بيقولك يا سطوحي؟", "sayed"],
 		["nour", "Because I'm the fastest courier Tayyara has.", "عشان أنا أسرع طيّار عند طيّارة.", "nour"],
 		["sayed", "No. When you were six, Zeinab sent you down for bread, and you were back before she'd finished her tea. With the change. And a pigeon.", "لأ. وإنت عندك ست سنين، زينب بعتتك تجيب عيش، ورجعت قبل ما تخلّص الشاي بتاعها. ومعاك الباقي. وحمامة.", "bread"],
 		["nour", "...The pigeon followed me.", "...الحمامة هي اللي مشيت ورايا.", "nour"],
-		["sayed", "She laughed and said: \"That one's Abu Saree.\" The name stuck. So did the pigeon.", "ضحكت وقالت: «ده أبو سريع». والاسم لزق. والحمامة كمان.", "tea"]],
+		["sayed", "She laughed and said: \"That one's Sotouhy.\" The name stuck. So did the pigeon.", "ضحكت وقالت: «ده سطوحي». والاسم لزق. والحمامة كمان.", "tea"]],
 	nadaha_down = [
 		["nadaha", "You didn't answer... no one has ever not answered.", "ماردّتش... عمر ما حد ماردّش.", "nadaha"],
 		["nour", "Someone's waiting for this order. Go back to your river.", "فيه حد مستني الأوردر ده. ارجعي لنيلك.", "nour"],
@@ -1992,6 +2035,7 @@ const GODOT_STORY := {
 }
 ## death causes the web game doesn't have (merged into causes_ar, so the receipt and stats show them in Masri)
 const GODOT_CAUSES_AR := {
+	"Caught by Ardi's ground shock": "ضربة ارضي هزّت الأرض تحتي",
 	"Caught in a gas blast": "الأنبوبة فرقعت فيك",
 	"The hex caught up with you": "العمل لحقك",
 	"Zapped by a spark afreet": "عفريت الكهربا كهربك",
@@ -2082,9 +2126,9 @@ const GODOT_PAGES := [
 	{id = "salma", bonus = true, n = "Between Roofs", nA = "بين السطوح", h = "Restore both of Salma's relays in the middle district", hA = "رجّع الإشارة لمحطتين سلمى في الحي التاني",
 		t = "Salma said distance isn't measured in streets. It's measured in how long you wait to hear a voice you know. Tonight her sister called before the tea went cold. — Z",
 		tA = "سلمى قالت إن المسافة مش بعدد الشوارع. المسافة قد إيه بتستنى عشان تسمع صوت حد تعرفه. النهارده أختها ردّت قبل ما الشاي يبرد. — ز"},
-	{id = "abusaree", bonus = true, n = "Abu Saree", nA = "أبو سريع", h = "Visit Am Sayed after your first delivery", hA = "عدّي على عم سيد بعد أول توصيلة",
-		t = "Six years old and back with the bread before my tea went cold. The change was right, too. I called him Abu Saree that day, and now the whole street does. Slow down sometimes, habibi. The roofs will wait. — Z",
-		tA = "عنده ست سنين ورجع بالعيش قبل ما الشاي يبرد. والباقي كان مظبوط كمان. سمّيته أبو سريع يومها، ودلوقتي الشارع كله بيقوله كده. هدّي شوية ساعات يا حبيبي. السطوح هتستنى. — ز"},
+	{id = "abusaree", bonus = true, n = "Sotouhy", nA = "سطوحي", h = "Visit Am Sayed after your first delivery", hA = "عدّي على عم سيد بعد أول توصيلة",
+		t = "Six years old and back with the bread before my tea went cold. The change was right, too. I called him Sotouhy that day, and now the whole street does. Slow down sometimes, habibi. The roofs will wait. — Z",
+		tA = "عنده ست سنين ورجع بالعيش قبل ما الشاي يبرد. والباقي كان مظبوط كمان. سمّيته سطوحي يومها، ودلوقتي الشارع كله بيقوله كده. هدّي شوية ساعات يا حبيبي. السطوح هتستنى. — ز"},
 	{id = "rigl", bonus = true, n = "Abu Rigl Maslukha", nA = "أبو رجل مسلوخة", h = "Beat Abu Rigl Maslukha", hA = "اغلب أبو رجل مسلوخة",
 		t = "When you wouldn't sleep, I'd say Abu Rigl Maslukha was walking on the roof, and you'd pull the blanket over your head. I'm sorry, habibi. If you ever meet him, remember he's only as big as you let him be. — Z",
 		tA = "لما ماكنتش بترضى تنام، كنت أقولك إن أبو رجل مسلوخة ماشي على السطح، فتشد البطانية على راسك. حقك عليا يا حبيبي. لو قابلته في يوم، افتكر إنه كبير على قد ما إنت سايبه يكبر. — ز"},
@@ -2338,7 +2382,7 @@ func _bank_beasts() -> void:
 	Save.meta.burnKills = int(Save.meta.get("burnKills", 0)) + combat.burn_kills
 	combat.kinds = {}; combat.seen = {}; combat.burn_kills = 0
 
-## every half second: the afareet near Abu Saree count as met (the guide shows ??? until then)
+## every half second: the afareet near Sotouhy count as met (the guide shows ??? until then)
 var _seen_t := 0.0
 func _look_around(dt: float) -> void:
 	_seen_t -= dt
@@ -2488,10 +2532,9 @@ func _process(dt: float) -> void:
 	lights.light_gfx = backdrop.light
 	backdrop.follow(tl, dt, room.maze and tl.y + VIEW_H * 0.5 > 540.0)
 	lights.update(tl, dt)
-	hud.update_stats(nour, room_label(room.cell_of(nour.x + 10, nour.y + 17)), has_key)
 	if _shot != "":
 		_shot_frames += 1
-		if _dish_for_shot != "" and _shot_frames == _shot_at - 40:   # Abu Saree a little way from a satellite dish afreet
+		if _dish_for_shot != "" and _shot_frames == _shot_at - 40:   # Sotouhy a little way from a satellite dish afreet
 			for e in room.lv.enemies:
 				if e.type == "dish":
 					e.face = -1
@@ -2501,7 +2544,7 @@ func _process(dt: float) -> void:
 					cam_tl = _cam_target(); _apply_cam()
 					_dish_e = e
 					break
-		if _rigl_for_shot != "" and _shot_frames == _shot_at - 40:   # an Abu Rigl a little way in front of Abu Saree
+		if _rigl_for_shot != "" and _shot_frames == _shot_at - 40:   # an Abu Rigl a little way in front of Sotouhy
 			var fy: float = nour.y + nour.H
 			_rigl_e = {type = "rigl", x = nour.x + 150, y = fy - 60, w = 26, h = 60, hp = 60.0, max = 60.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0,
 				cd = 99.0, min_x = nour.x - 200, max_x = nour.x + 400, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
@@ -2542,7 +2585,7 @@ func _process(dt: float) -> void:
 			var fy29: float = nour.y + nour.H
 			for k in 2:
 				room.lv.exits[k].x = nour.x + 140 + k * 220; room.lv.exits[k].y = fy29 - 70; room.lv.exits[k].shot = true
-		if _gas_for_shot and _shot_frames >= _shot_at - 60 and nour.ground and room.lv.get("gas", []).filter(func(g): return g.get("shot", false)).is_empty():   # round 27: three afareet by a gas cylinder, and Abu Saree hitting it
+		if _gas_for_shot and _shot_frames >= _shot_at - 60 and nour.ground and room.lv.get("gas", []).filter(func(g): return g.get("shot", false)).is_empty():   # round 27: three afareet by a gas cylinder, and Sotouhy hitting it
 			var fy27: float = nour.y + nour.H
 			room.lv.gas = [{x = nour.x + 60, y = fy27, st = "idle", t = 0.0, fuse = 1.1, shot = true}]
 			for k in 3:
@@ -2572,7 +2615,7 @@ func _process(dt: float) -> void:
 			combat.lv.items.append({kind = "w", id = "pan", mark = "lucky", x = nour.x + 120, y = nour.y + 10, gone = false, block = false})
 		if _mark_for_shot != "" and _shot_frames == _shot_at - 5:
 			nour.face = 1; nour.atk = null; combat.on_attack()
-		if _hex_for_shot and _shot_frames == _shot_at - 60:   # round 23: a hexed parcel ahead, Abu Saree already hexed, a streak going, a spirit rising
+		if _hex_for_shot and _shot_frames == _shot_at - 60:   # round 23: a hexed parcel ahead, Sotouhy already hexed, a streak going, a spirit rising
 			room.lv.hex = {x = nour.x + 160, y = nour.y + 4, open = false, msg = true}
 			nour.curse = 7
 			combat.streak = 6; combat.streak_t = 2.0
@@ -2601,7 +2644,7 @@ func _process(dt: float) -> void:
 			combat.goal()
 		if _dish_e != null and _shot_frames == _shot_at - 3:
 			_dish_e.state = "wind" if _dish_for_shot == "wind" else "beam"; _dish_e.t = 0.0; _dish_e.beam_len = combat._beam_len(_dish_e)
-			if _dish_for_shot == "beam":   # Abu Saree jumping over it
+			if _dish_for_shot == "beam":   # Sotouhy jumping over it
 				nour.y -= 70; nour.vy = -200.0; nour.ground = false
 		if _fight_for_shot and _shot_frames == _shot_at - 9:
 			Input.action_press("attack")
@@ -2614,7 +2657,7 @@ func _process(dt: float) -> void:
 			get_viewport().get_texture().get_image().save_png(_shot)
 			get_tree().quit()
 
-## rim light on Abu Saree and the afareet from the district's sun or moon (lit() on the web; shaders/rim.gdshader)
+## rim light on Sotouhy and the afareet from the district's sun or moon (lit() on the web; shaders/rim.gdshader)
 var _rim_mat: ShaderMaterial
 func _rim() -> void:
 	if _rim_mat == null:
@@ -2713,7 +2756,7 @@ func _parse_args() -> void:
 			_event_for_shot = a.substr(8)
 		elif a == "--kettle":
 			_kettle_for_shot = true
-		elif a == "--tower":   # a haunted pigeon tower in front of Abu Saree, its pigeons diving
+		elif a == "--tower":   # a haunted pigeon tower in front of Sotouhy, its pigeons diving
 			_tower_for_shot = true
 		elif a == "--qulla":   # throw the clay pot at a smoke afreet just before the shot
 			_qulla_for_shot = true
@@ -2739,7 +2782,7 @@ func _parse_args() -> void:
 			_flock_for_shot = true
 		elif a == "--fanous":
 			_fanous_for_shot = true
-		elif a.begins_with("--rigl="):   # Abu Rigl Maslukha in front of Abu Saree: wind (crouch), leap or rec
+		elif a.begins_with("--rigl="):   # Abu Rigl Maslukha in front of Sotouhy: wind (crouch), leap or rec
 			_rigl_for_shot = a.substr(7)
 		elif a == "--cb":   # colour-blind friendly colours (not saved)
 			_cb_for_shot = true
