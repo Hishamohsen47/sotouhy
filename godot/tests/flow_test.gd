@@ -274,6 +274,9 @@ func _ready() -> void:
 	P.place(Vector2(lv2.door.x + 4, lv2.door.y + 70 - P.H))
 	main._upd_maze()
 	check(main.state == "play", "walking through an unlocked door does not deliver")
+	for visited2 in lv2.maze.dist.size():
+		if lv2.maze.dist[visited2] >= 0:
+			lv2.maze.seen[visited2] = 1
 	var delivery_press := InputEventAction.new()
 	delivery_press.action = "move_down"
 	delivery_press.pressed = true
@@ -904,7 +907,7 @@ func _ready() -> void:
 	main.start_arena()
 	P.place(Vector2(P.x + 400, P.y))
 	main._upd_arena(0.1)
-	check(main.room.lv.arena.st == "lost", "leaving the lamp posts forfeits the arena")
+	check(main.room.lv.arena.st == "fight", "the rooftop arena stays active outside its rug")
 	C2.lv.enemies.clear(); C2.lv.items.clear(); C2.lv.fx.clear(); main.room.lv.arena = {}
 	# round 27: gas cylinders
 	main._setup_gas()
@@ -1857,6 +1860,24 @@ func _ready() -> void:
 	P.flasks = 0
 	main.next_night()
 	check(P.flasks == P.MAX_FLASKS, "starting a harder night refills all flasks")
+	main.new_run(70, false)
+	main.run.explore_delivery = true
+	main.start_district(false)
+	var door70: Dictionary = main.room.lv.exits[0]
+	P.place(Vector2(door70.x + 4, door70.y + door70.h - P.H))
+	main._try_delivery_door()
+	check(main.state == "play", "a newly discovered door is locked before the exploration threshold")
+	var maze70: Dictionary = main.room.lv.maze
+	var required70: int = main.delivery_exploration().y
+	var added70 := 0
+	maze70.seen.fill(0)
+	for cell70 in maze70.dist.size():
+		if maze70.dist[cell70] >= 0 and added70 < required70:
+			maze70.seen[cell70] = 1
+			added70 += 1
+	main._try_delivery_door()
+	check(main.state == "deliver", "a regular delivery unlocks with the required reachable rooms")
+	check(main.combat.WEAPONS.has("signal_mirror") and main.combat.SECONDS.has("thread_spool"), "both ranged workshop tools are registered")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

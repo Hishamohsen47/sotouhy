@@ -10,7 +10,7 @@ var PATH := "user://save.json"   # tests point this at user://test_save.json
 var SET_PATH := "user://settings.cfg"
 
 var meta := {noor = 0, lv = {}}
-var settings := {music = 100, sfx = 100, shake = 100, flash = false, rumble = true, speed = 100, light = false, station = "auto", tells = true, fps = false, cb = false, tips = true, assist = 0}
+var settings := {music = 100, sfx = 100, shake = 100, flash = false, rumble = true, speed = 100, light = false, station = "auto", tells = true, fps = false, cb = false, tips = true, assist = 0, courier_outfit = 0, graphics_1440 = false}
 
 func _ready() -> void:
 	settings.light = OS.has_feature("mobile")   # phones start in light graphics; the player can turn it off

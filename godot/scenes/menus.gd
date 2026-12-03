@@ -70,7 +70,10 @@ func _clear() -> void:
 		root.remove_child(c)
 		c.queue_free()
 
+var _page_scroll: ScrollContainer
+
 func _open(name: String, redraw: Callable, back: Callable) -> VBoxContainer:
+	var previous := _page_scroll.scroll_vertical if is_instance_valid(_page_scroll) and page == name else 0
 	page = name
 	_redraw = redraw
 	_back = back
@@ -83,6 +86,7 @@ func _open(name: String, redraw: Callable, back: Callable) -> VBoxContainer:
 	root.add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var sc := ScrollContainer.new()
+	_page_scroll = sc
 	root.add_child(sc)
 	sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sc.offset_left = 40; sc.offset_right = -40; sc.offset_top = 24; sc.offset_bottom = -20
@@ -102,7 +106,14 @@ func _open(name: String, redraw: Callable, back: Callable) -> VBoxContainer:
 		root.add_child(hint)
 		hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 		hint.offset_top = -20; hint.offset_bottom = -2
+	if previous > 0:
+		_restore_scroll.call_deferred(sc, previous)
 	return box
+
+func _restore_scroll(sc: ScrollContainer, offset: int) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(sc) and _page_scroll == sc:
+		sc.scroll_vertical = offset
 
 func _theme() -> Theme:
 	var th := Theme.new()
@@ -244,6 +255,7 @@ func show_title() -> void:
 	var library := _grid(col)
 	_button(library, T("Workshop (%d noor)" % Save.meta.noor, "الورشة (%d نور)" % Save.meta.noor), show_workshop)
 	_button(library, T("Teta's notebook (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()], "كشكول تيتا (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()]), show_notebook)
+	_button(library, T("Outfits", "لبس سطوحي"), show_outfits)
 	_button(library, T("Route journal", "خريطة المراسيل"), func(): show_route_journal(show_title))
 	_button(library, T("Sketchbook and guide", "كراسة الرسم والدليل"), func(): show_sketchbook("people", show_title))
 	_button(library, T("Stats and achievements", "إحصائياتك وإنجازاتك"), show_stats)
@@ -314,6 +326,23 @@ func show_run_menu() -> void:
 	_button(col, T("Daily city · " + rule.n[0], "مدينة النهارده · " + rule.n[1]), func(): main.start_run(true))
 	_label(col, T(rule.d[0], rule.d[1]), 15, C_DIM, false, true)
 	_button(col, T("Back", "رجوع"), show_title)
+	_focus_first()
+
+func show_outfits() -> void:
+	var box := _open("outfits", show_outfits, show_title)
+	_label(box, T("Courier outfits", "لبس سطوحي"), 50, C_GOLD, true, true)
+	var choices := [[T("Original", "الأصلي"), "e89468"], [T("Night Courier", "طيّار الليل"), "76d4cb"], [T("Lantern Keeper", "حارس الفانوس"), "f3bd61"]]
+	for i in choices.size():
+		var outfit := i
+		var selected: bool = int(Save.settings.courier_outfit) == i
+		var b := _button(box, choices[i][0] + (T(" · Equipped", " · لابسه") if selected else ""), func():
+			Save.settings.courier_outfit = outfit
+			main.nour.outfit = outfit
+			Save.save_settings()
+			main.nour.queue_redraw()
+			show_outfits())
+		b.add_theme_color_override("font_color", Color(choices[i][1]))
+	_button(box, T("Back", "رجوع"), show_title)
 	_focus_first()
 
 func _toggle_fullscreen() -> void:
@@ -471,7 +500,13 @@ func show_settings(back: Callable, focus_k := "") -> void:
 		if k == focus_k:
 			focus_btn = b
 	_button(box, T("Fullscreen / windowed", "ملء الشاشة / نافذة"), _toggle_fullscreen).action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	_button(box, T("Controls (change keys)", "التحكم (غيّر الزراير)"), func(): show_controls(func(): show_settings(back, focus_k)))
+	if not OS.has_feature("web") and not OS.has_feature("mobile"):
+		_button(box, T("2K (1440p): ", "دقّة ١٤٤٠: ") + (T("On", "شغّالة") if Save.settings.graphics_1440 else T("Off", "مقفولة")), func():
+			Save.settings.graphics_1440 = not Save.settings.graphics_1440
+			Save.save_settings()
+			main.apply_display_quality(true)
+			show_settings(back))
+	_button(box, T("Keyboard bindings and controller layout", "زراير الكيبورد وتوزيع الدراع"), func(): show_controls(func(): show_settings(back, focus_k)))
 	_button(box, T("Export the run log (CSV)", "صدّر سجل الجولات (CSV)"), func():
 		var p: String = Save.export_csv()
 		_label(box, T("Saved %d runs to %s" % [Save.meta.get("log", []).size(), p], "اتحفظ %d جولة في %s" % [Save.meta.get("log", []).size(), p]), 15, C_DIM))
@@ -756,19 +791,19 @@ var _waiting := ""   # the action waiting for a new key, or ""
 func show_controls(back: Callable, focus_a := "") -> void:
 	var box := _open("controls", func(): show_controls(back, focus_a), func(): back.call())
 	_label(box, T("Controls", "التحكم"), 44, C_GOLD, true, true)
-	_label(box, T("Pick an action, then press the new key or pad button. Esc cancels.", "اختار حركة، وبعدين دوس الزرار الجديد في الكيبورد أو الدراع. Esc يلغي."), 16, C_DIM, false, true)
+	_label(box, T("Select an action and press a new keyboard key. Esc cancels. Controller layout is fixed.", "اختار حركة ودوس زرار جديد في الكيبورد. Esc يلغي. زراير الدراع ثابتة."), 16, C_DIM, false, true)
 	var g := _grid(box, 2)
 	var focus_btn: Button = null
 	for a in Controls.REBINDABLE:
 		var act: String = a
 		var nm: Array = Controls.ACTION_NAME[a]
-		var key := T("Press a key or button…", "دوس زرار…") if _waiting == a else Controls.key_name(a) + T("  ·  pad: ", "  ·  الدراع: ") + Controls.button_name(a)
+		var key := T("Press a keyboard key…", "دوس زرار…") if _waiting == a else Controls.key_name(a) + T("  ·  pad: ", "  ·  الدراع: ") + Controls.button_name(a)
 		var b := _card(g, "", key, T(nm[0], nm[1]), "", "", false, func():
 			_waiting = act
 			show_controls(back, act))
 		if a == focus_a:
 			focus_btn = b
-	_button(box, T("Reset to the standard keys and buttons", "رجّع الزراير الأصلية"), func():
+	_button(box, T("Reset keyboard keys", "رجّع الزراير الأصلية"), func():
 		Controls.reset_keys()
 		Audio.sfx("blip")
 		show_controls(back))
@@ -784,15 +819,12 @@ func show_controls(back: Callable, focus_a := "") -> void:
 func _input(e: InputEvent) -> void:
 	if _waiting == "" or page != "controls" or not e.is_pressed() or e.is_echo():
 		return
-	if not (e is InputEventKey or e is InputEventJoypadButton):
+	if not e is InputEventKey:
 		return
 	get_viewport().set_input_as_handled()
 	var a := _waiting
 	_waiting = ""
-	if e is InputEventJoypadButton:
-		Controls.rebind_button(a, e.button_index)
-		Audio.sfx("pick")
-	elif e.physical_keycode != KEY_ESCAPE:
+	if e.physical_keycode != KEY_ESCAPE:
 		Controls.rebind(a, e.physical_keycode)
 		Audio.sfx("pick")
 	_redraw.call()

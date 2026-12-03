@@ -238,10 +238,10 @@ func on_secondary() -> void:
 	P.sec_cd = SECONDS[P.sec].cd * P.perks.cdMul
 	sfx("throw")
 	if WorkshopGear.GEAR.has(P.sec):
-		var angles := [-195.0, -290.0, -385.0] if P.sec == "pepsi" else [-325.0]
+		var angles := [-195.0, -290.0, -385.0] if P.sec == "pepsi" else ([-100.0] if P.sec == "thread_spool" else [-325.0])
 		for rise: float in angles:
 			lv.proj.append({kind = "workshop_throw", id = P.sec, x = P.x + 10 + P.face * 12, y = P.y + 10,
-				vx = P.face * (310.0 if P.sec == "bricks" else 380.0), vy = rise, t = 0.0})
+				vx = P.face * (560.0 if P.sec == "thread_spool" else (310.0 if P.sec == "bricks" else 380.0)), vy = rise, t = 0.0})
 	elif P.sec == "slipper":
 		lv.proj.append({kind = "slip", x = P.x + 10 + P.face * 12, y = P.y + 14, vx = P.face * 560.0, vy = 0.0, t = 0.0, ret = false, hit = [], spin = 0.0})
 	elif P.sec == "ball":   # the football (Godot only): bounces off floors and walls, can hit several afareet
@@ -1919,7 +1919,7 @@ func _gear_impact(id: String, center: Vector2, excluded: Dictionary = {}) -> voi
 		if not enemy.dead:
 			if id == "molotov":
 				enemy.burn = maxf(enemy.get("burn", 0.0), 3.2)
-			elif id == "pepsi" and not is_boss(enemy):
+			elif id in ["pepsi", "thread_spool"] and not is_boss(enemy):
 				enemy.slow = maxf(enemy.get("slow", 0.0), 1.2)
 
 func _in_wall(x: float, y: float) -> bool:
@@ -2642,7 +2642,7 @@ func _draw_arena(t: float) -> void:
 	for k in 12:
 		draw_line(Vector2(X - 46 + k * 8.2, Y), Vector2(X - 46 + k * 8.2, Y + 2), Color("e8dcc8"), 1.0)
 	var on: bool = ar.st == "fight"
-	for px in [ar.l, ar.r]:   # lamp posts
+	for px in ([] if trial.is_empty() else [ar.l, ar.r]):   # trial lamp posts
 		draw_rect(Rect2(px - 2, Y - 70, 4, 70), Color("2a2c32"))
 		draw_rect(Rect2(px - 7, Y - 76, 14, 7), Color("3a3d44"))
 		var lc := Color(1, 0.4, 0.3) if on else (Color(0.5, 1, 0.6) if ar.st == "won" else accent)
@@ -2852,6 +2852,9 @@ func _draw_front() -> void:
 			_front.draw_arc(center, rad, a0, a0 + sweep, 24, Color(c, 0.27 * opacity), 12 if heavy else 8)
 			_front.draw_arc(center, rad - 2, a0 + 0.12, a0 + sweep, 24, Color(c, 0.85 * opacity), 5 if heavy else 3)
 			_front.draw_arc(center, rad - 6, a0 + 0.35, a0 + sweep, 16, Color(c.lightened(0.27), 0.65 * opacity), 2)
+			for spark_index in range(3 if heavy else 2):
+				var direction := Vector2.from_angle(a0 + sweep - (spark_index + 1) * 0.26)
+				_front.draw_line(center + direction * (rad - 5), center + direction * (rad + 6 + 8 * phase), Color(c.lightened(0.4), opacity * (1.0 - phase * 0.7)), 2.0, true)
 		if P.mark != "" and not W.get("pulse", false):
 			var mc := Color(MARKS[P.mark].col)
 			_front.draw_arc(Vector2(cx, cy), rad - 6, a0 + 0.2, a0 + 2.0, 14, Color(mc, 0.8), 3)

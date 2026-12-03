@@ -156,10 +156,7 @@ func _load_keys() -> void:
 		for a in cfg.get_section_keys("keys"):
 			if a in REBINDABLE:
 				rebind(a, int(cfg.get_value("keys", a)), false)
-	if cfg.has_section("pad"):
-		for a in cfg.get_section_keys("pad"):
-			if a in REBINDABLE and int(cfg.get_value("pad", a)) >= 0:
-				rebind_button(a, int(cfg.get_value("pad", a)), false)
+
 
 func _pad_ui(action: String, button: int) -> void:
 	if not InputMap.has_action(action):

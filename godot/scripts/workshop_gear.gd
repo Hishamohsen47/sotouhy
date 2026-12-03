@@ -2,6 +2,10 @@ extends RefCounted
 ## Workshop gear and its shared pixel art for pickups, the HUD and combat.
 
 const GEAR := {
+	signal_mirror = {name = "Signal mirror", ar = "مراية الإشارة", d = "A narrow flash of Noor that reflects hostile shots.", dA = "لمعة نور رفيعة بترجع ضربات العفاريت.", col = "#a5f4f0", cost = 60,
+		art = ["..1221..",".121221.",".122121.","..1221..","...33...","...33..."], dmg = [19], combo = 1, reach = 151, h = 23, wind = 0.12, act = 0.10, rec = 0.27, kb = 120, reflect = true, pulse = true},
+	thread_spool = {name = "Kite spool", ar = "بكرة الطيّارة", d = "A low long throw. The Noor thread catches and slows nearby afareet.", dA = "رمية واطية وبعيدة. خيط النور يلقط العفاريت القريبة ويبطّأها.", col = "#e9b0ef", cost = 48,
+		art = ["...11...","..1221..","..2332..","..2332..","..1221..","...11..."], cd = 3.5, dmg = 10, radius = 53},
 	matwa = {name = "Matwa", ar = "مطاوة", d = "Fast close-range cuts. The third hit slows the afreet.", dA = "ضربات قريبة وسريعة. التالتة بتبطّأ العفريت.", col = "#d5e5f1", cost = 30, art = ["..211...","...121..","...11...","..11....",".33.....","33......"], dmg = [8,8,15], combo = 3, reach = 38, h = 34, wind = 0.045, act = 0.085, rec = 0.12, kb = 100, slow = 1.3},
 	senga = {name = "Senga", ar = "سنجة", d = "A wide sweep followed by a heavy shove.", dA = "ضربة واسعة وبعدها زقّة تقيلة.", col = "#e8daab", cost = 45, art = ["..11111.","..12222.","...111..","..11....",".33.....","33......"], dmg = [14,24], combo = 2, reach = 67, h = 49, wind = 0.13, act = 0.13, rec = 0.25, kb = 280},
 	tanaya = {name = "Tanaya", ar = "تناية", d = "A hooked swing that pulls afareet toward you.", dA = "ضربة معقوفة بتشدّ العفاريت ناحيتك.", col = "#99c5ff", cost = 40, art = ["....111.","...1..1.","...1.11.","..1.....",".33.....","33......"], dmg = [11,15], combo = 2, reach = 61, h = 43, wind = 0.09, act = 0.12, rec = 0.2, kb = -160},
