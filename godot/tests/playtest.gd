@@ -1,0 +1,69 @@
+extends Node
+## Dev entry point. The command wrapper gives each invocation its own save profile.
+const MainScene := preload("res://scenes/main.tscn")
+
+func _ready() -> void:
+	if OS.get_environment("SOTOUHY_PLAYTEST_PROFILE").is_empty():
+		push_error("Start this scene with tools/godot-check.js to use an isolated profile.")
+		get_tree().quit(2)
+		return
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty():
+		push_error("Choose ardi, sinai-oasis, or second-night-receipt.")
+		get_tree().quit(2)
+		return
+	var main := MainScene.instantiate()
+	add_child(main)
+	main.menus.close()
+	main.hud.show()
+	var ready := false
+	match args[0]:
+		"ardi":
+			ready = _ardi(main)
+		"sinai-oasis":
+			ready = _oasis(main)
+		"second-night-receipt":
+			ready = _receipt(main)
+	if not ready:
+		push_error("Could not start preset: " + args[0])
+		get_tree().quit(1)
+		return
+	main.hud._card_t = main.hud._card_len
+	print("Playtest ready: ", args[0])
+	if "--smoke" in args:
+		get_tree().quit()
+
+func _start(main: Node, seed_value: int, district: int, stage: int) -> void:
+	main.new_run(seed_value, false)
+	main.loop = 1
+	main.di = district
+	main.run.stage = stage
+	main.run.route[1] = 2 if stage == 1 else 9
+	main.run.route[2] = district if stage == 2 else 3
+	main.start_district()
+
+func _ardi(main: Node) -> bool:
+	for seed_value in range(1, 26):
+		if posmod(hash([seed_value, 1, "ardi"]), 4) != 0:
+			continue
+		_start(main, seed_value, 2, 1)
+		var site: Dictionary = main.room.lv.get("ardi_site", {})
+		if not site.is_empty():
+			main.nour.place(Vector2(site.x - 136.0, site.y - main.nour.H))
+			return true
+	return false
+
+func _oasis(main: Node) -> bool:
+	_start(main, 7, main.EgyptRoutes.SINAI, 2)
+	var oasis: Dictionary = main.room.lv.landmark
+	main.nour.hp = main.nour.max_hp - 30
+	main.nour.trail = main.nour.hp
+	main.nour.place(Vector2(oasis.x - 50.0, oasis.y + oasis.h - main.nour.H))
+	return not oasis.visited
+
+func _receipt(main: Node) -> bool:
+	_start(main, 7, main.EgyptRoutes.SINAI, 2)
+	main.run.delivered = 6
+	main.run.district_times = [22.0, 23.0, 24.0, 25.0, 26.0, 27.0]
+	main._show_over(true)
+	return main.menus.page == "over"
