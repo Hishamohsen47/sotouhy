@@ -25,6 +25,12 @@ flowchart LR
     Aswan --> AswanEnding["Repaired radio for the ferry keeper"]
 ```
 
+## Islamic Cairo maze prototype
+
+Regular new runs generate an early lantern crossroads, a rooftop route and a lower route. The two meet at a kiosk junction. Seeds move the shortcut and cache, and some lower routes dip into the basement. The map shows the rooftop links in blue, the alley links in amber and the shortcut as a dashed line. A deliberate roof gap drops into the alley beside a reversible shaft.
+
+The pilot uses Sotouhy’s current room templates and campaign exits. Old saves and Daily City use their original layout. Use the lantern-maze playtest in the handoff to compare seeds 3, 7 and 42.
+
 ## District landmarks and detours
 
 Regular nights add optional marked stops to the older mazes. Later Downtown maps can open a shortcut near the start. The Cairo stops include the lantern alley, Nile pulleys, a villa garden, steam roofs, and canal-side pigeon lofts. Giza offers a breather before the final encounter. In the regional finales, Alexandria adds a breakwater crossing, Sinai rewards both elevations, and Aswan adds a lower temple approach.

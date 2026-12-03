@@ -4,10 +4,11 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
 
-const presets = ['ardi', 'sinai-oasis', 'second-night-receipt'];
-const [mode = 'quick', preset] = process.argv.slice(2);
-if (!['quick', 'flow', 'fuzz', 'full', 'play'].includes(mode) || (mode === 'play' && !presets.includes(preset))) {
-  console.error('Usage: node tools/godot-check.js quick|flow|fuzz|full|play <ardi|sinai-oasis|second-night-receipt>');
+const presets = ['ardi', 'sinai-oasis', 'second-night-receipt', 'lantern-maze'];
+const [mode = 'quick', preset, seed] = process.argv.slice(2);
+if (!['quick', 'flow', 'fuzz', 'full', 'play'].includes(mode) || (mode === 'play' && !presets.includes(preset)) ||
+    (seed !== undefined && (mode !== 'play' || preset !== 'lantern-maze' || !/^[1-9][0-9]{0,8}$/.test(seed)))) {
+  console.error('Usage: node tools/godot-check.js quick|flow|fuzz|full|play <ardi|sinai-oasis|second-night-receipt|lantern-maze> [seed]');
   process.exit(2);
 }
 
@@ -44,7 +45,7 @@ try {
   }
   if (mode === 'flow' || mode === 'full') run('Campaign flow', ['--headless', 'res://tests/flow_test.tscn'], resultLine);
   if (mode === 'fuzz' || mode === 'full') run('Random play', ['--headless', 'res://tests/fuzz_test.tscn'], resultLine);
-  if (mode === 'play') run('Playtest ' + preset, [playtest, '--', preset], null, true);
+  if (mode === 'play') run('Playtest ' + preset, [playtest, '--', preset, ...(seed === undefined ? [] : [seed])], null, true);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

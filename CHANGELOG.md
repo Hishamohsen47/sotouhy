@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Lantern maze prototype (round 62):** Regular Islamic Cairo runs now build a seeded rooftop route and an alley route around an early fork, a kiosk junction, a shortcut and a treasure cul-de-sac. The map reveals connections as you explore.
 - **Startup audio and ability picker (round 61):** The title loads its backdrop silently before starting the menu theme. Between deliveries, the free abilities get their own screen and Am Sayed’s shop opens separately.
 - **Whole-game polish (round 60):** Smoother pause transitions, safer Continue handling, consistent door names, hit feedback that follows camera zoom, more readable underground rooms, and an effects volume control that updates sounds already playing.
 - **Control cleanup (round 59):** Map and interaction buttons no longer trigger a jump, attack, throw, roll or drop-through as the game resumes. Touch movement clears immediately on map, pause and title transitions, and the stick only redraws when it changes.

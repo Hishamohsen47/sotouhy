@@ -282,7 +282,7 @@ func new_run(seed: int, daily: bool) -> void:
 	nour.combo = 0; nour.combo_t = 0.0; nour.curse = 0
 	combat.best_streak = 0
 	run = {coins = 0, boops = 0, delivered = 0, time = 0.0, district_times = [], seed = seed, daily = daily, banked = 0,
-		route = [0, -1, 3], stage = 0, sides = 0, tags = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
+		route = [0, -1, 3], stage = 0, lantern_layout = 1, sides = 0, tags = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
 	nour.max_hp = 100 + 25 * ml("soles"); nour.hp = nour.max_hp; nour.trail = nour.max_hp
 	nour.mana_max = 100.0 + 20 * ml("well"); nour.mana = roundf(nour.mana_max * 0.6)
 	nour.skill = "nova"; nour.skill_cd = 0.0; nour.ward = 0.0
@@ -470,6 +470,7 @@ func continue_run() -> void:
 	var s: Dictionary = Save.ints(Save.meta.suspend)
 	new_run(int(s.seed), bool(s.run.get("daily", false)))
 	run.merge(s.run, true)
+	run.lantern_layout = s.run.get("lantern_layout", 0)
 	run.live = true
 	di = int(s.di); loop = int(s.loop)
 	for k in NOUR_KEEP:
@@ -595,7 +596,7 @@ func start_district(play_music := true) -> void:
 		if EgyptRoutes.TRANSFERS.has(di):
 			lvd = MazeGen.new().landscape_finale(district, di, loop, seed_value)
 		else:
-			lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale, regional_exit, loop > 0 and not run.daily)
+			lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) == 1)
 			Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
 		_pick_doors(lvd)
 		if run.get("rule", "") in ["wedding", "power"]:
@@ -753,6 +754,18 @@ func _pick_doors(lv: Dictionary) -> void:
 
 func room_label(i: int) -> Array:
 	var c: Dictionary = room.cells[i]
+	var plan: Dictionary = room.lv.maze.get("lantern_plan", {})
+	if not plan.is_empty():
+		if i == plan.fork:
+			return ["Lantern crossroads", "مفترق الفوانيس"]
+		if i == plan.join:
+			return ["Kiosk junction", "ملتقى الكشك"]
+		if i == plan.reward:
+			return ["Treasure alcove", "ركن الكنز"]
+		if i in plan.alley and i not in plan.roofs:
+			return ["Lantern alleys", "حارات الفوانيس"]
+		if i in plan.roofs:
+			return ["Rooftop passage", "ممر السطوح"]
 	match room.lv.get("landscape", ""):
 		"harbour":
 			return [["Eastern Harbour", "المينا الشرقي"], ["Outer pier", "الرصيف الخارجي"]][i]

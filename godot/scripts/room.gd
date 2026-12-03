@@ -155,6 +155,8 @@ func _build_cells() -> void:
 	add_child(_cells_node)
 	move_child(_cells_node, 0)
 	for c in cells:
+		if c.kind == "closed":
+			continue
 		var n := CellArt.new()
 		_cells_node.add_child(n)
 		n.setup(c, lv.maze, district, tex_win)

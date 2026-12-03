@@ -183,7 +183,8 @@ func _draw() -> void:
 	var cur: int = room.cell_of(nour.x + 10, nour.y + 17)
 	var selected_details: Array[String] = []
 	var gap := 7.0 if full else 2.0
-	# links between known rooms
+	var plan: Dictionary = m.get("lantern_plan", {})
+	# Links in the pilot show a stub when only one side has been explored.
 	for i in m.cells.size():
 		if not known(i):
 			continue
@@ -191,7 +192,25 @@ func _draw() -> void:
 		for j in m.adj[i]:
 			if j > i and known(j):
 				var b := origin + Vector2((j % cols + 0.5) * cw, (j / cols + 0.5) * ch)
-				draw_line(a, b, C_LINK, 6 if full else 2)
+				var tint := C_LINK
+				var from := a
+				var to := b
+				if not plan.is_empty():
+					if not m.seen[i] and not m.seen[j]:
+						continue
+					var mid := a.lerp(b, 0.5)
+					if not m.seen[i]:
+						from = mid
+					if not m.seen[j]:
+						to = mid
+					if i in plan.shortcut and j in plan.shortcut:
+						draw_dashed_line(from, to, Color("ffe197"), 3 if full else 1, 4.0)
+						continue
+					if i in plan.roofs and j in plan.roofs:
+						tint = Color("73c3d7")
+					elif i in plan.alley and j in plan.alley:
+						tint = Color("dfa266")
+				draw_line(from, to, tint, 6 if full else 2)
 	for i in m.cells.size():
 		var r := Rect2(origin + Vector2((i % cols) * cw + gap, (i / cols) * ch + gap), Vector2(cw - gap * 2, ch - gap * 2))
 		if m.seen[i]:
