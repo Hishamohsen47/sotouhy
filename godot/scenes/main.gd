@@ -63,6 +63,7 @@ var zoom := 1.0         # cam.z on the web: a gentle push-in for the intro, deli
 var hitstop := 0.0      # freeze frames on big hits (hitStop on the web)
 var slowmo := 1.0       # brief slow motion on a perfect dodge or a boss kill
 var dying := 0.0
+var _ui_actions_held := {}
 var causes_ar: Dictionary = {}
 
 func _ready() -> void:
@@ -471,6 +472,7 @@ func to_title() -> void:
 	practice = false
 	get_tree().paused = false
 	state = "title"
+	hud.pad.reset_movement()
 	hud.hide()
 	Audio.song("menu_theme")
 	menus.show_title()
@@ -799,18 +801,20 @@ func _physics_process(dt: float) -> void:
 	nour.inp.left = Input.is_action_pressed("move_left")
 	nour.inp.right = Input.is_action_pressed("move_right") or _auto_run
 	nour.touch_x = hud.pad.movement_axis()
-	nour.inp.down = Input.is_action_pressed("move_down")
-	nour.inp.jump = Input.is_action_pressed("jump")
-	if Input.is_action_just_pressed("jump"):
+	nour.inp.down = _gameplay_action_ready("move_down") and Input.is_action_pressed("move_down")
+	var jump_ready := _gameplay_action_ready("jump")
+	nour.inp.jump = jump_ready and Input.is_action_pressed("jump")
+	if jump_ready and Input.is_action_just_pressed("jump"):
 		nour.on_jump()
-	if Input.is_action_just_released("jump"):
+	if jump_ready and Input.is_action_just_released("jump"):
 		nour.on_jump_up()
-	if Input.is_action_just_pressed("dash"):
+	if _gameplay_action_ready("dash") and Input.is_action_just_pressed("dash"):
 		nour.on_dash()
-	nour.inp.attack = Input.is_action_pressed("attack")
-	if Input.is_action_just_pressed("attack"):
+	var attack_ready := _gameplay_action_ready("attack")
+	nour.inp.attack = attack_ready and Input.is_action_pressed("attack")
+	if attack_ready and Input.is_action_just_pressed("attack"):
 		combat.on_attack()
-	if Input.is_action_just_pressed("secondary"):
+	if _gameplay_action_ready("secondary") and Input.is_action_just_pressed("secondary"):
 		combat.on_secondary()
 	if Input.is_action_just_pressed("skill"):
 		combat.on_skill()
@@ -2411,10 +2415,21 @@ func _notification(what: int) -> void:
 		ev.pressed = true
 		Input.parse_input_event(ev)
 
+## A button used by the map or an interaction must be released before it
+## can also trigger its gameplay action. Godot still updates Input for handled events.
+func _gameplay_action_ready(action: String) -> bool:
+	if not _ui_actions_held.has(action):
+		return true
+	if Input.is_action_pressed(action) or Input.is_action_just_pressed(action) or Input.is_action_just_released(action):
+		return false
+	_ui_actions_held.erase(action)
+	return true
+
 func _unhandled_input(e: InputEvent) -> void:
 	if state != "play":
 		return
 	if e.is_action_pressed("pause") and not map_open:
+		hud.pad.reset_movement()
 		state = "paused"
 		get_tree().paused = true
 		menus.show_pause()
@@ -2422,12 +2437,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if map_open:
 		if e.is_action_pressed("map") or e.is_action_pressed("ui_cancel") or e.is_action_pressed("dash"):
+			if e.is_action_pressed("dash"):
+				_ui_actions_held["dash"] = true
 			_close_map()
 		elif hud.map_full.travel and e.is_action_pressed("move_left"):
 			_move_sel(-1)
 		elif hud.map_full.travel and e.is_action_pressed("move_right"):
 			_move_sel(1)
 		elif hud.map_full.travel and e.is_action_pressed("jump"):
+			_ui_actions_held["jump"] = true
 			_travel()
 		elif not hud.map_full.travel:
 			var mv := Vector2i(int(e.is_action_pressed("move_right")) - int(e.is_action_pressed("move_left")), int(e.is_action_pressed("move_down")) - int(e.is_action_pressed("move_up")))
@@ -2437,6 +2455,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				if hud.map_full.move_cur(mv.x, mv.y):
 					Audio.sfx("blip", 0.6)
 			elif e.is_action_pressed("jump") or e.is_action_pressed("attack"):
+				for action in ["jump", "attack"]:
+					if e.is_action_pressed(action):
+						_ui_actions_held[action] = true
 				var on: bool = hud.map_full.set_wp(hud.map_full.cur)
 				Audio.sfx("pick" if on else "blip")
 				_close_map()
@@ -2445,6 +2466,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				else:
 					hud.say("Waypoint cleared", "العلامة اتشالت", 2.0)
 			elif e.is_action_pressed("secondary"):
+				_ui_actions_held["secondary"] = true
 				hud.map_full.wp = -1
 				_close_map()
 				hud.say("Waypoint cleared", "العلامة اتشالت", 2.0)
@@ -2454,12 +2476,16 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("map"):
 		_open_map(false)
 	elif e.is_action_pressed("move_down", false) and (_try_tower_relay() or _try_delivery_door()):
+		_ui_actions_held["move_down"] = true
 		get_viewport().set_input_as_handled()
-	elif e.is_action_pressed("move_down") and _arena_near():
+	elif e.is_action_pressed("move_down", false) and _arena_near():
+		_ui_actions_held["move_down"] = true
 		start_arena()
-	elif e.is_action_pressed("move_down") and _hex_near():
+	elif e.is_action_pressed("move_down", false) and _hex_near():
+		_ui_actions_held["move_down"] = true
 		open_hex()
-	elif e.is_action_pressed("move_down") and _can_travel():
+	elif e.is_action_pressed("move_down", false) and _can_travel():
+		_ui_actions_held["move_down"] = true
 		_open_map(true)
 	elif e.is_action_pressed("toggle_lang"):
 		Lang.toggle()
@@ -2494,6 +2520,7 @@ func _can_travel() -> bool:
 
 func _open_map(travel: bool) -> void:
 	map_open = true
+	hud.pad.reset_movement()
 	hud.open_map(travel)
 
 func _close_map() -> void:

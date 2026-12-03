@@ -1534,6 +1534,18 @@ func _ready() -> void:
 	pad58._input(touch58)
 	check(is_zero_approx(pad58.movement_axis()), "lifting the movement thumb stops motion")
 	pad58.force = false
+	for action59 in ["jump", "attack", "secondary", "dash"]:
+		main._open_map(false)
+		var confirm59 := InputEventAction.new()
+		confirm59.action = action59
+		confirm59.pressed = true
+		Input.action_press(action59)
+		main._unhandled_input(confirm59)
+		check(not main.map_open and not main._gameplay_action_ready(action59), "closing the map consumes the %s press" % action59)
+		Input.action_release(action59)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		check(main._gameplay_action_ready(action59), "the %s action works again after release" % action59)
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")
