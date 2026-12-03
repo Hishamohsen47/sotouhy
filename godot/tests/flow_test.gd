@@ -1739,6 +1739,17 @@ func _ready() -> void:
 	P.y = point63.y
 	var safe63: Vector2 = P._pit_recovery()
 	check(safe63.is_finite() and safe63.y >= main.room.CH, "bottom-floor recovery never returns to a rooftop checkpoint")
+	for route65 in [0, 1]:
+		main.new_run(65, false)
+		main.start_district()
+		var door65: Dictionary = main.room.lv.exits[route65]
+		check(main.door_preview(door65) != main.door_destination(door65), "the door previews its route reward")
+		P.coins = 0
+		P.flasks = 1
+		main._deliver(door65)
+		check(main.run.route[1] == door65.to, "the selected route is recorded")
+		check(P.coins == (15 if route65 == 0 else 0) and P.flasks == (2 if route65 == 1 else 1),
+			"the selected route grants its matching reward")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")
