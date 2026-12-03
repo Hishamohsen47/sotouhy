@@ -55,7 +55,7 @@ static func jclamp(v: float, a: float, b: float) -> float:
 # ---------------------------------------------------------------- genMaze
 
 ## data = {rooms, districts, sizes} from data/*.json; seed = run.seed (the web adds di and loop itself)
-func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false, campaign_layout := false) -> Dictionary:
+func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false, campaign_layout := false, shift_variant := -1) -> Dictionary:
 	di = district
 	var D: Dictionary = data.districts[di]
 	diff = int(D.diff) + loop * 2
@@ -72,7 +72,7 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 		if rows == 2 and regional_exit >= 0:
 			cols = maxi(cols, 6)
 			N = cols * rows
-		plan = preload("res://scripts/lantern_maze.gd").build(cols, rng, split_finale or di == 0, rows, regional_exit >= 0)
+		plan = preload("res://scripts/lantern_maze.gd").build(cols, rng, split_finale or di == 0, rows, regional_exit >= 0, shift_variant)
 		for link in plan.links:
 			E[_ek(link[0], link[1])] = true
 	else:

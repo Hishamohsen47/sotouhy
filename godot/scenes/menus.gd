@@ -228,11 +228,12 @@ func show_title() -> void:
 	var best := int(Save.meta.get("best", 0))
 	if best:
 		_label(box, T("Your best score: %d" % best, "أحسن سكور ليك: %d" % best), 18, C_TEXT, false, true)
+	var home := _row(box)
+	home.alignment = BoxContainer.ALIGNMENT_CENTER
 	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.custom_minimum_size.x = 380
 	col.add_theme_constant_override("separation", 10)
-	box.add_child(col)
+	home.add_child(col)
 	var play := _button(col, T("Play", "العب"), show_run_menu)
 	play.add_theme_color_override("font_color", C_GOLD)
 	play.add_theme_font_size_override("font_size", 26)
@@ -253,6 +254,30 @@ func show_title() -> void:
 		_button(library, T("Quit", "خروج"), func(): get_tree().quit())
 	for button in library.get_children():
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var side := VBoxContainer.new()
+	side.custom_minimum_size.x = 148
+	home.add_child(side)
+	var patches := _button(side, T("What's new", "إيه الجديد؟"), show_patch_notes)
+	patches.name = "PatchNotesTab"
+	patches.add_theme_color_override("font_color", C_GOLD)
+	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
+	_focus_first()
+
+const PATCH_ROUND := 66
+const PATCH_NOTES := [
+	["Courier shift", "وردية آخر الليل", "Choose an express or supply delivery. The outcome follows you to the finale.", "اختار مشوار إكسبريس أو تموين. نتيجة المشوار بتفرق في النهاية."],
+	["Route variants", "سكك مختلفة", "Middle districts vary their shortcuts and basement detours across three seeds.", "الأحياء فيها سكك مختصرة ولفّات من البدروم حسب الخريطة."],
+	["Flasks and mana", "العلاج والمانا", "Carry three flasks and recover mana slowly while playing.", "معاك تلات قزايز علاج والمانا بترجع بالراحة وإنت بتلعب."],
+]
+
+func show_patch_notes() -> void:
+	var box := _open("patch_notes", show_patch_notes, show_title)
+	_label(box, T("What's new", "إيه الجديد؟"), 52, C_GOLD, true, true)
+	_label(box, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 19, C_DIM)
+	for note in PATCH_NOTES:
+		_label(box, T(note[0], note[1]), 23, C_GOLD)
+		_label(box, T(note[2], note[3]), 18, C_TEXT, false, true)
+	_button(box, T("Back", "رجوع"), show_title)
 	_focus_first()
 
 func show_run_menu() -> void:
@@ -1096,6 +1121,8 @@ func show_route_journal(back: Callable, plan_next := false) -> void:
 		_label(box, title + " · " + status, 22, C_TEXT)
 		_label(box, description, 17, C_DIM, false, true)
 		if finished:
+			if not entry.get("shift", "").is_empty():
+				_label(box, main.shift_outcome(entry.shift), 17, C_DIM)
 			var choices := _row(box)
 			_button(choices, T("Replay ending", "شوف النهاية"), func(): play_story(entry.cards, redraw))
 			if plan_next and main.EgyptRoutes.TRANSFERS.has(id):
