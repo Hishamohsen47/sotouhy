@@ -241,6 +241,11 @@ func _draw() -> void:
 		var floor_index: int = room.cell_of(relay.x, relay.y - 20.0)
 		if m.seen[floor_index]:
 			_dot(origin, relay.x, relay.y - 20.0, cw, ch, s * 0.6, Color("71eadb") if relay.lit else Color("ffc079"))
+	var supply: Dictionary = room.lv.get("shift_pickup", {})
+	if not supply.is_empty():
+		_dot(origin, supply.x + supply.w * 0.5, supply.y, cw, ch, s * 0.78, Color("96ecb8"))
+		if full and self.cur == supply.cell:
+			selected_details.append(Lang.t("Courier supplies", "تموين الطيّار"))
 	var landmarks := {}
 	var stop: Dictionary = room.lv.get("campaign_stop", {})
 	if not stop.is_empty() and m.seen[stop.cell]:

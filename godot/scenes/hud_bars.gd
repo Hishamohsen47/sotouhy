@@ -68,6 +68,10 @@ func _draw() -> void:
 	_draw_wallet(int(P.coins), main.has_key)
 	# life
 	var x0 := 24.0
+	var shift: Dictionary = main.run.get("shift", {})
+	if main.state == "play" and main.run.stage == 1 and shift.get("kind") == "express":
+		var left := maxi(0, ceili(main._express_deadline() - (main.run.time - shift.get("started", main.run.time))))
+		_text(Vector2(x0, size.y - 95), Lang.t("Express · %ds" % left, "إكسبريس · %d ث" % left), 16, Color("ffd085"))
 	var y0 := 58.0
 	var bw := 220.0
 	draw_rect(Rect2(x0 - 3, y0 - 3, bw + 6, 20), Color(0.05, 0.03, 0.08, 0.75))

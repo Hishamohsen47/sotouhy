@@ -11,10 +11,11 @@ static func variant_for(run_seed: int) -> int:
 static func seed_for(map_id: int, variant: int) -> int:
 	return (map_id + 1) * 1000 + variant + 1
 
-static func build(cols: int, rng, split_finale: bool, rows := 3, regional := false) -> Dictionary:
+static func build(cols: int, rng, split_finale: bool, rows := 3, regional := false, shift_variant := -1) -> Dictionary:
 	var fork := int(rng.next() * 2.0) if rows >= 3 else 1
 	var join := mini(cols - (3 if rows == 2 and regional else 2), fork + 3 + int(rng.next() * 3.0))
-	var dip: bool = rng.next() < 0.55 and rows >= 3 and join - fork >= 3
+	var dip_roll: float = rng.next()
+	var dip: bool = (dip_roll < 0.55 if shift_variant < 0 else shift_variant == 2) and rows >= 3 and join - fork >= 3
 	var roofs := range(fork, join + 1)
 	var alley: Array = [fork, fork + cols]
 	for col in range(fork + 1, join + 1):
@@ -45,7 +46,10 @@ static func build(cols: int, rng, split_finale: bool, rows := 3, regional := fal
 			shortcut_candidates.append(col)
 	var shortcut: Array = []
 	if not shortcut_candidates.is_empty():
-		var shortcut_col: int = shortcut_candidates[int(rng.next() * shortcut_candidates.size())]
+		var shortcut_index: int = int(rng.next() * shortcut_candidates.size())
+		if shift_variant >= 0:
+			shortcut_index = 0 if shift_variant == 0 else shortcut_candidates.size() - 1
+		var shortcut_col: int = shortcut_candidates[shortcut_index]
 		shortcut = [shortcut_col, shortcut_col + cols]
 		links.append(shortcut)
 	var alternate := -1

@@ -1751,6 +1751,64 @@ func _ready() -> void:
 		check(main.run.route[1] == door65.to, "the selected route is recorded")
 		check(P.coins == (15 if route65 == 0 else 0) and P.flasks == (2 if route65 == 1 else 1),
 			"the selected route grants its matching reward")
+	main.new_run(66, false)
+	main.start_district()
+	main._deliver(main.room.lv.exits[0])
+	check(main.run.get("shift", {}).get("kind") == "express", "the rooftop door selects the express contract")
+	main.new_run(66, false)
+	main.start_district()
+	main._deliver(main.room.lv.exits[1])
+	check(main.run.get("shift", {}).get("kind") == "supplies", "the lower door selects the supply contract")
+	for district66 in [1, 2, 4, 5, 6, 7, 8, 9, 10]:
+		for seed66 in [3, 7, 42]:
+			main.new_run(seed66, false)
+			main.di = district66
+			main.loop = 1
+			main.run.stage = 1
+			main.run.route[1] = district66
+			main.run.shift = {kind = "supplies"}
+			main.start_district(false)
+			var pickup66: Dictionary = main.room.lv.get("shift_pickup", {})
+			check(not pickup66.is_empty() and main.room.lv.maze.dist[pickup66.cell] >= 0,
+				"district %d seed %d has a reachable supply cache" % [district66, seed66])
+			if pickup66.is_empty():
+				continue
+			P.flasks = 0
+			P.place(Vector2(pickup66.x, pickup66.y))
+			main._update_shift_pickup()
+			main._update_shift_pickup()
+			check(P.flasks == 1 and main.run.shift.picked_up, "the cache pays once")
+			main._settle_shift()
+			check(main.run.shift.outcome == "stocked", "a collected cache records a stocked delivery")
+	main.run.stage = 2
+	main.di = 3
+	P.flasks = 0
+	P.hp = 20
+	main.start_district(false)
+	main.start_district(false)
+	check(P.flasks == 1 and P.hp == 55, "entering the finale grants supply aid once")
+	main.run.stage = 1
+	main.run.shift = {kind = "express", started = 0.0}
+	main.run.time = 0.0
+	P.coins = 0
+	main._settle_shift()
+	main._settle_shift()
+	check(P.coins == 25 and main.run.shift.outcome == "on_time", "express pays only once")
+	main.run.stage = 2
+	main.run.final_signal = true
+	main.start_district(false)
+	check(main.room.lv.relays_lit == 1 and main.room.lv.relays[0].lit, "on-time express pre-tunes the first Last Call relay")
+	main.run.stage = 1
+	main.run.shift = {kind = "express", started = 0.0}
+	main.run.time = 600.0
+	main._settle_shift()
+	check(P.coins == 25 and main.run.shift.outcome == "late", "late deliveries finish without the bonus")
+	main.menus.show_title()
+	check(main.menus.root.find_child("PatchNotesTab", true, false) != null, "the title menu exposes a patch notes side tab")
+	main.menus.show_patch_notes()
+	check(main.menus.page == "patch_notes", "the patch notes tab opens")
+	main.menus._back.call()
+	check(main.menus.page == "title", "patch notes return to the title")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

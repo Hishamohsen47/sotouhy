@@ -25,6 +25,26 @@ flowchart LR
     Aswan --> AswanEnding["Repaired radio for the ferry keeper"]
 ```
 
+## وردية آخر الليل
+
+In regular runs, Downtown's first door starts **Rooftop Express** and the second starts **Supply Delivery**. Their destinations still follow the seeded district pool. An on-time express handoff pays 25 coins before the second kiosk and pre-tunes the first relay if the run reaches Last Call. The supply route marks a pickup that refills one flask. Collect it and finish the delivery to arrive at any finale with up to 35 life restored and one flask refilled. Late or skipped jobs still lead to the same available endings.
+
+Three seeded middle-district variants use early shortcuts, late shortcuts, or a basement detour where the district has room. The supply pickup favors the cache route. Two-floor maps use the lower route instead of adding a basement.
+
+```mermaid
+flowchart LR
+    D["Downtown"] --> E["Rooftop Express"]
+    D --> S["Supply Delivery"]
+    E --> M["Seeded Cairo middle district"]
+    S --> M
+    M --> K["Am Sayed’s kiosk · contract result"]
+    K --> G["Giza"]
+    K --> L["اخر ندا · later-night tower"]
+    K --> O["6 October → Alexandria"]
+    K --> F["Fifth Settlement → South Sinai"]
+    K --> H["Helwan / El-Shobak → Aswan"]
+```
+
 ## Islamic Cairo maze prototype
 
 Regular new runs generate an early lantern crossroads, a rooftop route and a lower route. The two meet at a kiosk junction. Seeds move the shortcut and cache, and some lower routes dip into the basement. The map shows the rooftop links in blue, the alley links in amber and the shortcut as a dashed line. A deliberate roof gap drops into the alley beside a reversible shaft.

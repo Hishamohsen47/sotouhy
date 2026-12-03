@@ -405,6 +405,7 @@ func next_night(blackout := false, final_signal := false, destination := -1) -> 
 	run.final_signal = final_signal and not run.daily
 	run.new_pages = []
 	run.district_times = []
+	run.erase("shift")
 	unlock_page("repeat")
 	di = 0
 	run.stage = 0
@@ -574,6 +575,7 @@ func _daily_seed() -> int:
 	return int(_today().replace("-", ""))
 
 func start_district(play_music := true) -> void:
+	_prepare_shift_entry()
 	hud.show()
 	if run.get("live", false):
 		_suspend()
@@ -609,7 +611,7 @@ func start_district(play_music := true) -> void:
 		if EgyptRoutes.TRANSFERS.has(di):
 			lvd = MazeGen.new().landscape_finale(district, di, loop, layout_seed, variant)
 		else:
-			lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout)
+			lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout, variant if run.stage == 1 and not run.get("shift", {}).is_empty() else -1)
 			Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
 		_pick_doors(lvd)
 		if run.get("rule", "") in ["wedding", "power"]:
@@ -651,6 +653,7 @@ func start_district(play_music := true) -> void:
 	_setup_gas()
 	_setup_props()
 	_setup_campaign_section()
+	_setup_shift_room()
 	_setup_ardi()
 	_setup_arena()
 	if not run.daily:
@@ -1529,6 +1532,7 @@ func _upd_maze() -> void:
 	_upd_arena(get_physics_process_delta_time())
 	_update_landscape()
 	_update_campaign_section()
+	_update_shift_pickup()
 	_update_ardi()
 	var ci: int = room.cell_of(nour.x + 10, nour.y + 17)
 	if not m.seen[ci]:
@@ -1695,7 +1699,7 @@ func _update_campaign_section() -> void:
 func _setup_ardi() -> void:
 	if run.daily or loop == 0 or run.stage != 1 or run.get("ardi_defeated_night", -1) == loop:
 		return
-	if posmod(hash([seed_value, loop, "ardi"]), 4) != 0:
+	if run.get("shift", {}).get("kind") != "supplies" and posmod(hash([seed_value, loop, "ardi"]), 4) != 0:
 		return
 	for cell in room.cells:
 		if cell.kind != "under" or cell.i == room.lv.maze.vault:
@@ -1769,6 +1773,91 @@ func door_destination(door: Dictionary) -> String:
 		return Lang.t("Last Call", "اخر ندا")
 	return Lang.t(district.name, district.ar)
 
+func _shift_name(kind: String) -> String:
+	return Lang.t("Rooftop express", "إكسبريس السطوح") if kind == "express" else Lang.t("Supply delivery", "مشوار التموين")
+
+func shift_outcome(outcome: String) -> String:
+	match outcome:
+		"on_time": return Lang.t("On time", "وصل في المعاد")
+		"late": return Lang.t("Delivered late", "وصل متأخر")
+		"stocked": return Lang.t("Supplies collected", "التموين اتلمّ")
+		"skipped": return Lang.t("Supplies skipped", "التموين اتساب")
+	return Lang.t("In progress", "لسه في المشوار")
+
+func _prepare_shift_entry() -> void:
+	var shift: Dictionary = run.get("shift", {})
+	if shift.is_empty():
+		return
+	if run.stage == 1 and not shift.has("started"):
+		shift.started = run.time
+	if run.stage == 2 and not shift.get("aid_delivered", false):
+		shift.aid_delivered = true
+		if shift.get("outcome") == "stocked":
+			nour.hp = mini(nour.max_hp, nour.hp + 35)
+			nour.trail = nour.hp
+			nour.flasks = mini(nour.MAX_FLASKS, nour.flasks + 1)
+
+func _setup_shift_room() -> void:
+	var shift: Dictionary = run.get("shift", {})
+	if shift.is_empty():
+		return
+	if run.stage == 2 and shift.get("outcome") == "on_time" and room.lv.has("relays"):
+		room.lv.relays[0].lit = true
+		room.lv.relays_lit = 1
+	if run.stage != 1:
+		return
+	if shift.kind == "express":
+		# One existing rooftop afreet guards the quick approach.
+		for enemy in room.lv.enemies:
+			var cell: int = room.cell_of(enemy.x, enemy.y)
+			if cell > 0 and room.cells[cell].kind == "roof":
+				enemy.cd = 0.0
+				break
+		return
+	if shift.get("picked_up", false):
+		return
+	var plan: Dictionary = room.lv.maze.get("lantern_plan", {})
+	var stop: Dictionary = room.lv.get("campaign_stop", {})
+	var pickup: Vector2 = Vector2.ZERO
+	if plan.has("reward"):
+		pickup = CampaignSections._find_floor(room, room.cells[plan.reward], 2)
+	if pickup == Vector2.ZERO and not stop.is_empty():
+		pickup = Vector2(stop.x, stop.y)
+	if pickup == Vector2.ZERO:
+		var kiosk: Dictionary = room.lv.kiosks.back()
+		pickup = Vector2(kiosk.x + kiosk.w / 2.0, kiosk.y + kiosk.h)
+	room.lv.shift_pickup = {x = pickup.x - 19.0, y = pickup.y - 36.0, w = 38.0, h = 40.0}
+	room.lv.shift_pickup.cell = room.cell_of(pickup.x, pickup.y - 16.0)
+	room.refresh()
+
+func _update_shift_pickup() -> void:
+	var pickup: Dictionary = room.lv.get("shift_pickup", {})
+	if pickup.is_empty() or not nour._overlap(pickup):
+		return
+	run.shift.picked_up = true
+	room.lv.erase("shift_pickup")
+	nour.flasks = mini(nour.MAX_FLASKS, nour.flasks + 1)
+	hud.say("Supplies collected. A cache will be waiting at the finale.", "التموين اتلمّ. فيه مؤن مستنياك في آخر المشوار.", 4.0)
+	Audio.sfx("pick")
+	room.refresh()
+	if run.get("live", false):
+		_suspend()
+
+func _settle_shift() -> void:
+	var shift: Dictionary = run.get("shift", {})
+	if run.stage != 1 or shift.is_empty() or shift.has("outcome"):
+		return
+	if shift.kind == "express":
+		var on_time: bool = run.time - shift.get("started", run.time) <= _express_deadline()
+		shift.outcome = "on_time" if on_time else "late"
+		if on_time:
+			nour.coins += 25
+	else:
+		shift.outcome = "stocked" if shift.get("picked_up", false) else "skipped"
+
+func _express_deadline() -> float:
+	return maxf(60.0, 12.0 * room.lv.maze.cols)
+
 const ROOFTOP_ROUTE_COINS := 15
 
 func first_route_reward(door: Dictionary) -> int:
@@ -1778,11 +1867,13 @@ func first_route_reward(door: Dictionary) -> int:
 
 func door_preview(door: Dictionary) -> String:
 	var label := door_destination(door)
+	if di == 0 and not run.daily and run.stage == 0 and loop > 0:
+		label += " · " + _shift_name("express" if room.lv.exits.find(door) == 0 else "supplies")
 	match first_route_reward(door):
-		0: return label + " · +" + Menus.money(ROOFTOP_ROUTE_COINS)
+		0: return label + " · " + _shift_name("express") + " · +" + Menus.money(ROOFTOP_ROUTE_COINS)
 		1:
 			var refill := Lang.t("Refill 1 flask", "تعويض قزازة علاج") if nour.flasks < nour.MAX_FLASKS else Lang.t("Flasks full", "قزايز العلاج كاملة")
-			return label + " · " + refill
+			return label + " · " + _shift_name("supplies") + " · " + refill
 	if door.get("to") == null:
 		return label
 	var destination: int = EgyptRoutes.GATEWAYS.get(int(door.to), -1)
@@ -1799,7 +1890,7 @@ func _mark_journal(key: String, gateway: int, cards: Array) -> void:
 	var entry: Dictionary = journal.get(key, {})
 	if cards.is_empty() and not entry.is_empty():
 		return
-	journal[key] = {gateway = gateway, cards = cards.duplicate(true)}
+	journal[key] = {gateway = gateway, cards = cards.duplicate(true), shift = run.get("shift", {}).get("outcome", "")}
 	Save.meta.route_journal = journal
 	Save.save_meta()
 
@@ -1929,6 +2020,8 @@ func _deliver(ex: Dictionary) -> void:
 	shake = 3.0
 	if run.stage == 0 and ex.get("to", null) != null:
 		run.route[1] = int(ex.to)
+		if not run.daily and room.lv.exits.has(ex):
+			run.shift = {kind = "express" if room.lv.exits.find(ex) == 0 else "supplies"}
 		match first_route_reward(ex):
 			0: nour.coins += ROOFTOP_ROUTE_COINS
 			1: nour.flasks = mini(nour.MAX_FLASKS, nour.flasks + 1)
@@ -1936,6 +2029,7 @@ func _deliver(ex: Dictionary) -> void:
 		run.final_signal = ex.get("final_signal", false)
 		if ex.get("regional", false):
 			run.route[2] = ex.to
+	_settle_shift()
 	run.delivered += 1
 	if di in [4, 5, 6]:   # Beyond Cairo tracks the original three destinations
 		var seen29: Dictionary = Save.meta.get("newd", {})
@@ -2260,7 +2354,8 @@ func shop_buy(it: Dictionary) -> String:
 	run.bought += 1
 	match it.id:
 		"shai":
-			nour.hp = mini(nour.max_hp, nour.hp + 35); nour.trail = nour.hp
+			nour.hp = mini(nour.max_hp, nour.hp + 35)
+			nour.trail = nour.hp; nour.trail = nour.hp
 		"koshary":
 			nour.max_hp += 15; nour.hp = nour.max_hp; nour.trail = nour.hp
 		"ful":
@@ -2356,6 +2451,9 @@ func _show_over(won: bool) -> void:
 		receipt.append([D.call(run.route[i]), "%.1f%s" % [run.district_times[first_time + i], Lang.t(" s", " ث")]])
 	if not won:
 		receipt.append([D.call(di), Lang.t("not delivered", "موصلش")])
+	var shift: Dictionary = run.get("shift", {})
+	if not shift.is_empty():
+		receipt.append([_shift_name(shift.kind), shift_outcome(shift.get("outcome", ""))])
 	receipt.append([])
 	receipt.append([Lang.t("Money earned × 10", "الفلوس اللي جمعتها × 10"), str((nour.coins + run.spent) * 10)])
 	receipt.append([Lang.t("Deliveries × 500", "التوصيلات × 500"), str(run.delivered * 500)])

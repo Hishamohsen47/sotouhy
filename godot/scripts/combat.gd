@@ -1932,6 +1932,13 @@ func _draw() -> void:
 		if main == null or absf(g.x - main.cam_tl.x - 480) < 700:
 			if not g.get("defeated", false):
 				_draw_dog(g, t)
+	var supply: Dictionary = lv.get("shift_pickup", {})
+	if not supply.is_empty():
+		var box := Rect2(supply.x + 4, supply.y + 7, 30, 24)
+		draw_rect(box, Color("254435"))
+		draw_rect(box, Color("96ecb8"), false, 2)
+		draw_line(box.get_center() - Vector2(6, 0), box.get_center() + Vector2(6, 0), Color("96ecb8"), 2)
+		draw_line(box.get_center() - Vector2(0, 6), box.get_center() + Vector2(0, 6), Color("96ecb8"), 2)
 	# teas, items, orbs
 	for te in lv.teas:
 		if not te.taken:
