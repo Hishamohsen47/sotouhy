@@ -55,7 +55,7 @@ static func jclamp(v: float, a: float, b: float) -> float:
 # ---------------------------------------------------------------- genMaze
 
 ## data = {rooms, districts, sizes} from data/*.json; seed = run.seed (the web adds di and loop itself)
-func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false, campaign_layout := false, shift_variant := -1, far_exits := false) -> Dictionary:
+func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false, campaign_layout := false, shift_variant := -1, far_exits := false, varied_rooms := false) -> Dictionary:
 	di = district
 	var D: Dictionary = data.districts[di]
 	diff = int(D.diff) + loop * 2
@@ -76,7 +76,7 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 			N = cols * rows
 		var planner := preload("res://scripts/lantern_maze.gd")
 		if far_exits:
-			plan = planner.far_route(cols, rows, split_finale or di == 0, regional_exit >= 0, posmod(seed_value, 3))
+			plan = planner.hall_route(cols, rows, split_finale or di == 0, regional_exit >= 0) if varied_rooms else planner.far_route(cols, rows, split_finale or di == 0, regional_exit >= 0, posmod(seed_value, 3))
 		else:
 			plan = planner.build(cols, rng, split_finale or di == 0, rows, regional_exit >= 0, shift_variant)
 		for link in plan.links:
@@ -250,6 +250,8 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 				tiles[r * TROW + y][c * TCOL + x] = s[x]
 	# 5. carve the openings, close the rest
 	carve()
+	if varied_rooms:
+		_carve_varied_connections(seed_value)
 	if not plan.is_empty() and surface_drops and plan.fork >= 0:
 		_carve_lantern_drop(plan.fork)
 	if campaign_layout and di == 8 and not far_exits:
@@ -471,6 +473,36 @@ func carve() -> void:
 				y -= 3
 				kk += 1
 
+## Change the playable width of linked rooms without changing coordinate or save IDs.
+func _carve_varied_connections(seed_value: int) -> void:
+	for cell in cells:
+		if cell.kind == "closed":
+			continue
+		var treatment := posmod(cell.i + seed_value, 3)
+		if cell.right and treatment != 2:
+			var neighbour: Dictionary = cells[cell.i + 1]
+			var ceiling := 9 if treatment == 0 else 12
+			for y in range(ceiling, 16):
+				for x in range(25, TCOL):
+					_set_t(cell, x, y, ".")
+				for x in range(0, 7):
+					_set_t(neighbour, x, y, ".")
+			for x in range(25, TCOL):
+				_set_t(cell, x, 16, "#")
+			for x in range(0, 7):
+				_set_t(neighbour, x, 16, "#")
+			if treatment == 1:
+				for x in range(26, TCOL):
+					_set_t(cell, x, 11, "#")
+				for x in range(0, 6):
+					_set_t(neighbour, x, 11, "#")
+		if cell.up and treatment == 2:
+			for y in range(2, 13):
+				_set_t(cell, 13, y, "#")
+				_set_t(cell, 18, y, "#")
+				for x in range(14, 18):
+					_set_t(cell, x, y, "=" if y % 4 == 1 and x in [14, 15] else ".")
+
 func _set_t(c: Dictionary, x: int, y: int, v: String) -> void:
 	tiles[c.r * TROW + y][c.c * TCOL + x] = v
 
@@ -632,7 +664,7 @@ func tiles_to_level() -> void:
 						crates += 1
 						lv.crates.append({x = px, y = fy - 26, w = 30, h = 26, broken = false})
 				"l":
-					lv.lamps.append({x = px + 15, y = py + 8})
+					lv.lamps.append({x = px + 15, y = maxf(0.0, py - 26.0)})
 
 func _enemy(type: String, x: float, y: float, w: int, h: int, hp: float, cd: float, min_x: float, max_x: float) -> Dictionary:
 	var e := {type = type, x = x, y = y, w = w, h = h, hp = hp, max = hp, vx = 0.0, vy = 0.0, face = -1, state = "idle", t = 0.0, cd = cd,

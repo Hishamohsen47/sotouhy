@@ -6,7 +6,7 @@ extends Node
 ## Between deliveries Am Sayed's kiosk sells things for coins and gives one free perk; delivering banks the
 ## run's noor for the workshop (Save.meta). Menus are in scenes/menus.gd.
 ##
-## The world is drawn into a 480×270 SubViewport and scaled ×2 (chunky pixels, like the web's low-res
+## The world uses a fixed logical camera and a selectable pixel-resolution render target (like the web's low-res
 ## buffer); the HUD sits on a CanvasLayer at full 960×540 so text, and Arabic above all, stays sharp.
 
 const MazeGen = preload("res://scripts/maze.gd")
@@ -23,6 +23,7 @@ const VIEW_H := 540.0
 @onready var nour: Node2D = $WorldView/Viewport/Nour
 @onready var combat: Node2D = $WorldView/Viewport/Combat
 @onready var cam: Camera2D = $WorldView/Viewport/Camera
+@onready var world_viewport: SubViewport = $WorldView/Viewport
 @onready var backdrop: CanvasLayer = $WorldView/Viewport/Backdrop
 @onready var lights: Node2D = $WorldView/Viewport/Lights
 @onready var hud: CanvasLayer = $HUD
@@ -72,17 +73,17 @@ func display_size_index() -> int:
 	var chosen := int(Save.settings.display_size)
 	return (3 if Save.settings.graphics_1440 else 2) if chosen < 0 else clampi(chosen, 0, DISPLAY_SIZES.size() - 1)
 
-func apply_display_quality(resize := false) -> void:
+func apply_display_quality() -> void:
 	var desktop := not OS.has_feature("web") and not OS.has_feature("mobile")
 	var target: Vector2i = DISPLAY_SIZES[display_size_index()]
-	$WorldView.stretch_shrink = 1 if desktop and target.y >= 1440 else 2
-	if desktop and resize and DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
-		var available := DisplayServer.screen_get_usable_rect().size
-		var fitted := minf(1.0, minf(float(available.x) / target.x, float(available.y) / target.y))
-		DisplayServer.window_set_size(Vector2i(Vector2(target) * fitted))
+	world_viewport.size = target if desktop else Vector2i(480, 270)
+	$WorldView.texture = world_viewport.get_texture()
+	var pixel_scale := Vector2(world_viewport.size) / Vector2(VIEW_W, VIEW_H)
+	backdrop.set_render_scale(pixel_scale)
+	cam.zoom = pixel_scale * zoom
 
 func _ready() -> void:
-	apply_display_quality(int(Save.settings.display_size) >= 0)
+	apply_display_quality()
 	nour.outfit = clampi(int(Save.settings.courier_outfit), 0, 2)
 	data = {rooms = _load_json("res://data/rooms.json"), districts = _load_json("res://data/districts.json"), sizes = _load_json("res://data/maze_sizes.json")}
 	data.districts.append_array(GODOT_DISTRICTS.duplicate(true))   # Godot-only districts go after the web's four (CI re-exports districts.json)
@@ -376,6 +377,7 @@ func start_run(daily: bool) -> void:
 		new_run(_daily_seed() if daily else randi_range(1, 999999999), daily)
 		run.live = true   # a real run: start_district saves it, so it can be continued (Godot only)
 		run.far_exits = not daily
+		run.varied_rooms = not daily
 		unlock_page("city")
 		if daily: _ach("daily")
 		start_district()
@@ -648,7 +650,7 @@ func start_district(play_music := true) -> void:
 		if EgyptRoutes.TRANSFERS.has(di):
 			lvd = MazeGen.new().landscape_finale(district, di, loop, layout_seed, variant)
 		else:
-			lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout, variant if run.stage == 1 and not run.get("shift", {}).is_empty() else -1, run.get("far_exits", false))
+			lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout, variant if run.stage == 1 and not run.get("shift", {}).is_empty() else -1, run.get("far_exits", false), run.get("varied_rooms", false))
 			Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
 		_pick_doors(lvd)
 		if run.get("rule", "") in ["wedding", "power"]:
@@ -2972,7 +2974,7 @@ func _apply_cam() -> void:
 	# Camera2D looks at its centre; snap to 2 world px (one screen pixel), like SN() on the web
 	var c := cam_tl + Vector2(VIEW_W, VIEW_H) * 0.5 + s
 	cam.position = (c / 2.0).round() * 2.0
-	cam.zoom = Vector2(0.5, 0.5) * zoom
+	cam.zoom = Vector2(world_viewport.size) / Vector2(VIEW_W, VIEW_H) * zoom
 
 # ---------------------------------------------------------------- screenshots for AIs and CI
 ## `godot -- --shot=out.png [--district=2] [--seed=7] [--lang=ar] [--run] [--map] [--boss] [--room=in|under] [--touch] [--fight] [--mid] [--event=power|wedding] [--lowhp] [--kettle] [--cb] [--nocard] [--nohud] [--wp] [--frames=90]` saves a

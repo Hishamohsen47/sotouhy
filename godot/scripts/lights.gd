@@ -89,7 +89,7 @@ func _place_lights(view: Rect2) -> void:
 		for l in (lv.get("lamps", []) if lit_ok else []):
 			holes.append([l.x, l.y + 20, 150.0, 0.85])
 		for k in lv.get("kiosks", []):
-			holes.append([k.x + 30, k.y + 30, 130.0 if k.on else 60.0, 0.85])
+			holes.append([k.x + 30, k.y - 18.0, 78.0 if k.on else 40.0, 0.65])
 		for c in lv.get("chests", []):
 			if not c.open:
 				holes.append([c.x + 16, c.y + 12, 46.0, 0.6])
@@ -164,7 +164,7 @@ func _collect_glows(view: Rect2) -> void:
 		_g(l.x, l.y + 3, 46, "255,214,150", 0.22, view)
 	for k in lv.get("kiosks", []):
 		if k.on:
-			_g(k.x + 30, k.y + 30, 60, "255,216,138", 0.16, view)
+			_g(k.x + 30, k.y - 18.0, 29, "255,216,138", 0.11, view)
 	var arena: Dictionary = lv.get("arena", {})
 	for lantern in arena.get("lanterns", []):
 		if lantern.lit or arena.st == "won":

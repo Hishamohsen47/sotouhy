@@ -35,7 +35,7 @@ func make_iris() -> ColorRect:
 func scr(x: float, y: float) -> Vector2:
 	if cam == null:
 		return Vector2(480, 270)
-	return (Vector2(x, y) - cam.get_screen_center_position()) * cam.zoom.x * 2.0 + Vector2(480, 270)
+	return (Vector2(x, y) - cam.get_screen_center_position()) * cam.zoom * Vector2(960, 540) / Vector2(cam.get_viewport_rect().size) + Vector2(480, 270)
 
 ## Abu Saree's screen position
 func nour_screen() -> Vector2:

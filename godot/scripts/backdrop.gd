@@ -247,6 +247,10 @@ func _minaret(x: float, base: float, h: float, w: float, col: Color) -> void:
 	_rect(x - w * 0.35, base - h - 12, w * 0.7, 12, col)
 	_poly([Vector2(x - w * 0.35, base - h - 12), Vector2(x, base - h - 30), Vector2(x + w * 0.35, base - h - 12)], col)
 
+func set_render_scale(pixel_scale: Vector2) -> void:
+	scale = pixel_scale
+	_front.scale = pixel_scale
+
 func setup(district: Dictionary, seed_value: int) -> void:
 	D = district
 	rng = Rng.new(seed_value + int(D.len))
@@ -566,7 +570,7 @@ func follow(cam: Vector2, dt: float, deep: bool) -> void:
 	_fore.position = Vector2(SN(wrapx(cam.x * 1.45)), SN(-cam.y * 0.22 + 26))
 	_fog_b.visible = not light
 	_fog_f.visible = false
-	_fore.visible = not deep
+	_fore.visible = false
 	_rays.visible = false
 	_motes.visible = false
 	_root.modulate = dark

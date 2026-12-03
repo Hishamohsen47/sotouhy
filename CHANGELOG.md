@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Cleaner rooms (round 72):** Actual desktop render targets preserve the camera framing. Removed foreground silhouettes, raised lamps and simplified kiosks. New maze paths cross wide halls, low corridors and wall-jump shafts. Dogs signal attacks with a recorded bark and tea pickups use a recorded sip.
 - **Far doors and foreground (round 71):** Deep maze routes replace the discovery quota for new runs. Five desktop screen sizes, new district enemy silhouettes, wildlife combat cues, stronger melee poses, and foreground landmarks.
 - **Exploration and controls (round 70):** Map exits require 75% discovery in new regular mazes. Rooftop arenas stay active outside the rug. Two outfits, two ranged tools, clearer weapon effects, a native 1440p option, keyboard bindings and preserved menu scroll position.
 - **Web startup (round 69):** GitHub Pages loads music on demand, shows a clearer loading screen, and checks the startup pack size before publishing.
