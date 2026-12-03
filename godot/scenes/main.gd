@@ -431,13 +431,35 @@ func _suspend(kiosk := false) -> void:
 		date = Time.get_datetime_string_from_system(false, true)})
 
 func can_continue() -> bool:
-	var s: Dictionary = Save.meta.get("suspend", {})
-	return int(s.get("v", 0)) == 1 and s.get("run", {}) is Dictionary and int(s.get("di", -1)) >= 0 and int(s.get("di", -1)) < data.districts.size()
+	var snapshot = Save.meta.get("suspend")
+	if not snapshot is Dictionary or snapshot.get("v") != 1:
+		return false
+	var saved_run = snapshot.get("run")
+	if not saved_run is Dictionary or not snapshot.get("nour") is Dictionary or not snapshot.get("combat") is Dictionary:
+		return false
+	if not _save_integer(snapshot.get("di"), 0, data.districts.size()) 			or not _save_integer(snapshot.get("loop"), 0, 1000000) or not _save_integer(snapshot.get("seed"), -2147483648, 2147483648):
+		return false
+	var route = saved_run.get("route")
+	if not route is Array or route.size() != 3 or not _save_integer(saved_run.get("stage"), 0, route.size()):
+		return false
+	for district in route:
+		if not _save_integer(district, -1, data.districts.size()):
+			return false
+	# Downtown may still be deciding its next stop. Later stages need a destination.
+	if route[0] < 0 or route[2] < 0 or (saved_run.stage > 0 and route[1] < 0):
+		return false
+	var times = saved_run.get("district_times", [])
+	return times is Array and times.all(func(seconds): return (seconds is int or seconds is float) and is_finite(float(seconds)))
+
+static func _save_integer(value, low: int, high: int) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and value == floorf(value) and value >= low and value < high
 
 ## the line on the Continue button: district and night
 func continue_label() -> Array:
 	var s: Dictionary = Save.meta.get("suspend", {})
 	var D: Dictionary = data.districts[int(s.di)]
+	if int(s.di) == 3 and s.run.get("final_signal", false):
+		return ["Last Call", "اخر ندا", int(s.loop) + 1]
 	return [D.name, D.ar, int(s.loop) + 1]
 
 func continue_run() -> void:
@@ -447,7 +469,7 @@ func continue_run() -> void:
 	get_tree().paused = false
 	var s: Dictionary = Save.ints(Save.meta.suspend)
 	new_run(int(s.seed), bool(s.run.get("daily", false)))
-	run = s.run
+	run.merge(s.run, true)
 	run.live = true
 	di = int(s.di); loop = int(s.loop)
 	for k in NOUR_KEEP:
@@ -521,6 +543,10 @@ func start_practice(weapon: String, throwable: String) -> void:
 	hud.say("Weapon practice · Pause to change gear or leave.", "تجربة السلاح · افتح الاستراحة عشان تغيّر السلاح أو تخرج.", 6.0)
 
 func resume() -> void:
+	hud.pad.reset_movement()
+	for action in ["jump", "attack", "secondary", "dash", "move_down"]:
+		if Input.is_action_pressed(action) or Input.is_action_just_pressed(action):
+			_ui_actions_held[action] = true
 	menus.close()
 	get_tree().paused = false
 	state = "play"

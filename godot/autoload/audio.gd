@@ -47,6 +47,7 @@ var _fade_in := 1.0
 var _cache := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _voice_cursor := 0
+var _sfx_gain := -1.0
 var _lp: AudioEffectLowPassFilter
 var _verb: AudioEffectReverb
 var _room := "roof"
@@ -100,7 +101,7 @@ func _load(path: String) -> AudioStream:
 
 func _vol(kind: String) -> float:
 	var sv := get_node_or_null("/root/Save")
-	return (sv.settings[kind] / 100.0) if sv else 1.0
+	return clampf(sv.settings[kind] / 100.0, 0.0, 1.0) if sv else 1.0
 
 static func _db(v: float) -> float:
 	return linear_to_db(maxf(v, 0.0001))
@@ -109,6 +110,8 @@ static func _db(v: float) -> float:
 func song(name: String) -> void:
 	if not (name in DISTRICT_SONGS or name.begins_with("st_")):
 		_district = -1   # title, kiosk or boss: the station doesn't apply
+	if name in ["title", "menu_theme", "kiosk", "broadcast_reprise"]:
+		set_room("roof")
 	if name == _song:
 		return
 	_song = name
@@ -173,6 +176,12 @@ func _process(dt: float) -> void:
 		_lp.cutoff_hz = _cut
 	if _verb:
 		_verb.wet = _wet
+	var sfx_gain := _vol("sfx")
+	if not is_equal_approx(sfx_gain, _sfx_gain):
+		_sfx_gain = sfx_gain
+		var bus := AudioServer.get_bus_index("SFX")
+		AudioServer.set_bus_mute(bus, is_zero_approx(sfx_gain))
+		AudioServer.set_bus_volume_db(bus, _db(sfx_gain))
 	var m := _vol("music")
 	var has_b: bool = _b.stream != null
 	_a.volume_db = _db(m * _fade_in * (1.0 - _combat if has_b else 1.0))
@@ -186,6 +195,8 @@ func _process(dt: float) -> void:
 
 ## play a sound effect
 func sfx(name: String, vol := 1.0, pitch_spread := 0.08) -> void:
+	if _vol("sfx") <= 0.0:
+		return
 	var s := _load("res://audio/sfx/%s.ogg" % name)
 	if s == null:
 		return
@@ -199,5 +210,5 @@ func sfx(name: String, vol := 1.0, pitch_spread := 0.08) -> void:
 		_voice_cursor = (_voice_cursor + 1) % _pool.size()
 	p.stream = s
 	p.pitch_scale = 1.0 + randf_range(-pitch_spread, pitch_spread)
-	p.volume_db = _db(_vol("sfx") * vol)
+	p.volume_db = _db(clampf(vol, 0.0, 1.0))
 	p.play()

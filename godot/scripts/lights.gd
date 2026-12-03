@@ -64,7 +64,7 @@ func update(cam: Vector2, dt: float) -> void:
 	var view := Rect2(cam, Vector2(960, 540))
 	var kind: String = room.cells[room.cell_of(cam.x + 480, cam.y + 270)].kind if room.maze else "roof"
 	var cut: bool = room.lv.get("event", "") == "power"
-	var want := clampf(float(D.get("dark", 0.0)) + (0.26 if kind == "in" else 0.46 if kind == "under" else 0.0) + (0.3 if cut else 0.0), 0.0, 0.88)
+	var want := clampf(float(D.get("dark", 0.0)) + (0.23 if kind == "in" else 0.39 if kind == "under" else 0.0) + (0.28 if cut else 0.0), 0.0, 0.82)
 	dark = move_toward(dark, want, dt * 1.5)
 	var tint := Color.WHITE.lerp(Color(3 / 255.0, 5 / 255.0, 18 / 255.0), dark)
 	_cmod.color = tint

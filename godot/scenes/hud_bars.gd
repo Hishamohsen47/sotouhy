@@ -173,7 +173,7 @@ func _draw() -> void:
 		_text(Vector2(bx, by - 8), Lang.t(nm[0], nm[1]), 18, Color("e8d0ff"), HORIZONTAL_ALIGNMENT_CENTER, w)
 	# floating numbers and words (world → screen: the world is 960×540 units drawn over the 960×540 screen)
 	for f in C.floaters:
-		var p: Vector2 = Vector2(f.x, f.y) - main.cam_tl
+		var p: Vector2 = main.hud.cine.scr(f.x, f.y)
 		var col: Color = f.col
 		col.a = clampf(f.t * 2, 0, 1)
 		var sz := 26 if f.big else 17
