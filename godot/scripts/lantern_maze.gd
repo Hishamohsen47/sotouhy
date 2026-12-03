@@ -96,3 +96,21 @@ static func far_route(cols: int, rows: int, split_finale: bool, regional: bool, 
 		alley = route.filter(func(cell): return cell >= cols), reward = route[route.size() - rows - 1], cache = [],
 		shortcut = shortcut, exit = far_column, alternate = far_column + cols if split_finale else -1,
 		departure = far_column + 2 * cols if regional and rows > 2 else -1}
+
+## Cross each floor as a long passage before taking the stair to the next floor.
+## All deliveries sit past the last climb, on the roof that loops back toward town.
+static func hall_route(cols: int, rows: int, split_finale: bool, regional: bool) -> Dictionary:
+	var path: Array = []
+	for row in rows:
+		path.append(row * cols)
+	for row in range(rows - 1, -1, -1):
+		var left_to_right := (rows - 1 - row) % 2 == 0
+		var columns := range(1, cols) if left_to_right else range(cols - 1, 0, -1)
+		for col in columns:
+			path.append(row * cols + col)
+	var links: Array = []
+	_append_path(links, path)
+	return {links = links, fork = -1, join = path[cols], roofs = path.filter(func(cell): return cell < cols),
+		alley = path.filter(func(cell): return cell >= cols), reward = path[path.size() / 2],
+		cache = [], shortcut = [], exit = path[-1], alternate = path[-2] if split_finale else -1,
+		departure = path[-3] if regional else -1}

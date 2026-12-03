@@ -57,7 +57,7 @@ On touch screens, drag the left stick to walk or run. Use ▼ for doors, kiosks,
 | `scripts/` | `nour.gd` (movement), `combat.gd` (attacks, enemies, boss, projectiles), `maze.gd` (seeded maze generator), `extras.gd` (Godot-only enemies, mid-boss and district events, added after the maze so parity holds), `room.gd` (draws the level, answers collision questions) |
 | `data/` | JSON exported from the web game by `node tools/export_data.js` (and `maze_reference.json` by `tools/export_maze_reference.js`). Don't edit by hand. For `story.json` and `story_who.json`, the exporter swaps the hero's name to Sotouhy in those two (`hero()` in the script), because the frozen web still says Nour |
 | `sprites/` | Copied from `game/sprites/` by `node tools/sync_godot_assets.js`. Edit the originals |
-| `audio/` | Music loops and sounds made by `node tools/render_audio.js` from the web game's synth. Don't edit by hand |
+| `audio/` | Music loops and sound effects, including recorded foley |
 | `fonts/` | Comic Neue, Bangers, Baloo Bhaijaan 2, Lalezar (SIL Open Font License), DejaVu Sans Bold as the fallback for Arabic and symbols in web and phone builds (licences included) |
 | `tests/` | `run_tests.gd`, headless tests |
 
@@ -76,3 +76,8 @@ Screenshot for checking visuals (needs a display; on a Linux server wrap it in `
 ```bash
 godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --district=1 --seed=7 --lang=ar --run   # --district goes 0–6 (4 Maadi, 5 Helwan, 6 El-Shobak); add --doors for Downtown's two doors and their signs, --props for the district's vent, pool or haystack, --tuktuk=wind|charge|rec for the phantom tuk-tuk, --gas for a gas cylinder blast, --arena for a rooftop arena fight, --cats for rooftop cats and an express chest, --mark=hot|sharp|heavy|lucky|thirsty for a craft-marked weapon, --hex for the hexed parcel, the hex aura and a kill streak, --tags for graffiti walls, a busy sky and an air dash with afterimages, --rigl=wind|leap|rec for Abu Rigl Maslukha, --tower for a haunted pigeon tower, --flock to cast Teta's flock, --qulla to throw the clay pot, --fanous for Teta's fanous, --event=power|wedding|match|ramadan|rain, --menu=nickname|ramadan_card|rigl_card for the new story cards, --menu=sketchbook|sketch_afareet|sketch_guide for Teta's sketchbook, --map for the map, --boss for the Giza boss, --menu=title|kiosk|over|workshop|story|notebook for a menu, --frames=N to wait longer, --touch to show the touch buttons, --fight to stand next to an afreet and swing, --nocard to skip the district card, --nohud for a clean shot, --wp for a waypoint on the delivery door (shows the guide arrow), --menu=controls for the key remapping page, --menu=stats for the stats page (with made-up runs), --menu=guide for the afareet guide on it, --menu=continue for the title with a saved run, --dish=wind|beam next to a satellite dish afreet, --goal for a goal on match night, --menu=photo for photo mode (add --take to save a photo), --ball to kick the football, --nadaha for Giza on night 2 next to En-Nadaha, --menu=nadaha|nadaha_down for her story cards
 ```
+
+### Recorded sound effects
+
+- Tea pickup uses [Drinking Tea From a Cup Slowly](https://freesound.org/people/R1nkata/sounds/723602/) by R1nkata, licensed CC0.
+- Dog attack uses [Dog bark 1](https://freesound.org/people/Sadiquecat/sounds/850822/) by Sadiquecat, licensed CC0.

@@ -170,34 +170,9 @@ func _draw() -> void:
 		return
 	for cell in cells:
 		if cell.kind in ["in", "under"]:
-			var lamp := Vector2(cell.x + 88.0, cell.y + 124.0)
-			draw_colored_polygon(PackedVector2Array([lamp, lamp + Vector2(-66, 112), lamp + Vector2(73, 112)]), Color(0.85, 0.52, 0.24, 0.12))
+			var lamp := Vector2(cell.x + 88.0, cell.y + 77.0)
+			draw_colored_polygon(PackedVector2Array([lamp, lamp + Vector2(-66, 112), lamp + Vector2(73, 112)]), Color(0.85, 0.52, 0.24, 0.055))
 			draw_rect(Rect2(lamp - Vector2(7, 3), Vector2(14, 5)), Color("cfa470"))
-	if lv.D.has("visual_profile"):
-		var district: int = lv.D.visual_profile
-		var color := Color(lv.D.win)
-		for cell in cells:
-			if cell.kind == "closed":
-				continue
-			var x: float = cell.x + 182.0
-			var y: float = cell.y + (390.0 if cell.kind == "roof" else 120.0)
-			match district:
-				0, 9, 10:
-					draw_rect(Rect2(x-19,y-8,38,16), Color("201b22"))
-					for light in 4: draw_rect(Rect2(x-14+light*8,y-4,4,8),Color(color,0.66))
-				1, 13:
-					draw_arc(Vector2(x,y+2),18,PI,TAU,12,Color(color,0.52),4)
-					draw_line(Vector2(x-17,y+2),Vector2(x-17,y+23),Color(color,0.52),4)
-					draw_line(Vector2(x+17,y+2),Vector2(x+17,y+23),Color(color,0.52),4)
-				2, 11:
-					draw_line(Vector2(x-26,y),Vector2(x+26,y),Color(color,0.42),3)
-					for post in [-23, 0, 23]: draw_rect(Rect2(x+post-2,y-12,4,18),Color(color,0.5))
-				3, 8, 12, 14:
-					draw_line(Vector2(x-22,y+9),Vector2(x+20,y-15),Color(color,0.54),3)
-					draw_line(Vector2(x-22,y+13),Vector2(x+20,y+13),Color(color,0.38),2)
-				4, 5, 6, 7:
-					draw_rect(Rect2(x-18,y,36,10),Color(color,0.32))
-					for twig in [-12, 0, 12]: draw_line(Vector2(x+twig,y),Vector2(x+twig+3,y-11),Color(color,0.58),2)
 	for pit in pits:
 		if not pit.get("surface", false):
 			draw_rect(Rect2(pit.x, pit.y + 3.0, pit.w, 4.0), Color("a45948"))
@@ -381,23 +356,15 @@ func _draw_dynamic() -> void:
 		_r(X + d.w - 12, Y + 36, 4, 4, "ffd88a")
 		var b := sin(t * 5) * 3
 		_dyn.draw_colored_polygon(PackedVector2Array([Vector2(X + 21, Y - 14 + b), Vector2(X + 14, Y - 24 + b), Vector2(X + 28, Y - 24 + b)]), Color("ffd88a"))
-	# Am Sayed's kiosks: striped awning, lit shelves when found (drawKiosks on the web)
+	# The travel interaction stays at floor level under a small overhead sign.
 	for k in lv.get("kiosks", []):
-		var X: float = k.x
-		var Y: float = k.y
-		_r(X, Y + 14, 60, 56, "2f6e5a")
-		for i in 6:
-			_r(X - 4 + i * 12, Y + 6, 12, 10, "e8d6a8" if i % 2 else "c0463c")
-		_r(X + 6, Y + 20, 48, 30, "ffd88a" if k.on else "1a1420")
-		if k.on:
-			_r(X + 10, Y + 24, 6, 10, "c0463c"); _r(X + 20, Y + 24, 6, 10, "2fb7a6"); _r(X + 30, Y + 26, 8, 8, "f2a541"); _r(X + 42, Y + 24, 6, 10, "7d9aff")
-			var wh := Color(1, 1, 1, 0.75)
-			_r(X + 12, Y + 38, 4, 10, wh); _r(X + 24, Y + 40, 4, 8, wh); _r(X + 36, Y + 38, 4, 10, wh)
-		else:
-			for i in 5:
-				_r(X + 6, Y + 22 + i * 6, 48, 2, Color(120 / 255.0, 120 / 255.0, 130 / 255.0, 0.6))
-		_r(X, Y + 50, 60, 20, "22503f"); _r(X, Y + 50, 60, 2, Color(1, 1, 1, 0.2))
-		_r(X + 28, Y + 16, 4, 4, "fff2c0" if k.on else "555555")
+		var X: float = k.x + 30.0
+		var Y: float = k.y - 24.0
+		var ink := Color("281f24")
+		var accent := Color("ecd2a5") if k.on else Color("777074")
+		_r(X - 19, Y, 38, 13, ink)
+		_r(X - 19, Y, 38, 2, accent)
+		_r(X - 3, Y + 4, 6, 5, accent)
 	# chests: wood or (big) blue with brass bands; a glint now and then
 	for c in lv.get("chests", []):
 		var X: float = c.x

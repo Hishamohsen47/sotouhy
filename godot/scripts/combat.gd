@@ -889,8 +889,6 @@ func after_step(dt: float, prev_bottom: float) -> void:
 					g.vx = lerpf(g.vx, dir * 145, dt * 3)
 				if g.get("state", "") != "chase":
 					g.state = "chase"
-					float_text(g.x, g.y - 20, T("Baladi dog", "كلب بلدي"), "#ffe0a0")
-					sfx("bark", 0.75)
 			else:
 				g.state = "patrol"
 				if absf(g.vx) < 30:

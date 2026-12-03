@@ -1892,6 +1892,38 @@ func _ready() -> void:
 			check(main.room.lv.exits.all(func(door): return maze71.dist[door.cell] + 1 >= minimum71),
 				"district %d seed %d puts every exit at least three quarters through the maze" % [district71, seed71])
 			check(main.delivery_exploration() == Vector2i.ZERO, "the far-exit run never shows the old discovery quota")
+	var old_resolution72: int = Save.settings.display_size
+	main.new_run(72, false)
+	main.run.far_exits = true
+	main.run.varied_rooms = true
+	main.start_district(false)
+	Save.settings.display_size = 0
+	main.apply_display_quality()
+	main._apply_cam()
+	var width72: float = main.world_viewport.size.x / main.cam.zoom.x
+	check(main.world_viewport.size == Vector2i(1280, 720), "720p sets the world render target")
+	Save.settings.display_size = 3
+	main.apply_display_quality()
+	main._apply_cam()
+	check(main.world_viewport.size == Vector2i(2560, 1440) and is_equal_approx(width72, main.world_viewport.size.x / main.cam.zoom.x),
+		"1440p doubles pixel dimensions without changing world framing")
+	Save.settings.display_size = old_resolution72
+	main.apply_display_quality()
+	for district72 in range(11):
+		for seed72 in [3, 7, 42]:
+			main.new_run(seed72, false)
+			main.run.far_exits = true
+			main.run.varied_rooms = true
+			main.run.stage = 0 if district72 == 0 else (2 if district72 == 3 else 1)
+			main.run.route[1] = district72
+			main.di = district72
+			main.loop = int(district72 not in [0, 3])
+			main.start_district(false)
+			var maze72: Dictionary = main.room.lv.maze
+			var minimum72 := ceili(maze72.dist.size() * 0.75)
+			check(main.room.lv.exits.all(func(door): return maze72.dist[door.cell] + 1 >= minimum72),
+				"the varied hall route keeps all delivery doors in the final part of the maze")
+			check(maze72.cells.any(func(cell): return cell.left and cell.right), "the varied map has a long cross-room hallway")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")
