@@ -66,7 +66,18 @@ var dying := 0.0
 var _ui_actions_held := {}
 var causes_ar: Dictionary = {}
 
+func apply_display_quality(resize := false) -> void:
+	var high: bool = Save.settings.graphics_1440 and not OS.has_feature("web") and not OS.has_feature("mobile")
+	$WorldView.stretch_shrink = 1 if high else 2
+	if resize and DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+		var available := DisplayServer.screen_get_usable_rect().size
+		var target := Vector2i(2560, 1440) if high else Vector2i(1920, 1080)
+		var fitted := minf(1.0, minf(float(available.x) / target.x, float(available.y) / target.y))
+		DisplayServer.window_set_size(Vector2i(Vector2(target) * fitted))
+
 func _ready() -> void:
+	apply_display_quality()
+	nour.outfit = clampi(int(Save.settings.courier_outfit), 0, 2)
 	data = {rooms = _load_json("res://data/rooms.json"), districts = _load_json("res://data/districts.json"), sizes = _load_json("res://data/maze_sizes.json")}
 	data.districts.append_array(GODOT_DISTRICTS.duplicate(true))   # Godot-only districts go after the web's four (CI re-exports districts.json)
 	data.sizes.append_array([{c = 6, r = 3}, {c = 4, r = 3}, {c = 5, r = 2}])   # Maadi spans several blocks; Helwan and El-Shobak use compact maps.
@@ -358,6 +369,7 @@ func start_run(daily: bool) -> void:
 	var go := func():
 		new_run(_daily_seed() if daily else randi_range(1, 999999999), daily)
 		run.live = true   # a real run: start_district saves it, so it can be continued (Godot only)
+		run.explore_delivery = not daily
 		unlock_page("city")
 		if daily: _ach("daily")
 		start_district()
@@ -575,6 +587,23 @@ static func _today() -> String:
 func _daily_seed() -> int:
 	return int(_today().replace("-", ""))
 
+func _vary_regular_population(level: Dictionary) -> void:
+	if not run.get("explore_delivery", false) or level.has("landscape") or level.has("relays"):
+		return
+	var draw := RandomNumberGenerator.new()
+	draw.seed = hash([seed_value, di, loop, "district-population"])
+	# Use run-seeded thinning on regular encounters. Keep named enemies and bosses.
+	for i in range(level.enemies.size() - 1, -1, -1):
+		var enemy: Dictionary = level.enemies[i]
+		if enemy.type == "smoke" and not enemy.get("elite", false) and draw.randf() < 0.13:
+			level.enemies.remove_at(i)
+	for dog in level.dogs:
+		dog.face = -1 if draw.randf() < 0.5 else 1
+		dog.vx = absf(dog.vx) * dog.face * draw.randf_range(0.8, 1.25)
+	for bird in level.birds:
+		bird.vx *= draw.randf_range(0.82, 1.22)
+		bird.phase = draw.randf_range(0.0, TAU)
+
 func start_district(play_music := true) -> void:
 	_prepare_shift_entry()
 	hud.show()
@@ -622,7 +651,12 @@ func start_district(play_music := true) -> void:
 			lvd.event = "power"
 		if run.get("late_shift", false) and run.stage == 1:
 			lvd.event = "power"
+	_vary_regular_population(lvd)
 	room.load_level(lvd)
+	var revealed: Dictionary = run.get("explored_maps", {})
+	for cell_id in revealed.get("%d:%d" % [loop, di], []):
+		if cell_id >= 0 and cell_id < lvd.maze.seen.size():
+			lvd.maze.seen[cell_id] = 1
 	var platform: String = district.get("platform", "")
 	if di == 7:
 		platform = "planter"
@@ -1237,9 +1271,9 @@ func _upd_arena(dt: float) -> void:
 				hud.say("%s · Press %s to start. %s" % [ar.trial.title[0], Controls.key_name("move_down"), ar.trial.task[0]],
 					"%s · دوس %s عشان تبدأ. %s" % [ar.trial.title[1], Controls.key_name("move_down"), ar.trial.task[1]], 6.0)
 			else:
-				hud.say("A rooftop arena! Press Down on the rug to fight 3 waves of afareet for a prize. Leave the lamp posts and you forfeit.", "حلبة سطح! دوس تحت على السجادة عشان تحارب 3 موجات عفاريت على جايزة. لو خرجت برّه العواميد تخسر.", 5.0)
+				hud.say("A rooftop arena! Press Down on the rug to fight 3 waves of afareet for a prize. You can fight beyond the rug.", "حلبة سطح! دوس تحت على السجادة عشان تحارب 3 موجات عفاريت على جايزة. تقدر تحارب برّه السجادة.", 5.0)
 		return
-	if nour.x + 10 < ar.l - 30 or nour.x + 10 > ar.r + 30 or nour.y + nour.H > ar.y + 120:
+	if ar.has("trial") and (nour.x + 10 < ar.l - 30 or nour.x + 10 > ar.r + 30 or nour.y + nour.H > ar.y + 120):
 		ar.st = "lost"
 		combat.lv.enemies = combat.lv.enemies.filter(func(enemy): return not enemy.get("arena", false) or enemy.dead)
 		Audio.sfx("blip")
@@ -1552,6 +1586,13 @@ func _upd_maze() -> void:
 				run.courier_guides = 1
 		m.seen[ci] = 1
 		run.rooms += 1
+		if run.get("explore_delivery", false):
+			var maps: Dictionary = run.get("explored_maps", {})
+			var map_key := "%d:%d" % [loop, di]
+			var found: Array = maps.get(map_key, [])
+			found.append(ci)
+			maps[map_key] = found
+			run.explored_maps = maps
 	_discover_exits(ci)
 	Audio.set_room(room.cells[ci].kind)   # muffled music indoors and underground (Music.room)
 	if hud.map_full.wp == ci:
@@ -1945,10 +1986,26 @@ func _try_tower_relay() -> bool:
 		hud.say("Relays tuned · %d / 3" % room.lv.relays_lit, "المحطات الشغالة · %d / 3" % room.lv.relays_lit, 3.0)
 	return true
 
+func delivery_exploration() -> Vector2i:
+	var lv: Dictionary = room.lv
+	if not run.get("explore_delivery", false) or lv.has("landscape") or lv.has("relays"):
+		return Vector2i.ZERO
+	var found := 0
+	var reachable := 0
+	for i in lv.maze.dist.size():
+		if lv.maze.dist[i] >= 0:
+			reachable += 1
+			found += int(bool(lv.maze.seen[i]))
+	return Vector2i(found, ceili(reachable * 0.75))
+
 func _try_delivery_door() -> bool:
 	var exit_door := near_delivery_door()
 	if exit_door.is_empty():
 		return false
+	var exploration := delivery_exploration()
+	if exploration.x < exploration.y:
+		hud.say("Explore more rooms before delivering (%d/%d)." % [exploration.x, exploration.y], "اكتشف أوض أكتر قبل التسليم (%d/%d)." % [exploration.x, exploration.y], 4.0)
+		return true
 	var lv: Dictionary = room.lv
 	if lv.get("landscape", "") == "harbour" and not lv.landmark.visited:
 		hud.say("Fit the replacement lens in the harbour lantern first.", "ركّب العدسة الجديدة في فانوس المينا الأول.", 4.0)

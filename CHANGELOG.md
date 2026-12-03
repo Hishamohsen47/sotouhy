@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Exploration and controls (round 70):** Map exits require 75% discovery in new regular mazes. Rooftop arenas stay active outside the rug. Two outfits, two ranged tools, clearer weapon effects, a native 1440p option, keyboard bindings and preserved menu scroll position.
 - **Web startup (round 69):** GitHub Pages loads music on demand, shows a clearer loading screen, and checks the startup pack size before publishing.
 - **Five finale fights (round 68):** Regional bosses, a new Last Call boss, tougher Al-Mansi, flask refills on delivery, individual district silhouettes and new afreet silhouettes.
 - **Night Afareet (round 67):** Darker menus, explicit flask controls, wildlife loot, weapon trails and impacts, and a district afreet with a distinct attack in each of the 14 maps.

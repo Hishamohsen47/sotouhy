@@ -45,6 +45,7 @@ const FLASK_HEAL := 35
 const MANA_PER_SECOND := 1.0
 
 var flasks := MAX_FLASKS
+var outfit := 0
 var hp := 100
 var max_hp := 100
 var wall_t := 0.0
@@ -522,12 +523,22 @@ func _ghost_step(dt: float) -> void:
 	_was_hexed = curse > 0
 
 func _draw() -> void:
+	if outfit != 0 and sprite != null and sprite.visible:
+		var shade := Color("244650") if outfit == 1 else Color("703e36")
+		var light := Color("8be4d9") if outfit == 1 else Color("f8c779")
+		draw_colored_polygon(PackedVector2Array([Vector2(4, 14), Vector2(15, 13), Vector2(17, 29), Vector2(5, 29)]), shade)
+		if outfit == 1:
+			draw_arc(Vector2(10, 10), 9, PI, TAU, 13, shade, 4)
+			draw_line(Vector2(5, 8), Vector2(16, 8), light, 2)
+		else:
+			draw_rect(Rect2(4, 3, 12, 5), shade)
+			draw_line(Vector2(8, 16), Vector2(15, 28), light, 3)
 	if sprite != null and sprite.visible and (absf(vx) > 30.0 or not ground):
 		var collar := Vector2(W / 2.0 - face * 3.0, 12.0)
 		var tail := collar + Vector2(-face * (10.0 + minf(absf(vx) / 22.0, 16.0)), -4.0 + sin(time * 15.0) * 3.0)
 		var fold := collar.lerp(tail, 0.55) + Vector2(0, 3)
 		draw_polyline(PackedVector2Array([collar, fold, tail]), Color("582636"), 5)
-		draw_polyline(PackedVector2Array([collar, fold, tail]), Color("e89468"), 2)
+		draw_polyline(PackedVector2Array([collar, fold, tail]), Color(["e89468", "8be4d9", "f8c779"][outfit]), 2)
 	if curse > 0:   # hexed: violet wisps circle him and an eye glows over his head
 		for k in 5:
 			var a := time * 2.2 + k * TAU / 5
@@ -560,6 +571,9 @@ func _process(_dt: float) -> void:
 	if sprite == null:
 		return
 	_ghost_step(_dt)
+	sprite.show_behind_parent = outfit != 0
+	if sprite.show_behind_parent:
+		queue_redraw()
 	# frames, per docs/SPRITES.md: 0–1 idle · 2–7 run · 8 jump · 9 fall · 10–13 roll · 14–15 attack
 	var f := 0
 	var fc := face
