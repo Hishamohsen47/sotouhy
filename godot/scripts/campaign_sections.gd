@@ -22,12 +22,14 @@ static func stop_at(room: Node, district: int, night: int) -> Dictionary:
 	var best: Dictionary = {}
 	var best_score := -INF
 	for cell in room.cells:
-		if cell.i == 0 or cell.i == finish or cell.i == room.lv.maze.vault:
+		if cell.kind == "closed" or cell.i == 0 or cell.i == finish or cell.i == room.lv.maze.vault:
 			continue
 		var indoor := district in [0, 1]
 		if (cell.kind == "roof") == indoor:
 			continue
-		var point := _find_floor(room, cell)
+		var point := _find_floor(room, cell, 5)
+		if point == Vector2.ZERO:
+			point = _find_floor(room, cell, 2)
 		if point == Vector2.ZERO:
 			continue
 		var distance: float = room.lv.maze.dist[cell.i]
@@ -37,16 +39,16 @@ static func stop_at(room: Node, district: int, night: int) -> Dictionary:
 			best = {x = point.x, y = point.y, cell = cell.i, info = STOPS[district], kind = district}
 	return best
 
-static func _find_floor(room: Node, cell: Dictionary) -> Vector2:
+static func _find_floor(room: Node, cell: Dictionary, right_tiles := 5) -> Vector2:
 	for row in range(9, 18):
 		for col in [14, 18, 10, 22, 6, 25]:
 			var feet := Vector2(cell.x + col * room.TS + 15.0, cell.y + row * room.TS)
-			if _flat(room, feet):
+			if _flat(room, feet, right_tiles):
 				return feet
 	return Vector2.ZERO
 
-static func _flat(room: Node, foot: Vector2) -> bool:
-	for dx in range(-90, 151, 30):
+static func _flat(room: Node, foot: Vector2, right_tiles: int) -> bool:
+	for dx in range(-mini(3, right_tiles) * 30, right_tiles * 30 + 1, 30):
 		if room.tile_at(foot.x + dx, foot.y + 4) != "#" or room.tile_at(foot.x + dx, foot.y - 18) != "." 			or room.tile_at(foot.x + dx, foot.y - 105) != ".":
 			return false
 	return true

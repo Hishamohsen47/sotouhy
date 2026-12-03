@@ -282,7 +282,7 @@ func new_run(seed: int, daily: bool) -> void:
 	nour.combo = 0; nour.combo_t = 0.0; nour.curse = 0
 	combat.best_streak = 0
 	run = {coins = 0, boops = 0, delivered = 0, time = 0.0, district_times = [], seed = seed, daily = daily, banked = 0,
-		route = [0, -1, 3], stage = 0, lantern_layout = 1, sides = 0, tags = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
+		route = [0, -1, 3], stage = 0, lantern_layout = 2, sides = 0, tags = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
 	nour.max_hp = 100 + 25 * ml("soles"); nour.hp = nour.max_hp; nour.trail = nour.max_hp
 	nour.mana_max = 100.0 + 20 * ml("well"); nour.mana = roundf(nour.mana_max * 0.6)
 	nour.skill = "nova"; nour.skill_cd = 0.0; nour.ward = 0.0
@@ -479,6 +479,10 @@ func continue_run() -> void:
 	for k in COMBAT_KEEP:
 		if s.combat.has(k):
 			combat.set(k, s.combat[k])
+	if nour.weapon == "kanzaya":
+		nour.weapon = "stick"
+		nour.sec = "kanzaya"
+		nour.mark = ""
 	nour.trail = nour.hp
 	nour.mana = float(nour.mana); nour.mana_max = float(nour.mana_max)
 	var p0: Dictionary = nour.PERKS0.duplicate()
@@ -578,6 +582,7 @@ func start_district(play_music := true) -> void:
 	d_time = 0.0
 	state = "play"
 	var tower: bool = di == 3 and run.get("final_signal", false)
+	var variant := posmod(seed_value + floori(seed_value / 3.0), 3) if not run.daily and run.get("lantern_layout", 0) >= 2 else 0
 	var district: Dictionary = data.districts[di]
 	var lvd: Dictionary
 	if tower:
@@ -587,16 +592,16 @@ func start_district(play_music := true) -> void:
 			warn = "Press ↓ at each relay", warnA = "دوس ↓ عند كل محطة"}, true)
 		if play_music:
 			Audio.song("st_signal")
-		lvd = MazeGen.new().broadcast_tower(district)
+		lvd = MazeGen.new().broadcast_tower(district, variant)
 	else:
 		if play_music:
 			Audio.district_song(di)
 		var split_finale: bool = run.stage == 1 and loop > 0 and not run.daily
 		var regional_exit: int = EgyptRoutes.GATEWAYS.get(di, -1) if split_finale else -1
 		if EgyptRoutes.TRANSFERS.has(di):
-			lvd = MazeGen.new().landscape_finale(district, di, loop, seed_value)
+			lvd = MazeGen.new().landscape_finale(district, di, loop, seed_value, variant)
 		else:
-			lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) == 1)
+			lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, not run.daily and run.get("lantern_layout", 0) >= 2)
 			Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
 		_pick_doors(lvd)
 		if run.get("rule", "") in ["wedding", "power"]:
@@ -757,13 +762,13 @@ func room_label(i: int) -> Array:
 	var plan: Dictionary = room.lv.maze.get("lantern_plan", {})
 	if not plan.is_empty():
 		if i == plan.fork:
-			return ["Lantern crossroads", "مفترق الفوانيس"]
+			return ["Lantern crossroads", "مفترق الفوانيس"] if di == 1 else ["Crossroads", "مفترق الطرق"]
 		if i == plan.join:
 			return ["Kiosk junction", "ملتقى الكشك"]
 		if i == plan.reward:
 			return ["Treasure alcove", "ركن الكنز"]
 		if i in plan.alley and i not in plan.roofs:
-			return ["Lantern alleys", "حارات الفوانيس"]
+			return ["Lantern alleys", "حارات الفوانيس"] if di == 1 else ["Lower route", "السكة اللي تحت"]
 		if i in plan.roofs:
 			return ["Rooftop passage", "ممر السطوح"]
 	match room.lv.get("landscape", ""):

@@ -26,8 +26,8 @@ func _ready() -> void:
 	rng.seed = 2026
 	var P = main.nour
 	var seen := {}   # what the random play ran into, printed at the end
-	var weapons := ["stick", "kettle", "broom", "pan", "fanous", "matwa", "senga", "tanaya", "kazlak", "kanzaya", "saforya", "maqroota", "seif", "ali", "motaaded"]
-	var throws := ["slipper", "cracker", "ball", "qulla", "bricks", "molotov", "pepsi"]
+	var weapons := ["stick", "kettle", "broom", "pan", "fanous", "matwa", "senga", "tanaya", "kazlak", "saforya", "maqroota", "seif", "ali", "motaaded"]
+	var throws := ["slipper", "cracker", "ball", "qulla", "bricks", "molotov", "pepsi", "kanzaya"]
 	print("Fuzz: %d districts × 6 seeds × 4 events, 12 s of random input each" % main.data.districts.size())
 	for sd in [3, 7, 11, 42, 99, 1234]:
 		for d in main.data.districts.size():

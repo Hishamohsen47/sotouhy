@@ -55,6 +55,7 @@ var atk = null
 var on = null
 var safe := Vector2.ZERO
 var safe_t := 0.0
+var floor_safe := {}
 var sx := 1.0
 var sy := 1.0
 var anim := 0.0
@@ -105,6 +106,8 @@ var touch_x := 0.0
 func place(p: Vector2) -> void:
 	ghosts.clear()
 	x = p.x; y = p.y; vx = 0; vy = 0; safe = p; wrap = 0.0; rush = 0.0
+	floor_safe.clear()
+	safe_t = 0.0
 	ground = false; dash_t = 0; wall_t = 0; sliding = false; on = null
 
 # ---------------------------------------------------------------- button presses (onJump, onJumpUp, onDash)
@@ -339,6 +342,7 @@ func step(dt: float) -> void:
 			safe_t += dt
 			if safe_t > 0.25 and room.tile_at(x - 6, y + H + 4) == "#" and room.tile_at(x + W + 6, y + H + 4) == "#" and not _hazard_near():
 				safe = Vector2(x, y)
+				floor_safe[_recovery_floor(y)] = safe
 	else:
 		safe_t = 0
 	sx = lerpf(sx, 1, dt * 10)
@@ -353,20 +357,26 @@ func step(dt: float) -> void:
 			in_pit = true
 			break
 	if in_pit:
+		var recovery := _pit_recovery()
 		var fd := 20 if combat == null else maxi(1, roundi(20 * combat.assist_mul()))   # the assist setting covers falls too
 		hp -= fd
 		if hp <= 0 and perks.charm:
 			perks.charm = false
 			hp = 1
 			if combat:
-				combat.float_text(safe.x, safe.y - 30, combat.T("Blue eye charm saved you", "الخرزة الزرقا نجّدتك"), "#7fd8ff")
+				combat.float_text(x, y - 30, combat.T("Blue eye charm saved you", "الخرزة الزرقا نجّدتك"), "#7fd8ff")
 		if hp <= 0:
 			if combat:
 				hp = 0
 				combat.died.emit("Fell into an old cistern")
 				return
 			hp = max_hp   # movement-only tests: no death
-		x = safe.x; y = safe.y - 4; vx = 0; vy = 0; inv = 1.6
+		if not recovery.is_finite():
+			if combat:
+				hp = 0
+				combat.died.emit("Fell into an old cistern")
+			return
+		x = recovery.x; y = recovery.y - 4; vx = 0; vy = 0; inv = 1.6
 		_rumble(0.7, 0.5, 250)
 		fell.emit(fd)
 	# rebar
@@ -440,6 +450,33 @@ func _prop_blocks(px: float, py: float) -> bool:
 		if not o.get("wall", false) and _rects(box, o):
 			return true
 	return false
+
+func _recovery_floor(at_y: float) -> int:
+	return room.cell_of(x + W * 0.5, at_y + H * 0.5) / int(room.lv.maze.cols)
+
+func _pit_recovery() -> Vector2:
+	var floor_index := _recovery_floor(y)
+	if floor_safe.has(floor_index):
+		return floor_safe[floor_index]
+	if _recovery_floor(safe.y) == floor_index:
+		return safe
+	var cell: Dictionary = room.cell_at(x + W * 0.5, y + H * 0.5)
+	var best := Vector2.INF
+	var distance := INF
+	for row in range(4, room.TROW):
+		var foot_y: float = cell.y + row * room.TS
+		for col in range(1, room.TCOL - 1):
+			var foot_x: float = cell.x + (col + 0.5) * room.TS
+			if (room.tile_at(foot_x, foot_y + 4) != "#"
+					or room.tile_at(foot_x, foot_y - 5) != "."
+					or room.tile_at(foot_x, foot_y - H) != "."):
+				continue
+			var point := Vector2(foot_x - W * 0.5, foot_y - H)
+			var offset := point.distance_squared_to(Vector2(x, y))
+			if offset < distance:
+				best = point
+				distance = offset
+	return best
 
 func _hazard_near() -> bool:
 	for z in room.hazards:

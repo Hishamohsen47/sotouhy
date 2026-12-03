@@ -404,6 +404,8 @@ func _ready() -> void:
 	check(main.menus.BEASTS.size() == 14, "the stats page shows the afareet guide")
 	# round 13: the satellite dish afreet
 	main.new_run(79, false)
+	# Use the original uninterrupted rooftop for this combat fixture.
+	main.run.lantern_layout = 0
 	main.start_district()
 	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0
 	var fy: float = P.y + P.H
@@ -576,6 +578,8 @@ func _ready() -> void:
 		if lvr.event == "ramadan": ramadans += 1
 	check(rigls >= 10 and ramadans >= 2, "Abu Rigl Maslukha and Ramadan nights turn up (%d rigls, %d Ramadan nights in 40 cities)" % [rigls, ramadans])
 	main.new_run(91, false)
+	# Use the original uninterrupted rooftop for this combat fixture.
+	main.run.lantern_layout = 0
 	main.start_district()
 	main.state = "play"
 	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0; P.ward = 0.0; C2.loop = 0
@@ -632,6 +636,8 @@ func _ready() -> void:
 		towers += lvt.enemies.filter(func(e): return e.type == "tower").size()
 	check(towers >= 8, "haunted pigeon towers turn up (%d in 40 cities)" % towers)
 	main.new_run(93, false)
+	# Use the original uninterrupted rooftop for this combat fixture.
+	main.run.lantern_layout = 0
 	main.start_district()
 	main.state = "play"
 	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0; P.ward = 0.0; C2.loop = 0; P.ground = true
@@ -1499,6 +1505,7 @@ func _ready() -> void:
 		main.start_district()
 		var stop55: Dictionary = main.room.lv.get("campaign_stop", {})
 		if stop55.is_empty():
+			print("Missing district stop %d" % district55)
 			continue
 		stops55 += 1
 		P.place(Vector2(stop55.x - P.W * 0.5, stop55.y - P.H))
@@ -1650,6 +1657,61 @@ func _ready() -> void:
 	main.run.route[1] = 1
 	main.start_district()
 	check(main.room.lv.maze.lantern_plan.is_empty(), "Daily City keeps the original Islamic Cairo generator")
+	check(main.combat.SECONDS.has("kanzaya") and not main.combat.WEAPONS.has("kanzaya"), "Kanzaya is equipped as a throwable only")
+	main.new_run(3, false)
+	main.start_district()
+	P.sec = "kanzaya"
+	main.combat.on_secondary()
+	check(main.room.lv.proj.back().id == "kanzaya", "throwing Kanzaya launches the can")
+	var dog63 := {x = 40, y = 100, w = 30, h = 20}
+	var bird63 := {x = 55, y = 105, w = 18, h = 12}
+	main.room.lv.dogs = [dog63]
+	main.room.lv.birds = [bird63]
+	main.combat._hit_animals({x = 20, y = 80, w = 80, h = 50}, 15, [])
+	check(dog63.hp == 13 and bird63.defeated, "a hit reduces dog health and can defeat a pigeon")
+	main.combat._hit_animals({x = 20, y = 80, w = 80, h = 50}, 15, [])
+	check(dog63.defeated, "dogs can be defeated after taking damage")
+	for district63 in main.data.districts.size():
+		var variants63 := {}
+		for seed63 in [3, 7, 42]:
+			main.new_run(seed63, false)
+			main.di = district63
+			main.run.stage = 0 if district63 == 0 else (2 if district63 == 3 or district63 >= 11 else 1)
+			if main.run.stage > 0:
+				main.run.route[1] = district63
+			main.loop = 1
+			main.start_district()
+			var layout63: Dictionary = main.room.lv
+			check(layout63.exits.all(func(door): return layout63.maze.dist[door.cell] >= 0), "district %d seed %d connects every exit" % [district63, seed63])
+			if layout63.has("landscape"):
+				var geometry63: Array = layout63.oneway.map(func(deck): return [deck.x, deck.y, deck.get("mover", {}).get("sp", 0)])
+				variants63[str(geometry63)] = true
+			else:
+				var rooms63: Array = layout63.maze.cells.map(func(cell): return cell.tpl)
+				variants63[str([rooms63, layout63.maze.adj])] = true
+		check(variants63.size() == 3, "district %d differs across all three gallery seeds" % district63)
+	var tower_variants63 := {}
+	for seed63 in [3, 7, 42]:
+		main.new_run(seed63, false)
+		main.di = 3
+		main.run.stage = 2
+		main.run.final_signal = true
+		main.start_district()
+		var decks63: Array = main.room.lv.oneway.map(func(deck): return [deck.x, deck.y])
+		tower_variants63[str(decks63)] = true
+	check(tower_variants63.size() == 3, "Last Call has three distinct platform layouts")
+	main.new_run(7, false)
+	main.di = 1
+	main.start_district()
+	var drop63: Dictionary = main.room.lv.maze.drops
+	var source63: int = drop63.keys()[0]
+	var point63 := Vector2(drop63[source63], main.room.CH * 2.0 - 62.0)
+	P.safe = main.room.spawn_point()
+	P.floor_safe.clear()
+	P.x = point63.x
+	P.y = point63.y
+	var safe63: Vector2 = P._pit_recovery()
+	check(safe63.is_finite() and safe63.y >= main.room.CH, "bottom-floor recovery never returns to a rooftop checkpoint")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

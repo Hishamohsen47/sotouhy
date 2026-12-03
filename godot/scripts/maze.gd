@@ -55,7 +55,7 @@ static func jclamp(v: float, a: float, b: float) -> float:
 # ---------------------------------------------------------------- genMaze
 
 ## data = {rooms, districts, sizes} from data/*.json; seed = run.seed (the web adds di and loop itself)
-func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false) -> Dictionary:
+func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false, campaign_layout := false) -> Dictionary:
 	di = district
 	var D: Dictionary = data.districts[di]
 	diff = int(D.diff) + loop * 2
@@ -67,8 +67,12 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	# 1. the maze: a randomized depth-first spanning tree, then a few extra links so it loops
 	var E := {}
 	var plan: Dictionary = {}
-	if di == 1 and lantern_layout:
-		plan = preload("res://scripts/lantern_maze.gd").build(cols, rng, split_finale)
+	if campaign_layout or (di == 1 and lantern_layout):
+		# Reserve an extra column when a shallow gateway has three doors.
+		if rows == 2 and regional_exit >= 0:
+			cols = maxi(cols, 6)
+			N = cols * rows
+		plan = preload("res://scripts/lantern_maze.gd").build(cols, rng, split_finale or di == 0, rows, regional_exit >= 0)
 		for link in plan.links:
 			E[_ek(link[0], link[1])] = true
 	else:
@@ -122,9 +126,12 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	# 2. exits: Giza ends on a roof facing the pyramids; Downtown has two, one per route
 	var exits: Array = []
 	if not plan.is_empty():
-		exits.append({cell = plan.exit, to = 3})
+		var destination = null if D.get("storm", false) or D.has("ending") else (1 if di == 0 else 3)
+		exits.append({cell = plan.exit, to = destination})
 		if plan.alternate >= 0:
-			exits.append({cell = plan.alternate, to = 3, final_signal = true})
+			exits.append({cell = plan.alternate, to = 2 if di == 0 else 3, final_signal = di != 0})
+		if plan.departure >= 0:
+			exits.append({cell = plan.departure, to = regional_exit, regional = true})
 	elif D.get("storm", false):
 		exits.append({cell = far.call(func(i): return i < cols and i % cols >= cols - 2), to = null})
 	elif di == 0:
@@ -239,6 +246,13 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	carve()
 	if not plan.is_empty() and surface_drops:
 		_carve_lantern_drop(plan.fork)
+	if campaign_layout and di == 8:
+		# The heavyweight trial needs a broad, high-ceilinged basement floor.
+		var trial_room: Dictionary = cells[plan.reward]
+		for tx in range(17, 28):
+			for ty in range(11, 16):
+				_set_t(trial_room, tx, ty, ".")
+			_set_t(trial_room, tx, 16, "#")
 	var drops := _carve_surface_drops(plan) if surface_drops else {}
 	# 6. tiles → physics, pits, platforms, hazards and things to find
 	tiles_to_level()
@@ -327,7 +341,7 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	return lv
 
 ## The broadcast tower is one open shaft, with three map floors ordered from bottom to top.
-func broadcast_tower(district: Dictionary) -> Dictionary:
+func broadcast_tower(district: Dictionary, layout_variant := 0) -> Dictionary:
 	rng = Rng.new(51)
 	diff = 2
 	di = 3
@@ -349,6 +363,8 @@ func broadcast_tower(district: Dictionary) -> Dictionary:
 	_edges()
 	var relays: Array = []
 	var stations := [365.0, 460.0, 555.0, 650.0, 555.0, 460.0, 365.0, 270.0]
+	for i in stations.size():
+		stations[i] += layout_variant * (12.0 if i % 2 == 0 else -8.0)
 	for step in range(17):
 		var x: float = stations[step % stations.size()]
 		var y := float(rows * CH - TS - (step + 1) * 84)
@@ -791,7 +807,7 @@ func _runs(ch: String, f: Callable) -> void:
 			f.call(x, y, w)
 
 ## Authored shoreline and highland finales keep every route playable with the starting jump.
-func landscape_finale(district: Dictionary, district_id: int, night: int, seed_value: int) -> Dictionary:
+func landscape_finale(district: Dictionary, district_id: int, night: int, seed_value: int, layout_variant := 0) -> Dictionary:
 	rng = Rng.new(seed_value + district_id * 7919)
 	diff = district.diff + night * 2
 	di = district_id
@@ -820,8 +836,8 @@ func landscape_finale(district: Dictionary, district_id: int, night: int, seed_v
 			_landscape_deck(760, 450, 140)
 			_landscape_deck(1060, 450, 140)
 			_landscape_deck(1540, 450, 140)
-			_landscape_deck(300, 402, 112, "dock", 735.0, 118.0, 16.0)
-			_landscape_deck(1090, 402, 112, "dock", 1515.0, 118.0, 16.0)
+			_landscape_deck(300, 402, 112, "dock", 735.0, 118.0 + 8.0 * layout_variant, 16.0)
+			_landscape_deck(1090, 402, 112, "dock", 1515.0, 118.0 - 8.0 * layout_variant, 16.0)
 			# The high breakwater takes more jumps, while the lower raft spans the whole bay.
 			_landscape_deck(302, 322, 146)
 			_landscape_deck(457, 283, 137, "dock", 527, 75, 8)
@@ -832,7 +848,7 @@ func landscape_finale(district: Dictionary, district_id: int, night: int, seed_v
 			_landscape_deck(30, 390, 240)
 			_landscape_deck(212, 315, 155)
 			_landscape_deck(335, 246, 150, "rig", 585.0, 80.0, 0.0, 30.0)
-			_landscape_deck(715, 212, 190)
+			_landscape_deck(715 + 10 * layout_variant, 212 + 8 * layout_variant, 190)
 			_landscape_deck(875, 278, 175)
 			_landscape_deck(1000, 350, 178)
 			for ledge in [Vector2(290, 450), Vector2(550, 450), Vector2(805, 450), Vector2(1045, 450)]:
@@ -848,7 +864,7 @@ func landscape_finale(district: Dictionary, district_id: int, night: int, seed_v
 			_landscape_deck(710, 450, 180)
 			_landscape_deck(280, 401, 160, "ferry", 710, 104, 5)
 			_landscape_deck(745, 390, 260)
-			_landscape_deck(950, 324, 205)
+			_landscape_deck(950, 324 - 8 * layout_variant, 205)
 			_landscape_deck(1110, 255, 230)
 			_landscape_deck(1320, 188, 350)
 			_landscape_deck(1630, 248, 250)

@@ -374,11 +374,43 @@ func _draw_pigeon(t: float) -> void:
 	draw_line(o + Vector2(2 * d, -1), wing_tip, Color("7c7e8e"), 3.0)
 	draw_rect(Rect2(o.x - 2, o.y - 1, 4, 2), Color("78b8a0"))   # the green neck sheen of Teta's birds
 
+func _animal_box(animal: Dictionary, bird: bool) -> Dictionary:
+	if not bird:
+		return animal
+	return {x = animal.x - 9, y = animal.y - 8, w = animal.get("w", 18), h = animal.get("h", 14)}
+
+func _hit_animals(box: Dictionary, damage: float, already_hit: Array) -> bool:
+	var landed := false
+	for group in ["dogs", "birds", "perch"]:
+		var bird: bool = group != "dogs"
+		for animal in lv.get(group, []):
+			if animal.get("defeated", false) or _has(already_hit, animal) or not _ov(box, _animal_box(animal, bird)):
+				continue
+			already_hit.append(animal)
+			landed = true
+			animal.hp = maxf(0.0, animal.get("hp", 14.0 if bird else 28.0) - damage)
+			float_text(animal.x, animal.y - 10, str(roundi(damage)), "#f3d59a")
+			puff(animal.x, animal.y, 4, "#cbd2d8", 65, 90, 2, 0.3)
+			if is_zero_approx(animal.hp):
+				animal.defeated = true
+			elif bird and group == "birds":
+				animal.scat = 0.85
+			elif not bird:
+				animal.stun = 0.65
+	for projectile in lv.get("proj", []):
+		if projectile.kind == "dive" and projectile.t >= 0 and not projectile.get("dead", false) 				and _ov(box, _animal_box(projectile, true)):
+			projectile.dead = true
+			puff(projectile.x, projectile.y, 5, "#d8d8e0", 100, 60, 2, 0.4)
+			landed = true
+	return landed
+
 func _upd_birds(dt: float) -> void:
 	var P := nour
 	var cam_x: float = main.cam_tl.x if main else P.x - 400
 	var hb := {x = P.x, y = P.y, w = P.W, h = P.H}
 	for b in lv.get("birds", []):
+		if b.get("defeated", false):
+			continue
 		if not b.get("active", false) and b.x - cam_x < 960 + 120:
 			b.active = true
 		if not b.get("active", false):
@@ -398,6 +430,8 @@ func _upd_birds(dt: float) -> void:
 	var flap := false
 	var perch: Array = lv.get("perch", [])
 	for b in perch:
+		if b.get("defeated", false):
+			continue
 		b.t += dt
 		if not b.get("st", 0):
 			if absf(b.x - P.x - 10) < 110 and absf(b.y - P.y - 17) < 130:
@@ -489,9 +523,6 @@ func _upd_attack(dt: float) -> void:
 			damage_enemy(e, dmg, P.face * W.kb * kbm * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
 			if a.i == W.combo - 1 and W.has("slow") and not e.dead and not is_boss(e):
 				e.slow = maxf(e.get("slow", 0.0), W.slow)
-			if a.i == W.combo - 1 and W.get("shock", false) and not a.get("shock_done", false):
-				a.shock_done = true
-				_gear_impact(P.weapon, Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), e)
 			if P.mark == "hot" and not e.dead:
 				e.burn = maxf(e.get("burn", 0.0), 1.5)
 			if W.get("burn", false) and not e.dead:   # the kettle: the afreet burns for 2 s
@@ -500,6 +531,7 @@ func _upd_attack(dt: float) -> void:
 				stun(e, 1.2)
 			if a.get("heavy", false):
 				hitstop(0.11); shake(9); rumble(0.7, 0.5, 180)
+		_hit_animals(hb, float(W.dmg[a.i]), a.hit)
 		for c in lv.crates:
 			if not c.broken and _ov(hb, c):
 				break_crate(c)
@@ -812,6 +844,8 @@ func after_step(dt: float, prev_bottom: float) -> void:
 	var P := nour
 	# roof dogs: they chase you along their roof; land on one to boop it
 	for g in lv.dogs:
+		if g.get("defeated", false):
+			continue
 		if absf(g.x - P.x) > 900:
 			continue
 		g.phase = g.get("phase", 0.0) + dt * (absf(g.vx) / 40.0)
@@ -1797,6 +1831,12 @@ func _update_gear_throw(p: Dictionary, dt: float) -> void:
 		if not enemy.dead and _ov({x = p.x - 6, y = p.y - 6, w = 12, h = 12}, enemy):
 			hit = true
 			break
+	var impact_box := {x = p.x - 6, y = p.y - 6, w = 12, h = 12}
+	if not hit:
+		for group in ["dogs", "birds", "perch"]:
+			if lv.get(group, []).any(func(animal): return not animal.get("defeated", false) and _ov(impact_box, _animal_box(animal, group != "dogs"))):
+				hit = true
+				break
 	if hit or p.t > 1.5:
 		p.dead = true
 		_gear_impact(p.id, Vector2(p.x, p.y))
@@ -1807,11 +1847,15 @@ func _gear_impact(id: String, center: Vector2, excluded: Dictionary = {}) -> voi
 	var color := Color(gear.col)
 	lv.fx.append({kind = "ring", x = center.x, y = center.y, r = 5.0, max = radius, t = 0.0, col = color})
 	puff(center.x, center.y, 9, gear.col, 110, 100, 3, 0.4)
+	_hit_animals({x = center.x - radius, y = center.y - radius, w = radius * 2, h = radius * 2}, float(gear.dmg), [])
+	if id == "kanzaya":
+		puff(center.x, center.y, 11, "#e0e4e5", 200, 90, 2, 0.45)
+		sfx("crate", 1.35)
 	for enemy in lv.enemies:
 		var offset := Vector2(enemy.x + enemy.w / 2.0, enemy.y + enemy.h / 2.0) - center
 		if enemy.dead or is_same(enemy, excluded) or offset.length_squared() > radius * radius:
 			continue
-		var damage: float = 6.0 if id == "kanzaya" else float(gear.dmg)
+		var damage: float = float(gear.dmg)
 		damage_enemy(enemy, damage * mul(), signf(offset.x) * (360 if id == "bricks" else 155), false, "")
 		if not enemy.dead:
 			if id == "molotov":
@@ -1885,7 +1929,8 @@ func _draw() -> void:
 	# dogs (drawDog on the web)
 	for g in lv.dogs:
 		if main == null or absf(g.x - main.cam_tl.x - 480) < 700:
-			_draw_dog(g, t)
+			if not g.get("defeated", false):
+				_draw_dog(g, t)
 	# teas, items, orbs
 	for te in lv.teas:
 		if not te.taken:
@@ -1946,6 +1991,8 @@ func _draw() -> void:
 		draw_circle(Vector2(hx.x, hy), 2, Color("1a0a2a"))
 	# pigeons on the huts (drawPerch) and flying flocks (drawBird)
 	for b in lv.get("perch", []):
+		if b.get("defeated", false):
+			continue
 		var X := roundf(b.x / 2) * 2
 		var Y := roundf(b.y / 2) * 2
 		draw_rect(Rect2(X - 4, Y - 6, 8, 5), Color("9a9ca8"))
@@ -1957,6 +2004,8 @@ func _draw() -> void:
 			draw_rect(Rect2(X - 7, Y - (11 if up else 4), 5, 6 if up else 3), wc); draw_rect(Rect2(X + 2, Y - (11 if up else 4), 5, 6 if up else 3), wc)
 			draw_rect(Rect2(X + (3 if b.vx > 0 else -6), Y - 8, 3, 3), wc)
 	for b in lv.get("birds", []):
+		if b.get("defeated", false):
+			continue
 		if not b.get("active", false):
 			continue
 		var d := -1.0 if b.vx < 0 else 1.0
@@ -3311,10 +3360,15 @@ func _draw_tuktuk(e: Dictionary, t: float) -> void:
 	var wx: float = X + (e.w - 18 if f > 0 else 6)
 	draw_rect(Rect2(wx, Y + 8, 12, 10), Color(glow, 0.35))
 	draw_rect(Rect2(X + 4, Y + 18, e.w - 8, 2), Color(1, 0.85, 0.4, 0.6))
-	for wxx in [X + 8, X + e.w - 8]:
-		draw_circle(Vector2(wxx, Y + 30), 5, Color(0.08, 0.06, 0.1, 0.9))
-		draw_circle(Vector2(wxx, Y + 30), 2, Color(glow, 0.7))
+	var rear_wheel := Vector2(cx - f * (e.w * 0.5 - 8.0), Y + 30)
+	draw_circle(rear_wheel, 5, Color(0.08, 0.06, 0.1, 0.9))
+	draw_circle(rear_wheel, 2, Color(glow, 0.7))
 	var hx: float = X + (e.w - 2 if f > 0 else 2)
+	var rear: float = cx - f * 11.0
+	draw_rect(Rect2(rear - 8, Y - 5, 16, 6), body)
+	draw_line(Vector2(rear - 6, Y - 3), Vector2(rear - 6, Y + 18), Color("362032"), 3)
+	draw_circle(Vector2(hx - f * 4, Y + 33), 5, Color("1b1421"))
+	draw_arc(Vector2(hx - f * 4, Y + 33), 4, PI, TAU, 12, Color("e6a66e"), 1.3)
 	var on: bool = e.state != "wind" or int(t * 14) % 2 == 0
 	draw_circle(Vector2(hx, Y + 16), 4, Color(1, 1, 0.75) if on else Color(0.3, 0.3, 0.2))
 	if e.state == "rec":   # stalled: smoke from the engine
