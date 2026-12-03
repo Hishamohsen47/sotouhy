@@ -32,6 +32,7 @@ func _ready() -> void:
 	main.menus._back.call()
 	check(main.menus.page == "title", "the Play menu returns to the home screen")
 	check(Audio._song == "menu_theme" and Audio._a.stream is AudioStreamWAV, "the title plays its dedicated theme")
+	check(Audio._old.stream == null and Audio._old_b.stream == null, "opening the game never queues the district music")
 	main.menus.show_credits(main.menus.show_title)
 	check(main.menus.page == "credits", "the title opens the credits")
 	main.menus.show_title()
@@ -112,6 +113,13 @@ func _ready() -> void:
 	check(Save.meta.story.has("downtown"), "delivering in Downtown unlocks its notebook page")
 	steps(main, 2.6)
 	check(main.state == "kiosk" and main.menus.page == "kiosk" and main.menus.perk_opts.size() == 3, "then Am Sayed's kiosk offers 3 perks")
+	var offered61: Array = main.menus.perk_opts.duplicate()
+	check(main.menus.has_method("show_stall"), "the kiosk provides a separate shop screen")
+	if main.menus.has_method("show_stall"):
+		main.menus.show_stall()
+		check(main.menus.page == "kiosk_stall", "the shop opens separately")
+		main.menus._back.call()
+		check(main.menus.page == "kiosk" and main.menus.perk_opts == offered61, "returning from the shop keeps the original ability choices")
 	# the stall
 	P.hp = 60
 	var shai: Dictionary = main.SHOP.filter(func(i): return i.id == "shai")[0]

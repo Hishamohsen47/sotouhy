@@ -129,7 +129,7 @@ func _ready() -> void:
 	if _shot == "" or _menu_for_shot == "title":
 		# the title screen, with a district playing behind it
 		new_run(seed_value, false)
-		start_district()
+		start_district(false)
 		state = "title"
 		hud.hide()
 		Audio.song("menu_theme")
@@ -564,7 +564,7 @@ static func _today() -> String:
 func _daily_seed() -> int:
 	return int(_today().replace("-", ""))
 
-func start_district() -> void:
+func start_district(play_music := true) -> void:
 	hud.show()
 	if run.get("live", false):
 		_suspend()
@@ -584,10 +584,12 @@ func start_district() -> void:
 		district.merge({name = "Last Call", ar = "اخر ندا", storm = false,
 			sub = "Climb the mast and tune three relays", subA = "اطلع البرج وظبّط التلات محطات",
 			warn = "Press ↓ at each relay", warnA = "دوس ↓ عند كل محطة"}, true)
-		Audio.song("st_signal")
+		if play_music:
+			Audio.song("st_signal")
 		lvd = MazeGen.new().broadcast_tower(district)
 	else:
-		Audio.district_song(di)
+		if play_music:
+			Audio.district_song(di)
 		var split_finale: bool = run.stage == 1 and loop > 0 and not run.daily
 		var regional_exit: int = EgyptRoutes.GATEWAYS.get(di, -1) if split_finale else -1
 		if EgyptRoutes.TRANSFERS.has(di):
@@ -639,7 +641,7 @@ func start_district() -> void:
 	_setup_arena()
 	if not run.daily:
 		CampaignSections.space_encounters(room, di, loop)
-	if room.lv.get("event", "") == "ramadan":
+	if play_music and room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
 	nour.atk = null; nour.inv = 0.0; nour.sec_cd = 0.0
