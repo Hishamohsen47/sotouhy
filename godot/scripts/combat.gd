@@ -393,6 +393,12 @@ func _hit_animals(box: Dictionary, damage: float, already_hit: Array) -> bool:
 			puff(animal.x, animal.y, 4, "#cbd2d8", 65, 90, 2, 0.3)
 			if is_zero_approx(animal.hp):
 				animal.defeated = true
+				var ground_y: float = _ground_top(animal.x, animal.y, animal.y + 340.0)
+				var reward_y: float = ground_y - 16.0 if is_finite(ground_y) and ground_y <= animal.y + 340.0 else animal.y
+				for coin_index in (1 if bird else 2):
+					lv.coins.append({x = animal.x + coin_index * 13, y = reward_y, taken = false})
+				if not bird:
+					lv.orbs.append({x = animal.x, y = animal.y, vx = 0.0, vy = -150.0, t = 0.0, mana = 0})
 			elif bird and group == "birds":
 				animal.scat = 0.85
 			elif not bird:
@@ -622,9 +628,9 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 			return
 	e.hp -= dmg
 	e.flash = 0.12
-	if crit:
-		lv.fx.append({kind = "impact", x = e.x + e.w / 2.0, y = e.y + e.h / 2.0,
-			r = 8.0, max = 31.0, t = 0.0, col = Color("ffdb92"), dir = -1.0 if kb < 0 else 1.0})
+	var weapon_tint := Color(WorkshopGear.GEAR.get(nour.weapon, {}).get("col", "#f5d0a5"))
+	lv.fx.append({kind = "impact", x = e.x + e.w / 2.0, y = e.y + e.h / 2.0,
+		r = 8.0, max = 39.0 if crit else 21.0, t = 0.0, col = weapon_tint, dir = -1.0 if kb < 0 else 1.0})
 	sfx("hit", 1.2 if crit else 1.0)
 	var armored: bool = e.type == "boss" or e.type == "watch" or e.type == "nadaha" or e.type == "tower" or (e.type == "tuktuk" and e.state == "charge") or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
 	if not armored:
@@ -1045,6 +1051,30 @@ func _upd_enemies(dt: float) -> void:
 				sfx("fire")
 				break
 
+func _update_district_afreet(e: Dictionary, target: Vector2) -> void:
+	var spec: Dictionary = e.native
+	e.y = e.home_y + sin(e.anim * 3.0) * 4.0
+	var origin := Vector2(e.x + e.w * 0.5, e.y + e.h * 0.45)
+	if e.state == "wind":
+		if e.t >= spec.wind:
+			for shot in spec.shots:
+				var aim := Vector2.from_angle(e.aim + float(shot[0])) * float(shot[1])
+				lv.proj.append({kind = "fire", x = origin.x, y = origin.y, vx = aim.x, vy = aim.y, t = -float(shot[2]),
+					gravity = shot[3] if shot.size() > 3 else 0, col = Color(spec.color), damage = 10, cause = "Caught by " + spec.en})
+			e.state = "idle"
+			e.cd = 2.1
+		return
+	if e.state == "hurt" and e.t < 0.28:
+		return
+	if e.cd <= 0.0 and target.distance_to(origin) < 330.0 and absf(target.y - origin.y) < 125.0:
+		e.state = "wind"
+		e.t = 0.0
+		e.face = -1.0 if target.x < origin.x else 1.0
+		e.aim = origin.angle_to_point(target)
+		if not e.get("introduced", false):
+			e.introduced = true
+			float_text(origin.x, origin.y - 18.0, T(spec.en, spec.ar), spec.color, true, 1.8)
+
 func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
 	if e.get("practice_dummy", false):
 		e.flash = maxf(0.0, e.flash - dt)
@@ -1089,6 +1119,8 @@ func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
 	var adx := absf(dx)
 	var dir := signf(dx) if dx != 0 else 1.0
 	match e.type:
+		"district":
+			_update_district_afreet(e, Vector2(pcx, pf - 16.0))
 		"boss":
 			_upd_boss(e, dt, pcx)
 		"watch":
@@ -1537,11 +1569,14 @@ func _upd_proj(dt: float) -> void:
 			"workshop_throw":
 				_update_gear_throw(p, dt)
 			"fire":
+				if p.t < 0.0:
+					continue
+				p.vy += p.get("gravity", 0.0) * dt
 				p.x += p.vx * dt; p.y += p.vy * dt
 				if randf() < 0.5:
 					parts.append({x = p.x, y = p.y, vx = R(-20, 20), vy = R(-40, 0), g = 0.0, life = 0.3, max = 0.3, col = Color("ffb347"), s = 3.0})
 				if _ov(hb, {x = p.x - 6, y = p.y - 6, w = 12, h = 12}):
-					p.dead = true; hurt(p.x, "Burned by a possessed lantern", 14)
+					p.dead = true; hurt(p.x, p.get("cause", "Burned by a possessed lantern"), p.get("damage", 14))
 				if p.t > 3.5 or _in_wall(p.x, p.y) or (lv.get("event", "") == "rain" and p.t > 0.9):   # in the rain a fireball fizzles out early
 					p.dead = true
 					if lv.get("event", "") == "rain":
@@ -1847,7 +1882,13 @@ func _gear_impact(id: String, center: Vector2, excluded: Dictionary = {}) -> voi
 	var radius: float = gear.get("radius", 65.0)
 	var color := Color(gear.col)
 	lv.fx.append({kind = "ring", x = center.x, y = center.y, r = 5.0, max = radius, t = 0.0, col = color})
-	puff(center.x, center.y, 9, gear.col, 110, 100, 3, 0.4)
+	var impact_particles := 14
+	var gravity := 220.0
+	match id:
+		"molotov": gravity = -140.0
+		"pepsi": gravity = -55.0
+		"bricks": gravity = 440.0
+	puff(center.x, center.y, impact_particles, gear.col, 150, gravity, 3, 0.44)
 	_hit_animals({x = center.x - radius, y = center.y - radius, w = radius * 2, h = radius * 2}, float(gear.dmg), [])
 	if id == "kanzaya":
 		puff(center.x, center.y, 11, "#e0e4e5", 200, 90, 2, 0.45)
@@ -2057,7 +2098,9 @@ func _draw() -> void:
 				f = 4 if e.state == "wind" else (5 if e.state == "slam" else int(a * 4) % 4)
 			"boss":
 				f = (4 if e.state == "wind" else (5 if e.state == "dive" else (6 if e.state in ["stunned", "rise"] else int(a * 3) % 4))) + (7 if e.phase >= 2 else 0)
-		if e.type == "kite":
+		if e.type == "district":
+			preload("res://scripts/district_afareet.gd").draw(self, e)
+		elif e.type == "kite":
 			_draw_kite(e, t)
 		elif e.type == "spark":
 			_draw_spark(e, t)
@@ -2752,7 +2795,7 @@ func _draw_front() -> void:
 				hand += Vector2(P.face * cos(angle) * 5.0, sin(angle) * 7.0)
 		_front.draw_set_transform(hand.round(), angle * P.face, Vector2(P.face, 1))
 		if WorkshopGear.GEAR.has(P.weapon):
-			WorkshopGear.draw_icon(_front, P.weapon, Vector2.ZERO, 2.0)
+			WorkshopGear.draw_icon(_front, P.weapon, Vector2.ZERO, 2.65 if P.weapon in ["seif", "senga", "motaaded"] else 2.25)
 		else:
 			var icon := _item_icon({kind = "w", id = P.weapon})
 			if icon >= 100:
@@ -2807,11 +2850,16 @@ func _draw_front() -> void:
 	for p in lv.proj:
 		match p.kind:
 			"workshop_throw":
+				var trail := Vector2(p.vx, p.vy).limit_length(420.0) * 0.075
+				var tint := Color(WorkshopGear.GEAR[p.id].col)
+				_front.draw_line(Vector2(p.x, p.y), Vector2(p.x, p.y) - trail, Color(tint, 0.4), 4.0, true)
 				_front.draw_set_transform(Vector2(p.x, p.y), p.t * signf(p.vx) * 6, Vector2.ONE)
 				WorkshopGear.draw_icon(_front, p.id, Vector2.ZERO, 2.0)
 				_front.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"fire":
-				_front.draw_circle(Vector2(p.x, p.y), 6, Color("ffb347"))
+				if p.t < 0.0:
+					continue
+				_front.draw_circle(Vector2(p.x, p.y), 6, p.get("col", Color("ffb347")))
 				_front.draw_circle(Vector2(p.x, p.y), 3, Color("fff1b0"))
 			"rfire":
 				_front.draw_circle(Vector2(p.x, p.y), 6, Color("9fe8ff"))

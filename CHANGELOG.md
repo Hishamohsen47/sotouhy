@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Night Afareet (round 67):** Darker menus, explicit flask controls, wildlife loot, weapon trails and impacts, and a district afreet with a distinct attack in each of the 14 maps.
 - **Courier shift (round 66):** The title menu has a bilingual patch notes tab. Downtown doors select express or supply contracts. Middle districts share the contract system, and completed contracts carry into the kiosk, finale, receipt, and route journal.
 - **Downtown route rewards (round 65):** The first delivery door previews its reward. The rooftop exit pays 15 coins, and the lower exit refills one health flask up to the carrying limit.
 - **Flasks and mana (round 64):** Three health flasks per run, one mana per gameplay second, more frequent coins from enemies, and occasional mana-bearing Noor orbs.
