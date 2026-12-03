@@ -582,7 +582,11 @@ func start_district(play_music := true) -> void:
 	d_time = 0.0
 	state = "play"
 	var tower: bool = di == 3 and run.get("final_signal", false)
-	var variant := posmod(seed_value + floori(seed_value / 3.0), 3) if not run.daily and run.get("lantern_layout", 0) >= 2 else 0
+	var campaign_layout: bool = not run.daily and run.get("lantern_layout", 0) >= 2
+	var layout_seeds := preload("res://scripts/lantern_maze.gd")
+	var variant: int = layout_seeds.variant_for(seed_value) if campaign_layout else 0
+	var map_id: int = layout_seeds.LAST_CALL if tower else di
+	var layout_seed: int = layout_seeds.seed_for(map_id, variant) if campaign_layout else seed_value
 	var district: Dictionary = data.districts[di]
 	var lvd: Dictionary
 	if tower:
@@ -599,9 +603,9 @@ func start_district(play_music := true) -> void:
 		var split_finale: bool = run.stage == 1 and loop > 0 and not run.daily
 		var regional_exit: int = EgyptRoutes.GATEWAYS.get(di, -1) if split_finale else -1
 		if EgyptRoutes.TRANSFERS.has(di):
-			lvd = MazeGen.new().landscape_finale(district, di, loop, seed_value, variant)
+			lvd = MazeGen.new().landscape_finale(district, di, loop, layout_seed, variant)
 		else:
-			lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, not run.daily and run.get("lantern_layout", 0) >= 2)
+			lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout)
 			Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
 		_pick_doors(lvd)
 		if run.get("rule", "") in ["wedding", "power"]:

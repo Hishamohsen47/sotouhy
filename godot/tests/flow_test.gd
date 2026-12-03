@@ -687,6 +687,8 @@ func _ready() -> void:
 		if lvq.event == "rain": rains += 1
 	check(rains >= 2, "rain nights turn up (%d in 40 cities)" % rains)
 	main.new_run(95, false)
+	# Keep the runway clear for the wet-floor and clay-pot measurements.
+	main.run.lantern_layout = 0
 	main.start_district()
 	main.state = "play"
 	P.hp = P.max_hp; P.inv = 0.0; P.dash_t = 0.0; P.ward = 0.0; C2.loop = 0
@@ -1671,6 +1673,12 @@ func _ready() -> void:
 	check(dog63.hp == 13 and bird63.defeated, "a hit reduces dog health and can defeat a pigeon")
 	main.combat._hit_animals({x = 20, y = 80, w = 80, h = 50}, 15, [])
 	check(dog63.defeated, "dogs can be defeated after taking damage")
+	var layout_seeds63 := preload("res://scripts/lantern_maze.gd")
+	var distinct_seeds63 := {}
+	for map63 in range(layout_seeds63.LAST_CALL + 1):
+		for variant63 in range(3):
+			distinct_seeds63[layout_seeds63.seed_for(map63, variant63)] = true
+	check(distinct_seeds63.size() == 45, "each campaign map has its own three seeds")
 	for district63 in main.data.districts.size():
 		var variants63 := {}
 		for seed63 in [3, 7, 42]:

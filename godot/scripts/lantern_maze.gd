@@ -2,6 +2,15 @@ extends RefCounted
 ## Plan the district's routes before selecting any room templates. Blank positions
 ## are solid city blocks. The roof and alley routes share only fork and junction.
 
+# Three layout seeds per map. Last Call has its own entry after the districts.
+const LAST_CALL := 14
+
+static func variant_for(run_seed: int) -> int:
+	return posmod(run_seed + floori(run_seed / 3.0), 3)
+
+static func seed_for(map_id: int, variant: int) -> int:
+	return (map_id + 1) * 1000 + variant + 1
+
 static func build(cols: int, rng, split_finale: bool, rows := 3, regional := false) -> Dictionary:
 	var fork := int(rng.next() * 2.0) if rows >= 3 else 1
 	var join := mini(cols - (3 if rows == 2 and regional else 2), fork + 3 + int(rng.next() * 3.0))
