@@ -147,7 +147,7 @@ func _process(dt: float) -> void:
 	var near_door: Dictionary = main.near_delivery_door() if main != null else {}
 	door_action.visible = main != null and _card_t >= _card_len and (relay_near or not near_door.is_empty())
 	if door_action.visible:
-		var down := Controls.key_name("move_down")
+		var down := "▼" if DisplayServer.is_touchscreen_available() or pad.force else Controls.key_name("move_down")
 		door_action.text = Lang.t("Press %s to tune relay" % down, "دوس %s عشان تظبّط المحطة" % down) if relay_near \
 			else Lang.t("%s · Press %s" % [main.door_preview(near_door), down],
 				"%s · دوس %s" % [main.door_preview(near_door), down])
@@ -163,6 +163,7 @@ func _process(dt: float) -> void:
 	var bs = bars.main.combat.boss if bars.main else null
 	var fighting_boss: bool = bs != null and not bs.dead
 	var touch: bool = DisplayServer.is_touchscreen_available() or pad.force
+	hint.visible = not touch and not map_full.visible
 	var dock := 370.0 if touch or fighting_boss else 403.0
 	msg.offset_top = dock
 	msg.offset_bottom = dock + 44.0

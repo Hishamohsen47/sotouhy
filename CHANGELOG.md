@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Home menu and touch controls (round 58):** A separate Play menu holds Continue, New Run, Daily and Practice. Touch players get a left analog stick, a dedicated Down button, and spaced action controls. Home and Settings offer a fullscreen toggle.
 - **Developer workflow (round 57):** One-command checks with separate quick, campaign and random-play jobs, isolated playtest presets for Ardi, the Sinai oasis and old receipts, and an updated Godot-first handoff.
 - **سطوحي and ارضي (round 56):** The protagonist is Sotouhy (سطوحي), and his underground opposite Ardi (ارضي) can emerge in optional later-night encounters. A coin icon replaces the money wording, and gameplay prompts and notices sit in the lower HUD.
 - **Whole-campaign pass (round 55):** A calmer first delivery and later-night Downtown shortcuts, seeded landmark stops across Cairo and its gateways, clearer Giza dive warnings and tower relay guidance, and new high or low route choices in the regional finales.

@@ -511,3 +511,5 @@ Add one line per work session, newest at the bottom: date, who (Hisham / which A
 | 2026-12-02 | Codex | **Round 42.** Added distinct El-Ghaffir warning glyphs, a sweep preview drawn from the collision range, and layered melee and Noor trails. | Check the sweep cue and shot trails in busy fights with Reduced Flashing enabled. |
 | 2026-12-02 | Codex | **Round 43.** Refreshed map panels and marker shapes, added a bilingual map key, and made the current-room outline steady. | Check the map on desktop and with the touch pad visible. |
 | 2026-12-02 | Codex | **Round 44.** Added the Moon Mirror Roof trial in Giza, a bonus notebook page, movement accents for Abu Saree and afareet, and distinct critical and ranged effects. | Check mirror placement, reward restoration, and effect readability. |
+
+- Round 58 separates Home from Play and adds proportional movement on a left touch stick, a dedicated Down button, and a player-triggered fullscreen toggle. The game keeps its 16:9 layout and the Android export retains immersive mode.
