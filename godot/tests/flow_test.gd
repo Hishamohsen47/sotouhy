@@ -27,6 +27,10 @@ func _ready() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	check(main.state == "title" and main.menus.page == "title", "the game opens on the title screen")
+	main.menus.show_run_menu()
+	check(main.state == "title" and main.menus.page == "run_menu", "Play opens a separate menu before a run starts")
+	main.menus._back.call()
+	check(main.menus.page == "title", "the Play menu returns to the home screen")
 	check(Audio._song == "menu_theme" and Audio._a.stream is AudioStreamWAV, "the title plays its dedicated theme")
 	main.menus.show_credits(main.menus.show_title)
 	check(main.menus.page == "credits", "the title opens the credits")
@@ -1498,6 +1502,38 @@ func _ready() -> void:
 	check(ardi_count56 == 1, "a sampled later-night seed has an eligible rare encounter")
 	main.hud._process(0.0)
 	check(main.hud.door_action.offset_top > 400.0 and main.hud.msg.offset_top > 350.0, "gameplay prompts and notices stay in the lower HUD")
+	main.new_run(7, false)
+	main.start_district()
+	var pad58: Node2D = main.hud.pad
+	pad58.force = true
+	pad58._process(0.0)
+	var touch58 := InputEventScreenTouch.new()
+	touch58.index = 0
+	touch58.pressed = true
+	touch58.position = pad58.STICK_CENTER
+	pad58._input(touch58)
+	check(is_zero_approx(pad58.movement_axis()), "touching the centre of the stick does not move Sotouhy")
+	var drag58 := InputEventScreenDrag.new()
+	drag58.index = 0
+	drag58.position = pad58.STICK_CENTER + Vector2(33, 0)
+	pad58._input(drag58)
+	check(pad58.movement_axis() > 0.2 and pad58.movement_axis() < 0.85, "a partial drag gives proportional movement")
+	drag58.index = 1
+	drag58.position = pad58.STICK_CENTER - Vector2(55, 0)
+	pad58._input(drag58)
+	check(pad58.movement_axis() > 0.0, "a second finger does not take over the movement stick")
+	main.map_open = true
+	pad58._process(0.0)
+	main.map_open = false
+	check(is_zero_approx(pad58.movement_axis()), "opening the map clears touch movement")
+	pad58._input(touch58)
+	drag58.index = 0
+	pad58._input(drag58)
+	check(pad58.movement_axis() < -0.8, "full-left drag gives full left movement")
+	touch58.pressed = false
+	pad58._input(touch58)
+	check(is_zero_approx(pad58.movement_axis()), "lifting the movement thumb stops motion")
+	pad58.force = false
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

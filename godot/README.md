@@ -1,7 +1,7 @@
 # Sotouhy (سطوحي): the Godot 4 port
 
 Work in progress. The full plan, the rules and the resume checklist are in [`../docs/GODOT_PORT.md`](../docs/GODOT_PORT.md).
-The web game in `../game/` is still the main version and is untouched by this folder.
+Godot is the active game. The archived Classic edition lives in `../game/`.
 
 **Engine version: Godot 4.7.2 (standard, not .NET).** Use exactly this version until the port log says otherwise.
 
@@ -9,6 +9,10 @@ The web game in `../game/` is still the main version and is untouched by this fo
 1. Open Godot 4.7.2. In the Project Manager click **Import**, pick `godot/project.godot`, then **Import & Edit**.
    The first open takes a minute while Godot imports the sprites and fonts.
 2. Press **F5** (or the ▶ button at the top right).
+
+Open **Play** from Home to start or continue a run, play the Daily City, or enter practice. Settings, the journal and the guide are available from Home. Use **Fullscreen / windowed** on Home or in Settings. On the web, tap or click it to request fullscreen. The game keeps its aspect ratio on wide screens.
+
+On touch screens, drag the left stick to walk or run. Use ▼ for doors, kiosks, drop-throughs and slams. Jump, attack, roll, throw and Noor have separate buttons. The map switches to directional buttons and releases movement.
 
 | Action | Keyboard | Xbox pad | PlayStation pad |
 |---|---|---|---|

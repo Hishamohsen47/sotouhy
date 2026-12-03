@@ -3,7 +3,7 @@ extends Node2D
 ## running. Each button is a TouchScreenButton that presses the same input action as the keyboard or a pad,
 ## so the game code doesn't know or care where the press came from.
 ##
-## Left thumb: ◀ ▶ run, ▼ drop through platforms or use a kiosk. Right thumb: roll, throw, Noor skill,
+## Left thumb: analog movement and a separate Down button. Right thumb: roll, throw, Noor skill,
 ## hit (hold for a heavy), jump (hold to jump higher). Top right, under the minimap: map and pause.
 ## `force = true` shows them anywhere (screenshots and tests: `--touch`).
 
@@ -13,6 +13,11 @@ var _buttons: Array[TouchScreenButton] = []
 var _tex := {}
 
 const INK := Color("f3e6c8")
+const STICK_CENTER := Vector2(106, 444)
+const STICK_RADIUS := 57.0
+const STICK_DEADZONE := 0.17
+var _finger := -1
+var _stick := Vector2.ZERO
 
 func _ready() -> void:
 	_tex.n = _circle(64, Color(14 / 255.0, 11 / 255.0, 22 / 255.0, 0.45), Color(1, 1, 1, 0.3))
@@ -21,13 +26,13 @@ func _ready() -> void:
 	_tex.sp = _circle(44, Color(242 / 255.0, 165 / 255.0, 65 / 255.0, 0.45), Color(1, 1, 1, 0.5))
 	_add("move_left", Vector2(58, 478), "left", true)
 	_add("move_right", Vector2(138, 478), "right", true)
-	_add("move_down", Vector2(98, 404), "down", true, true)
+	_add("move_down", Vector2(199, 459), "down", false, true)
 	_add("move_up", Vector2(98, 346), "jump", false, true)
 	_buttons.back().hide()
-	_add("dash", Vector2(616, 478), "roll")
-	_add("secondary", Vector2(688, 478), "throw")
-	_add("skill", Vector2(760, 478), "skill")
-	_add("attack", Vector2(832, 478), "attack")
+	_add("dash", Vector2(810, 374), "roll")
+	_add("secondary", Vector2(734, 459), "throw")
+	_add("skill", Vector2(901, 374), "skill")
+	_add("attack", Vector2(819, 466), "attack")
 	_add("jump", Vector2(904, 466), "jump")
 	_add("map", Vector2(866, 160), "map", false, true)
 	_add("pause", Vector2(920, 160), "pause", false, true)
@@ -51,7 +56,7 @@ func _add(action: String, center: Vector2, glyph: String, passby := false, small
 	b.texture_pressed = _tex.sp if small else _tex.p
 	b.position = center - Vector2(d, d) / 2.0
 	var sh := CircleShape2D.new()
-	sh.radius = d * 0.62   # a little bigger than it looks: thumbs are imprecise
+	sh.radius = d * 0.54   # a little bigger than it looks: thumbs are imprecise
 	b.shape = sh
 	b.action = action
 	b.passby_press = passby
@@ -66,12 +71,16 @@ func _add(action: String, center: Vector2, glyph: String, passby := false, small
 func _process(_dt: float) -> void:
 	var st: String = main.state if main else "play"
 	visible = st == "play" and (force or DisplayServer.is_touchscreen_available())
+	if not _stick_enabled():
+		_clear_stick()
+	queue_redraw()
 	if not visible:
 		return
 	var map_open: bool = main != null and main.map_open
 	var travel: bool = map_open and main.hud.map_full.travel
 	for button in _buttons:
 		match button.action:
+			"move_left", "move_right": button.visible = map_open
 			"move_up": button.visible = map_open and not travel
 			"move_down", "secondary": button.visible = not travel
 			"attack", "skill", "dash", "pause": button.visible = not map_open
@@ -106,3 +115,48 @@ func _glyph(g: Node2D, kind: String, k: float) -> void:
 		"pause":
 			g.draw_rect(Rect2(-s * 0.6, -s * 0.7, s * 0.4, s * 1.4), INK)
 			g.draw_rect(Rect2(s * 0.2, -s * 0.7, s * 0.4, s * 1.4), INK)
+
+func _stick_enabled() -> bool:
+	return (force or DisplayServer.is_touchscreen_available()) and (main == null or (main.state == "play" and not main.map_open))
+
+func movement_axis() -> float:
+	if not _stick_enabled():
+		return 0.0
+	var amount := absf(_stick.x)
+	return signf(_stick.x) * clampf(inverse_lerp(STICK_DEADZONE, 1.0, amount), 0.0, 1.0)
+
+func _clear_stick() -> void:
+	_finger = -1
+	_stick = Vector2.ZERO
+
+func _notification(kind: int) -> void:
+	if kind == NOTIFICATION_APPLICATION_FOCUS_OUT or kind == NOTIFICATION_APPLICATION_PAUSED:
+		_clear_stick()
+
+func _input(event: InputEvent) -> void:
+	if not _stick_enabled():
+		return
+	if event is InputEventScreenTouch:
+		if event.index == _finger and (not event.pressed or event.canceled):
+			_clear_stick()
+			get_viewport().set_input_as_handled()
+		elif _finger == -1 and event.pressed and not event.canceled:
+			var local := make_input_local(event) as InputEventScreenTouch
+			if local.position.distance_to(STICK_CENTER) <= STICK_RADIUS + 10.0:
+				_finger = event.index
+				_stick = ((local.position - STICK_CENTER) / STICK_RADIUS).limit_length()
+				get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag and event.index == _finger:
+		var local := make_input_local(event) as InputEventScreenDrag
+		_stick = ((local.position - STICK_CENTER) / STICK_RADIUS).limit_length()
+		get_viewport().set_input_as_handled()
+
+func _draw() -> void:
+	if not _stick_enabled():
+		return
+	draw_circle(STICK_CENTER, STICK_RADIUS, Color("150e22a0"))
+	draw_arc(STICK_CENTER, STICK_RADIUS, 0, TAU, 48, Color("c5a8c985"), 2, true)
+	draw_line(STICK_CENTER - Vector2(39, 0), STICK_CENTER + Vector2(39, 0), Color("c5a8c94b"), 2)
+	var thumb := STICK_CENTER + _stick * 39.0
+	draw_circle(thumb, 23, Color("cc9965c4") if _finger >= 0 else Color("413049dd"))
+	draw_arc(thumb, 22, 0, TAU, 36, Color("f0cf9a98"), 1.5, true)

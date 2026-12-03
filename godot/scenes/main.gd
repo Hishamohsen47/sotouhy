@@ -798,6 +798,7 @@ func _physics_process(dt: float) -> void:
 			hud.say("Mona: " + ev[0], "منى: " + ev[1], 5.0)
 	nour.inp.left = Input.is_action_pressed("move_left")
 	nour.inp.right = Input.is_action_pressed("move_right") or _auto_run
+	nour.touch_x = hud.pad.movement_axis()
 	nour.inp.down = Input.is_action_pressed("move_down")
 	nour.inp.jump = Input.is_action_pressed("jump")
 	if Input.is_action_just_pressed("jump"):

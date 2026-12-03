@@ -98,6 +98,7 @@ func reset_perks() -> void:
 
 ## held inputs, set every tick by main.gd (or by tests)
 var inp := {left = false, right = false, down = false, jump = false, attack = false}
+var touch_x := 0.0
 
 @onready var sprite: Sprite2D = get_node_or_null("Sprite")
 
@@ -135,7 +136,12 @@ func on_dash() -> void:
 	atk = null
 	chg = -1
 	vy = 0.0 if ground else minf(vy, 0.0)
-	face = -1 if inp.left else (1 if inp.right else face)
+	if inp.left:
+		face = -1
+	elif inp.right:
+		face = 1
+	elif not is_zero_approx(touch_x):
+		face = int(signf(touch_x))
 	vx = face * 450.0
 	_rumble(0.2, 0.4, 110)
 
@@ -169,6 +175,10 @@ func step(dt: float) -> void:
 		combat.update(dt)
 	# horizontal
 	var want := (1 if inp.right else 0) - (1 if inp.left else 0)
+	var strength := 1.0
+	if not inp.left and not inp.right:
+		want = int(signf(touch_x))
+		strength = absf(touch_x)
 	if dash_t > 0:
 		dash_t -= dt
 		if dash_t <= 0:
@@ -191,6 +201,7 @@ func step(dt: float) -> void:
 		if wall_lock > 0:
 			wall_lock -= dt
 		elif want != 0:
+			mx *= strength
 			face = want
 			if absf(vx) > mx and signf(vx) == want:
 				vx = want * maxf(mx, absf(vx) - 2400 * dt)

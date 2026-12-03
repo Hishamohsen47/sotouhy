@@ -233,26 +233,10 @@ func show_title() -> void:
 	col.custom_minimum_size.x = 380
 	col.add_theme_constant_override("separation", 10)
 	box.add_child(col)
-	if main.can_continue():   # a run saved at the start of a district (Godot only)
-		var cl: Array = main.continue_label()
-		_button(col, T("Continue: %s, night %d" % [cl[0], cl[2]], "كمّل: %s، الليلة %d" % [cl[1], cl[2]]), func(): main.continue_run())
-		var at_kiosk: bool = Save.meta.suspend.get("kiosk", false)
-		_label(col, T("From Am Sayed's kiosk", "من كشك عم سيد") if at_kiosk else T("From the district entrance", "من مدخل الحي"), 15, C_DIM, false, true)
-	var start_button := _button(col, T("Start a run", "ابدأ جولة"), func(): main.start_run(false))
-	start_button.add_theme_color_override("font_color", C_GOLD)
-	start_button.add_theme_font_size_override("font_size", 23)
-	var start_style := start_button.get_theme_stylebox("normal", "Button").duplicate() as StyleBoxFlat
-	if start_style:
-		start_style.bg_color = Color("422b41")
-		start_style.border_color = C_GOLD
-		start_button.add_theme_stylebox_override("normal", start_style)
-	_button(col, T("Weapon practice", "تجربة السلاح"), show_practice)
-	var hn: int = main.heat_on().size()
-	_button(col, T("Teta's challenges (%d on · score ×%.1f)" % [hn, main.heat_mul(main.heat_on())], "تحديات تيتا (%d شغّالين · السكور ×%.1f)" % [hn, main.heat_mul(main.heat_on())]) if hn
-		else T("Teta's challenges (off)", "تحديات تيتا (مقفولة)"), func(): show_challenges())
-	var rule: Dictionary = main.daily_rule()
-	_button(col, T("Daily city · " + rule.n[0], "مدينة النهارده · " + rule.n[1]), func(): main.start_run(true))
-	_label(col, T(rule.d[0], rule.d[1]), 15, C_DIM, false, true)
+	var play := _button(col, T("Play", "العب"), show_run_menu)
+	play.add_theme_color_override("font_color", C_GOLD)
+	play.add_theme_font_size_override("font_size", 26)
+	_button(col, T("Fullscreen / windowed", "ملء الشاشة / نافذة"), _toggle_fullscreen).action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	var library := _grid(col)
 	_button(library, T("Workshop (%d noor)" % Save.meta.noor, "الورشة (%d نور)" % Save.meta.noor), show_workshop)
 	_button(library, T("Teta's notebook (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()], "كشكول تيتا (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()]), show_notebook)
@@ -265,11 +249,50 @@ func show_title() -> void:
 		Audio.song("title")
 		play_story(main.OPENING + main.STORY.prologue, func(): main.to_title()))
 	_button(library, T("Credits", "أسماء فريق العمل"), func(): show_credits(show_title))
+	if not OS.has_feature("web"):
+		_button(library, T("Quit", "خروج"), func(): get_tree().quit())
 	for button in library.get_children():
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if not OS.has_feature("web"):   # a browser tab can't be quit from inside
-		_button(col, T("Quit", "خروج"), func(): get_tree().quit())
 	_focus_first()
+
+func show_run_menu() -> void:
+	var box := _open("run_menu", show_run_menu, show_title)
+	_label(box, T("Play Sotouhy", "العب سطوحي"), 56, C_GOLD, true, true)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.custom_minimum_size.x = 460
+	col.add_theme_constant_override("separation", 12)
+	box.add_child(col)
+	if main.can_continue():   # a run saved at the start of a district (Godot only)
+		var cl: Array = main.continue_label()
+		_button(col, T("Continue: %s, night %d" % [cl[0], cl[2]], "كمّل: %s، الليلة %d" % [cl[1], cl[2]]), func(): main.continue_run())
+		var at_kiosk: bool = Save.meta.suspend.get("kiosk", false)
+		_label(col, T("From Am Sayed's kiosk", "من كشك عم سيد") if at_kiosk else T("From the district entrance", "من مدخل الحي"), 15, C_DIM, false, true)
+	var start_button := _button(col, T("New run", "جولة جديدة"), func(): main.start_run(false))
+	start_button.add_theme_color_override("font_color", C_GOLD)
+	start_button.add_theme_font_size_override("font_size", 23)
+	var start_style := start_button.get_theme_stylebox("normal", "Button").duplicate() as StyleBoxFlat
+	if start_style:
+		start_style.bg_color = Color("422b41")
+		start_style.border_color = C_GOLD
+		start_button.add_theme_stylebox_override("normal", start_style)
+	_button(col, T("Weapon practice", "تجربة السلاح"), show_practice)
+	var hn: int = main.heat_on().size()
+	_button(col, T("Teta's challenges (%d on · score ×%.1f)" % [hn, main.heat_mul(main.heat_on())], "تحديات تيتا (%d شغّالين · السكور ×%.1f)" % [hn, main.heat_mul(main.heat_on())]) if hn
+		else T("Teta's challenges (off)", "تحديات تيتا (مقفولة)"), func(): show_challenges("", show_run_menu))
+	var rule: Dictionary = main.daily_rule()
+	_button(col, T("Daily city · " + rule.n[0], "مدينة النهارده · " + rule.n[1]), func(): main.start_run(true))
+	_label(col, T(rule.d[0], rule.d[1]), 15, C_DIM, false, true)
+	_button(col, T("Back", "رجوع"), show_title)
+	_focus_first()
+
+func _toggle_fullscreen() -> void:
+	var mode := DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func show_credits(back: Callable) -> void:
 	var box := _open("credits", func(): show_credits(back), back)
@@ -285,8 +308,10 @@ func show_credits(back: Callable) -> void:
 	_button(box, T("Back", "رجوع"), back)
 	_focus_first()
 
-func show_practice() -> void:
-	var box := _open("practice", show_practice, func(): main.to_title())
+func show_practice(back := Callable()) -> void:
+	if not back.is_valid():
+		back = show_run_menu
+	var box := _open("practice", func(): show_practice(back), back)
 	_label(box, T("Weapon practice", "تجربة السلاح"), 52, C_GOLD, true, true)
 	_label(box, T("Try a loadout against targets at three distances.", "جرّب السلاح على تلات أهداف بمسافات مختلفة."), 17, C_DIM, false, true)
 	var weapons: Array = main.combat.WEAPONS.keys()
@@ -295,7 +320,7 @@ func show_practice() -> void:
 	var throwable_picker := _practice_picker(box, T("Throwable", "المقذوف"), throwables, main.combat.SECONDS, main.nour.sec)
 	_button(box, T("Enter practice room", "ادخل أوضة التجربة"), func():
 		main.start_practice(weapons[weapon_picker.selected], throwables[throwable_picker.selected]))
-	_button(box, T("Back to title", "ارجع للبداية"), func(): main.to_title())
+	_button(box, T("Back", "رجوع"), back)
 	_focus_first()
 
 func _practice_picker(box: VBoxContainer, caption: String, ids: Array, gear: Dictionary, current: String) -> OptionButton:
@@ -309,8 +334,10 @@ func _practice_picker(box: VBoxContainer, caption: String, ids: Array, gear: Dic
 
 # ---------------------------------------------------------------- Teta's challenges (main.HEAT, Godot only)
 
-func show_challenges(focus_id := "") -> void:
-	var box := _open("challenges", func(): show_challenges(focus_id), show_title)
+func show_challenges(focus_id := "", back := Callable()) -> void:
+	if not back.is_valid():
+		back = show_title
+	var box := _open("challenges", func(): show_challenges(focus_id, back), back)
 	_label(box, T("Teta's challenges", "تحديات تيتا"), 44, C_GOLD, true, true)
 	var h: Array = main.heat_on()
 	_label(box, T("Make the night harder on purpose. Each challenge adds 20%% to your score. Normal runs only: the daily city stays the same for everyone. Score now: ×%.1f" % main.heat_mul(h),
@@ -321,11 +348,11 @@ func show_challenges(focus_id := "") -> void:
 		var b := _card(box, "", T("On", "شغّال") if h.has(id) else T("Off", "مقفول"), T(c.n[0], c.n[1]), T(c.d[0], c.d[1]), T("+20% score", "+20% سكور"), false, func():
 			main.toggle_heat(id)
 			Audio.sfx("pick")
-			show_challenges(id))
+			show_challenges(id, back))
 		if id == focus_id:
 			focus_btn = b
 	_button(box, T("Start a run", "ابدأ جولة"), func(): main.start_run(false))
-	_button(box, T("Back", "رجوع"), show_title)
+	_button(box, T("Back", "رجوع"), back)
 	if focus_btn:
 		await get_tree().process_frame
 		if is_instance_valid(focus_btn):
@@ -413,6 +440,7 @@ func show_settings(back: Callable, focus_k := "") -> void:
 			show_settings(back, k))
 		if k == focus_k:
 			focus_btn = b
+	_button(box, T("Fullscreen / windowed", "ملء الشاشة / نافذة"), _toggle_fullscreen).action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_button(box, T("Controls (change keys)", "التحكم (غيّر الزراير)"), func(): show_controls(func(): show_settings(back, focus_k)))
 	_button(box, T("Export the run log (CSV)", "صدّر سجل الجولات (CSV)"), func():
 		var p: String = Save.export_csv()
@@ -746,7 +774,7 @@ func show_pause() -> void:
 	if main.practice:
 		_label(box, T("Weapon practice", "تجربة السلاح"), 52, C_GOLD, true, true)
 		_button(box, T("Resume practice", "كمّل التجربة"), func(): main.resume())
-		_button(box, T("Change loadout", "غيّر السلاح"), show_practice)
+		_button(box, T("Change loadout", "غيّر السلاح"), func(): show_practice(show_pause))
 		_button(box, T("Back to title", "ارجع للبداية"), func(): main.to_title())
 		_focus_first()
 		return

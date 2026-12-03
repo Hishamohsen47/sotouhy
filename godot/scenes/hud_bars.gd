@@ -90,6 +90,7 @@ func _draw() -> void:
 		[{slipper = 3, cracker = 4, ball = 102, qulla = 104}.get(P.sec, 4), P.sec_cd / maxf(0.01, C.SECONDS[P.sec].cd) if P.sec != "" else 0.0, Controls.key_name("secondary")],
 		[ICON_SKILL.get(P.skill, 5), P.skill_cd / maxf(0.01, C.SKILLS[P.skill].cd) if P.skill != "" else 0.0, Controls.key_name("skill")],
 	]
+	var touch: bool = main.hud.pad.force or DisplayServer.is_touchscreen_available()
 	var pad: String = Controls.pad_kind()
 	if pad == "sony":
 		slots[0][2] = "□"; slots[1][2] = "△"; slots[2][2] = "R1"
@@ -123,7 +124,8 @@ func _draw() -> void:
 			draw_rect(Rect2(sx + 2, sy + 36, 38 * remaining, 4), bar)
 		if i == 2 and P.skill != "" and P.mana < C.SKILLS[P.skill].cost:
 			draw_rect(r, Color(0.2, 0.3, 0.6, 0.35))
-		_text(Vector2(sx + 2, sy + 54), slots[i][2], 12, Color("c8b8d8"))
+		if not touch:
+			_text(Vector2(sx + 2, sy + 54), slots[i][2], 12, Color("c8b8d8"))
 	if P.mark != "" and C.MARKS.has(P.mark):   # round 24: the weapon's craft mark, a gem on its slot
 		var gc := Vector2(x0 + 36, sy + 6)
 		draw_colored_polygon(PackedVector2Array([gc + Vector2(0, -6), gc + Vector2(6, 0), gc + Vector2(0, 6), gc + Vector2(-6, 0)]), Color(C.MARKS[P.mark].col))
@@ -152,10 +154,10 @@ func _draw() -> void:
 		if ec.get("express", false) and not ec.open and not ec.get("shut", false):
 			var el: float = ec.left
 			var ecol := Color("7dff9b").lerp(Color("ff5f5f"), 1.0 - el / ec.limit)
-			var timer := Vector2(x0 + 7, size.y - 64.0)
+			var timer := Vector2(244.0 if touch else x0 + 7, size.y - 64.0)
 			draw_arc(timer, 7.0, 0, TAU, 18, ecol, 1.5)
 			draw_polyline(PackedVector2Array([timer - Vector2(0, 4), timer, timer + Vector2(3, 2)]), ecol, 1.5)
-			_text(Vector2(x0 + 20, size.y - 59.0), "%d:%02d" % [int(el) / 60, int(el) % 60], 16, ecol)
+			_text(timer + Vector2(13, 5), "%d:%02d" % [int(el) / 60, int(el) % 60], 16, ecol)
 	var arena: Dictionary = C.lv.get("arena", {})
 	if main.state == "play" and arena.get("st", "") == "fight" and arena.has("trial"):
 		_draw_trial_status(arena)
