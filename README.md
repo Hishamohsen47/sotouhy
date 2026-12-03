@@ -16,7 +16,7 @@ The whole thing is one HTML file. It uses no libraries, and its music is generat
 
 ## Play it right now
 
-**Option A (online):** open https://hishamohsen47.github.io/sotouhy/ for the latest Godot version. It is built from `godot/` and published by `.github/workflows/pages.yml` on every merge to `main`.
+**Option A (online):** open https://hishamohsen47.github.io/sotouhy/ for the latest Godot version. It is built from `godot/` and published by the Pages workflow on every merge to `main`. The first load downloads the Godot engine and game pack. Music tracks load as you reach them. A cold load on Android can take longer while the browser downloads and initializes the engine.
 
 **Option B (Godot, offline):** open `godot/project.godot` in Godot 4.7.2 and press F5, or export a build (see `godot/README.md`).
 

@@ -6,12 +6,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  pull_request:
+    paths: ['godot/**', 'game/**', '.github/workflows/pages.yml']
 permissions:
   contents: read
   pages: write
   id-token: write
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'production' }}
   cancel-in-progress: true
 env:
   GODOT_VERSION: 4.7.2
@@ -45,11 +47,15 @@ jobs:
         working-directory: godot
         run: |
           mkdir -p ../build/web
-          godot --headless --export-release "Web" ../build/web/index.html
-          test -f ../build/web/index.pck
+          godot --headless --export-release "Web Pages" ../build/web/index.html
+          test -s ../build/web/index.wasm
+          test -s ../build/web/index.pck
+          wc -c ../build/web/index.pck ../build/web/index.wasm
+          test $(wc -c < ../build/web/index.pck) -lt 10485760
       - name: Assemble the site
         run: |
-          mkdir -p _site/classic
+          mkdir -p _site/classic _site/music
+          cp godot/audio/music/*.ogg _site/music/
           cp -r build/web/. _site/
           cp -r game/. _site/classic/
           touch _site/.nojekyll
@@ -57,6 +63,7 @@ jobs:
         with:
           path: _site
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:

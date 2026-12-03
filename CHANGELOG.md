@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Web startup (round 69):** GitHub Pages loads music on demand, shows a clearer loading screen, and checks the startup pack size before publishing.
 - **Five finale fights (round 68):** Regional bosses, a new Last Call boss, tougher Al-Mansi, flask refills on delivery, individual district silhouettes and new afreet silhouettes.
 - **Night Afareet (round 67):** Darker menus, explicit flask controls, wildlife loot, weapon trails and impacts, and a district afreet with a distinct attack in each of the 14 maps.
 - **Courier shift (round 66):** The title menu has a bilingual patch notes tab. Downtown doors select express or supply contracts. Middle districts share the contract system, and completed contracts carry into the kiosk, finale, receipt, and route journal.
