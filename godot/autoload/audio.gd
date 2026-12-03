@@ -41,6 +41,7 @@ var _b: AudioStreamPlayer     # fight stem
 var _old: AudioStreamPlayer   # the previous track, fading out
 var _old_b: AudioStreamPlayer
 var _song := ""
+var _song_request := 0
 var _combat := 0.0
 var _combat_target := 0.0
 var _fade_in := 1.0
@@ -115,14 +116,24 @@ func song(name: String) -> void:
 	if name == _song:
 		return
 	_song = name
+	_song_request += 1
+	if OS.has_feature("pages_music") and not name.is_empty() and not _generated_song(name):
+		_request_pages_song(name, _song_request)
+		return
+	_start_song(name)
+
+func _start_song(name: String, explore: AudioStream = null, fight: AudioStream = null) -> void:
 	# the playing track becomes the fading one
 	var t := _old; _old = _a; _a = t
 	t = _old_b; _old_b = _b; _b = t
-	if name in ["st_signal", "broadcast_reprise", "menu_theme", "st_afareet"]:
+	if _generated_song(name):
 		if not _cache.has(name):
 			_cache[name] = SignalMusic.render(name == "broadcast_reprise", name == "menu_theme", name == "st_afareet")
 		_a.stream = _cache[name]
 		_b.stream = null
+	elif OS.has_feature("pages_music"):
+		_a.stream = explore
+		_b.stream = fight
 	else:
 		_a.stream = _load("res://audio/music/%s.ogg" % name)
 		_b.stream = _load("res://audio/music/%s_fight.ogg" % name)
@@ -132,6 +143,42 @@ func song(name: String) -> void:
 		_a.play()
 	if _b.stream:
 		_b.play()   # starts with the explore stem, so the two stay sample-aligned
+
+static func _generated_song(name: String) -> bool:
+	return name in ["st_signal", "broadcast_reprise", "menu_theme", "st_afareet"]
+
+func _request_pages_song(name: String, generation: int) -> void:
+	var music_root: String = str(JavaScriptBridge.eval("new URL('music/', document.baseURI).href"))
+	var has_fight := name in DISTRICT_SONGS or name == "ramadan"
+	var request := {generation = generation, name = name, pending = 2 if has_fight else 1, explore = null, fight = null}
+	_fetch_pages_stem(music_root + name + ".ogg", request, "explore")
+	if has_fight:
+		_fetch_pages_stem(music_root + name + "_fight.ogg", request, "fight")
+
+func _fetch_pages_stem(url: String, request: Dictionary, stem: String) -> void:
+	var download := HTTPRequest.new()
+	download.timeout = 15.0
+	add_child(download)
+	download.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+		download.queue_free()
+		var stream: AudioStreamOggVorbis
+		if request.generation == _song_request and result == HTTPRequest.RESULT_SUCCESS and code == 200:
+			stream = AudioStreamOggVorbis.load_from_buffer(body)
+			if stream:
+				stream.loop = true
+		_finish_pages_stem(request, stem, stream)
+	, CONNECT_ONE_SHOT)
+	if download.request(url) != OK:
+		download.queue_free()
+		_finish_pages_stem(request, stem, null)
+
+func _finish_pages_stem(request: Dictionary, stem: String, stream: AudioStream) -> void:
+	if request.generation != _song_request:
+		return
+	request[stem] = stream
+	request.pending -= 1
+	if request.pending == 0:
+		_start_song(request.name, request.explore, request.fight if request.explore != null else null)
 
 ## the current station id (saved in the settings)
 func station() -> String:
@@ -146,7 +193,7 @@ func district_song(di: int) -> void:
 	if st in ["signal", "afareet"]:
 		song("st_" + st)
 		return
-	song(DISTRICT_SONGS[di] if st == "auto" or not ResourceLoader.exists("res://audio/music/st_%s.ogg" % st) else "st_" + st)
+	song(DISTRICT_SONGS[di] if st == "auto" or (not OS.has_feature("pages_music") and not ResourceLoader.exists("res://audio/music/st_%s.ogg" % st)) else "st_" + st)
 
 ## the next station (N or L3 while playing); returns the new station id
 func next_station() -> String:
