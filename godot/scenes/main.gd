@@ -1769,8 +1769,20 @@ func door_destination(door: Dictionary) -> String:
 		return Lang.t("Last Call", "اخر ندا")
 	return Lang.t(district.name, district.ar)
 
+const ROOFTOP_ROUTE_COINS := 15
+
+func first_route_reward(door: Dictionary) -> int:
+	if di != 0 or loop != 0 or run.daily or run.stage != 0 or run.delivered != 0:
+		return -1
+	return room.lv.exits.find(door) if door.get("to") != null else -1
+
 func door_preview(door: Dictionary) -> String:
 	var label := door_destination(door)
+	match first_route_reward(door):
+		0: return label + " · +" + Menus.money(ROOFTOP_ROUTE_COINS)
+		1:
+			var refill := Lang.t("Refill 1 flask", "تعويض قزازة علاج") if nour.flasks < nour.MAX_FLASKS else Lang.t("Flasks full", "قزايز العلاج كاملة")
+			return label + " · " + refill
 	if door.get("to") == null:
 		return label
 	var destination: int = EgyptRoutes.GATEWAYS.get(int(door.to), -1)
@@ -1917,6 +1929,9 @@ func _deliver(ex: Dictionary) -> void:
 	shake = 3.0
 	if run.stage == 0 and ex.get("to", null) != null:
 		run.route[1] = int(ex.to)
+		match first_route_reward(ex):
+			0: nour.coins += ROOFTOP_ROUTE_COINS
+			1: nour.flasks = mini(nour.MAX_FLASKS, nour.flasks + 1)
 	elif run.stage == 1 and room.lv.exits.size() > 1:
 		run.final_signal = ex.get("final_signal", false)
 		if ex.get("regional", false):

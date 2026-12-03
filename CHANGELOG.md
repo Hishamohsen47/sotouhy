@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Downtown route rewards (round 65):** The first delivery door previews its reward. The rooftop exit pays 15 coins, and the lower exit refills one health flask up to the carrying limit.
 - **Flasks and mana (round 64):** Three health flasks per run, one mana per gameplay second, more frequent coins from enemies, and occasional mana-bearing Noor orbs.
 - **Campaign seeds and combat fixes (round 63):** New regular runs use planned branches across the normal districts, plus seeded variations in the authored finales. Kanzaya is a throwable, roof animals can take hits, the phantom vehicle reads as a tuk-tuk, and lower-floor cistern recovery stays downstairs.
 - **Lantern maze prototype (round 62):** Regular Islamic Cairo runs now build a seeded rooftop route and an alley route around an early fork, a kiosk junction, a shortcut and a treasure cul-de-sac. The map reveals connections as you explore.
