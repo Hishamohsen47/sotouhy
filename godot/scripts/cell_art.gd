@@ -162,6 +162,8 @@ func _draw() -> void:
 				else:
 					vgrad(px, py - 60, TS, TS + 60, Color(10 / 255.0, 6 / 255.0, 20 / 255.0, 0), Color(1, 150 / 255.0, 70 / 255.0, 0.35))
 	var col := base if roof else shade(base, -0.48) if under else shade(base, -0.3)
+	var profile: int = D.get("visual_profile", 0)
+	var detail := col.lightened(0.25)
 	for y in TROW:
 		for x in TCOL:
 			var v := t(x, y)
@@ -178,6 +180,15 @@ func _draw() -> void:
 						fr(px + (hv >> 3) % 24, py + (hv >> 7) % 24, 4, 2, Color(0, 0, 0, 0.09))
 					if hv % 5 == 0:
 						fr(px + (hv >> 5) % 26, py + (hv >> 9) % 26, 2, 2, Color(1, 1, 1, 0.06))
+				if not sol(x, y - 1):
+					if profile in [0, 4, 6, 7]:
+						fr(px + hv % 10, py + 5, 8, 2, Color(detail, 0.34))
+					elif profile in [2, 5, 8, 9, 10]:
+						fr(px + 4, py + 5, 20, 2, Color(detail, 0.26))
+						fr(px + 4, py + 5, 2, 7, Color(detail, 0.22))
+					elif profile in [1, 3, 11, 12, 13, 14]:
+						fr(px + 2, py + 7, TS - 4, 2, Color(detail, 0.21))
+						fr(px + 2 + hv % 15, py + 10, 6, 2, Color(detail, 0.15))
 				if roof and sol(x, y - 1) and x % 3 == 1 and y % 2 == 0 and sol(x - 1, y) and sol(x + 1, y) and sol(x, y + 1):
 					var lit := 2 if hv % 7 == 0 else 1 if hv % 3 == 0 else 0
 					_facade_window(px, py, col, window_trim, lit, hv)

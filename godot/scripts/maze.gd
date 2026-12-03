@@ -252,6 +252,7 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	carve()
 	if varied_rooms:
 		_carve_varied_connections(seed_value)
+		_close_unused_seams()
 	if not plan.is_empty() and surface_drops and plan.fork >= 0:
 		_carve_lantern_drop(plan.fork)
 	if campaign_layout and di == 8 and not far_exits:
@@ -502,6 +503,20 @@ func _carve_varied_connections(seed_value: int) -> void:
 				_set_t(cell, 18, y, "#")
 				for x in range(14, 18):
 					_set_t(cell, x, y, "=" if y % 4 == 1 and x in [14, 15] else ".")
+
+## Boundary pixels follow the route graph even when a room template contains a decorative gap.
+func _close_unused_seams() -> void:
+	for cell in cells:
+		if cell.kind == "closed":
+			continue
+		for boundary in [[cell.left, [0, 1]], [cell.right, [TCOL - 2, TCOL - 1]]]:
+			if not boundary[0]:
+				for x in boundary[1]:
+					for y in TROW:
+						_set_t(cell, x, y, "#")
+		if cell.r < rows - 1 and not cell.down:
+			for x in TCOL:
+				_set_t(cell, x, TROW - 1, "#")
 
 func _set_t(c: Dictionary, x: int, y: int, v: String) -> void:
 	tiles[c.r * TROW + y][c.c * TCOL + x] = v
