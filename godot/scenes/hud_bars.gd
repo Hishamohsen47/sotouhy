@@ -65,6 +65,7 @@ func _draw() -> void:
 		_edges((Color(0.84, 0.37, 0.0) if cb else Color(1, 0.15, 0.1)) * Color(1, 1, 1, _hurt_t / 0.35 * (0.25 if soft else 0.5)), 60)
 	if Save.settings.get("fps", false):
 		_text(Vector2(size.x - 224, 96), "%d FPS" % _fps, 16, Color("9fe8ff"), HORIZONTAL_ALIGNMENT_RIGHT, 200)
+	_draw_wallet(int(P.coins), main.has_key)
 	# life
 	var x0 := 24.0
 	var y0 := 58.0
@@ -151,7 +152,10 @@ func _draw() -> void:
 		if ec.get("express", false) and not ec.open and not ec.get("shut", false):
 			var el: float = ec.left
 			var ecol := Color("7dff9b").lerp(Color("ff5f5f"), 1.0 - el / ec.limit)
-			_text(Vector2(x0, sy + 108), Lang.t("Express chest %d:%02d" % [int(el) / 60, int(el) % 60], "صندوق إكسبريس %d:%02d" % [int(el) / 60, int(el) % 60]), 16, ecol)
+			var timer := Vector2(x0 + 7, size.y - 64.0)
+			draw_arc(timer, 7.0, 0, TAU, 18, ecol, 1.5)
+			draw_polyline(PackedVector2Array([timer - Vector2(0, 4), timer, timer + Vector2(3, 2)]), ecol, 1.5)
+			_text(Vector2(x0 + 20, size.y - 59.0), "%d:%02d" % [int(el) / 60, int(el) % 60], 16, ecol)
 	var arena: Dictionary = C.lv.get("arena", {})
 	if main.state == "play" and arena.get("st", "") == "fight" and arena.has("trial"):
 		_draw_trial_status(arena)
@@ -173,6 +177,23 @@ func _draw() -> void:
 		var sz := 26 if f.big else 17
 		_text(p - Vector2(100, 0), f.txt, sz, col, HORIZONTAL_ALIGNMENT_CENTER, 200)
 
+func _draw_wallet(coins: int, has_key: bool) -> void:
+	var value := str(coins)
+	var width := _font().get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+	var back := Rect2(22, 17, 53 + width + (28 if has_key else 0), 31)
+	draw_rect(back, Color("21182ee8"))
+	var coin := Vector2(38, 32)
+	draw_circle(coin, 10, Color("815329"))
+	draw_circle(coin - Vector2(0, 1), 8, Color("f9c660"))
+	draw_arc(coin - Vector2(0, 1), 5, 0, TAU, 16, Color("b47b34"), 1.4)
+	draw_line(coin - Vector2(1, 4), coin + Vector2(1, 2), Color("fff1ab"), 1.6)
+	_text(Vector2(54, 39), value, 19, Color("ffdc93"))
+	if has_key:
+		var key := Vector2(68 + width, 31)
+		draw_arc(key - Vector2(4, 0), 4.0, 0, TAU, 14, Color("c5dcdf"), 1.8)
+		draw_line(key, key + Vector2(11, 0), Color("c5dcdf"), 2.0)
+		draw_line(key + Vector2(8, 0), key + Vector2(8, 4), Color("c5dcdf"), 2.0)
+
 func _draw_trial_status(arena: Dictionary) -> void:
 	var total: int = arena.trial.waves.size()
 	var progress := DistrictTrials.objective_progress(arena)
@@ -193,11 +214,12 @@ func _draw_trial_status(arena: Dictionary) -> void:
 		wave_status = Lang.t("Waves cleared", "الموجات خلصت")
 	var status := wave_status + "  ·  " + objective
 	var width := 280.0
-	var x := (size.x - width) / 2.0
+	var x := 24.0
+	var y := size.y - 158.0
 	var accent := Color(arena.trial.color)
-	draw_rect(Rect2(x, 92, width, 58), Color("21192fe6"))
-	_text(Vector2(x, 115), status, 16, accent, HORIZONTAL_ALIGNMENT_CENTER, width)
-	draw_rect(Rect2(x, 128, width * progress, 3), accent)
+	draw_rect(Rect2(x, y, width, 58), Color("21192fe6"))
+	_text(Vector2(x, y + 23), status, 16, accent, HORIZONTAL_ALIGNMENT_CENTER, width)
+	draw_rect(Rect2(x, y + 36, width * progress, 3), accent)
 	var seconds: float = arena.mastery.seconds
 	var mastery_status := Lang.t("Mastery lost", "الإتقان ضاع")
 	if seconds > 0.0 and arena.elapsed <= seconds:
@@ -205,4 +227,4 @@ func _draw_trial_status(arena: Dictionary) -> void:
 		mastery_status = Lang.t("Mastery · %d s left" % remaining, "الإتقان · فاضل %d ثانية" % remaining)
 	elif seconds == 0.0 and not arena.took_hit:
 		mastery_status = Lang.t("Mastery · No damage taken", "الإتقان · لسه ما اتصبتش")
-	_text(Vector2(x, 145), mastery_status, 13, Color("ffda92"), HORIZONTAL_ALIGNMENT_CENTER, width)
+	_text(Vector2(x, y + 53), mastery_status, 13, Color("ffda92"), HORIZONTAL_ALIGNMENT_CENTER, width)

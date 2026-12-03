@@ -1,6 +1,6 @@
 extends Node2D
 ## The level on screen: holds a level dictionary from scripts/maze.gd (a whole district maze, or a
-## strip of rooms for tests), answers Abu Saree's collision questions, and draws it.
+## strip of rooms for tests), answers Sotouhy's collision questions, and draws it.
 ##
 ## Tile legend (same as the web, see docs/TECHNICAL.md §3.12):
 ##   # wall  . air  = platform (hold down to drop)  ~ springy clothesline  ^ rebar  p pit
@@ -85,7 +85,7 @@ func cell_at(x: float, y: float = 270.0) -> Dictionary:
 func spawn_point() -> Vector2:
 	return Vector2(lv.spawn.x, lv.spawn.y)
 
-## pulley planks slide back and forth; Abu Saree rides along if standing on one
+## pulley planks slide back and forth; Sotouhy rides along if standing on one
 func update_movers(dt: float, nour) -> void:
 	var moved := false
 	for o in oneway:
@@ -213,6 +213,11 @@ func _r(x: float, y: float, w: float, h: float, c) -> void:
 
 func _draw_dynamic() -> void:
 	preload("res://scripts/roof_signal.gd").draw_world(_dyn, lv.get("signal_route", {}), t)
+	var ardi: Dictionary = lv.get("ardi_site", {})
+	if not ardi.is_empty() and not ardi.active:
+		var center := Vector2(ardi.x, ardi.y - 1.0)
+		_dyn.draw_polyline(PackedVector2Array([center + Vector2(-31, 0), center + Vector2(-9, -5),
+			center + Vector2(5, -1), center + Vector2(24, -6), center + Vector2(41, -2)]), Color("9a8264"), 2)
 	if lv.has("campaign_stop"):
 		preload("res://scripts/campaign_sections.gd").draw_stop(_dyn, lv.campaign_stop)
 	if lv.has("landscape"):

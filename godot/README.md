@@ -30,7 +30,7 @@ The web game in `../game/` is still the main version and is untouched by this fo
 | Back to the start of the district | R | | |
 
 ## What's in it (Phases 1 to 6)
-- Abu Saree's movement, ported line by line from `step()` in the web game: run, variable jump, coyote time, jump buffer, wall slide, wall climb and cross jump, roll, ledge mantle, fast-fall, one-way planks, springy clotheslines, satellite dishes, pulley planks, rebar and pits.
+- Sotouhy's movement, ported line by line from `step()` in the web game: run, variable jump, coyote time, jump buffer, wall slide, wall climb and cross jump, roll, ledge mantle, fast-fall, one-way planks, springy clotheslines, satellite dishes, pulley planks, rebar and pits.
 - The real seeded district mazes (`scripts/maze.gd`, a port of `genMaze`): the same seed builds exactly the same maze as the web game. Exit doors take you along the route (Downtown → Islamic Cairo or Zamalek → Giza → the next night).
 - Teta's key, the locked vault, chests, kiosks and kiosk travel, a minimap and a map screen.
 - The web camera (look-ahead and easing), screen shake and rumble.
@@ -50,7 +50,7 @@ The web game in `../game/` is still the main version and is untouched by this fo
 | `autoload/` | Always-loaded scripts: `lang.gd` (English/Masri), `controls.gd` (input actions, pad type, rumble), `save.gd` (workshop, run log, settings), `audio.gd` (music stems and sounds), `rng.gd` (the web's seeded random) |
 | `scenes/` | `main.tscn` (world viewport + HUD), `nour.tscn`, `hud.gd`, `hud_bars.gd` (life, mana, slots, boss bar, floating numbers), `map_view.gd` (minimap and map), `menus.gd` (title, workshop, settings, pause, kiosk, receipt), `photo.gd` (photo mode), `tips.gd` (first-time tips), `stats_view.gd` (charts) |
 | `scripts/` | `nour.gd` (movement), `combat.gd` (attacks, enemies, boss, projectiles), `maze.gd` (seeded maze generator), `extras.gd` (Godot-only enemies, mid-boss and district events, added after the maze so parity holds), `room.gd` (draws the level, answers collision questions) |
-| `data/` | JSON exported from the web game by `node tools/export_data.js` (and `maze_reference.json` by `tools/export_maze_reference.js`). Don't edit by hand. For `story.json` and `story_who.json`, the exporter swaps the hero's name to Abu Saree in those two (`hero()` in the script), because the frozen web still says Nour |
+| `data/` | JSON exported from the web game by `node tools/export_data.js` (and `maze_reference.json` by `tools/export_maze_reference.js`). Don't edit by hand. For `story.json` and `story_who.json`, the exporter swaps the hero's name to Sotouhy in those two (`hero()` in the script), because the frozen web still says Nour |
 | `sprites/` | Copied from `game/sprites/` by `node tools/sync_godot_assets.js`. Edit the originals |
 | `audio/` | Music loops and sounds made by `node tools/render_audio.js` from the web game's synth. Don't edit by hand |
 | `fonts/` | Comic Neue, Bangers, Baloo Bhaijaan 2, Lalezar (SIL Open Font License), DejaVu Sans Bold as the fallback for Arabic and symbols in web and phone builds (licences included) |

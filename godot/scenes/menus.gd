@@ -502,7 +502,7 @@ func _beast_guide(box: Control) -> void:
 ## guide to how everything works. People you haven't met (and the afareet you haven't seen) stay as "???".
 
 const PEOPLE := [
-	{id = "nour", sc = "nour", n = ["Abu Saree", "أبو سريع"], d = ["A courier for Tayyara, the fastest on the roofs since he was six. He grew up in Teta Zeinab's flat and learned the city from above: every water tank, every pigeon tower, every gap you can jump.", "مندوب في طيّارة، أسرع واحد على السطوح من وهو عنده ست سنين. اتربّى في شقة تيتا زينب واتعلّم البلد من فوق: كل خزان مية، وكل غية حمام، وكل فجوة تتنط."]},
+	{id = "nour", sc = "nour", n = ["Sotouhy", "سطوحي"], d = ["A courier for Tayyara, the fastest on the roofs since he was six. He grew up in Teta Zeinab's flat and learned the city from above: every water tank, every pigeon tower, every gap you can jump.", "مندوب في طيّارة، أسرع واحد على السطوح من وهو عنده ست سنين. اتربّى في شقة تيتا زينب واتعلّم البلد من فوق: كل خزان مية، وكل غية حمام، وكل فجوة تتنط."]},
 	{id = "teta", sc = "teta", n = ["Teta Zeinab", "تيتا زينب"], d = ["His grandmother. She knows every story about the afareet, keeps a notebook of them, and always has shai on. Her challenges make the nights harder and the scores bigger.", "جدّته. عارفة كل حكاية عن العفاريت، وشايلة كشكول فيه كل حاجة عنهم، والشاي عندها دايمًا على النار. تحدياتها بتصعّب الليالي وبتكبّر السكور."]},
 	{id = "sayed", sc = "sayed", n = ["Am Sayed", "عم سيد"], d = ["Runs the kiosks where you rest between districts, sells perks and haggles at his stall, and pulls the shutter down on the express chests if you're late.", "صاحب الأكشاك اللي بتريّح فيها بين الأحياء، بيبيع المزايا ويفاصل في الفرشة، وبينزّل رولّا صندوق الإكسبريس لو اتأخرت."]},
 	{id = "mona", sc = "phone", n = ["Mona", "منى"], d = ["Tayyara's dispatcher. She's a voice on the phone: she sends the orders, the side orders, and a warning when the night turns strange.", "اللي بتشغّل طيّارة. صوت في التليفون: بتبعت الأوردرات، والأوردرات الجانبية، وتنبّهك لما الليلة تقلب غريبة."]},
@@ -972,7 +972,7 @@ var _story := {cards = [], i = 0, done = Callable()}
 ## a radio line: [speaker, English, Arabic] → "Am Sayed: ..." in the current language
 func say_line(c: Array) -> String:
 	var who: Array = main.WHO.get(c[0], [])
-	var text := T(c[1], c[2])
+	var text := T(str(c[1]).replace("Abu Saree", "Sotouhy"), str(c[2]).replace("أبو سريع", "سطوحي"))
 	return (T(who[0], who[1]) + ": " + text) if not who.is_empty() else text
 
 func play_story(cards: Array, done: Callable) -> void:
@@ -992,7 +992,7 @@ func _show_card() -> void:
 	var who: Array = main.WHO.get(c[0], [])
 	if not who.is_empty():
 		_label(box, T(who[0], who[1]), 22, C_GOLD)
-	var l := _label(box, T(c[1], c[2]), 24, C_TEXT if not who.is_empty() else C_DIM)
+	var l := _label(box, T(str(c[1]).replace("Abu Saree", "Sotouhy"), str(c[2]).replace("أبو سريع", "سطوحي")), 24, C_TEXT if not who.is_empty() else C_DIM)
 	l.custom_minimum_size.y = 120
 	var row := _row(box)
 	var cnt := _label(row, "%d / %d" % [_story.i + 1, _story.cards.size()], 16, C_DIM)
