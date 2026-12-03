@@ -654,6 +654,8 @@ func start_district(play_music := true) -> void:
 	_setup_props()
 	_setup_campaign_section()
 	_setup_shift_room()
+	if not run.daily:
+		lvd.enemies.append(preload("res://scripts/district_afareet.gd").place(room, di, loop))
 	_setup_ardi()
 	_setup_arena()
 	if not run.daily:

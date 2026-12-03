@@ -37,7 +37,7 @@ func _ready() -> void:
 	_add("jump", Vector2(904, 466), "jump")
 	_add("map", Vector2(866, 160), "map", false, true)
 	_add("pause", Vector2(920, 160), "pause", false, true)
-	_add("flask", Vector2(850, 302), "flask", false, true)
+	_add("flask", Vector2(850, 274), "flask")
 
 static func _circle(d: int, fill: Color, edge: Color) -> ImageTexture:
 	var img := Image.create_empty(d, d, false, Image.FORMAT_RGBA8)
@@ -113,7 +113,8 @@ func _glyph(g: Node2D, kind: String, k: float) -> void:
 		"flask":
 			g.draw_rect(Rect2(-5, -4, 10, 13), INK, false, 2.0)
 			g.draw_rect(Rect2(-3, -8, 6, 4), INK)
-			g.draw_line(Vector2(-4, 3), Vector2(4, 3), INK, 2.0)
+			g.draw_line(Vector2(-4, 3), Vector2(4, 3), Color("ffb77b"), 2.0)
+			g.draw_line(Vector2(0, -1), Vector2(0, 7), Color("ffb77b"), 2.0)
 		"attack":   # two crossed sticks (⚔)
 			g.draw_line(Vector2(-s, -s), Vector2(s, s), INK, 3.5 * k)
 			g.draw_line(Vector2(s, -s), Vector2(-s, s), INK, 3.5 * k)

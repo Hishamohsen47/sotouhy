@@ -11,14 +11,14 @@ var page := ""          # which screen is showing ("" when none)
 var _back: Callable     # what Esc / B does on this screen
 var font_en: Font = preload("res://fonts/DejaVuSans-Bold.ttf")
 var font_ar: Font = preload("res://fonts/BalooBhaijaan2.ttf")
-var font_title_en: Font = preload("res://fonts/Bangers-Regular.ttf")
+var font_title_en: Font = preload("res://fonts/DejaVuSans-Bold.ttf")
 var font_title_ar: Font = preload("res://fonts/Lalezar-Regular.ttf")
 var _redraw: Callable   # rebuilds the current page (after a language switch or a purchase)
 
-const C_BG := Color(0.07, 0.04, 0.1, 0.92)
-const C_TEXT := Color("f3e6c8")
-const C_DIM := Color("c8b8d8")
-const C_GOLD := Color("ffd36b")
+const C_BG := Color(0.034, 0.030, 0.034, 0.97)
+const C_TEXT := Color("eee5d7")
+const C_DIM := Color("b6a99e")
+const C_GOLD := Color("f4a66a")
 const StoryArt = preload("res://scenes/story_art.gd")
 const WorkshopGear = preload("res://scripts/workshop_gear.gd")
 ## web glyphs that no bundled font has, swapped for close ones DejaVu Sans does have
@@ -79,7 +79,7 @@ func _open(name: String, redraw: Callable, back: Callable) -> VBoxContainer:
 	root.layout_direction = Control.LAYOUT_DIRECTION_RTL if Lang.is_ar() else Control.LAYOUT_DIRECTION_LTR
 	root.theme = _theme()
 	var bg := ColorRect.new()
-	bg.color = Color("171125da") if name == "title" else C_BG
+	bg.color = Color("100b0de8") if name == "title" else C_BG
 	root.add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var sc := ScrollContainer.new()
@@ -124,11 +124,11 @@ func _theme() -> Theme:
 		s.set_corner_radius_all(6)
 		s.content_margin_left = 14; s.content_margin_right = 14; s.content_margin_top = 8; s.content_margin_bottom = 8
 		return s
-	th.set_stylebox("normal", "Button", mk.call(Color(0.16, 0.11, 0.22), Color("4a3a5e"), 2))
-	th.set_stylebox("hover", "Button", mk.call(Color(0.22, 0.15, 0.3), Color("8a7aa0"), 2))
-	th.set_stylebox("pressed", "Button", mk.call(Color(0.3, 0.2, 0.38), C_GOLD, 2))
+	th.set_stylebox("normal", "Button", mk.call(Color("221b1c"), Color("654042"), 2))
+	th.set_stylebox("hover", "Button", mk.call(Color("382322"), Color("bb7060"), 2))
+	th.set_stylebox("pressed", "Button", mk.call(Color("502b24"), C_GOLD, 2))
 	th.set_stylebox("focus", "Button", mk.call(Color(0, 0, 0, 0), C_GOLD, 3))
-	th.set_stylebox("disabled", "Button", mk.call(Color(0.1, 0.07, 0.13), Color("2e2438"), 2))
+	th.set_stylebox("disabled", "Button", mk.call(Color("191618"), Color("3b3030"), 2))
 	return th
 
 func _label(parent: Control, text: String, size := 18, col := C_TEXT, title := false, center := false) -> Label:
@@ -222,7 +222,10 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func show_title() -> void:
 	var box := _open("title", show_title, Callable())
-	_label(box, T("Sotouhy", "سطوحي"), 72, C_GOLD, true, true)
+	var title := _label(box, T("SOTOUHY", "سطوحي"), 78, Color("f0b184"), true, true)
+	title.add_theme_color_override("font_shadow_color", Color("6b2825"))
+	title.add_theme_constant_override("shadow_offset_y", 5)
+	title.add_theme_constant_override("outline_size", 7)
 	var version := "v" + str(ProjectSettings.get_setting("application/config/version", ""))
 	_label(box, T("Deliver across Cairo's rooftops", "وصّل الأوردرات على سطوح القاهرة") + "  ·  " + version, 18, C_DIM, false, true)
 	var best := int(Save.meta.get("best", 0))
@@ -263,8 +266,9 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 66
+const PATCH_ROUND := 67
 const PATCH_NOTES := [
+	["Night Afareet", "عفاريت الليل", "Fourteen district enemies, a darker title and clearer flask controls.", "أربعتاشر عفريت للأحياء، وقايمة أغمق وزر علاج أوضح."],
 	["Courier shift", "وردية آخر الليل", "Choose an express or supply delivery. The outcome follows you to the finale.", "اختار مشوار إكسبريس أو تموين. نتيجة المشوار بتفرق في النهاية."],
 	["Route variants", "سكك مختلفة", "Middle districts vary their shortcuts and basement detours across three seeds.", "الأحياء فيها سكك مختصرة ولفّات من البدروم حسب الخريطة."],
 	["Flasks and mana", "العلاج والمانا", "Carry three flasks and recover mana slowly while playing.", "معاك تلات قزايز علاج والمانا بترجع بالراحة وإنت بتلعب."],

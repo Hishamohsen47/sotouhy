@@ -1689,10 +1689,14 @@ func _ready() -> void:
 	var bird63 := {x = 55, y = 105, w = 18, h = 12}
 	main.room.lv.dogs = [dog63]
 	main.room.lv.birds = [bird63]
+	var animal_money67: int = main.room.lv.coins.size()
+	var animal_noor67: int = main.room.lv.orbs.size()
 	main.combat._hit_animals({x = 20, y = 80, w = 80, h = 50}, 15, [])
 	check(dog63.hp == 13 and bird63.defeated, "a hit reduces dog health and can defeat a pigeon")
 	main.combat._hit_animals({x = 20, y = 80, w = 80, h = 50}, 15, [])
 	check(dog63.defeated, "dogs can be defeated after taking damage")
+	main.combat._hit_animals({x = 20, y = 80, w = 80, h = 50}, 15, [])
+	check(main.room.lv.coins.size() == animal_money67 + 3 and main.room.lv.orbs.size() == animal_noor67 + 1, "wildlife loot is granted exactly once")
 	var layout_seeds63 := preload("res://scripts/lantern_maze.gd")
 	var distinct_seeds63 := {}
 	for map63 in range(layout_seeds63.LAST_CALL + 1):
@@ -1809,6 +1813,26 @@ func _ready() -> void:
 	check(main.menus.page == "patch_notes", "the patch notes tab opens")
 	main.menus._back.call()
 	check(main.menus.page == "title", "patch notes return to the title")
+	var signatures67 := {}
+	var patterns67 := {}
+	for district67 in main.data.districts.size():
+		main.new_run(67, false)
+		main.di = district67
+		main.start_district(false)
+		var natives67: Array = main.room.lv.enemies.filter(func(enemy): return enemy.has("native"))
+		check(natives67.size() == 1, "district %d has one native normal enemy" % district67)
+		if natives67.size() == 1:
+			signatures67[natives67[0].native.ar] = true
+			var enemy67: Dictionary = natives67[0]
+			patterns67[str(enemy67.native.shots)] = true
+			enemy67.cd = 0.0
+			var aim67 := Vector2(enemy67.x + 90.0, enemy67.y + 15.0)
+			main.combat._update_district_afreet(enemy67, aim67)
+			enemy67.t = enemy67.native.wind
+			var before67: int = main.room.lv.proj.size()
+			main.combat._update_district_afreet(enemy67, aim67)
+			check(main.room.lv.proj.size() - before67 == enemy67.native.shots.size(), "the district attack emits its programmed pattern")
+	check(signatures67.size() == 14 and patterns67.size() == 14, "native names and attacks are distinct across all districts")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

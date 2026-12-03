@@ -93,7 +93,7 @@ func _draw() -> void:
 			draw_rect(Rect2(bottle + Vector2(-3, 6), Vector2(6, 6)), hp_col)
 	if not (main.hud.pad.force or DisplayServer.is_touchscreen_available()):
 		var flask_prompt := Controls.key_name("flask") if Input.get_connected_joypads().is_empty() else Controls.button_name("flask")
-		_text(Vector2(x0 + bw + 7, y0 + 31), flask_prompt, 12, Color("c8b8d8"))
+		_text(Vector2(x0 + bw + 7, y0 + 31), Lang.t("Heal", "علاج") + " [" + flask_prompt + "]", 14, Color("ffcd93"))
 	# mana
 	var my := y0 + 22
 	draw_rect(Rect2(x0 - 3, my - 3, bw * 0.8 + 6, 12), Color(0.05, 0.03, 0.08, 0.75))
