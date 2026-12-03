@@ -69,3 +69,30 @@ static func build(cols: int, rng, split_finale: bool, rows := 3, regional := fal
 static func _append_path(links: Array, path: Array) -> void:
 	for i in range(1, path.size()):
 		links.append([path[i - 1], path[i]])
+
+## The courier starts at one end of an alternating route. All exits sit on
+## the last column. A small optional loop gives the opening rooms a return route.
+static func far_route(cols: int, rows: int, split_finale: bool, regional: bool, variant: int) -> Dictionary:
+	var route: Array = []
+	for col in range(cols - 1):
+		var floors := range(rows) if col % 2 == 0 else range(rows - 1, -1, -1)
+		for floor in floors:
+			route.append(floor * cols + col)
+	var far_column := cols - 1
+	var end_floor: int = int(route.back()) / cols
+	var last_floors := range(rows) if end_floor == 0 else range(rows - 1, -1, -1)
+	for floor in last_floors:
+		route.append(floor * cols + far_column)
+	var links: Array = []
+	_append_path(links, route)
+	var shortcut: Array = []
+	if rows >= 3 and cols >= 6:
+		var floor := rows - 2
+		var left := posmod(variant, 2)
+		# The loop jumps across two short floor links near the start.
+		shortcut = [floor * cols + left, floor * cols + left + 1] if left == 0 else [cols + 1, cols + 2]
+		links.append(shortcut)
+	return {links = links, fork = -1, join = route[cols], roofs = route.filter(func(cell): return cell < cols),
+		alley = route.filter(func(cell): return cell >= cols), reward = route[route.size() - rows - 1], cache = [],
+		shortcut = shortcut, exit = far_column, alternate = far_column + cols if split_finale else -1,
+		departure = far_column + 2 * cols if regional and rows > 2 else -1}

@@ -173,6 +173,31 @@ func _draw() -> void:
 			var lamp := Vector2(cell.x + 88.0, cell.y + 124.0)
 			draw_colored_polygon(PackedVector2Array([lamp, lamp + Vector2(-66, 112), lamp + Vector2(73, 112)]), Color(0.85, 0.52, 0.24, 0.12))
 			draw_rect(Rect2(lamp - Vector2(7, 3), Vector2(14, 5)), Color("cfa470"))
+	if lv.D.has("visual_profile"):
+		var district: int = lv.D.visual_profile
+		var color := Color(lv.D.win)
+		for cell in cells:
+			if cell.kind == "closed":
+				continue
+			var x: float = cell.x + 182.0
+			var y: float = cell.y + (390.0 if cell.kind == "roof" else 120.0)
+			match district:
+				0, 9, 10:
+					draw_rect(Rect2(x-19,y-8,38,16), Color("201b22"))
+					for light in 4: draw_rect(Rect2(x-14+light*8,y-4,4,8),Color(color,0.66))
+				1, 13:
+					draw_arc(Vector2(x,y+2),18,PI,TAU,12,Color(color,0.52),4)
+					draw_line(Vector2(x-17,y+2),Vector2(x-17,y+23),Color(color,0.52),4)
+					draw_line(Vector2(x+17,y+2),Vector2(x+17,y+23),Color(color,0.52),4)
+				2, 11:
+					draw_line(Vector2(x-26,y),Vector2(x+26,y),Color(color,0.42),3)
+					for post in [-23, 0, 23]: draw_rect(Rect2(x+post-2,y-12,4,18),Color(color,0.5))
+				3, 8, 12, 14:
+					draw_line(Vector2(x-22,y+9),Vector2(x+20,y-15),Color(color,0.54),3)
+					draw_line(Vector2(x-22,y+13),Vector2(x+20,y+13),Color(color,0.38),2)
+				4, 5, 6, 7:
+					draw_rect(Rect2(x-18,y,36,10),Color(color,0.32))
+					for twig in [-12, 0, 12]: draw_line(Vector2(x+twig,y),Vector2(x+twig+3,y-11),Color(color,0.58),2)
 	for pit in pits:
 		if not pit.get("surface", false):
 			draw_rect(Rect2(pit.x, pit.y + 3.0, pit.w, 4.0), Color("a45948"))

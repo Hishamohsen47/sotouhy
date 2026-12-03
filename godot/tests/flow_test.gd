@@ -1878,6 +1878,20 @@ func _ready() -> void:
 	main._try_delivery_door()
 	check(main.state == "deliver", "a regular delivery unlocks with the required reachable rooms")
 	check(main.combat.WEAPONS.has("signal_mirror") and main.combat.SECONDS.has("thread_spool"), "both ranged workshop tools are registered")
+	for district71 in range(11):
+		for seed71 in [3, 7, 42]:
+			main.new_run(seed71, false)
+			main.run.far_exits = true
+			main.run.stage = 0 if district71 == 0 else (2 if district71 == 3 else 1)
+			main.run.route[1] = district71
+			main.di = district71
+			main.loop = 0 if district71 in [0, 3] else 1
+			main.start_district(false)
+			var maze71: Dictionary = main.room.lv.maze
+			var minimum71 := ceili(maze71.dist.size() * 0.75)
+			check(main.room.lv.exits.all(func(door): return maze71.dist[door.cell] + 1 >= minimum71),
+				"district %d seed %d puts every exit at least three quarters through the maze" % [district71, seed71])
+			check(main.delivery_exploration() == Vector2i.ZERO, "the far-exit run never shows the old discovery quota")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")
