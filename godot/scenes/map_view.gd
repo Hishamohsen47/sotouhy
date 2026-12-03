@@ -348,8 +348,10 @@ func _draw() -> void:
 		selected_details.push_front(nm)
 		nm = " · ".join(selected_details)
 		var f: Font = get_theme_default_font()
-		var tw := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		draw_string(f, Vector2((size.x - tw) / 2, origin.y - 29), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, C_WP)
+		var available := size.x - 48.0
+		var natural_width := f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var font_size := clampi(floori(16.0 * available / maxf(natural_width, 1.0)), 11, 16)
+		draw_string(f, Vector2(24, origin.y - 29), nm, HORIZONTAL_ALIGNMENT_CENTER, available, font_size, C_WP)
 	# Abu Saree
 	var np := _pos(origin, nour.x + 10, nour.y + 17, cw, ch)
 	draw_circle(np, 7.0 if full else 3.5, Color("20172d"))

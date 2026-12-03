@@ -485,6 +485,13 @@ func _ready() -> void:
 	main.state = "title"
 	main.continue_run()
 	check(saved_ok and main.state == "play" and main.di == 1 and main.loop == 1 and P.coins == 77 and P.hp == 61 and P.weapon == "kettle" and P.perks.mult == 2 and is_equal_approx(P.perks.cdMul, 0.85) and main.combat.kills == 33 and main.seed_value == 4242 and main.run.route[1] == 1, "a run saved at the start of a district continues with the same district, life, money, weapon and perks")
+	var valid_suspend60: Dictionary = Save.meta.suspend.duplicate(true)
+	Save.meta.suspend = {v = 1, di = 1, run = {}}
+	check(not main.can_continue(), "an incomplete save does not offer a broken Continue button")
+	Save.meta.suspend = valid_suspend60.duplicate(true)
+	Save.meta.suspend.run.route = [0, 1, 999]
+	check(not main.can_continue(), "a save with an impossible destination is rejected safely")
+	Save.meta.suspend = valid_suspend60
 	main._show_kiosk()
 	main.state = "title"
 	main.continue_run()
@@ -950,6 +957,13 @@ func _ready() -> void:
 			n29 += lv29.enemies.filter(func(e): return e.type == fl29[d29] or (d29 == 6 and e.type == "rigl") or (d29 == 5 and e.type == "spark")).size()
 			if d29 == 4 and sd29 == 3: check(lv29.mid_pending, "El-Ghaffir guards the door in the new middle districts too")
 		check(n29 >= 2, "%s has its own afareet (%d %s over 4 nights)" % [main.data.districts[d29].name, n29, fl29[d29]])
+	var volume60: int = Save.settings.sfx
+	Save.settings.sfx = 0
+	Audio._process(1.0 / 60.0)
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "zero sound effects volume mutes voices already in flight")
+	Save.settings.sfx = volume60
+	Audio._process(1.0 / 60.0)
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")) == (volume60 == 0), "restoring the volume updates the effects bus")
 	check(Audio.DISTRICT_SONGS.size() == main.data.districts.size() and ResourceLoader.exists("res://audio/music/shobak_fight.ogg"), "every district has a music assignment")
 	Save.meta.ach = {}; Save.meta.newd = {"4": true, "5": true}
 	main.new_run(7, false); main.di = 6; main.run.stage = 1; main.run.route[1] = 6
@@ -1546,6 +1560,13 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		check(main._gameplay_action_ready(action59), "the %s action works again after release" % action59)
+	Input.action_press("jump")
+	main.resume()
+	check(not main._gameplay_action_ready("jump"), "a held menu-confirm button does not jump when play resumes")
+	Input.action_release("jump")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(main._gameplay_action_ready("jump"), "jump is restored after releasing the menu-confirm button")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

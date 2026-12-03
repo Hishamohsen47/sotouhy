@@ -2394,7 +2394,7 @@ func _draw_door_signs(t: float) -> void:
 		if int(d.to) == 3 and lv.exits.size() < 2:
 			continue
 		var D: Dictionary = main.data.districts[int(d.to)]
-		var txt: String = T("Last Call", "اخر ندا") if d.get("final_signal", false) else T(D.name, D.ar)
+		var txt: String = main.door_destination(d)
 		var fs := 26
 		var tw: float = font_tag.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var cx: float = d.x + d.w / 2.0
@@ -3298,7 +3298,7 @@ func _draw_tuktuk(e: Dictionary, t: float) -> void:
 	var body := Color(0.55, 0.12, 0.16, 0.85) if not hurt else Color(1, 1, 1, 0.95)
 	var glow := Color(0.55, 1.0, 0.7)
 	var cx: float = X + e.w / 2.0
-	if e.state == "wind" and int(t * 14) % 2 == 0:   # the lane it's about to charge down
+	if e.state == "wind" and (soft_flash() or int(t * 14) % 2 == 0):   # the lane it's about to charge down
 		var bx: float = cx + f * 22
 		draw_colored_polygon(PackedVector2Array([Vector2(bx, Y + 14), Vector2(bx + f * 380, Y - 6), Vector2(bx + f * 380, Y + 38), Vector2(bx, Y + 22)]), Color(1, 1, 0.75, 0.14))
 	var lean: float = f * (4.0 if e.state == "charge" else 0.0)
