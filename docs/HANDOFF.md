@@ -22,13 +22,15 @@ Run these from the repository root with Node.js and Godot available. If the Godo
 
 | Command | What it does |
 | --- | --- |
-| `node tools/godot-check.js quick` | Imports the project, runs the unit suite and smoke-checks all three presets. |
+| `node tools/godot-check.js quick` | Imports the project, runs the unit suite and smoke-checks the playtest presets. |
 | `node tools/godot-check.js flow` | Checks the actual campaign, save and menu flows. |
 | `node tools/godot-check.js fuzz` | Runs the full seeded random-play suite. |
 | `node tools/godot-check.js full` | Runs the quick, campaign and random-play checks with a single import. |
 | `node tools/godot-check.js play ardi` | Starts just outside an underground encounter. Move toward the crack to trigger Ardi. |
 | `node tools/godot-check.js play sinai-oasis` | Starts beside the oasis with missing health. Walk right to test one-time recovery. |
 | `node tools/godot-check.js play second-night-receipt` | Opens a winning receipt seeded with old split times. It should show only the current three deliveries. |
+
+Try `node tools/godot-check.js play lantern-maze 3` to enter the Islamic Cairo prototype directly. Seeds 3, 7, and 42 show different paths.
 
 Each command uses a temporary profile isolated from personal saves. Godot CI runs the quick, flow and fuzz jobs independently. The Classic workflow runs its browser suite when Classic or shared inputs change. Regenerate shared JSON with `node tools/export_data.js` when changing the export source or exporter.
 

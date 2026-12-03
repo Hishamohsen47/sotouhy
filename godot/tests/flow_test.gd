@@ -18,6 +18,33 @@ func steps(main: Node, secs: float) -> void:
 	for i in int(secs * 120):
 		main._physics_process(1.0 / 120)
 
+func climb_lantern_shaft(room: Node, upper: Dictionary) -> bool:
+	var courier: Node = load("res://scripts/nour.gd").new()
+	courier.room = room
+	courier.reset_perks()
+	var x: float = upper.x + 465.0 - courier.W * 0.5
+	var lower_y: float = upper.y + room.CH
+	courier.place(Vector2(x, lower_y + 390.0 - courier.H))
+	for frame in 4:
+		courier.step(1.0 / 60.0)
+	for expected in [300.0, 210.0, 120.0, 30.0, -60.0]:
+		courier.on_jump()
+		for frame in 45:
+			courier.step(1.0 / 60.0)
+			if courier.ground and is_equal_approx(courier.y + courier.H, lower_y + expected):
+				break
+		if not courier.ground or not is_equal_approx(courier.y + courier.H, lower_y + expected):
+			courier.free()
+			return false
+	courier.inp.down = true
+	for frame in 26:
+		courier.step(1.0 / 60.0)
+		if courier.y + courier.H > lower_y:
+			courier.free()
+			return true
+	courier.free()
+	return false
+
 func _ready() -> void:
 	Save.PATH = "user://test_save.json"
 	Save.SET_PATH = "user://test_settings.cfg"
@@ -1575,6 +1602,54 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(main._gameplay_action_ready("jump"), "jump is restored after releasing the menu-confirm button")
+	var fingerprints62 := {}
+	for seed62 in [3, 7, 42]:
+		main.new_run(seed62, false)
+		main.di = 1
+		main.run.stage = 1
+		main.run.route[1] = 1
+		main.run.live = true
+		main.start_district()
+		var maze62: Dictionary = main.room.lv.maze
+		var plan62: Dictionary = maze62.lantern_plan
+		fingerprints62[str(plan62.links)] = true
+		check(plan62.roofs.front() == plan62.alley.front() and plan62.roofs.back() == plan62.alley.back(),
+			"both Islamic Cairo routes meet at the same fork and kiosk")
+		var connected62 := true
+		for path62 in [plan62.roofs, plan62.alley, plan62.cache]:
+			for i62 in range(1, path62.size()):
+				var a62: int = path62[i62 - 1]
+				var b62: int = path62[i62]
+				connected62 = connected62 and maze62.adj[a62].has(b62) and maze62.adj[b62].has(a62)
+				var ax62: int = a62 % maze62.cols
+				var ay62: int = a62 / maze62.cols
+				if absi(a62 - b62) == maze62.cols:
+					var top62 := mini(a62, b62)
+					var top_cell62: Dictionary = maze62.cells[top62]
+					connected62 = connected62 and top_cell62.down and maze62.cells[maxi(a62, b62)].up
+					connected62 = connected62 and main.room.tile_at(top_cell62.x + 450, top_cell62.y + 481) == "="
+				else:
+					var left62 := mini(ax62, b62 % maze62.cols)
+					connected62 = connected62 and main.room.tile_at((left62 + 1) * 960 - 15, ay62 * 540 + 465) == "."
+		check(connected62, "all planned branch and cache edges have reciprocal paths and carved landings")
+		check(climb_lantern_shaft(main.room, maze62.cells[plan62.fork]), "the fork shaft can be climbed with the starting jump and dropped back through")
+		check(climb_lantern_shaft(main.room, maze62.cells[plan62.join]), "the alley exit shaft has the same two-way physical traversal")
+		check(maze62.adj[plan62.reward].size() == 1 and main.room.lv.chests.any(func(chest): return chest.cell == plan62.reward),
+			"the dead end contains its treasure")
+		check(main.room.lv.kiosks.any(func(kiosk): return kiosk.cell == plan62.join)
+			and main.room.lv.door.cell == plan62.exit, "the routes reach the actual kiosk and delivery")
+		main.continue_run()
+		check(main.room.lv.maze.lantern_plan == plan62, "Continue rebuilds the exact lantern maze")
+	check(fingerprints62.size() == 3, "three lantern-maze seeds have different layouts")
+	Save.meta.suspend.run.erase("lantern_layout")
+	main.continue_run()
+	check(main.room.lv.maze.lantern_plan.is_empty(), "a pre-prototype save keeps its original district layout")
+	main.new_run(7, true)
+	main.di = 1
+	main.run.stage = 1
+	main.run.route[1] = 1
+	main.start_district()
+	check(main.room.lv.maze.lantern_plan.is_empty(), "Daily City keeps the original Islamic Cairo generator")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

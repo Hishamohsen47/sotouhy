@@ -9,7 +9,7 @@ func _ready() -> void:
 		return
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
-		push_error("Choose ardi, sinai-oasis, or second-night-receipt.")
+		push_error("Choose ardi, sinai-oasis, second-night-receipt, or lantern-maze.")
 		get_tree().quit(2)
 		return
 	var main := MainScene.instantiate()
@@ -24,6 +24,10 @@ func _ready() -> void:
 			ready = _oasis(main)
 		"second-night-receipt":
 			ready = _receipt(main)
+		"lantern-maze":
+			var seed_value := int(args[1]) if args.size() > 1 and args[1].is_valid_int() else 7
+			_start(main, seed_value, 1, 1, 0)
+			ready = not main.room.lv.maze.lantern_plan.is_empty()
 	if not ready:
 		push_error("Could not start preset: " + args[0])
 		get_tree().quit(1)
@@ -33,12 +37,12 @@ func _ready() -> void:
 	if "--smoke" in args:
 		get_tree().quit()
 
-func _start(main: Node, seed_value: int, district: int, stage: int) -> void:
+func _start(main: Node, seed_value: int, district: int, stage: int, night := 1) -> void:
 	main.new_run(seed_value, false)
-	main.loop = 1
+	main.loop = night
 	main.di = district
 	main.run.stage = stage
-	main.run.route[1] = 2 if stage == 1 else 9
+	main.run.route[1] = district if stage == 1 else 9
 	main.run.route[2] = district if stage == 2 else 3
 	main.start_district()
 

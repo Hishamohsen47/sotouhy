@@ -55,7 +55,7 @@ static func jclamp(v: float, a: float, b: float) -> float:
 # ---------------------------------------------------------------- genMaze
 
 ## data = {rooms, districts, sizes} from data/*.json; seed = run.seed (the web adds di and loop itself)
-func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false) -> Dictionary:
+func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false) -> Dictionary:
 	di = district
 	var D: Dictionary = data.districts[di]
 	diff = int(D.diff) + loop * 2
@@ -66,34 +66,40 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	_new_level(D)
 	# 1. the maze: a randomized depth-first spanning tree, then a few extra links so it loops
 	var E := {}
-	var seen: Array = []
-	seen.resize(N); seen.fill(false)
-	var st: Array = [0]
-	seen[0] = true
-	while st.size() > 0:
-		var i: int = st[st.size() - 1]
-		var opts: Array = _nb(i).filter(func(j): return not seen[j])
-		if opts.is_empty():
-			st.pop_back()
-			continue
-		var j = pick(opts)
-		if opts.size() > 1 and rng.next() < 0.4:
-			var h: Array = opts.filter(func(k): return absi(k - i) == 1)
-			if h.size() > 0:
-				j = pick(h)
-		seen[j] = true
-		E[_ek(i, j)] = true
-		st.push_back(j)
-	var n_links := 1 + RI(0, 1) + (1 if loop else 0)
-	var k := 0
-	var t := 0
-	while k < n_links and t < 60:
-		var i := RI(0, N - 1)
-		var j = pick(_nb(i))
-		if not E.has(_ek(i, j)):
+	var plan: Dictionary = {}
+	if di == 1 and lantern_layout:
+		plan = preload("res://scripts/lantern_maze.gd").build(cols, rng, split_finale)
+		for link in plan.links:
+			E[_ek(link[0], link[1])] = true
+	else:
+		var seen: Array = []
+		seen.resize(N); seen.fill(false)
+		var st: Array = [0]
+		seen[0] = true
+		while st.size() > 0:
+			var i: int = st[st.size() - 1]
+			var opts: Array = _nb(i).filter(func(j): return not seen[j])
+			if opts.is_empty():
+				st.pop_back()
+				continue
+			var j = pick(opts)
+			if opts.size() > 1 and rng.next() < 0.4:
+				var h: Array = opts.filter(func(k): return absi(k - i) == 1)
+				if h.size() > 0:
+					j = pick(h)
+			seen[j] = true
 			E[_ek(i, j)] = true
-			k += 1
-		t += 1
+			st.push_back(j)
+		var n_links := 1 + RI(0, 1) + (1 if loop else 0)
+		var k := 0
+		var t := 0
+		while k < n_links and t < 60:
+			var i := RI(0, N - 1)
+			var j = pick(_nb(i))
+			if not E.has(_ek(i, j)):
+				E[_ek(i, j)] = true
+				k += 1
+			t += 1
 	var shortcut: Array = []
 	if di == 0 and courier_shortcut:
 		var candidates := [Vector2i(0, cols), Vector2i(0, 1), Vector2i(1, cols + 1)]
@@ -110,12 +116,16 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	var far := func(f: Callable) -> int:
 		var b := -1
 		for i in range(1, N):
-			if f.call(i) and (b < 0 or dist[i] > dist[b]):
+			if dist[i] >= 0 and f.call(i) and (b < 0 or dist[i] > dist[b]):
 				b = i
 		return b
 	# 2. exits: Giza ends on a roof facing the pyramids; Downtown has two, one per route
 	var exits: Array = []
-	if D.get("storm", false):
+	if not plan.is_empty():
+		exits.append({cell = plan.exit, to = 3})
+		if plan.alternate >= 0:
+			exits.append({cell = plan.alternate, to = 3, final_signal = true})
+	elif D.get("storm", false):
 		exits.append({cell = far.call(func(i): return i < cols and i % cols >= cols - 2), to = null})
 	elif di == 0:
 		var a: int = far.call(func(i): return i % cols >= cols - 2)
@@ -154,20 +164,22 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	var vs: Array = leaves.filter(func(i): return not is_exit.call(adjs[i][0]) and adjs[i][0] != 0)
 	if surface_drops:
 		vs = vs.filter(func(i): return i < cols or i >= cols * 2)
-	if vs.size() > 0:
+	if plan.is_empty() and vs.size() > 0:
 		vault = pick(vs)
 		var kc: Array = leaves.filter(func(i): return i != vault)
 		var dv := _bfs(vault, adjs, N)
 		key_cell = pick(kc) if kc.size() > 0 else far.call(func(i): return i != vault and not is_exit.call(i) and dv[i] > 1)
 	# kiosks (teleports): the first room, then the rooms farthest from every kiosk so far
 	var kiosk_cells: Array = [0]
+	if not plan.is_empty():
+		kiosk_cells.append(plan.join)
 	var bfs_cache := {}
 	var nk := 1 + N / 8
 	for _k in nk:
 		var b := -1
 		var bd := -1
 		for i in range(1, N):
-			if kiosk_cells.has(i) or is_exit.call(i) or i == vault or i == key_cell:
+			if dist[i] < 0 or kiosk_cells.has(i) or is_exit.call(i) or i == vault or i == key_cell:
 				continue
 			var d := 1 << 30
 			for c in kiosk_cells:
@@ -190,6 +202,10 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	for i in N:
 		var c := i % cols
 		var r := i / cols
+		if dist[i] < 0:
+			cells.append({i = i, c = c, r = r, kind = "closed", tpl = "", art = "", up = false, down = false,
+				left = false, right = false, x = c * CW, y = r * CH, col = D.bld[0]})
+			continue
 		var kind := "roof" if r == 0 else ("under" if r == rows - 1 else "in")
 		if D.get("storm", false) and i == exits[0].cell:
 			kind = "arena"
@@ -221,7 +237,9 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 				tiles[r * TROW + y][c * TCOL + x] = s[x]
 	# 5. carve the openings, close the rest
 	carve()
-	var drops := _carve_surface_drops() if surface_drops else {}
+	if not plan.is_empty() and surface_drops:
+		_carve_lantern_drop(plan.fork)
+	var drops := _carve_surface_drops(plan) if surface_drops else {}
 	# 6. tiles → physics, pits, platforms, hazards and things to find
 	tiles_to_level()
 	# kiosks and exits first (they matter most), then the treasure
@@ -246,9 +264,9 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	for i in leaves:
 		if i == vault or i == key_cell:
 			continue
-		_chest_at(cells[i], false)
+		_chest_at(cells[i], not plan.is_empty() and i == plan.reward)
 	for i in range(1, N):
-		if not leaves.has(i) and not is_exit.call(i) and rng.next() < 0.18:
+		if dist[i] >= 0 and not leaves.has(i) and not is_exit.call(i) and rng.next() < 0.18:
 			_chest_at(cells[i], false)
 	if vault >= 0:
 		var v: Dictionary = cells[vault]
@@ -303,7 +321,7 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	lv.len = (path_len + 2) * CW * 0.9
 	_spawn()
 	lv.maze = {cols = cols, rows = rows, cells = cells, tiles = tiles, adj = adjs, drops = drops, seen = _zeros(N), exits = exits,
-		vault = vault, key_cell = key_cell, kiosk_cells = kiosk_cells, dist = dist, courier_shortcut = shortcut}
+		vault = vault, key_cell = key_cell, kiosk_cells = kiosk_cells, dist = dist, courier_shortcut = shortcut, lantern_plan = plan}
 	lv.bounds = {x0 = 0.0, y0 = -260.0, x1 = float(cols * CW), y1 = float(rows * CH)}
 	lv.boss_pending = D.get("storm", false)
 	return lv
@@ -436,7 +454,18 @@ func _set_t(c: Dictionary, x: int, y: int, v: String) -> void:
 
 ## Open the ceiling under actual rooftop gaps. Preserve the vault's locked entrance
 ## and the lower room's playable floor. These drops are separate from two-way shafts.
-func _carve_surface_drops() -> Dictionary:
+func _carve_lantern_drop(fork: int) -> void:
+	var roof: Dictionary = cells[fork]
+	var alley: Dictionary = cells[fork + cols]
+	# A visible drop beside the reversible shaft gives the alley a second entry.
+	for x in range(8, 11):
+		for y in range(12, 17):
+			_set_t(roof, x, y, ".")
+		_set_t(roof, x, 17, "p")
+		for y in range(TROW - 1):
+			_set_t(alley, x, y, "." if y < 16 else "#")
+
+func _carve_surface_drops(plan := {}) -> Dictionary:
 	var drops := {}
 	if rows < 2:
 		return drops
@@ -444,6 +473,10 @@ func _carve_surface_drops() -> Dictionary:
 		if tiles[TROW - 1][tx] != "p":
 			continue
 		var cell := tx / TCOL
+		if not plan.is_empty() and not cells[cell].down:
+			# Close roof gaps above unplanned rooms so a fall cannot create a one-way trap.
+			tiles[TROW - 1][tx] = "#"
+			continue
 		if not drops.has(cell):
 			drops[cell] = (tx + 0.5) * TS
 		for ty in range(TROW, TROW + 12):
