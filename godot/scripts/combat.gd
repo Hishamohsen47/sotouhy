@@ -1421,12 +1421,14 @@ func _upd_boss(e: Dictionary, dt: float, pcx: float) -> void:
 			if a == "summon" and lv.enemies.filter(func(x): return not x.dead and x.type == "smoke").size() >= 3:
 				a = "volley"
 			e.atk = a; e.state = "wind"; e.t = 0.0
+			if a == "dive":
+				e.dive_target = clampf(pcx, e.min_x + e.w * 0.5, e.max_x + 260.0)
 	elif e.state == "wind":
 		e.vx *= 0.9; e.face = dir
 		if e.t > (0.85 if e.atk == "dive" else 0.65) / sp:
 			if e.atk == "dive":
 				e.state = "dive"; e.t = 0.0
-				var tx: float = pcx - e.w / 2.0
+				var tx: float = e.get("dive_target", pcx) - e.w / 2.0
 				var ty: float = e.top - e.h
 				var ang := atan2(ty - e.y, tx - e.x)
 				e.vx = cos(ang) * 560 * sp; e.vy = sin(ang) * 560 * sp
@@ -1953,7 +1955,7 @@ func _draw() -> void:
 		draw_colored_polygon(Room2.ell_pts(o, 8, 4.5), Color("8f93a3"))
 		draw_circle(o + Vector2(7 * d, -3), 3.2, Color("8f93a3"))
 		draw_rect(Rect2(o.x + (9.5 if d > 0 else -12.5), o.y - 3.5, 3, 1.5), Color("e8a33a"))
-		draw_colored_polygon(PackedVector2Array([o + Vector2(2 * d, -1), o + Vector2(-6 * d, -1 - fl * 11), o + Vector2(-8 * d, 1)]), Color("6f7383"))
+		draw_line(o + Vector2(2 * d, -1), o + Vector2(-8 * d, -1 - fl * 11), Color("6f7383"), 3)
 	# enemies (only the ones near the screen)
 	var view := Rect2(main.cam_tl - Vector2(160, 160), Vector2(1280, 860)) if main else Rect2(-1e6, -1e6, 2e6, 2e6)
 	var sv: Node = get_node_or_null("/root/Save") if is_inside_tree() else null
@@ -2021,6 +2023,12 @@ func _draw() -> void:
 		if tells and cb and e.state == "wind":   # colour-blind friendly: a white ring as well as the !
 			var pulse := 0.0 if soft_flash else sin(t * 18) * 2.0
 			draw_arc(Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0), maxf(e.w, e.h) * 0.75 + pulse, 0, TAU, 20, Color(1, 1, 1, 0.85), 2)
+		if tells and e.type == "boss" and e.state == "wind" and e.get("atk") == "dive" and e.has("dive_target"):
+			var ring := Vector2(e.dive_target, e.top - 2.0)
+			draw_line(ring - Vector2(170, 0), ring + Vector2(170, 0), Color("df875e"), 3)
+			for tick in [-170, -85, 0, 85, 170]:
+				var mark := ring + Vector2(tick, 0)
+				draw_line(mark, mark - Vector2(0, 7), Color("ffe3a4"), 2)
 		if tells and e.state == "wind":   # attack warning: a ! that pops over the afreet (Settings → Attack warnings)
 			var wx: float = e.x + e.w / 2.0
 			var wy: float = e.y - (24 if e.get("elite", false) else 14) - minf(e.t * 40, 4)
@@ -2042,6 +2050,7 @@ func _draw() -> void:
 
 func _draw_enemy_motion(e: Dictionary, t: float) -> void:
 	var center := Vector2(e.x + e.w / 2.0, e.y + e.h / 2.0)
+
 	if e.type == "smoke" and e.state in ["wind", "lunge"]:
 		for i in 3:
 			var drift := fposmod(t * 30.0 + i * 9.0, 27.0)

@@ -25,6 +25,10 @@ flowchart LR
     Aswan --> AswanEnding["Repaired radio for the ferry keeper"]
 ```
 
+## District landmarks and detours
+
+Regular nights add optional marked stops to the older mazes. Later Downtown maps can open a shortcut near the start. The Cairo stops include the lantern alley, Nile pulleys, a villa garden, steam roofs, and canal-side pigeon lofts. Giza offers a breather before the final encounter. In the regional finales, Alexandria adds a breakwater crossing, Sinai rewards both elevations, and Aswan adds a lower temple approach.
+
 ## In-game route journal
 
 Open **Route journal** from the title screen to see both maps. Viewed finale doors become discoveries and finished deliveries store their ending cards. On the receipt after a regular win, **Choose a route for next night** can guarantee a completed region's Cairo gateway. The other Downtown door remains available.
