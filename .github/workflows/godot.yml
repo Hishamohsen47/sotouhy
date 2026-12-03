@@ -1,32 +1,47 @@
 name: godot
-# Tests for the Godot port (godot/). Runs only when the port changes, so the web game's CI is untouched.
 on:
   push:
-    paths: ['godot/**', 'tools/export_data.js', '.github/workflows/godot.yml']
+    paths: ['godot/**', 'game/index.html', 'tools/export_data.js', 'tools/godot-check.js', '.github/workflows/godot.yml']
   pull_request:
-    paths: ['godot/**', 'tools/export_data.js', '.github/workflows/godot.yml']
+    paths: ['godot/**', 'game/index.html', 'tools/export_data.js', 'tools/godot-check.js', '.github/workflows/godot.yml']
 env:
   GODOT_VERSION: 4.7.2
 jobs:
-  test:
+  suites:
+    name: Godot (${{ matrix.suite }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [quick, flow, fuzz]
     steps:
       - uses: actions/checkout@v4
-      - name: Content data is up to date with the web game
+      - name: Check the shared content export
+        if: matrix.suite == 'quick'
         run: node tools/export_data.js && git diff --exit-code godot/data
+      - name: Cache the Godot binary
+        id: godot_cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/bin/godot
+          key: godot-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_VERSION }}
       - name: Install Godot
+        if: steps.godot_cache.outputs.cache-hit != 'true'
         run: |
-          curl -sSL -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
-          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
-      - name: Import the project
-        working-directory: godot
-        run: godot --headless --import || true
-      - name: Run the tests
-        working-directory: godot
-        run: godot --headless --script res://tests/run_tests.gd
-      - name: Run the run-loop test (main scene, kiosk, workshop, saves)
-        working-directory: godot
-        run: godot --headless res://tests/flow_test.tscn
-      - name: Run the fuzz test (random play in all 7 districts, about 70 s)
-        working-directory: godot
-        run: godot --headless res://tests/fuzz_test.tscn
+          mkdir -p ~/.local/bin
+          curl -fsSL -o godot.zip https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/.local/bin/godot
+      - name: Run checks
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: GODOT_BIN="$HOME/.local/bin/godot" node tools/godot-check.js "$SUITE"
+  test:
+    runs-on: ubuntu-latest
+    needs: suites
+    if: always()
+    env:
+      SUITE_RESULT: ${{ needs.suites.result }}
+    steps:
+      - run: test "$SUITE_RESULT" = success

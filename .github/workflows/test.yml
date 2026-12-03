@@ -9,9 +9,34 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check whether Classic inputs changed
+        id: classic
+        shell: bash
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          base="${PR_BASE:-$PUSH_BASE}"
+          if git cat-file -e "$base^{commit}" 2>/dev/null; then
+            if [[ -n "$PR_BASE" ]]; then
+              base="$(git merge-base "$base" HEAD)"
+            fi
+            if git diff --quiet "$base" HEAD -- game src tests tools package.json package-lock.json .github/workflows/test.yml ':(exclude)tools/godot-check.js'; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              echo "Classic inputs are unchanged."
+              exit 0
+            fi
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
+        if: steps.classic.outputs.run == 'true'
         with:
           node-version: 20
       - run: npm install
+        if: steps.classic.outputs.run == 'true'
       - run: npx playwright install --with-deps chromium
+        if: steps.classic.outputs.run == 'true'
       - run: npm test
+        if: steps.classic.outputs.run == 'true'

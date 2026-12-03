@@ -1,7 +1,7 @@
 # AGENTS.md: instructions for AI coding agents
 
 This file is for any AI agent working in this repo: Codex, Cursor, Copilot, Gemini CLI, Aider, Claude Code and others.
-**Sotouhy (سطوحي)** is an original 2D action roguelike platformer set on the rooftops of present-day Cairo. The game is one HTML file, plus PNG sprite sheets.
+**Sotouhy (سطوحي)** is an original 2D action roguelike platformer set on the rooftops of present-day Cairo. Godot is the active game. The standalone HTML game is the archived Classic edition.
 
 ## Read first
 0. `docs/HANDOFF.md`: the short version. It covers where the project is, how a release is made, the person's preferences, and what to do next.
@@ -13,11 +13,11 @@ This file is for any AI agent working in this repo: Codex, Cursor, Copilot, Gemi
 ## Where things are
 | Path | What it is |
 |---|---|
-| `game/index.html` | **The game.** Edit this file. It's one IIFE with sections marked `/* ============ name ============ */` |
+| `game/index.html` | Archived Classic game. Change it only for requested Classic fixes. It's one IIFE with sections marked `/* ============ name ============ */` |
 | `game/sprites/*.png` | Pixel-art sheets, one row of frames each. Sizes must match `SPR_DEF` in the code |
 | `src/sotouhy.artifact.html` | A generated copy without the HTML wrapper. Never edit it by hand: run `npm run sync` |
 | `tests/*.js` | Playwright tests that drive the game through `window.__sotouhy` |
-| `godot/` | The Godot 4 port (work in progress). Read `docs/GODOT_PORT.md` and `godot/README.md` first. Never edit `game/` for port work |
+| `godot/` | The active Godot 4 game. Read `docs/GODOT_PORT.md` and `godot/README.md` first. Never edit `game/` for port work |
 | `tools/make_sprites.py` | Regenerates the default sprites. It overwrites edited PNGs, so don't run it unless asked |
 | `docs/` | GUIDE (for beginners), TECHNICAL, DESIGN, SPRITES, GODOT_PORT (the Godot 4 port plan) |
 
@@ -30,7 +30,7 @@ npm run sync     # copy game/index.html → src/sotouhy.artifact.html
 npm run test:maze | test:levels | test:music | test:content | test:combat6 | test:stall   # single suites
 ```
 
-## Rules (summary; full list in AI_CONTEXT.md)
+## Classic rules (full list in AI_CONTEXT.md)
 - **No libraries, no frameworks, no build step.** Plain Canvas 2D and Web Audio. The game must run by double-clicking `game/index.html` offline.
 - **Original content only.**
   - Genre inspiration is fine.
@@ -55,7 +55,12 @@ npm run test:maze | test:levels | test:music | test:content | test:combat6 | tes
   - Don't reformat the file.
   - Don't remove features.
 
-## Before you open a pull request
+## Before you open a Godot pull request
+
+- Run `node tools/godot-check.js full`. For a quick iteration use `node tools/godot-check.js quick`.
+- Update the changelog and describe how to playtest the changes. Hisham handles the merge.
+
+## Before you open a Classic pull request
 1. `npm test` passes.
 2. Run `npm run sync` and commit `src/sotouhy.artifact.html` with your change.
 3. Add an entry to `CHANGELOG.md`. Update "Current state" in `AI_CONTEXT.md` if the feature list changed.

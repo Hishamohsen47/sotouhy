@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Developer workflow (round 57):** One-command checks with separate quick, campaign and random-play jobs, isolated playtest presets for Ardi, the Sinai oasis and old receipts, and an updated Godot-first handoff.
 - **سطوحي and ارضي (round 56):** The protagonist is Sotouhy (سطوحي), and his underground opposite Ardi (ارضي) can emerge in optional later-night encounters. A coin icon replaces the money wording, and gameplay prompts and notices sit in the lower HUD.
 - **Whole-campaign pass (round 55):** A calmer first delivery and later-night Downtown shortcuts, seeded landmark stops across Cairo and its gateways, clearer Giza dive warnings and tower relay guidance, and new high or low route choices in the regional finales.
 - **Route journal (round 54):** Discovered doors show their destination on the district map and in the interaction prompt. The journal marks discoveries and completions on Egypt and Greater Cairo maps, keeps ending cards for replay, and lets a completed regional route guarantee its Cairo gateway on the next regular night.
