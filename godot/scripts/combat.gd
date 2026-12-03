@@ -632,7 +632,7 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 	lv.fx.append({kind = "impact", x = e.x + e.w / 2.0, y = e.y + e.h / 2.0,
 		r = 8.0, max = 39.0 if crit else 21.0, t = 0.0, col = weapon_tint, dir = -1.0 if kb < 0 else 1.0})
 	sfx("hit", 1.2 if crit else 1.0)
-	var armored: bool = e.type == "boss" or e.type == "watch" or e.type == "nadaha" or e.type == "tower" or (e.type == "tuktuk" and e.state == "charge") or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
+	var armored: bool = e.type == "boss" or e.type == "watch" or e.type == "nadaha" or e.type == "finale" or e.type == "tower" or (e.type == "tuktuk" and e.state == "charge") or (e.type == "ghoul" and (e.state == "wind" or e.state == "slam") and not crit)
 	if not armored:
 		e.vx = kb * (0.4 if e.type == "ghoul" else 1.0)
 		e.kb_t = 0.2
@@ -1051,6 +1051,21 @@ func _upd_enemies(dt: float) -> void:
 				sfx("fire")
 				break
 
+func _update_finale_afreet(e: Dictionary, target: Vector2) -> void:
+	var phase := int(e.hp <= e.max * 0.5)
+	if phase == 1 and not e.get("second_phase", false):
+		e.second_phase = true
+		puff(e.x + e.w * 0.5, e.y + e.h * 0.5, 24, e.native.color, 140, 50, 3, 0.5)
+		sfx("tell", 1.2)
+	if e.state != "wind":
+		var cycle: Array = e.cycles[phase]
+		e.native.shots = cycle[e.attack_index % cycle.size()]
+		e.native.wind = 0.84 if phase else 1.03
+	var previous: String = e.state
+	_update_district_afreet(e, target)
+	if previous == "wind" and e.state == "idle":
+		e.attack_index += 1
+
 func _update_district_afreet(e: Dictionary, target: Vector2) -> void:
 	var spec: Dictionary = e.native
 	e.y = e.home_y + sin(e.anim * 3.0) * 4.0
@@ -1060,9 +1075,9 @@ func _update_district_afreet(e: Dictionary, target: Vector2) -> void:
 			for shot in spec.shots:
 				var aim := Vector2.from_angle(e.aim + float(shot[0])) * float(shot[1])
 				lv.proj.append({kind = "fire", x = origin.x, y = origin.y, vx = aim.x, vy = aim.y, t = -float(shot[2]),
-					gravity = shot[3] if shot.size() > 3 else 0, col = Color(spec.color), damage = 10, cause = "Caught by " + spec.en})
+					gravity = shot[3] if shot.size() > 3 else 0, col = Color(spec.color), damage = 15 if e.type == "finale" else 10, cause = T("Caught by " + spec.en, "مسكه " + spec.ar)})
 			e.state = "idle"
-			e.cd = 2.1
+			e.cd = (1.25 if e.hp <= e.max * 0.5 else 1.65) if e.type == "finale" else 2.1
 		return
 	if e.state == "hurt" and e.t < 0.28:
 		return
@@ -1119,6 +1134,8 @@ func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
 	var adx := absf(dx)
 	var dir := signf(dx) if dx != 0 else 1.0
 	match e.type:
+		"finale":
+			_update_finale_afreet(e, Vector2(pcx, pf - 16.0))
 		"district":
 			_update_district_afreet(e, Vector2(pcx, pf - 16.0))
 		"boss":
@@ -1455,7 +1472,7 @@ static func jclamp(v: float, a: float, b: float) -> float:
 
 ## El-Ghaffir, En-Nadaha and the Great Afreet: no knockback, no goal freeze, their own life bar
 static func is_boss(e: Dictionary) -> bool:
-	return e.type == "boss" or e.type == "watch" or e.type == "nadaha"
+	return e.type in ["boss", "watch", "nadaha", "finale"]
 
 func spawn_boss() -> void:
 	if loop % 2 == 1:   # night 2, 4...: En-Nadaha waits on the last roof instead (Godot only)
@@ -1463,7 +1480,7 @@ func spawn_boss() -> void:
 		return
 	lv.boss_pending = false
 	var b: Dictionary = lv.door.bld
-	var hp := 420.0 + 160 * loop
+	var hp := 560.0 + 175 * loop
 	boss = {type = "boss", x = b.x + b.w * 0.55, y = b.top - 300, w = 64, h = 96, hp = hp, max = hp, vx = 0.0, vy = 0.0, face = -1, state = "idle", t = 0.0,
 		cd = 2.2, min_x = b.x + 30, max_x = b.x + b.w - 290, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, home_y = b.top - 250, top = b.top, phase = 1, next = 0}
 	_tough(boss)
@@ -1476,16 +1493,16 @@ func _upd_boss(e: Dictionary, dt: float, pcx: float) -> void:
 	var P := nour
 	var ecx: float = e.x + e.w / 2.0
 	var dir := signf(pcx - ecx) if pcx != ecx else 1.0
-	if e.phase == 1 and e.hp < e.max * 0.5:
+	if e.phase == 1 and e.hp < e.max * 0.65:
 		e.phase = 2
 		sfx("boom")
 		float_text(ecx, e.y - 20, "غضبان!", "#ff5f6d"); shake(12); rumble(0.7, 0.7, 300)
-	if e.phase == 2 and e.hp < e.max * 0.25:
+	if e.phase == 2 and e.hp < e.max * 0.32:
 		e.phase = 3; e.next = 0
 		sfx("boom")
 		float_text(ecx, e.y - 20, T("Remember me!", "افتكروني!"), "#ffd36b"); shake(14); rumble(0.8, 0.8, 400)
 		say("Al-Mansi throws his memories at you. Watch the shadows!", "المنسي بيرمي عليك ذكرياته. خلّي بالك من الضل!", 3.5)
-	var sp := 1.35 if e.phase >= 2 else 1.0
+	var sp := 1.50 if e.phase == 3 else (1.27 if e.phase == 2 else 1.0)
 	if e.state == "idle":
 		var want := jclamp(pcx - dir * 190, e.min_x, e.max_x)
 		e.vx = lerpf(e.vx, clampf((want - e.x) * 1.5, -140, 140) * sp, dt * 2); e.face = dir
@@ -1530,7 +1547,7 @@ func _upd_boss(e: Dictionary, dt: float, pcx: float) -> void:
 	elif e.state == "dive":
 		e.x += e.vx * dt; e.y += e.vy * dt
 		if _ov({x = e.x + 8, y = e.y + 10, w = e.w - 16, h = e.h - 10}, P):
-			hurt(ecx, "Crushed by the Great Afreet", 30)
+			hurt(ecx, "Crushed by the Great Afreet", 34)
 		if e.y + e.h >= e.top:
 			e.y = e.top - e.h; e.vx = 0.0; e.vy = 0.0; e.state = "stunned"; e.t = 0.0
 			sfx("boom")
@@ -2098,7 +2115,7 @@ func _draw() -> void:
 				f = 4 if e.state == "wind" else (5 if e.state == "slam" else int(a * 4) % 4)
 			"boss":
 				f = (4 if e.state == "wind" else (5 if e.state == "dive" else (6 if e.state in ["stunned", "rise"] else int(a * 3) % 4))) + (7 if e.phase >= 2 else 0)
-		if e.type == "district":
+		if e.type in ["district", "finale"]:
 			preload("res://scripts/district_afareet.gd").draw(self, e)
 		elif e.type == "kite":
 			_draw_kite(e, t)
@@ -3036,7 +3053,7 @@ func _upd_watch(e: Dictionary, dt: float, pcx: float) -> void:
 	var P := nour
 	var ecx: float = e.x + e.w / 2.0
 	var dir := signf(pcx - ecx) if pcx != ecx else 1.0
-	if e.phase == 1 and e.hp < e.max * 0.5:
+	if e.phase == 1 and e.hp < e.max * 0.65:
 		e.phase = 2
 		sfx("boom")
 		float_text(ecx, e.y - 20, T("Who goes there?!", "مين هناك؟!"), "#ffd36b", true); shake(10); rumble(0.6, 0.6, 250)
@@ -3159,7 +3176,7 @@ func _upd_nadaha(e: Dictionary, dt: float, pcx: float) -> void:
 	var P := nour
 	var ecx: float = e.x + e.w / 2.0
 	var dir := signf(pcx - ecx) if pcx != ecx else 1.0
-	if e.phase == 1 and e.hp < e.max * 0.5:
+	if e.phase == 1 and e.hp < e.max * 0.65:
 		e.phase = 2
 		say("Sotouhy... come to the river...", "يا سطوحي... تعالى عند النيل...", 2.0)
 		shake(8); rumble(0.5, 0.5, 250)

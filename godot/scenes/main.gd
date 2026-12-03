@@ -398,6 +398,7 @@ func replay() -> void:
 func next_night(blackout := false, final_signal := false, destination := -1) -> void:
 	menus.close()
 	loop += 1
+	nour.flasks = nour.MAX_FLASKS
 	run.preferred_gateway = -1
 	if not run.daily and EgyptRoutes.TRANSFERS.has(destination) and not journal_entry(str(destination)).get("cards", []).is_empty():
 		run.preferred_gateway = int(journal_entry(str(destination)).gateway)
@@ -593,7 +594,8 @@ func start_district(play_music := true) -> void:
 	var variant: int = layout_seeds.variant_for(seed_value) if campaign_layout else 0
 	var map_id: int = layout_seeds.LAST_CALL if tower else di
 	var layout_seed: int = layout_seeds.seed_for(map_id, variant) if campaign_layout else seed_value
-	var district: Dictionary = data.districts[di]
+	var district: Dictionary = data.districts[di].duplicate()
+	district.visual_profile = 14 if tower else di
 	var lvd: Dictionary
 	if tower:
 		district = district.duplicate()
@@ -654,6 +656,8 @@ func start_district(play_music := true) -> void:
 	_setup_props()
 	_setup_campaign_section()
 	_setup_shift_room()
+	if not run.daily and (lvd.has("landscape") or lvd.has("tower_guard")):
+		preload("res://scripts/finale_afareet.gd").place(lvd, loop)
 	if not run.daily:
 		lvd.enemies.append(preload("res://scripts/district_afareet.gd").place(room, di, loop))
 	_setup_ardi()
@@ -1590,6 +1594,11 @@ func _upd_maze() -> void:
 			room.refresh()
 			hud.say("Kiosk found. Stand at any kiosk and press ↓ to travel.", "لقيت كشك. اقف عند أي كشك ودوس ↓ عشان تتنقّل.", 4.0)
 		k.here = on
+	var guardian: Dictionary = lv.get("finale_guard", {})
+	if not guardian.is_empty() and not guardian.dead and combat.boss == null and absf(nour.x - guardian.x) < 420 and absf(nour.y - guardian.y) < 150:
+		combat.boss = guardian
+		Audio.song("boss")
+		hud.say(guardian.name[0], guardian.name[1], 3.0)
 	# the Great Afreet wakes when you reach the far roof of the exit building (spawnBoss on the web)
 	if lv.boss_pending and ci == lv.door.cell and nour.x > lv.door.bld.x + 140 and nour.y < lv.door.bld.top:
 		combat.spawn_boss()
@@ -1873,9 +1882,7 @@ func door_preview(door: Dictionary) -> String:
 		label += " · " + _shift_name("express" if room.lv.exits.find(door) == 0 else "supplies")
 	match first_route_reward(door):
 		0: return label + " · " + _shift_name("express") + " · +" + Menus.money(ROOFTOP_ROUTE_COINS)
-		1:
-			var refill := Lang.t("Refill 1 flask", "تعويض قزازة علاج") if nour.flasks < nour.MAX_FLASKS else Lang.t("Flasks full", "قزايز العلاج كاملة")
-			return label + " · " + _shift_name("supplies") + " · " + refill
+		1: return label + " · " + _shift_name("supplies")
 	if door.get("to") == null:
 		return label
 	var destination: int = EgyptRoutes.GATEWAYS.get(int(door.to), -1)
@@ -1952,9 +1959,13 @@ func _try_delivery_door() -> bool:
 			hud.say("Relays still off: %d. Check the amber dots on the map." % missing,
 				"محطات لسه مطفية: %d. راجع النقط الصفرا على الخريطة." % missing, 4.0)
 		elif not lv.tower_guard.dead:
-			hud.say("Clear the haunted dish off the antenna deck.", "خلّص من الدش المسكون على السطح.", 3.0)
+			hud.say("Clear the antenna deck.", "فضّي سطح الهوائي.", 3.0)
 		else:
 			_deliver(exit_door)
+		return true
+	var guardian: Dictionary = lv.get("finale_guard", {})
+	if not guardian.is_empty() and not guardian.dead:
+		hud.say("Defeat %s before delivering." % guardian.name[0], "اغلب %s قبل ما تسلّم." % guardian.name[1], 3.0)
 		return true
 	var boss: Dictionary = combat.boss if combat.boss != null and not combat.boss.dead else {}
 	if not lv.boss_pending and not lv.get("mid_pending", false) and boss.is_empty():
@@ -2026,12 +2037,12 @@ func _deliver(ex: Dictionary) -> void:
 			run.shift = {kind = "express" if room.lv.exits.find(ex) == 0 else "supplies"}
 		match first_route_reward(ex):
 			0: nour.coins += ROOFTOP_ROUTE_COINS
-			1: nour.flasks = mini(nour.MAX_FLASKS, nour.flasks + 1)
 	elif run.stage == 1 and room.lv.exits.size() > 1:
 		run.final_signal = ex.get("final_signal", false)
 		if ex.get("regional", false):
 			run.route[2] = ex.to
 	_settle_shift()
+	nour.flasks = mini(nour.MAX_FLASKS, nour.flasks + 1)
 	run.delivered += 1
 	if di in [4, 5, 6]:   # Beyond Cairo tracks the original three destinations
 		var seen29: Dictionary = Save.meta.get("newd", {})

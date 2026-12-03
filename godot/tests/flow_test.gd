@@ -1455,6 +1455,10 @@ func _ready() -> void:
 			check(P.hp == P.max_hp - 5, "the oasis only restores health once")
 		P.place(Vector2(final_door.x + 4, final_door.y + final_door.h - P.H))
 		main._unhandled_input(delivery_press)
+		check(main.state == "play", "the regional finale waits for its guardian")
+		var guardian68: Dictionary = main.room.lv.finale_guard
+		main.combat.damage_enemy(guardian68, 3000.0, 0.0, false)
+		main._unhandled_input(delivery_press)
 		if main.state == "deliver":
 			main.run.live = true
 			main._after_deliver()
@@ -1753,7 +1757,7 @@ func _ready() -> void:
 		P.flasks = 1
 		main._deliver(door65)
 		check(main.run.route[1] == door65.to, "the selected route is recorded")
-		check(P.coins == (15 if route65 == 0 else 0) and P.flasks == (2 if route65 == 1 else 1),
+		check(P.coins == (15 if route65 == 0 else 0) and P.flasks == 2,
 			"the selected route grants its matching reward")
 	main.new_run(66, false)
 	main.start_district()
@@ -1819,7 +1823,7 @@ func _ready() -> void:
 		main.new_run(67, false)
 		main.di = district67
 		main.start_district(false)
-		var natives67: Array = main.room.lv.enemies.filter(func(enemy): return enemy.has("native"))
+		var natives67: Array = main.room.lv.enemies.filter(func(enemy): return enemy.type == "district")
 		check(natives67.size() == 1, "district %d has one native normal enemy" % district67)
 		if natives67.size() == 1:
 			signatures67[natives67[0].native.ar] = true
@@ -1833,6 +1837,26 @@ func _ready() -> void:
 			main.combat._update_district_afreet(enemy67, aim67)
 			check(main.room.lv.proj.size() - before67 == enemy67.native.shots.size(), "the district attack emits its programmed pattern")
 	check(signatures67.size() == 14 and patterns67.size() == 14, "native names and attacks are distinct across all districts")
+	for region68 in [11, 12, 13]:
+		main.new_run(68, false)
+		main.di = region68
+		main.run.stage = 2
+		main.start_district(false)
+		check(main.room.lv.has("finale_guard"), "each regional ending has a boss")
+		var final68: Dictionary = main.room.lv.finale_guard
+		main.combat._update_finale_afreet(final68, Vector2(final68.x - 70.0, final68.y + 20.0))
+		var initial68: Array = final68.native.shots
+		final68.hp = final68.max * 0.45
+		main.combat._update_finale_afreet(final68, Vector2(final68.x - 70.0, final68.y + 20.0))
+		check(final68.second_phase and final68.native.shots != initial68, "the guardian switches to its second attack cycle")
+	main.new_run(68, false)
+	main.start_district(false)
+	P.flasks = 0
+	main._deliver(main.room.lv.exits[0])
+	check(P.flasks == 1, "clearing a district refills one flask")
+	P.flasks = 0
+	main.next_night()
+	check(P.flasks == P.MAX_FLASKS, "starting a harder night refills all flasks")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

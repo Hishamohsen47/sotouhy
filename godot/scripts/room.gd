@@ -168,14 +168,24 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	if tiles.is_empty():
 		return
+	for cell in cells:
+		if cell.kind in ["in", "under"]:
+			var lamp := Vector2(cell.x + 88.0, cell.y + 124.0)
+			draw_colored_polygon(PackedVector2Array([lamp, lamp + Vector2(-66, 112), lamp + Vector2(73, 112)]), Color(0.85, 0.52, 0.24, 0.12))
+			draw_rect(Rect2(lamp - Vector2(7, 3), Vector2(14, 5)), Color("cfa470"))
 	for pit in pits:
+		if not pit.get("surface", false):
+			draw_rect(Rect2(pit.x, pit.y + 3.0, pit.w, 4.0), Color("a45948"))
+			continue
 		if not pit.get("surface", false) or not lv.maze.get("drops", {}).has(cell_of(pit.x + 1, pit.y)):
 			continue
 		var lip := Vector2(pit.x + pit.w / 2.0, pit.y - 13.0)
 		var color := Color("a9e4d9")
+		draw_colored_polygon(PackedVector2Array([lip + Vector2(-18, 12), lip + Vector2(18, 12), lip + Vector2(37, 72), lip + Vector2(-37, 72)]), Color(0.5, 0.83, 0.79, 0.15))
 		draw_polyline(PackedVector2Array([lip + Vector2(-8, -4), lip + Vector2(0, 4), lip + Vector2(8, -4)]), Color("182a34"), 5.0)
 		draw_polyline(PackedVector2Array([lip + Vector2(-7, -4), lip + Vector2(0, 3), lip + Vector2(7, -4)]), color, 2.0)
 	for z in hazards:
+		draw_rect(Rect2(z.x, z.y + z.h - 4, z.w, 4), Color("995649"))
 		for k in z.n:
 			var bx: float = z.x + k * 10 + 5
 			draw_line(Vector2(bx, z.y + z.h), Vector2(bx + 1, z.y), C_REBAR, 2)

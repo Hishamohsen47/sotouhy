@@ -27,7 +27,7 @@ flowchart LR
 
 ## وردية آخر الليل
 
-In regular runs, Downtown's first door starts **Rooftop Express** and the second starts **Supply Delivery**. Their destinations still follow the seeded district pool. An on-time express handoff pays 25 coins before the second kiosk and pre-tunes the first relay if the run reaches Last Call. The supply route marks a pickup that refills one flask. Collect it and finish the delivery to arrive at any finale with up to 35 life restored and one flask refilled. Late or skipped jobs still lead to the same available endings.
+In regular runs, Downtown's first door starts **Rooftop Express** and the second starts **Supply Delivery**. Their destinations still follow the seeded district pool. An on-time express handoff pays 25 coins before the second kiosk and pre-tunes the first relay if the run reaches Last Call. The supply route marks a pickup that refills one flask. Collect it and finish the delivery to arrive at any finale with up to 35 life restored and one flask refilled. Late or skipped jobs still lead to the same available endings. The final doors in Alexandria, South Sinai, Aswan and Last Call now require defeating their own guardians. Giza still ends with Al-Mansi or En-Nadaha on alternate nights.
 
 Three seeded middle-district variants use early shortcuts, late shortcuts, or a basement detour where the district has room. The supply pickup favors the cache route. Two-floor maps use the lower route instead of adding a basement.
 
