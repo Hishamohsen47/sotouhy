@@ -223,6 +223,17 @@ func _draw() -> void:
 		if m.seen[floor_index]:
 			_dot(origin, relay.x, relay.y - 20.0, cw, ch, s * 0.6, Color("71eadb") if relay.lit else Color("ffc079"))
 	var landmarks := {}
+	var stop: Dictionary = room.lv.get("campaign_stop", {})
+	if not stop.is_empty() and m.seen[stop.cell]:
+		landmarks[stop.cell] = Lang.t(stop.info[0], stop.info[1])
+		_dot(origin, stop.x, stop.y - 21.0, cw, ch, s * 0.68, Color(stop.info[4]))
+	var shortcut: Array = m.get("courier_shortcut", [])
+	if full and shortcut.size() == 2 and (m.seen[shortcut[0]] or m.seen[shortcut[1]]):
+		var a := origin + Vector2((shortcut[0] % cols + 0.5) * cw, (int(shortcut[0]) / cols + 0.5) * ch)
+		var b := origin + Vector2((shortcut[1] % cols + 0.5) * cw, (int(shortcut[1]) / cols + 0.5) * ch)
+		draw_dashed_line(a, b, Color("ffd085"), 2.0, 5.0)
+		if self.cur in shortcut:
+			selected_details.append(Lang.t("Courier shortcut", "اختصار الطيّار"))
 	var site: Dictionary = room.lv.get("landmark", {})
 	if not site.is_empty():
 		var center := Vector2(site.x + site.w * 0.5, site.y + site.h * 0.5)

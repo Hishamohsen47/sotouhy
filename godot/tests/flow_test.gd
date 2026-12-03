@@ -1428,6 +1428,47 @@ func _ready() -> void:
 	check(main.room.lv.exits[0].to != main.room.lv.exits[1].to, "the guaranteed route still has a distinct alternate")
 	main.continue_run()
 	check(main.room.lv.exits.any(func(door): return door.to == egypt.FIFTH), "Continue preserves the guaranteed gateway")
+	# Compare the same Downtown seed with and without the optional later-night opening.
+	var shortcut_count55 := 0
+	for seed55 in [3, 7, 11, 42, 99, 1234]:
+		var plain55: Dictionary = main.MazeGen.new().generate(0, 1, seed55, main.data, true)
+		var shortcut55: Dictionary = main.MazeGen.new().generate(0, 1, seed55, main.data, true, false, -1, true)
+		var link55: Array = shortcut55.maze.courier_shortcut
+		if link55.size() == 2 and shortcut55.maze.adj[link55[0]].has(link55[1]) and not plain55.maze.adj[link55[0]].has(link55[1]):
+			shortcut_count55 += 1
+	check(shortcut_count55 >= 4, "later regular nights carve real Downtown shortcuts across the sampled seeds")
+	var stops55 := 0
+	for district55 in range(1, 11):
+		main.new_run(7, false)
+		main.di = district55
+		main.loop = 1
+		main.run.stage = 2 if district55 == 3 else 1
+		main.start_district()
+		var stop55: Dictionary = main.room.lv.get("campaign_stop", {})
+		if stop55.is_empty():
+			continue
+		stops55 += 1
+		P.place(Vector2(stop55.x - P.W * 0.5, stop55.y - P.H))
+		var money55: int = P.coins
+		main._update_campaign_section()
+		var reward55: int = P.coins
+		main._update_campaign_section()
+		check(stop55.claimed and P.coins == reward55 and reward55 >= money55, "the district stop grants its reward once")
+	check(stops55 == 10, "all ten older districts and gateways expose a signature stop on the tested route")
+	main.new_run(7, false)
+	main.di = 3
+	main.run.stage = 2
+	main.start_district()
+	main.combat.spawn_boss()
+	var boss55: Dictionary = main.combat.boss
+	boss55.cd = 0.0
+	var target55: float = boss55.min_x + 100.0
+	main.combat._upd_boss(boss55, 0.1, target55)
+	var aim55: float = boss55.get("dive_target", -1.0)
+	check(boss55.state == "wind" and is_equal_approx(aim55, target55), "Giza marks the target as the dive winds up")
+	boss55.t = 1.0
+	main.combat._upd_boss(boss55, 0.1, target55 + 350.0)
+	check(boss55.state == "dive" and is_equal_approx(aim55, float(boss55.dive_target)), "moving away during the tell does not redirect the dive")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

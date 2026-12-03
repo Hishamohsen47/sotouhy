@@ -565,7 +565,7 @@ func start_district() -> void:
 		if EgyptRoutes.TRANSFERS.has(di):
 			lvd = MazeGen.new().landscape_finale(district, di, loop, seed_value)
 		else:
-			lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale, regional_exit)
+			lvd = MazeGen.new().generate(di, loop, seed_value, data, true, split_finale, regional_exit, loop > 0 and not run.daily)
 			Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
 		_pick_doors(lvd)
 		if run.get("rule", "") in ["wedding", "power"]:
@@ -592,7 +592,7 @@ func start_district() -> void:
 		nour.hp = mini(nour.max_hp, nour.hp + 15 * ml("thermos")); nour.trail = nour.hp
 	if district.get("storm", false):
 		unlock_page("khamaseen")
-	_call_t = 3.0
+	_call_t = 6.0 if di == 0 and loop == 0 and not run.daily else 3.0
 	_event_t = 8.5 if room.lv.get("event", "") != "" else 0.0
 	combat.goals = 0; combat.iftars = 0; combat.thunders = 0; combat.freeze = 0.0; combat.fireworks.clear()
 	_goal_t = randf_range(16.0, 26.0)
@@ -606,7 +606,10 @@ func start_district() -> void:
 	_setup_cats()
 	_setup_gas()
 	_setup_props()
+	_setup_campaign_section()
 	_setup_arena()
+	if not run.daily:
+		CampaignSections.space_encounters(room, di, loop)
 	if room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
@@ -622,6 +625,7 @@ func start_district() -> void:
 ## a roguelike. Each door has its district's name over it (combat._draw_door_signs).
 const MIDDLE := [1, 2, 4, 5, 6, 7, 8]
 const EgyptRoutes := preload("res://scripts/egypt_routes.gd")
+const CampaignSections := preload("res://scripts/campaign_sections.gd")
 
 func _add_rooftop_districts() -> void:
 	var garden: Dictionary = data.districts[6].duplicate(true)
@@ -1461,8 +1465,17 @@ func _upd_maze() -> void:
 	_upd_cats(get_physics_process_delta_time())
 	_upd_arena(get_physics_process_delta_time())
 	_update_landscape()
+	_update_campaign_section()
 	var ci: int = room.cell_of(nour.x + 10, nour.y + 17)
 	if not m.seen[ci]:
+		if di == 0 and loop == 0 and not run.daily and (run.get("live", false) or _shot != ""):
+			var guides: int = run.get("courier_guides", 0)
+			if guides == 0:
+				var jump := Controls.key_name("jump")
+				var dash := Controls.key_name("dash")
+				hud.say("Jump with %s. Roll past an attack with %s." % [jump, dash],
+					"نط بـ %s. اتدحرج من الضربة بـ %s." % [jump, dash], 4.5)
+				run.courier_guides = 1
 		m.seen[ci] = 1
 		run.rooms += 1
 	_discover_exits(ci)
@@ -1562,6 +1575,57 @@ func _upd_maze() -> void:
 			unlock_page("dogs")
 	if combat.boss_kills > 0:
 		unlock_page("mansi")
+func _setup_campaign_section() -> void:
+	var lv: Dictionary = room.lv
+	if run.daily:
+		return
+	var stop := CampaignSections.stop_at(room, di, loop)
+	if stop.is_empty():
+		return
+	lv.campaign_stop = stop
+	stop.claimed = run.get("campaign_stops", {}).has("%d:%d" % [loop, di])
+	var x: float = stop.x
+	var y: float = stop.y
+	match di:
+		2, 7, 8:
+			var art: String = "nile" if di == 2 else ("planter" if di == 7 else "scaffold")
+			var speed: float = 55.0 if di == 7 else (135.0 if di == 8 else 82.0)
+			room.oneway.append({x = x - 29.0, y = y - 70.0, w = 58.0, h = 8.0, plank = true, route_platform = "stone"})
+			for side in [-1, 1]:
+				var start: float = x - 36.0 + side * 56.0
+				room.oneway.append({x = start, y = y - 55.0, w = 72.0, h = 8.0, plank = true, route_platform = art,
+					mover = {x0 = start, x1 = start + 49.0, sp = speed, dir = side, wait = 0.0}})
+		4:
+			room.oneway.append({x = x - 57.0, y = y - 64.0, w = 114.0, h = 8.0, plank = true, route_platform = "planter"})
+		5:
+			for side in [-1, 1]:
+				lv.props.append({kind = "vent", x = x + side * 43.0, y = y, w = 24.0, t = 1.35 + side,
+					on = false, used = false, wob = 0.0})
+		6:
+			lv.props.append({kind = "hay", x = x - 42.0, y = y, w = 40.0, t = 0.0, on = false, used = false, wob = 0.0})
+			room.oneway.append({x = x - 35.0, y = y - 88.0, w = 97.0, h = 8.0, plank = true, route_platform = "planter"})
+	room.refresh()
+
+func _update_campaign_section() -> void:
+	var stop: Dictionary = room.lv.get("campaign_stop", {})
+	if stop.is_empty() or stop.claimed:
+		return
+	if absf(nour.x + nour.W * 0.5 - stop.x) > 58.0 or absf(nour.y + nour.H - stop.y) > 98.0:
+		return
+	stop.claimed = true
+	var visited: Dictionary = run.get("campaign_stops", {})
+	visited["%d:%d" % [loop, di]] = true
+	run.campaign_stops = visited
+	if di in [1, 3]:
+		nour.hp = mini(nour.max_hp, nour.hp + 15)
+		nour.trail = nour.hp
+	else:
+		nour.coins += 8
+	hud.say(stop.info[2], stop.info[3], 4.5)
+	Audio.sfx("pick")
+	if run.get("live", false):
+		_suspend()
+
 func _update_landscape() -> void:
 	var landmark: Dictionary = room.lv.get("landmark", {})
 	if landmark.is_empty():
@@ -1674,7 +1738,9 @@ func _try_delivery_door() -> bool:
 		return true
 	if lv.has("relays"):
 		if lv.relays_lit < lv.relays.size():
-			hud.say("Tune all three relays first.", "ظبّط التلات محطات الأول.", 3.0)
+			var missing: int = lv.relays.size() - lv.relays_lit
+			hud.say("Relays still off: %d. Check the amber dots on the map." % missing,
+				"محطات لسه مطفية: %d. راجع النقط الصفرا على الخريطة." % missing, 4.0)
 		elif not lv.tower_guard.dead:
 			hud.say("Clear the haunted dish off the antenna deck.", "خلّص من الدش المسكون على السطح.", 3.0)
 		else:

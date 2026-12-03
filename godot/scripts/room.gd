@@ -213,6 +213,8 @@ func _r(x: float, y: float, w: float, h: float, c) -> void:
 
 func _draw_dynamic() -> void:
 	preload("res://scripts/roof_signal.gd").draw_world(_dyn, lv.get("signal_route", {}), t)
+	if lv.has("campaign_stop"):
+		preload("res://scripts/campaign_sections.gd").draw_stop(_dyn, lv.campaign_stop)
 	if lv.has("landscape"):
 		_draw_landscape(t)
 	if lv.has("relays"):
@@ -235,6 +237,10 @@ func _draw_dynamic() -> void:
 			_r(o.x, o.y, o.w, o.h, C_PLAT.lightened(0.15))
 			_r(o.x, o.y, o.w, 2, C_PLAT.lightened(0.4))
 			match o.get("route_platform", ""):
+				"nile":
+					_r(o.x + 2, o.y - 6, o.w - 4, 4, "79b8c1")
+					for hook in [6, 64]:
+						_r(o.x + hook, o.y - 27, 2, 27, "9b9aaa")
 				"planter":
 					_r(o.x + 6, o.y + 2, o.w - 12, 12, "8f503c")
 					for offset in [12, 28, 44, 60]:

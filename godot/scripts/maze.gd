@@ -55,7 +55,7 @@ static func jclamp(v: float, a: float, b: float) -> float:
 # ---------------------------------------------------------------- genMaze
 
 ## data = {rooms, districts, sizes} from data/*.json; seed = run.seed (the web adds di and loop itself)
-func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1) -> Dictionary:
+func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false) -> Dictionary:
 	di = district
 	var D: Dictionary = data.districts[di]
 	diff = int(D.diff) + loop * 2
@@ -94,6 +94,14 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 			E[_ek(i, j)] = true
 			k += 1
 		t += 1
+	var shortcut: Array = []
+	if di == 0 and courier_shortcut:
+		var candidates := [Vector2i(0, cols), Vector2i(0, 1), Vector2i(1, cols + 1)]
+		for pair in candidates:
+			if not E.has(_ek(pair.x, pair.y)):
+				E[_ek(pair.x, pair.y)] = true
+				shortcut = [pair.x, pair.y]
+				break
 	var adj := func(i: int) -> Array: return _nb(i).filter(func(j): return E.has(_ek(i, j)))
 	var adjs: Array = []
 	for i in N:
@@ -295,7 +303,7 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	lv.len = (path_len + 2) * CW * 0.9
 	_spawn()
 	lv.maze = {cols = cols, rows = rows, cells = cells, tiles = tiles, adj = adjs, drops = drops, seen = _zeros(N), exits = exits,
-		vault = vault, key_cell = key_cell, kiosk_cells = kiosk_cells, dist = dist}
+		vault = vault, key_cell = key_cell, kiosk_cells = kiosk_cells, dist = dist, courier_shortcut = shortcut}
 	lv.bounds = {x0 = 0.0, y0 = -260.0, x1 = float(cols * CW), y1 = float(rows * CH)}
 	lv.boss_pending = D.get("storm", false)
 	return lv
@@ -781,6 +789,11 @@ func landscape_finale(district: Dictionary, district_id: int, night: int, seed_v
 			_landscape_deck(1540, 450, 140)
 			_landscape_deck(300, 402, 112, "dock", 735.0, 118.0, 16.0)
 			_landscape_deck(1090, 402, 112, "dock", 1515.0, 118.0, 16.0)
+			# The high breakwater takes more jumps, while the lower raft spans the whole bay.
+			_landscape_deck(302, 322, 146)
+			_landscape_deck(457, 283, 137, "dock", 527, 75, 8)
+			_landscape_deck(674, 324, 166)
+			lv.coins.append({x = 710.0, y = 302.0, taken = false})
 			lv.landmark = {x = 914.0, y = 315.0, w = 72.0, h = 75.0, visited = false}
 		"ridge":
 			_landscape_deck(30, 390, 240)
@@ -792,6 +805,8 @@ func landscape_finale(district: Dictionary, district_id: int, night: int, seed_v
 			for ledge in [Vector2(290, 450), Vector2(550, 450), Vector2(805, 450), Vector2(1045, 450)]:
 				_landscape_deck(ledge.x, ledge.y, 145.0)
 			_landscape_deck(1120, 390, 760)
+			lv.teas.append({x = 874.0, y = 432.0, taken = false})
+			lv.coins.append({x = 810.0, y = 191.0, taken = false})
 			lv.landmark = {x = 1280.0, y = 315.0, w = 105.0, h = 75.0, visited = false}
 			lv.enemies.append(_enemy("smoke", 620, 478, 23, 32, 38 + night * 6, 1.0, 390, 780))
 		"islands":
@@ -804,6 +819,11 @@ func landscape_finale(district: Dictionary, district_id: int, night: int, seed_v
 			_landscape_deck(1110, 255, 230)
 			_landscape_deck(1320, 188, 350)
 			_landscape_deck(1630, 248, 250)
+			_landscape_deck(1150, 380, 194)
+			_landscape_deck(1320, 340, 204)
+			_landscape_deck(1500, 302, 180)
+			lv.teas.append({x = 1230.0, y = 363.0, taken = false})
+			lv.coins.append({x = 1550.0, y = 166.0, taken = false})
 			lv.landmark = {x = 1430.0, y = 120.0, w = 90.0, h = 68.0, visited = false}
 			finish_y = 248.0
 	var door := {x = 1770.0, y = finish_y - 70.0, w = 42.0, h = 70.0, to = null, cell = 1,
