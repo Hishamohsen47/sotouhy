@@ -224,6 +224,29 @@ func _r(x: float, y: float, w: float, h: float, c) -> void:
 	_dyn.draw_rect(Rect2(x, y, w, h), c if c is Color else Color(c))
 
 func _draw_dynamic() -> void:
+	var dispatch: Array = lv.get("dispatch_people", [])
+	for index in dispatch.size():
+		var actor: Dictionary = dispatch[index]
+		var at := Vector2(actor.x, 480.0)
+		if index == lv.get("dispatch_active", -1):
+			var marker := at + Vector2(0, -64)
+			_dyn.draw_colored_polygon(PackedVector2Array([marker + Vector2(-5, 0), marker + Vector2(0, -5), marker + Vector2(5, 0), marker + Vector2(0, 5)]), Color("f1ca84"))
+		var tint := Color(actor.color)
+		var shade := tint.darkened(0.49)
+		_dyn.draw_colored_polygon(PackedVector2Array([at + Vector2(-13,-2), at + Vector2(-9,-35), at + Vector2(9,-35), at + Vector2(14,-2)]), shade)
+		_dyn.draw_circle(at + Vector2(0,-42), 9, Color("bd856b"))
+		match int(actor.x):
+			350:
+				_dyn.draw_arc(at + Vector2(0,-41), 11, PI, TAU, 14, tint, 5)
+				_dyn.draw_line(at + Vector2(-8,-43),at + Vector2(-12,-23),tint,4)
+				_dyn.draw_rect(Rect2(at + Vector2(-28,-31),Vector2(17,11)), Color("b57948"))
+			535:
+				_dyn.draw_rect(Rect2(at + Vector2(-8,-33),Vector2(16,29)),tint)
+				_dyn.draw_line(at + Vector2(-11,-49),at + Vector2(11,-49),tint,4)
+			765:
+				_dyn.draw_arc(at + Vector2(0,-44),10,PI,TAU,14,tint,3)
+				_dyn.draw_rect(Rect2(at + Vector2(-20,-34),Vector2(10,14)),tint.darkened(0.14))
+				_dyn.draw_line(at + Vector2(-15,-35),at + Vector2(-15,-43),tint,2)
 	preload("res://scripts/roof_signal.gd").draw_world(_dyn, lv.get("signal_route", {}), t)
 	var ardi: Dictionary = lv.get("ardi_site", {})
 	if not ardi.is_empty() and not ardi.active:
@@ -312,19 +335,6 @@ func _draw_dynamic() -> void:
 		_r(X, Y, TS, 2, Color(1, 240 / 255.0, 200 / 255.0, 0.12))
 	var ramadan: bool = lv.get("event", "") == "ramadan"
 	var lamps: Array = lv.get("lamps", [])
-	if ramadan:   # Ramadan night (Godot only): strings of coloured bulbs (zeena) between lamps close to each other
-		for i in lamps.size() - 1:
-			var a: Dictionary = lamps[i]
-			var b: Dictionary = lamps[i + 1]
-			if absf(a.y - b.y) < 40 and absf(a.x - b.x) < 320 and absf(a.x - b.x) > 30:
-				var prev := Vector2(a.x, a.y - 8)
-				for k in range(1, 13):
-					var q := k / 12.0
-					var pt := Vector2(lerpf(a.x, b.x, q), lerpf(a.y, b.y, q) - 8 + sin(q * PI) * 22)
-					draw_line(prev, pt, Color(0.12, 0.1, 0.12, 0.8), 1)
-					if k < 12:
-						draw_circle(pt + Vector2(0, 2), 2, [Color("ffd36b"), Color("7fe8a0"), Color("ff7a5a"), Color("8fb8ff")][k % 4])
-					prev = pt
 	var li := 0
 	for l in lamps:
 		_r(l.x, l.y - 8, 2, 8, Color(30 / 255.0, 24 / 255.0, 30 / 255.0, 0.9))
@@ -356,15 +366,23 @@ func _draw_dynamic() -> void:
 		_r(X + d.w - 12, Y + 36, 4, 4, "ffd88a")
 		var b := sin(t * 5) * 3
 		_dyn.draw_colored_polygon(PackedVector2Array([Vector2(X + 21, Y - 14 + b), Vector2(X + 14, Y - 24 + b), Vector2(X + 28, Y - 24 + b)]), Color("ffd88a"))
-	# The travel interaction stays at floor level under a small overhead sign.
+	# Am Sayed's kiosks: striped awning, lit shelves when found (drawKiosks on the web)
 	for k in lv.get("kiosks", []):
-		var X: float = k.x + 30.0
-		var Y: float = k.y - 24.0
-		var ink := Color("281f24")
-		var accent := Color("ecd2a5") if k.on else Color("777074")
-		_r(X - 19, Y, 38, 13, ink)
-		_r(X - 19, Y, 38, 2, accent)
-		_r(X - 3, Y + 4, 6, 5, accent)
+		var X: float = k.x
+		var Y: float = k.y
+		_r(X, Y + 14, 60, 56, "2f6e5a")
+		for i in 6:
+			_r(X - 4 + i * 12, Y + 6, 12, 10, "e8d6a8" if i % 2 else "c0463c")
+		_r(X + 6, Y + 20, 48, 30, "ffd88a" if k.on else "1a1420")
+		if k.on:
+			_r(X + 10, Y + 24, 6, 10, "c0463c"); _r(X + 20, Y + 24, 6, 10, "2fb7a6"); _r(X + 30, Y + 26, 8, 8, "f2a541"); _r(X + 42, Y + 24, 6, 10, "7d9aff")
+			var wh := Color(1, 1, 1, 0.75)
+			_r(X + 12, Y + 38, 4, 10, wh); _r(X + 24, Y + 40, 4, 8, wh); _r(X + 36, Y + 38, 4, 10, wh)
+		else:
+			for i in 5:
+				_r(X + 6, Y + 22 + i * 6, 48, 2, Color(120 / 255.0, 120 / 255.0, 130 / 255.0, 0.6))
+		_r(X, Y + 50, 60, 20, "22503f"); _r(X, Y + 50, 60, 2, Color(1, 1, 1, 0.2))
+		_r(X + 28, Y + 16, 4, 4, "fff2c0" if k.on else "555555")
 	# chests: wood or (big) blue with brass bands; a glint now and then
 	for c in lv.get("chests", []):
 		var X: float = c.x

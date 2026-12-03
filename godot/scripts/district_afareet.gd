@@ -142,10 +142,14 @@ static func _draw_character(canvas: CanvasItem, e: Dictionary, at: Vector2, tint
 			canvas.draw_circle(Vector2(9, -15), 6, pale)
 			_shape(canvas, [Vector2(7,-7),Vector2(19,-10),Vector2(19,6),Vector2(8,4)], tint)
 			canvas.draw_circle(Vector2(17,-2), 4 + warning * 4, pale)
+			if warning > 0.0:
+				_shape(canvas, [Vector2(18,-2),Vector2(34+warning*13,-7),Vector2(34+warning*13,3)], Color(pale,0.25+warning*0.25))
 		1: # A long brass alley lantern with swing hooks.
 			_shape(canvas, [Vector2(-13,-12),Vector2(0,-25),Vector2(14,-12),Vector2(8,14),Vector2(0,19),Vector2(-8,14)], tint.darkened(0.42))
 			canvas.draw_rect(Rect2(-7,-9,15,21), pale)
-			for bar in [-5, 0, 5]: canvas.draw_line(Vector2(bar,-12),Vector2(bar,13),ink,2)
+			for bar in [-5, 0, 5]:
+				var open: float = bar * warning * 0.55
+				canvas.draw_line(Vector2(bar+open,-12),Vector2(bar+open,13),ink,2)
 			canvas.draw_arc(Vector2(0,-24), 6, PI, TAU, 12, tint, 3)
 		2: # Ferryman in a striped coat with one long oar.
 			_shape(canvas, [Vector2(-10,-12),Vector2(7,-12),Vector2(14,16),Vector2(-12,17)], tint.darkened(0.55))
@@ -156,7 +160,7 @@ static func _draw_character(canvas: CanvasItem, e: Dictionary, at: Vector2, tint
 		3: # Floating stone hand, separate fingers and chiselled joints.
 			canvas.draw_rect(Rect2(-11,-4,22,19),tint.darkened(0.35))
 			for finger in 4:
-				canvas.draw_rect(Rect2(-11+finger*6,-17-2*(finger%2),4,15),tint)
+				canvas.draw_rect(Rect2(-11+finger*6,-17-2*(finger%2)-warning*6,4,15+warning*6),tint)
 			canvas.draw_rect(Rect2(10,-1,8,7),pale)
 			canvas.draw_line(Vector2(-6,3),Vector2(8,7),ink,2)
 		4: # Ivy gardener in a wide palm-leaf cape.
@@ -180,6 +184,8 @@ static func _draw_character(canvas: CanvasItem, e: Dictionary, at: Vector2, tint
 				_shape(canvas,[Vector2(side*4,9),Vector2(side*(14+warning*12),-10),Vector2(side*18,9),Vector2(side*6,16)],tint.darkened(0.28))
 			_shape(canvas,[Vector2(-7,-13),Vector2(7,-13),Vector2(11,11),Vector2(-10,16)],ink)
 			canvas.draw_circle(Vector2(2,-11),6,pale)
+			if warning > 0.0:
+				canvas.draw_line(Vector2(6,-10),Vector2(18,-6),pale,2)
 		8: # Crane hook suspended from a little travelling gantry.
 			canvas.draw_rect(Rect2(-19,-16,38,5),tint)
 			for stop in [-15, 14]: canvas.draw_circle(Vector2(stop,-17),4,pale)

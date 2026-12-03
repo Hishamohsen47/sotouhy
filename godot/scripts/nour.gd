@@ -596,6 +596,10 @@ func _process(_dt: float) -> void:
 	sprite.flip_h = fc < 0
 	sprite.scale = Vector2(2 * sx, 2 * sy)
 	var lean := clampf(vx / 1700.0, -0.17, 0.17) if not slam and dash_t <= 0.0 and not sliding else 0.0
+	if sliding:
+		lean = -wall_dir * 0.18
+	elif dash_t > 0.0:
+		lean = face * 0.16
 	if not ground and not slam and dash_t <= 0.0 and not sliding:
 		lean += fc * clampf(vy / 5000.0, -0.07, 0.08)
 	sprite.rotation = lerp_angle(sprite.rotation, lean, minf(_dt * 16.0, 1.0))

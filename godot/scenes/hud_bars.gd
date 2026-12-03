@@ -49,6 +49,19 @@ func _text(p: Vector2, s: String, size: int, col: Color, align := HORIZONTAL_ALI
 func _draw() -> void:
 	if main == null or main.map_open:
 		return
+	# Screen-space festive trim stays above the action and between the HUD clusters.
+	if main.room.lv.get("event", "") == "ramadan" and main.state == "play":
+		var left := size.x * 0.35
+		var right := size.x * 0.79
+		var line := PackedVector2Array()
+		for i in range(13):
+			var f := i / 12.0
+			line.append(Vector2(lerpf(left, right, f), 5.0 + sin(f * PI) * 9.0))
+		draw_polyline(line, Color("5a4445"), 1.4, true)
+		var bulbs := [Color("ecc779"), Color("91bd8d"), Color("d38a80"), Color("8db9cc")]
+		for i in range(1, 12):
+			var lamp := line[i] + Vector2(0, 2.0)
+			draw_rect(Rect2(lamp - Vector2(1.5, 0), Vector2(3, 4)), bulbs[i % bulbs.size()])
 	var P = main.nour
 	var C = main.combat
 	# low life: a red edge that beats like a heart; a hit: a short red flash on the edges (both softer with Reduced flashing)

@@ -263,7 +263,7 @@ func show_title() -> void:
 	_button(library, T("عربي · Arabic", "English · الإنجليزي"), func(): Lang.toggle())
 	_button(library, T("Play opening", "شوف المقدّمة"), func():
 		Audio.song("title")
-		play_story(main.OPENING + main.STORY.prologue, func(): main.to_title()))
+		play_story(main.OPENING, func(): main.start_dispatch_prologue(main.to_title)))
 	_button(library, T("Credits", "أسماء فريق العمل"), func(): show_credits(show_title))
 	if not OS.has_feature("web"):
 		_button(library, T("Quit", "خروج"), func(): get_tree().quit())
@@ -278,8 +278,9 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 72
+const PATCH_ROUND := 73
 const PATCH_NOTES := [
+	["The first dispatch", "أول مشوار", "Meet Teta Zeinab, Am Sayed and Mona. See the restored kiosk and district afareet guide.", "قابل تيتا زينب وعم سيد ومنى. شوف الكشك القديم ودليل عفاريت الأحياء."],
 	["Cleaner rooms", "أوض أوضح", "True desktop render resolutions, quieter rooftops, and new halls and shafts.", "دقّات عرض حقيقية، سطوح أهدى، وممرات ومناور جديدة."],
 	["The far door", "الباب البعيد", "Follow the maze to its far exits, choose a screen size, and listen for the new wildlife and boss cues.", "امشي في المتاهة لحد الأبواب البعيدة، واختار دقّة العرض، واسمع أصوات الحيوانات والزعماء الجديدة."],
 	["Five finale fights", "خمس معارك في النهايات", "New finale bosses, tougher Al-Mansi, one flask per map, and full refills each new night.", "زعماء جداد في النهايات والمنسي أقوى، وقزازة بعد كل خريطة وتعبية كاملة كل ليلة."],
@@ -748,6 +749,50 @@ func person_known(id: String) -> bool:
 		"mona", "sayed", "teta", "nour": return true
 	return false
 
+const DistrictCast := preload("res://scripts/district_afareet.gd")
+const DISTRICT_TACTICS := [
+	["The projector lens heats up before two shots along one line. Step off the line before the second flash.", "عدسة السينما بتسخن قبل ضربتين في نفس الخط. غيّر مكانك قبل اللمعة التانية."],
+	["The brass lantern opens its shutters and fires a three-way fan. Roll in as the shutters close.", "الفانوس النحاس بيفتح شتراته ويضرب في تلات اتجاهات. ادخل برول لما يقفل."],
+	["The ferryman raises his oar and lobs one shot. Move under the arc or let it land first.", "المعدّاوي بيرفع المجداف ويرمي ضربة عالية. عَدّي تحتها أو استنى لما تنزل."],
+	["The stone hand opens before a high arc and a flatter follow-up. Save your roll for the second shot.", "الإيد الحجر بتتفتح قبل رمية عالية وبعدها ضربة واطية. خلّي الرول للتانية."],
+	["The gardener fans out four seeds, from slow to fast. Close the gap as the last one passes.", "أم اللبلاب بتنتر أربع بذور من البطيء للسريع. قرّب لما آخر واحدة تعدّي."],
+	["The boiler gauge rises before two wisps float upward. Stay low and approach between bursts.", "مؤشر الغلّاية بيعلى قبل نفختين بخار بيطلعوا لفوق. خليك واطي وقرّب بين الضربات."],
+	["The waterwheel scoops twice. Its shots curve up from below, so move sideways before jumping.", "الناعورة بتغرف مرتين والضربات بتطلع من تحت. اتحرّك جنب قبل ما تنط."],
+	["The feather cloak spreads for two side shots. A faster shot follows through the middle.", "عباية الريش بتتفرد لضربتين ع الجنب، وبعدهم ضربة أسرع في النص."],
+	["The crane hook lowers before two falling arcs and a straight shot. Watch where the arcs land.", "خطاف الونش بينزل قبل رميتين بقوس وضربة مستقيمة. راقب مكان نزول الرميات."],
+	["The glass pane flashes once before a fast shot. Move when it lights up.", "لوح الإزاز بيلمع مرة قبل ضربة سريعة. اتحرك أول ما ينوّر."],
+	["The electrode glows before two wide pairs. The second pair travels faster.", "سنّ اللحام بينوّر قبل دفعتين واسعين. الدفعة التانية أسرع."],
+	["The compass points where three matching arcs will land. Cross between bursts.", "البوصلة بتشاور لمكان نزول تلات رميات شبه بعض. عدّي بين الدفعات."],
+	["The wadi cloak opens for two sand arcs, then a direct shot. Change height after the second arc.", "عباية الوادي بتتفتح لرميتين رمل وبعدهم ضربة مباشرة. غيّر ارتفاعك بعد التانية."],
+	["The stone scribe raises his ledger before a five-shot fan. The middle shot travels fastest.", "كاتب المعبد بيرفع سجلّه قبل خمس ضربات متفرّقة. اللي في النص أسرعهم."],
+]
+
+func _district_enemy_guide(box: Control) -> void:
+	_label(box, T("District afareet", "عفاريت الأحياء"), 31, C_GOLD, true)
+	for id in DistrictCast.CAST.size():
+		var enemy: Array = DistrictCast.CAST[id]
+		var description: Array = DISTRICT_TACTICS[id]
+		var area: Dictionary = main.data.districts[id]
+		var row := _row(box)
+		var portrait := Control.new()
+		portrait.custom_minimum_size = Vector2(82, 68)
+		row.add_child(portrait)
+		var pose := {type = "district", native = {style = id, color = enemy[2], wind = enemy[3]},
+			x = 22.0, y = 14.0, w = 30, h = 36, face = 1.0, t = 0.0, anim = 0.0, state = "idle", flash = 0.0}
+		portrait.draw.connect(func(): DistrictCast.draw(portrait, pose))
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(text)
+		_label(text, T(enemy[0], enemy[1]) + " · " + T(area.name, area.ar), 21, C_GOLD)
+		_label(text, T(description[0], description[1]), 16, C_TEXT)
+	_guide_row(box, T("Baladi dog", "كلب بلدي"), T("A bark is the wind-up. Step back or roll past the lunge.", "النبحة قبل الهجمة. ارجع خطوة أو اعمل رول من جنب الكلب."))
+	_guide_row(box, T("Rooftop pigeons", "حمام السطوح"), T("Perched pigeons can aim a dive. Move as they spread their wings.", "الحمام الواقف ممكن ينزل عليك. اتحرك لما يفتح جناحاته."))
+	_label(box, T("Finale guardians", "حرّاس النهايات"), 28, C_GOLD, true)
+	var finale_specs: Dictionary = preload("res://scripts/finale_afareet.gd").GUARDS
+	for key in finale_specs:
+		var boss: Array = finale_specs[key]
+		_guide_row(box, T(boss[0], boss[1]), T("Its attack pattern changes below half life. Watch the next wind-up.", "شكل هجماته بيتغيّر بعد نص الصحة. ركّز في التحضير اللي بعده."))
+
 func show_sketchbook(tab := "people", back := Callable()) -> void:
 	if not back.is_valid():
 		back = show_title
@@ -778,6 +823,7 @@ func show_sketchbook(tab := "people", back := Callable()) -> void:
 				var k := int(beasts.get(b.id, 0))
 				var known: bool = met.has(b.id) or k > 0
 				_sketch_row(box, BEAST_SC.get(b.id, "skyline"), T(b.n[0], b.n[1]) + T("  ·  beaten %d" % k, "  ·  اتغلب %d" % k), T(b.d[0], b.d[1]), known)
+			_district_enemy_guide(box)
 		"gear":
 			_guide_gear(box)
 		"progress":

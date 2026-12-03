@@ -116,6 +116,9 @@ func _ready() -> void:
 	STORY.monaRoute = ["mona", "Two doors out of Downtown tonight, and they don't lead to the same places every night. Read the sign over the door. The app says both are \"fine\". The app lies.",
 		"فيه بابين تطلع منهم من وسط البلد الليلة، ومش كل ليلة بيودّوا نفس الحتت. اقرا اليافطة اللي فوق الباب. الأبلكيشن بيقول الاتنين «تمام». الأبلكيشن بيكدب."]
 	WHO = _load_json("res://data/story_who.json")
+	WHO.teta = ["Teta Zeinab", "تيتا زينب"]
+	WHO.sayed = ["Am Sayed", "عم سيد"]
+	WHO.mona = ["Mona", "منى"]
 	WHO.salma = ["Salma", "سلمى"]
 	WHO.leila = ["Leila · over the radio", "ليلى · من الراديو"]
 	WHO.ghaffir = ["El-Ghaffir", "الغفير"]
@@ -370,6 +373,56 @@ const OPENING := [
 	["", "Sotouhy knows the city by its rooftops. Tonight, every delivery takes him a little farther from home.", "سطوحي عارف البلد من فوق سطوحها. الليلة دي كل توصيلة هتبعده عن البيت شوية.", "nour"],
 ]
 
+const DISPATCH := [
+	{x = 350.0, person = ["Teta Zeinab", "تيتا زينب"], color = "c296bd", card = ["teta", "Leila is trapped below the old radio room. Her signal went quiet when the power failed. Take this battery to Am Sayed. We need to get her out.", "ليلى محبوسة تحت أوضة الراديو القديمة. الإشارة قطعت لما النور راح. خد البطارية دي لعم سيد. لازم نطلّعها.", "teta"]},
+	{x = 535.0, person = ["Am Sayed", "عم سيد"], color = "dbab74", card = ["sayed", "I wrapped the battery and checked your flasks. My kiosks are safe stops where you can change gear. Mona knows who can reconnect the line.", "غلّفت البطارية واتأكدت من قزايز العلاج. أكشاكي محطات أمان تبدّل فيها العِدّة. منى عارفة مين يقدر يرجّع الخط.", "sayed"]},
+	{x = 765.0, person = ["Mona", "منى"], color = "85bec1", card = ["mona", "I have a rescue team waiting by the basement stairs. Pick a route across the roofs. Whoever receives our battery can relay my call. Once I hear Leila, the team goes in.", "فريق الإنقاذ مستني عند سِلّم البدروم. اختار طريقك من فوق السطوح. اللي يستلم البطارية هيوصّل ندائي. أول ما أسمع ليلى، الفريق هيدخل.", "mona"]},
+]
+var dispatch_step := -1
+var _dispatch_done: Callable
+var _dispatch_remember := false
+
+func start_dispatch_prologue(done: Callable, remember := false) -> void:
+	start_practice("stick", "")
+	combat.lv.enemies.clear()
+	practice = true
+	dispatch_step = 0
+	_dispatch_done = done
+	_dispatch_remember = remember
+	room.lv.dispatch_people = DISPATCH
+	room.lv.dispatch_active = 0
+	room.refresh()
+	_show_dispatch_hint()
+
+func _show_dispatch_hint() -> void:
+	if dispatch_step not in range(DISPATCH.size()):
+		return
+	var person: Array = DISPATCH[dispatch_step].person
+	hud.say("%s is up ahead. Press %s to talk." % [person[0], Controls.key_name("move_down")],
+		"%s قدّامك. دوس %s عشان تتكلّم." % [person[1], Controls.key_name("move_down")], 5.0)
+
+func _dispatch_talk() -> bool:
+	if dispatch_step not in range(DISPATCH.size()) or absf(nour.x + 10.0 - DISPATCH[dispatch_step].x) > 58.0 or nour.y + nour.H < 424.0:
+		return false
+	var card: Array = DISPATCH[dispatch_step].card
+	state = "cut"
+	menus.play_story([card], func():
+		dispatch_step += 1
+		if dispatch_step < DISPATCH.size():
+			room.lv.dispatch_active = dispatch_step
+			state = "play"
+			_show_dispatch_hint()
+			return
+		if _dispatch_remember:
+			Save.meta.dispatch_intro = true
+			Save.save_meta()
+		dispatch_step = -1
+		practice = false
+		var finish := _dispatch_done
+		_dispatch_done = Callable()
+		finish.call())
+	return true
+
 func start_run(daily: bool) -> void:
 	practice = false
 	menus.close()
@@ -381,14 +434,19 @@ func start_run(daily: bool) -> void:
 		unlock_page("city")
 		if daily: _ach("daily")
 		start_district()
+	var begin := func():
+		if not daily and not Save.meta.get("dispatch_intro", false):
+			start_dispatch_prologue(go, true)
+		else:
+			go.call()
 	if not Save.meta.get("intro", 0):
 		Save.meta.intro = 1
 		Save.save_meta()
 		state = "cut"
 		Audio.song("title")
-		menus.play_story(OPENING + STORY.prologue, go)
+		menus.play_story(OPENING, begin)
 	else:
-		go.call()
+		begin.call()
 
 ## unlockPage(id): a notebook page, once ever; the last page ("His name") comes when the other 11 are found
 func unlock_page(id: String) -> void:
@@ -522,6 +580,8 @@ func continue_run() -> void:
 		start_district()
 
 func to_title() -> void:
+	dispatch_step = -1
+	_dispatch_done = Callable()
 	practice = false
 	get_tree().paused = false
 	state = "title"
@@ -931,6 +991,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if practice:
 		nour.mana = nour.mana_max
+		if dispatch_step >= 0 and not hud.has_message() and absf(nour.x + 10.0 - DISPATCH[dispatch_step].x) < 75.0:
+			_show_dispatch_hint()
 	else:
 		_upd_maze()
 	# camera: same lead and easing as the web (look ahead where Sotouhy faces)
@@ -2164,6 +2226,10 @@ func _after_deliver() -> void:
 		if di == 3 and run.get("final_signal", false):
 			cards += [["", "Sotouhy sets the parcel beside the microphone. For a moment, every radio on the rooftops carries the same voice.", "سطوحي حطّ الطرد جنب الميكروفون. للحظة، كل راديو فوق السطوح جاب نفس الصوت.", "radio"],
 				["", "This is Afareet Radio. If you can hear us, leave a light on for the next courier.", "معاكم إذاعة العفاريت. لو سامعينا، سيبوا نور للطيّار اللي جاي بعدنا.", "lights"]]
+		if not run.daily and run.get("live", false) and not Save.meta.get("leila_rescued", false):
+			Save.meta.leila_rescued = true
+			cards.append(["leila", "Mona? I can hear you. The crew opened the stairwell. I am out.", "منى؟ أنا سامعاكي. الفريق فتح السلم. أنا طلعت.", "radio"])
+			cards.append(["teta", "Come home, both of you. I have the tea on.", "ارجعوا البيت إنتوا الاتنين. الشاي على النار.", "teta"])
 		if run.get("live", false):
 			var key := "signal" if di == 3 and run.get("final_signal", false) else str(di)
 			_mark_journal(key, run.route[1], cards)
@@ -2723,6 +2789,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				hud.map_full.wp = -1
 				_close_map()
 				hud.say("Waypoint cleared", "العلامة اتشالت", 2.0)
+		return
+	if dispatch_step >= 0 and e.is_action_pressed("move_down", false) and _dispatch_talk():
+		_ui_actions_held["move_down"] = true
+		get_viewport().set_input_as_handled()
 		return
 	if practice and e.is_action_pressed("map"):
 		return

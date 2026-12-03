@@ -75,6 +75,12 @@ func _ready() -> void:
 	check(main.menus._story.cards[0] == main.OPENING[0], "the original opening precedes the prologue")
 	main.menus._story_end()
 	var P = main.nour
+	check(main.dispatch_step == 0 and main.practice, "the campaign starts on the playable dispatch roof")
+	for actor73 in main.DISPATCH:
+		P.place(Vector2(actor73.x - 10.0, 480.0 - P.H))
+		check(main._dispatch_talk(), "each dispatcher can be spoken to in order")
+		main.menus._story_end()
+	check(Save.meta.get("dispatch_intro", false) and not main.practice, "Mona starts the run after the rescue briefing")
 	check(Save.meta.story.has("city"), "and unlocks the first notebook page")
 	check(main.state == "play" and main.menus.page == "" and P.max_hp == 125 and P.sec == "slipper", "a run starts with the workshop upgrades (125 life, shibshib)")
 	var delivery_map = main.hud.map_full
@@ -183,7 +189,7 @@ func _ready() -> void:
 	main.start_district()
 	main._deliver(main.room.lv.exits[0])
 	steps(main, 2.6)
-	check(main.menus.page == "story" and main.menus._story.cards.size() == main.STORY.ending.size(), "the first finished night plays the ending")
+	check(main.menus.page == "story" and main.menus._story.cards.size() == main.STORY.ending.size() + 2 and Save.meta.leila_rescued, "the first finished night includes the rescue resolution")
 	main.menus._story_end()
 	check(main.state == "over" and int(Save.meta.wins) == 1, "then the receipt, and the win is saved")
 	main.next_night()
@@ -1924,6 +1930,16 @@ func _ready() -> void:
 			check(main.room.lv.exits.all(func(door): return maze72.dist[door.cell] + 1 >= minimum72),
 				"the varied hall route keeps all delivery doors in the final part of the maze")
 			check(maze72.cells.any(func(cell): return cell.left and cell.right), "the varied map has a long cross-room hallway")
+	var blocked_seams73 := true
+	for cell73 in main.room.cells:
+		if cell73.kind == "closed":
+			continue
+		for side73 in [[cell73.left, 0], [cell73.right, main.room.TCOL - 1]]:
+			if not side73[0]:
+				for row73 in main.room.TROW:
+					if main.room.tile_at(cell73.x + (side73[1] + 0.5) * main.room.TS, cell73.y + (row73 + 0.5) * main.room.TS) != "#":
+						blocked_seams73 = false
+	check(blocked_seams73, "wall seams with no connection are solid from floor to ceiling")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")
