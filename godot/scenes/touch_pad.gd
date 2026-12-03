@@ -18,6 +18,7 @@ const STICK_RADIUS := 57.0
 const STICK_DEADZONE := 0.17
 var _finger := -1
 var _stick := Vector2.ZERO
+var _stick_visible := false
 
 func _ready() -> void:
 	_tex.n = _circle(64, Color(14 / 255.0, 11 / 255.0, 22 / 255.0, 0.45), Color(1, 1, 1, 0.3))
@@ -71,9 +72,12 @@ func _add(action: String, center: Vector2, glyph: String, passby := false, small
 func _process(_dt: float) -> void:
 	var st: String = main.state if main else "play"
 	visible = st == "play" and (force or DisplayServer.is_touchscreen_available())
-	if not _stick_enabled():
-		_clear_stick()
-	queue_redraw()
+	var enabled := _stick_enabled()
+	if not enabled:
+		reset_movement()
+	if enabled != _stick_visible:
+		_stick_visible = enabled
+		queue_redraw()
 	if not visible:
 		return
 	var map_open: bool = main != null and main.map_open
@@ -125,30 +129,37 @@ func movement_axis() -> float:
 	var amount := absf(_stick.x)
 	return signf(_stick.x) * clampf(inverse_lerp(STICK_DEADZONE, 1.0, amount), 0.0, 1.0)
 
-func _clear_stick() -> void:
+func reset_movement() -> void:
+	if _finger == -1:
+		return
 	_finger = -1
 	_stick = Vector2.ZERO
+	queue_redraw()
+
+func _move_stick(position_on_pad: Vector2) -> void:
+	_stick = ((position_on_pad - STICK_CENTER) / STICK_RADIUS).limit_length()
+	queue_redraw()
 
 func _notification(kind: int) -> void:
 	if kind == NOTIFICATION_APPLICATION_FOCUS_OUT or kind == NOTIFICATION_APPLICATION_PAUSED:
-		_clear_stick()
+		reset_movement()
 
 func _input(event: InputEvent) -> void:
 	if not _stick_enabled():
 		return
 	if event is InputEventScreenTouch:
 		if event.index == _finger and (not event.pressed or event.canceled):
-			_clear_stick()
+			reset_movement()
 			get_viewport().set_input_as_handled()
 		elif _finger == -1 and event.pressed and not event.canceled:
 			var local := make_input_local(event) as InputEventScreenTouch
 			if local.position.distance_to(STICK_CENTER) <= STICK_RADIUS + 10.0:
 				_finger = event.index
-				_stick = ((local.position - STICK_CENTER) / STICK_RADIUS).limit_length()
+				_move_stick(local.position)
 				get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and event.index == _finger:
 		var local := make_input_local(event) as InputEventScreenDrag
-		_stick = ((local.position - STICK_CENTER) / STICK_RADIUS).limit_length()
+		_move_stick(local.position)
 		get_viewport().set_input_as_handled()
 
 func _draw() -> void:

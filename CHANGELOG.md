@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Control cleanup (round 59):** Map and interaction buttons no longer trigger a jump, attack, throw, roll or drop-through as the game resumes. Touch movement clears immediately on map, pause and title transitions, and the stick only redraws when it changes.
 - **Home menu and touch controls (round 58):** A separate Play menu holds Continue, New Run, Daily and Practice. Touch players get a left analog stick, a dedicated Down button, and spaced action controls. Home and Settings offer a fullscreen toggle.
 - **Developer workflow (round 57):** One-command checks with separate quick, campaign and random-play jobs, isolated playtest presets for Ardi, the Sinai oasis and old receipts, and an updated Godot-first handoff.
 - **سطوحي and ارضي (round 56):** The protagonist is Sotouhy (سطوحي), and his underground opposite Ardi (ارضي) can emerge in optional later-night encounters. A coin icon replaces the money wording, and gameplay prompts and notices sit in the lower HUD.
