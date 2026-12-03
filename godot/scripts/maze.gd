@@ -55,13 +55,15 @@ static func jclamp(v: float, a: float, b: float) -> float:
 # ---------------------------------------------------------------- genMaze
 
 ## data = {rooms, districts, sizes} from data/*.json; seed = run.seed (the web adds di and loop itself)
-func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false, campaign_layout := false, shift_variant := -1) -> Dictionary:
+func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false, campaign_layout := false, shift_variant := -1, far_exits := false) -> Dictionary:
 	di = district
 	var D: Dictionary = data.districts[di]
 	diff = int(D.diff) + loop * 2
 	rng = Rng.new((seed_value if seed_value != 0 else 1) + di * 7919 + loop * 104729)
 	cols = mini(8, int(data.sizes[di].c) + loop)
 	rows = int(data.sizes[di].r)
+	if far_exits and regional_exit >= 0:
+		rows = maxi(3, rows)
 	var N := cols * rows
 	_new_level(D)
 	# 1. the maze: a randomized depth-first spanning tree, then a few extra links so it loops
@@ -72,7 +74,11 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 		if rows == 2 and regional_exit >= 0:
 			cols = maxi(cols, 6)
 			N = cols * rows
-		plan = preload("res://scripts/lantern_maze.gd").build(cols, rng, split_finale or di == 0, rows, regional_exit >= 0, shift_variant)
+		var planner := preload("res://scripts/lantern_maze.gd")
+		if far_exits:
+			plan = planner.far_route(cols, rows, split_finale or di == 0, regional_exit >= 0, posmod(seed_value, 3))
+		else:
+			plan = planner.build(cols, rng, split_finale or di == 0, rows, regional_exit >= 0, shift_variant)
 		for link in plan.links:
 			E[_ek(link[0], link[1])] = true
 	else:
@@ -105,7 +111,7 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 				k += 1
 			t += 1
 	var shortcut: Array = []
-	if di == 0 and courier_shortcut:
+	if di == 0 and courier_shortcut and not far_exits:
 		var candidates := [Vector2i(0, cols), Vector2i(0, 1), Vector2i(1, cols + 1)]
 		for pair in candidates:
 			if not E.has(_ek(pair.x, pair.y)):
@@ -244,9 +250,9 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 				tiles[r * TROW + y][c * TCOL + x] = s[x]
 	# 5. carve the openings, close the rest
 	carve()
-	if not plan.is_empty() and surface_drops:
+	if not plan.is_empty() and surface_drops and plan.fork >= 0:
 		_carve_lantern_drop(plan.fork)
-	if campaign_layout and di == 8:
+	if campaign_layout and di == 8 and not far_exits:
 		# The heavyweight trial needs a broad, high-ceilinged basement floor.
 		var trial_room: Dictionary = cells[plan.reward]
 		for tx in range(17, 28):

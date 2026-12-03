@@ -441,11 +441,30 @@ func _upd_birds(dt: float) -> void:
 		b.t += dt
 		if not b.get("st", 0):
 			if absf(b.x - P.x - 10) < 110 and absf(b.y - P.y - 17) < 130:
-				b.st = 1; b.vx = (-1 if b.x < P.x + 10 else 1) * randf_range(140, 240); b.vy = -randf_range(180, 280); flap = true
+				b.st = 1
+				flap = true
+				b.vx = (-1 if b.x < P.x + 10 else 1) * randf_range(140, 240)
+				b.vy = -randf_range(180, 280)
+				if main and main.run.get("far_exits", false):
+					b.dive_wait = 0.22
+					b.t = 0.0
 		else:
+			if b.has("dive_wait") and not b.get("dived", false):
+				b.dive_wait -= dt
+				if b.dive_wait <= 0.0:
+					var line := Vector2(P.x + 10 - b.x, P.y + 17 - b.y).normalized()
+					b.vx = line.x * 245.0
+					b.vy = line.y * 245.0
+					b.dived = true
+				else:
+					continue
 			b.x += b.vx * dt; b.y += b.vy * dt; b.vy -= 60 * dt
+			if b.get("dived", false) and not b.get("pecked", false) and _ov(hb, _animal_box(b, true)):
+				b.pecked = true
+				b.vy = -180.0
+				hurt(b.x, "Hit by a pigeon flock", 8)
 	if flap:
-		sfx("swing")
+		sfx("wingbeat")
 	lv.perch = perch.filter(func(b): return not b.get("st", 0) or (b.t < 40 and b.y > room.bounds.y0 - 200))
 
 func atk_box(W: Dictionary) -> Dictionary:
@@ -537,7 +556,7 @@ func _upd_attack(dt: float) -> void:
 				stun(e, 1.2)
 			if a.get("heavy", false):
 				hitstop(0.11); shake(9); rumble(0.7, 0.5, 180)
-		_hit_animals(hb, float(W.dmg[a.i]), a.hit)
+		_hit_animals(hb, float(W.dmg[a.i]) * mul(), a.hit)
 		for c in lv.crates:
 			if not c.broken and _ov(hb, c):
 				break_crate(c)
@@ -746,15 +765,8 @@ func assist_mul() -> float:
 ## match night (Godot only): Egypt scores. The afareet freeze, Sotouhy gets a burst of speed, fireworks go up.
 func goal() -> void:
 	goals += 1
-	freeze = 1.6
+	freeze = 0.0 if main and main.run.get("far_exits", false) else 1.6
 	nour.rush = 3.0
-	sfx("goal")
-	shake(6); rumble(0.5, 0.5, 300)
-	float_text(nour.x + 10, nour.y - 46, T("GOOOAL!", "جوووون!"), "#ffd36b", true, 2.0)
-	var top: Vector2 = main.cam_tl if main else Vector2(nour.x - 480, nour.y - 300)
-	var cols := [Color("ff6a5a"), Color("ffffff"), Color("ffd36b"), Color("7fe8ff")]
-	for k in 5:
-		fireworks.append({t = 0.15 + k * 0.32, x = top.x + 140 + k * 170 + R(-40, 40), y = top.y + R(60, 150), col = cols[k % 4]})
 
 func hurt(from_x: float, why: String, dmg: int) -> void:
 
@@ -856,16 +868,29 @@ func after_step(dt: float, prev_bottom: float) -> void:
 		if absf(g.x - P.x) > 900:
 			continue
 		g.phase = g.get("phase", 0.0) + dt * (absf(g.vx) / 40.0)
+		g.bite_t = maxf(0.0, g.get("bite_t", 0.0) - dt)
+		g.bite_wind = maxf(0.0, g.get("bite_wind", 0.0) - dt)
 		if g.get("stun", 0.0) > 0:
 			g.stun -= dt; g.vx = 0.0
 		else:
 			var same_roof: bool = absf((g.y + g.h) - (P.y + P.H)) < 50 and P.x > g.min_x - 60 and P.x < g.max_x + 60
 			if same_roof and absf(P.x - g.x) < 240:
 				var dir := signf(P.x - g.x) if P.x != g.x else 1.0
-				g.vx = lerpf(g.vx, dir * 165, dt * 3)
+				if absf(P.x - g.x) < 105 and g.bite_t <= 0.0:
+					g.bite_t = 0.9
+					g.bite_wind = 0.24
+					g.bite_dir = dir
+					sfx("bark", 0.62)
+				if g.bite_wind > 0.0:
+					g.vx = 0.0
+				elif g.bite_t > 0.41:
+					g.vx = 252.0 * g.get("bite_dir", dir)
+				else:
+					g.vx = lerpf(g.vx, dir * 145, dt * 3)
 				if g.get("state", "") != "chase":
 					g.state = "chase"
-					float_text(g.x, g.y - 20, "هَو!", "#ffe0a0")
+					float_text(g.x, g.y - 20, T("Baladi dog", "كلب بلدي"), "#ffe0a0")
+					sfx("bark", 0.75)
 			else:
 				g.state = "patrol"
 				if absf(g.vx) < 30:
@@ -886,13 +911,16 @@ func after_step(dt: float, prev_bottom: float) -> void:
 				shake(3)
 				puff(g.x + 17, g.y, 6, "#ffffff", 60, 100, 2, 0.4)
 			elif g.get("stun", 0.0) <= 0:
-				hurt(g.x + g.w / 2.0, "Chased by a roof dog", 10)
+				if g.bite_wind <= 0.0 and g.bite_t > 0.41:
+					g.bite_t = 0.35
+					hurt(g.x + g.w / 2.0, "Chased by a roof dog", 10)
 	# shai: heals 25 (or gives coins at full life)
 	for t in lv.teas:
 		if t.taken:
 			continue
 		if Vector2(P.x + 10 - t.x, P.y + 17 - t.y).length() < 22:
 			t.taken = true
+			sfx("teasip", 0.78)
 			if P.hp < P.max_hp:
 				var a := mini(50 if P.perks.get("sugar", false) else 25, P.max_hp - P.hp)
 				P.hp += a
@@ -1486,7 +1514,7 @@ func spawn_boss() -> void:
 	_tough(boss)
 	lv.enemies.append(boss)
 	shake(10); rumble(0.8, 0.8, 500)
-	sfx("boom")
+	sfx("bosswake")
 	say("The Great Afreet, Al-Mansi!", "العفريت الكبير، المنسي!", 3.0)
 
 func _upd_boss(e: Dictionary, dt: float, pcx: float) -> void:
@@ -1582,6 +1610,10 @@ func _upd_proj(dt: float) -> void:
 		if p.get("dead", false):
 			continue
 		p.t += dt
+		if p.t >= 0.0 and p.kind in ["slip", "ball", "qulla", "crack", "bolt", "flock"]:
+			if not p.has("wildlife_hits"):
+				p.wildlife_hits = []
+			_hit_animals({x = p.x - 10, y = p.y - 10, w = 20, h = 20}, 13.0 * mul(), p.wildlife_hits)
 		match p.kind:
 			"workshop_throw":
 				_update_gear_throw(p, dt)
@@ -2758,7 +2790,7 @@ func _draw_dog(g: Dictionary, t: float) -> void:
 			var u := i / 8.0
 			tail.append(p0.lerp(p1, u).lerp(p1.lerp(p2, u), u))
 		draw_polyline(tail, col, 2.5)
-		draw_rect(Rect2(19, -23, 2, 2), Color("1a1010"))
+		draw_rect(Rect2(19, -23, 3, 2), Color("ffd091") if g.get("bite_wind", 0.0) > 0 else Color("1a1010"))
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 func _draw_kite(e: Dictionary, t: float) -> void:
@@ -2803,12 +2835,15 @@ func _draw_front() -> void:
 			else:
 				var heavy: bool = P.atk.get("heavy", false)
 				var long_weapon: bool = gear.reach >= 65.0
-				var wind_angle := -1.60 if heavy else -1.34 if long_weapon else -0.95
-				var follow_angle := 1.34 if heavy else 1.18 if long_weapon else 0.78
+				var thrust: bool = P.weapon in ["kazlak", "saforya"]
+				var wind_angle := -0.22 if thrust else (-1.60 if heavy else (-1.34 if long_weapon else -0.95))
+				var follow_angle := 0.04 if thrust else (-0.68 if P.weapon == "seif" else (1.34 if heavy else (1.18 if long_weapon else 0.78)))
 				match P.atk.ph:
 					"wind": angle = lerpf(0.0, wind_angle, smoothstep(0.0, gear.wind, P.atk.t))
 					"act": angle = lerpf(wind_angle, follow_angle, smoothstep(0.0, gear.act, P.atk.t))
 					"rec": angle = lerpf(follow_angle, 0.0, smoothstep(0.0, gear.rec, P.atk.t))
+				if thrust and P.atk.ph == "act":
+					hand.x += P.face * sin(clampf(P.atk.t / gear.act, 0.0, 1.0) * PI) * 16.0
 				hand += Vector2(P.face * cos(angle) * 5.0, sin(angle) * 7.0)
 		_front.draw_set_transform(hand.round(), angle * P.face, Vector2(P.face, 1))
 		if WorkshopGear.GEAR.has(P.weapon):
@@ -2847,6 +2882,14 @@ func _draw_front() -> void:
 			var opacity := 0.60 if soft_flash() else 1.0
 			var phase := clampf(float(P.atk.t) / float(W.act), 0.0, 1.0)
 			var sweep := 0.65 + 1.55 * smoothstep(0.0, 1.0, phase)
+			if P.weapon in ["kazlak", "saforya"]:
+				a0 = (-0.2 if P.face > 0 else PI - 0.2)
+				sweep = 0.42
+				rad *= 0.54 + phase * 0.48
+			elif P.weapon == "seif":
+				a0 = (-1.94 if P.face > 0 else PI - 1.94)
+			elif P.weapon in ["pan", "tray"]:
+				_front.draw_arc(center + Vector2(P.face * 22, 0), 13 + phase * 24, 0, TAU, 22, Color(c, (1.0-phase) * 0.55), 2)
 			var tip := center + Vector2.from_angle(a0 + sweep) * rad
 			_front.draw_circle(tip, 3.0 if heavy else 2.0, Color(c.lightened(0.35), 0.65 * opacity))
 			_front.draw_arc(center, rad, a0, a0 + sweep, 24, Color(c, 0.27 * opacity), 12 if heavy else 8)

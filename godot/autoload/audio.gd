@@ -244,7 +244,10 @@ func _process(dt: float) -> void:
 func sfx(name: String, vol := 1.0, pitch_spread := 0.08) -> void:
 	if _vol("sfx") <= 0.0:
 		return
-	var s := _load("res://audio/sfx/%s.ogg" % name)
+	var path := "res://audio/sfx/%s.ogg" % name
+	if name in ["teasip", "coinchime", "bark", "bosswake", "wingbeat"]:
+		path = "res://audio/sfx/%s.wav" % name
+	var s := _load(path)
 	if s == null:
 		return
 	var p: AudioStreamPlayer = null

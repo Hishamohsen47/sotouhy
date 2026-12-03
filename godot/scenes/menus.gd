@@ -278,8 +278,9 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 68
+const PATCH_ROUND := 71
 const PATCH_NOTES := [
+	["The far door", "الباب البعيد", "Follow the maze to its far exits, choose a screen size, and listen for the new wildlife and boss cues.", "امشي في المتاهة لحد الأبواب البعيدة، واختار مقاس الشاشة، واسمع أصوات الحيوانات والزعماء الجديدة."],
 	["Five finale fights", "خمس معارك في النهايات", "New finale bosses, tougher Al-Mansi, one flask per map, and full refills each new night.", "زعماء جداد في النهايات والمنسي أقوى، وقزازة بعد كل خريطة وتعبية كاملة كل ليلة."],
 	["Night Afareet", "عفاريت الليل", "Fourteen district enemies, a darker title and clearer flask controls.", "أربعتاشر عفريت للأحياء، وقايمة أغمق وزر علاج أوضح."],
 	["Courier shift", "وردية آخر الليل", "Choose an express or supply delivery. The outcome follows you to the finale.", "اختار مشوار إكسبريس أو تموين. نتيجة المشوار بتفرق في النهاية."],
@@ -501,11 +502,17 @@ func show_settings(back: Callable, focus_k := "") -> void:
 			focus_btn = b
 	_button(box, T("Fullscreen / windowed", "ملء الشاشة / نافذة"), _toggle_fullscreen).action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
-		_button(box, T("2K (1440p): ", "دقّة ١٤٤٠: ") + (T("On", "شغّالة") if Save.settings.graphics_1440 else T("Off", "مقفولة")), func():
-			Save.settings.graphics_1440 = not Save.settings.graphics_1440
+		var resolution_row := _row(box)
+		_label(resolution_row, T("Screen size", "مقاس الشاشة"), 18, C_TEXT)
+		var res := OptionButton.new()
+		for dimensions in main.DISPLAY_SIZES:
+			res.add_item("%d × %d" % [dimensions.x, dimensions.y])
+		res.select(main.display_size_index())
+		resolution_row.add_child(res)
+		res.item_selected.connect(func(index: int) -> void:
+			Save.settings.display_size = index
 			Save.save_settings()
-			main.apply_display_quality(true)
-			show_settings(back))
+			main.apply_display_quality(true))
 	_button(box, T("Keyboard bindings and controller layout", "زراير الكيبورد وتوزيع الدراع"), func(): show_controls(func(): show_settings(back, focus_k)))
 	_button(box, T("Export the run log (CSV)", "صدّر سجل الجولات (CSV)"), func():
 		var p: String = Save.export_csv()

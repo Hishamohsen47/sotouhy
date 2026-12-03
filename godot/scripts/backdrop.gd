@@ -565,10 +565,10 @@ func follow(cam: Vector2, dt: float, deep: bool) -> void:
 	_fog_f.modulate = Color(dark, 0.36)
 	_fore.position = Vector2(SN(wrapx(cam.x * 1.45)), SN(-cam.y * 0.22 + 26))
 	_fog_b.visible = not light
-	_fog_f.visible = not light and not deep
+	_fog_f.visible = false
 	_fore.visible = not deep
-	_rays.visible = not light
-	_motes.visible = not light
+	_rays.visible = false
+	_motes.visible = false
 	_root.modulate = dark
 	_cam = cam
 	for m in motes:
@@ -737,7 +737,7 @@ func _draw_district_landmarks(base: float, ink: Color, trim: Color) -> void:
 	if profile < 0:
 		return
 	var glow := Color(trim, 0.40)
-	for x in range(120, int(LW), 560):
+	for x in range(180, int(LW), 840):
 		var y := base - 33.0
 		match profile:
 			0:

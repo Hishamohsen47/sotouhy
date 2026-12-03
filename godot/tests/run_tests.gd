@@ -471,7 +471,7 @@ func test_audio_files() -> void:
 		for m in re.search_all(FileAccess.get_file_as_string(f)):
 			used[m.get_string(1)] = true
 	for n in used:
-		if not FileAccess.file_exists("res://audio/sfx/%s.ogg" % n):
+		if not FileAccess.file_exists("res://audio/sfx/%s.ogg" % n) and not FileAccess.file_exists("res://audio/sfx/%s.wav" % n):
 			missing.append("sfx/" + n)
 	check(used.size() >= 15 and missing.is_empty(), "%d sounds and 11 music tracks have files%s" % [used.size(), "" if missing.is_empty() else ": missing " + ", ".join(missing)])
 

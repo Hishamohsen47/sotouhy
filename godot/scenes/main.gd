@@ -66,17 +66,23 @@ var dying := 0.0
 var _ui_actions_held := {}
 var causes_ar: Dictionary = {}
 
+const DISPLAY_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
+
+func display_size_index() -> int:
+	var chosen := int(Save.settings.display_size)
+	return (3 if Save.settings.graphics_1440 else 2) if chosen < 0 else clampi(chosen, 0, DISPLAY_SIZES.size() - 1)
+
 func apply_display_quality(resize := false) -> void:
-	var high: bool = Save.settings.graphics_1440 and not OS.has_feature("web") and not OS.has_feature("mobile")
-	$WorldView.stretch_shrink = 1 if high else 2
-	if resize and DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
+	var desktop := not OS.has_feature("web") and not OS.has_feature("mobile")
+	var target: Vector2i = DISPLAY_SIZES[display_size_index()]
+	$WorldView.stretch_shrink = 1 if desktop and target.y >= 1440 else 2
+	if desktop and resize and DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
 		var available := DisplayServer.screen_get_usable_rect().size
-		var target := Vector2i(2560, 1440) if high else Vector2i(1920, 1080)
 		var fitted := minf(1.0, minf(float(available.x) / target.x, float(available.y) / target.y))
 		DisplayServer.window_set_size(Vector2i(Vector2(target) * fitted))
 
 func _ready() -> void:
-	apply_display_quality()
+	apply_display_quality(int(Save.settings.display_size) >= 0)
 	nour.outfit = clampi(int(Save.settings.courier_outfit), 0, 2)
 	data = {rooms = _load_json("res://data/rooms.json"), districts = _load_json("res://data/districts.json"), sizes = _load_json("res://data/maze_sizes.json")}
 	data.districts.append_array(GODOT_DISTRICTS.duplicate(true))   # Godot-only districts go after the web's four (CI re-exports districts.json)
@@ -131,7 +137,7 @@ func _ready() -> void:
 		combat.land_dust(nour.x + 10, nour.y + nour.H, hard)
 		if hard: shake = maxf(shake, 3.0))
 	nour.coin.connect(func():
-		Audio.sfx("coin", 0.8)
+		Audio.sfx("coinchime", 0.8)
 		if nour.coins >= 100: _ach("rich"))
 	hud.setup(room, nour, self)
 	randomize()
@@ -369,7 +375,7 @@ func start_run(daily: bool) -> void:
 	var go := func():
 		new_run(_daily_seed() if daily else randi_range(1, 999999999), daily)
 		run.live = true   # a real run: start_district saves it, so it can be continued (Godot only)
-		run.explore_delivery = not daily
+		run.far_exits = not daily
 		unlock_page("city")
 		if daily: _ach("daily")
 		start_district()
@@ -588,7 +594,7 @@ func _daily_seed() -> int:
 	return int(_today().replace("-", ""))
 
 func _vary_regular_population(level: Dictionary) -> void:
-	if not run.get("explore_delivery", false) or level.has("landscape") or level.has("relays"):
+	if not (run.get("explore_delivery", false) or run.get("far_exits", false)) or level.has("landscape") or level.has("relays"):
 		return
 	var draw := RandomNumberGenerator.new()
 	draw.seed = hash([seed_value, di, loop, "district-population"])
@@ -642,7 +648,7 @@ func start_district(play_music := true) -> void:
 		if EgyptRoutes.TRANSFERS.has(di):
 			lvd = MazeGen.new().landscape_finale(district, di, loop, layout_seed, variant)
 		else:
-			lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout, variant if run.stage == 1 and not run.get("shift", {}).is_empty() else -1)
+			lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout, variant if run.stage == 1 and not run.get("shift", {}).is_empty() else -1, run.get("far_exits", false))
 			Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
 		_pick_doors(lvd)
 		if run.get("rule", "") in ["wedding", "power"]:
@@ -1192,6 +1198,7 @@ func _setup_arena() -> void:
 				flat = false; break
 		if flat:
 			lv.arena = {x = fx, y = top, st = "idle", wave = 0, t = 0.0, l = fx - 170.0, r = fx + 170.0, msg = false}
+			room.dishes.assign(room.dishes.filter(func(pad): return absf(pad.x + pad.w * 0.5 - fx) > 180.0 or absf(pad.y - top) > 75.0))
 			return
 
 func _arena_near() -> bool:
@@ -1639,6 +1646,7 @@ func _upd_maze() -> void:
 	if not guardian.is_empty() and not guardian.dead and combat.boss == null and absf(nour.x - guardian.x) < 420 and absf(nour.y - guardian.y) < 150:
 		combat.boss = guardian
 		Audio.song("boss")
+		Audio.sfx("bosswake")
 		hud.say(guardian.name[0], guardian.name[1], 3.0)
 	# the Great Afreet wakes when you reach the far roof of the exit building (spawnBoss on the web)
 	if lv.boss_pending and ci == lv.door.cell and nour.x > lv.door.bld.x + 140 and nour.y < lv.door.bld.top:
@@ -1904,11 +1912,14 @@ func _settle_shift() -> void:
 		shift.outcome = "on_time" if on_time else "late"
 		if on_time:
 			nour.coins += 25
+			if run.get("far_exits", false) and run.time - shift.get("started", run.time) <= _express_deadline() * 0.7:
+				nour.coins += 10
 	else:
 		shift.outcome = "stocked" if shift.get("picked_up", false) else "skipped"
 
 func _express_deadline() -> float:
-	return maxf(60.0, 12.0 * room.lv.maze.cols)
+	var maze: Dictionary = room.lv.maze
+	return maxf(60.0, 7.0 * maze.dist[room.lv.door.cell]) if run.get("far_exits", false) else maxf(60.0, 12.0 * maze.cols)
 
 const ROOFTOP_ROUTE_COINS := 15
 
