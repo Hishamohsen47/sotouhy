@@ -2,10 +2,19 @@ extends RefCounted
 ## Plan the district's routes before selecting any room templates. Blank positions
 ## are solid city blocks. The roof and alley routes share only fork and junction.
 
-static func build(cols: int, rng, split_finale: bool) -> Dictionary:
-	var fork := int(rng.next() * 2.0)
-	var join := mini(cols - 2, fork + 3 + int(rng.next() * 3.0))
-	var dip: bool = rng.next() < 0.55
+# Three layout seeds per map. Last Call has its own entry after the districts.
+const LAST_CALL := 14
+
+static func variant_for(run_seed: int) -> int:
+	return posmod(run_seed + floori(run_seed / 3.0), 3)
+
+static func seed_for(map_id: int, variant: int) -> int:
+	return (map_id + 1) * 1000 + variant + 1
+
+static func build(cols: int, rng, split_finale: bool, rows := 3, regional := false) -> Dictionary:
+	var fork := int(rng.next() * 2.0) if rows >= 3 else 1
+	var join := mini(cols - (3 if rows == 2 and regional else 2), fork + 3 + int(rng.next() * 3.0))
+	var dip: bool = rng.next() < 0.55 and rows >= 3 and join - fork >= 3
 	var roofs := range(fork, join + 1)
 	var alley: Array = [fork, fork + cols]
 	for col in range(fork + 1, join + 1):
@@ -19,10 +28,13 @@ static func build(cols: int, rng, split_finale: bool) -> Dictionary:
 	if alley.back() != join + cols:
 		alley.append(join + cols)
 	alley.append(join)
-	var reward := 2 * cols + fork
+	var reward := 2 * cols + fork if rows >= 3 else cols
 	var cache := [fork + cols, reward]
-	if fork > 0 and rng.next() < 0.5:
+	if rows >= 3 and fork > 0 and rng.next() < 0.5:
 		reward -= 1
+		cache.append(reward)
+	if rows > 3:
+		reward += cols
 		cache.append(reward)
 	var links: Array = []
 	for path in [range(0, fork + 1), roofs, alley, range(join, cols), cache]:
@@ -31,15 +43,24 @@ static func build(cols: int, rng, split_finale: bool) -> Dictionary:
 	for col in range(fork + 1, join):
 		if alley.has(col + cols):
 			shortcut_candidates.append(col)
-	var shortcut_col: int = shortcut_candidates[int(rng.next() * shortcut_candidates.size())]
-	var shortcut := [shortcut_col, shortcut_col + cols]
-	links.append(shortcut)
+	var shortcut: Array = []
+	if not shortcut_candidates.is_empty():
+		var shortcut_col: int = shortcut_candidates[int(rng.next() * shortcut_candidates.size())]
+		shortcut = [shortcut_col, shortcut_col + cols]
+		links.append(shortcut)
 	var alternate := -1
 	if split_finale:
 		alternate = join + cols + 1
 		links.append([join + cols, alternate])
+	var departure := -1
+	if regional and alternate >= 0:
+		departure = alternate + cols if rows >= 3 else alternate + 1
+		if departure < cols * rows:
+			links.append([alternate, departure])
+		else:
+			departure = -1
 	return {links = links, fork = fork, join = join, roofs = roofs, alley = alley,
-		reward = reward, cache = cache, shortcut = shortcut, exit = cols - 1, alternate = alternate}
+		reward = reward, cache = cache, shortcut = shortcut, exit = cols - 1, alternate = alternate, departure = departure}
 
 static func _append_path(links: Array, path: Array) -> void:
 	for i in range(1, path.size()):
