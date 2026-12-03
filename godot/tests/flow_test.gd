@@ -150,8 +150,9 @@ func _ready() -> void:
 	# the stall
 	P.hp = 60
 	var shai: Dictionary = main.SHOP.filter(func(i): return i.id == "shai")[0]
+	var wallet_before_shai: int = P.coins
 	main.menus._buy(shai)
-	check(P.coins == 80 - 12 and P.hp == 95, "a glass of shai costs 12 gineih and heals 35")
+	check(P.coins == wallet_before_shai - 12 and P.hp == 95, "a glass of shai costs 12 gineih and heals 35")
 	check(main.menus.money(250) == "2 big bareezas + 50 gineih" or Lang.is_ar(), "money reads in gineih and big bareezas")
 	# perks
 	var dbl: Dictionary = main.PERKS.filter(func(p): return p.id == "double")[0]
