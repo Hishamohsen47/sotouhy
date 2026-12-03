@@ -285,6 +285,7 @@ func new_run(seed: int, daily: bool) -> void:
 		route = [0, -1, 3], stage = 0, lantern_layout = 2, sides = 0, tags = 0, new_pages = [], spent = 0, bought = 0, chests = 0, rooms = 0, secrets = 0, time_bonus = 0, cause = "", lost = 0}
 	nour.max_hp = 100 + 25 * ml("soles"); nour.hp = nour.max_hp; nour.trail = nour.max_hp
 	nour.mana_max = 100.0 + 20 * ml("well"); nour.mana = roundf(nour.mana_max * 0.6)
+	nour.flasks = nour.MAX_FLASKS
 	nour.skill = "nova"; nour.skill_cd = 0.0; nour.ward = 0.0
 	nour.weapon = "stick"; nour.mark = ""; nour.sec = "slipper" if ml("slipper") else ""; nour.sec_cd = 0.0
 	nour.atk = null; nour.roll_cd = 0.0
@@ -417,7 +418,7 @@ func next_night(blackout := false, final_signal := false, destination := -1) -> 
 ## so it is the same district, with the life, money, perks and weapons you had when you walked in.
 ## Losing or finishing the run (_on_died, _show_over) deletes the save.
 
-const NOUR_KEEP := ["hp", "max_hp", "mana", "mana_max", "skill", "weapon", "sec", "coins", "noor", "perks", "mark", "curse"]
+const NOUR_KEEP := ["hp", "max_hp", "flasks", "mana", "mana_max", "skill", "weapon", "sec", "coins", "noor", "perks", "mark", "curse"]
 const COMBAT_KEEP := ["kills", "elites", "offroof", "boops", "boss_kills", "mid_kills", "nadaha_kills", "kinds", "seen", "burn_kills", "rule", "heat"]
 
 func _suspend(kiosk := false) -> void:
@@ -474,8 +475,11 @@ func continue_run() -> void:
 	run.live = true
 	di = int(s.di); loop = int(s.loop)
 	for k in NOUR_KEEP:
-		if s.nour.has(k):
+		if s.nour.has(k) and k != "flasks":
 			nour.set(k, s.nour[k])
+	var saved_flasks = s.nour.get("flasks", nour.MAX_FLASKS)
+	if _save_integer(saved_flasks, 0, nour.MAX_FLASKS + 1):
+		nour.flasks = int(saved_flasks)
 	for k in COMBAT_KEEP:
 		if s.combat.has(k):
 			combat.set(k, s.combat[k])
@@ -549,7 +553,7 @@ func start_practice(weapon: String, throwable: String) -> void:
 
 func resume() -> void:
 	hud.pad.reset_movement()
-	for action in ["jump", "attack", "secondary", "dash", "move_down"]:
+	for action in ["jump", "attack", "secondary", "dash", "move_down", "flask"]:
 		if Input.is_action_pressed(action) or Input.is_action_just_pressed(action):
 			_ui_actions_held[action] = true
 	menus.close()
@@ -811,6 +815,9 @@ func _physics_process(dt: float) -> void:
 	dt *= slowmo * Save.speed_mul()
 	run.time += dt
 	d_time += dt
+	nour.regenerate_mana(dt)
+	if _gameplay_action_ready("flask") and Input.is_action_just_pressed("flask") and nour.drink_flask():
+		Audio.sfx("pick")
 	_music_combat()
 	if _shot == "" and not practice:
 		tips.update(self, dt)   # first-time tips (scenes/tips.gd)

@@ -40,6 +40,11 @@ var can_dash := true   # kept for the web port's slam bounce; air dashes are cou
 var air_dashes := 0     # dashes used since leaving the ground (Godot: one free air dash per jump, two with "Tuk-tuk burst")
 var dodged := false
 var inv := 0.0
+const MAX_FLASKS := 3
+const FLASK_HEAL := 35
+const MANA_PER_SECOND := 1.0
+
+var flasks := MAX_FLASKS
 var hp := 100
 var max_hp := 100
 var wall_t := 0.0
@@ -111,6 +116,18 @@ func place(p: Vector2) -> void:
 	ground = false; dash_t = 0; wall_t = 0; sliding = false; on = null
 
 # ---------------------------------------------------------------- button presses (onJump, onJumpUp, onDash)
+
+func drink_flask() -> bool:
+	if flasks <= 0 or hp <= 0 or hp >= max_hp:
+		return false
+	flasks -= 1
+	hp = mini(max_hp, hp + FLASK_HEAL)
+	trail = hp
+	hp_flash = 1.0
+	return true
+
+func regenerate_mana(dt: float) -> void:
+	mana = minf(mana_max, mana + dt * MANA_PER_SECOND)
 
 func on_jump() -> void:
 	buffer = BUFFER

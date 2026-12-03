@@ -79,6 +79,17 @@ func _draw() -> void:
 		hp_col = Color("f0e442") if cb else Color("ff9a7a")
 	draw_rect(Rect2(x0, y0, bw * f_hp, 14), hp_col)
 	_text(Vector2(x0 + 6, y0 + 12), "%d / %d" % [P.hp, P.max_hp], 14, Color.WHITE)
+	for i in P.MAX_FLASKS:
+		var bottle := Vector2(x0 + bw + 12.0 + i * 15.0, y0 + 3.0)
+		var filled: bool = i < P.flasks
+		var glass := Color("f3e6c8") if filled else Color("7c7181")
+		draw_rect(Rect2(bottle + Vector2(-2, -3), Vector2(4, 4)), glass)
+		draw_rect(Rect2(bottle + Vector2(-5, 1), Vector2(10, 13)), glass, false, 1.4)
+		if filled:
+			draw_rect(Rect2(bottle + Vector2(-3, 6), Vector2(6, 6)), hp_col)
+	if not (main.hud.pad.force or DisplayServer.is_touchscreen_available()):
+		var flask_prompt := Controls.key_name("flask") if Input.get_connected_joypads().is_empty() else Controls.button_name("flask")
+		_text(Vector2(x0 + bw + 7, y0 + 31), flask_prompt, 12, Color("c8b8d8"))
 	# mana
 	var my := y0 + 22
 	draw_rect(Rect2(x0 - 3, my - 3, bw * 0.8 + 6, 12), Color(0.05, 0.03, 0.08, 0.75))
@@ -133,9 +144,9 @@ func _draw() -> void:
 	# noor carried (lost if you die before delivering) and the blue eye charm
 	_text(Vector2(x0 + 160, y0 + 30), Lang.t("noor %d" % P.noor, "نور %d" % P.noor), 15, Color("9fe8ff"))
 	if P.perks.get("charm", false):
-		draw_circle(Vector2(x0 + bw + 18, y0 + 7), 8, Color("4aa8ff"))
-		draw_circle(Vector2(x0 + bw + 18, y0 + 7), 4.5, Color.WHITE)
-		draw_circle(Vector2(x0 + bw + 18, y0 + 7), 2.2, Color("112233"))
+		draw_circle(Vector2(x0 + bw + 65, y0 + 7), 8, Color("4aa8ff"))
+		draw_circle(Vector2(x0 + bw + 65, y0 + 7), 4.5, Color.WHITE)
+		draw_circle(Vector2(x0 + bw + 65, y0 + 7), 2.2, Color("112233"))
 	# combo
 	if P.combo >= 3:
 		var pop: float = 1.0 + maxf(0.0, P.combo_pop) * 0.4

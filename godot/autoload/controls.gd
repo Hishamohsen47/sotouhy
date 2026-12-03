@@ -11,12 +11,12 @@ const DEADZONE := 0.3
 ## the sticks, the d-pad moves and the triggers stay as they are).
 ## A rebind replaces the action's main key (its first key); the other keys stay as spares, except a key taken
 ## by another action, which that action loses. Saved in user://settings.cfg under [keys].
-const REBINDABLE := ["move_left", "move_right", "move_down", "jump", "attack", "secondary", "skill", "dash", "map", "pause", "radio"]
+const REBINDABLE := ["move_left", "move_right", "move_down", "jump", "attack", "secondary", "skill", "dash", "map", "pause", "radio", "flask"]
 const ACTION_NAME := {
 	"move_left": ["Move left", "شمال"], "move_right": ["Move right", "يمين"], "move_down": ["Down (drop, slam)", "تحت (انزل، دبّة)"],
 	"jump": ["Jump", "نط"], "attack": ["Hit (hold: heavy)", "اضرب (اضغط كتير: تقيلة)"], "secondary": ["Throw", "ارمي"],
 	"skill": ["Noor skill", "مهارة النور"], "dash": ["Roll", "دحرجة"], "map": ["Map", "الخريطة"], "pause": ["Pause", "استراحة"],
-	"radio": ["Radio station", "محطة الراديو"]}
+	"radio": ["Radio station", "محطة الراديو"], "flask": ["Drink health flask", "اشرب قزازة علاج"]}
 var _defaults := {}   # action -> its first key at start-up, for "reset"
 var _pad_defaults := {}   # action -> its first pad button at start-up
 signal keys_changed
@@ -42,6 +42,7 @@ func _setup() -> void:
 	_add("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], [])
 	# testing helpers (not in the web game), keyboard only now that the pad buttons fight
 	_add("radio", [KEY_N], [JOY_BUTTON_LEFT_STICK], [])
+	_add("flask", [KEY_F], [JOY_BUTTON_RIGHT_STICK], [])
 	_add("new_night", [KEY_F2], [], [])
 	_add("toggle_lang", [KEY_T], [], [])
 	_add("respawn", [KEY_R], [], [])
