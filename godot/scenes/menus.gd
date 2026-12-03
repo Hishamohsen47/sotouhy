@@ -266,8 +266,9 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 67
+const PATCH_ROUND := 68
 const PATCH_NOTES := [
+	["Five finale fights", "خمس معارك في النهايات", "New finale bosses, tougher Al-Mansi, one flask per map, and full refills each new night.", "زعماء جداد في النهايات والمنسي أقوى، وقزازة بعد كل خريطة وتعبية كاملة كل ليلة."],
 	["Night Afareet", "عفاريت الليل", "Fourteen district enemies, a darker title and clearer flask controls.", "أربعتاشر عفريت للأحياء، وقايمة أغمق وزر علاج أوضح."],
 	["Courier shift", "وردية آخر الليل", "Choose an express or supply delivery. The outcome follows you to the finale.", "اختار مشوار إكسبريس أو تموين. نتيجة المشوار بتفرق في النهاية."],
 	["Route variants", "سكك مختلفة", "Middle districts vary their shortcuts and basement detours across three seeds.", "الأحياء فيها سكك مختصرة ولفّات من البدروم حسب الخريطة."],

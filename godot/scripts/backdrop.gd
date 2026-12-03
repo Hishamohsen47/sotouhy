@@ -372,6 +372,7 @@ func setup(district: Dictionary, seed_value: int) -> void:
 			_poly([Vector2(fx - 2 * sc, fy), Vector2(fx - 2 * sc, fy - 44 * sc), Vector2(fx + 22 * sc, fy - 4 * sc)], css("rgba(240,230,210,.85)"))
 			_rect(fx + 10 * sc, fy - 3 * sc, 3, 3, css("rgba(255,200,110,.9)"))
 	_draw_regional_skyline(D.get("art", ""), base, farc, trim)
+	_draw_district_landmarks(base, farc, trim)
 	_lists.far = _cur
 	# mid layer: closer blocks with lit windows and dishes
 	_cur = []
@@ -729,3 +730,56 @@ func _draw_regional_skyline(art: String, base: float, silhouette: Color, trim: C
 					_rect(x + house, y - 17, 36, 28, silhouette.lightened(0.18))
 					_rect(x + house + 14, y - 6, 6, 9, Color(trim, 0.75))
 				_poly([Vector2(x + 290, y + 84), Vector2(x + 290, y + 36), Vector2(x + 319, y + 79)], Color(trim, 0.52))
+
+## Landmark silhouettes are stored with each generated parallax layer.
+func _draw_district_landmarks(base: float, ink: Color, trim: Color) -> void:
+	var profile: int = D.get("visual_profile", -1)
+	if profile < 0:
+		return
+	var glow := Color(trim, 0.40)
+	for x in range(120, int(LW), 560):
+		var y := base - 33.0
+		match profile:
+			0:
+				_rect(x, y - 38, 98, 72, ink); _rect(x + 10, y - 31, 73, 16, glow)
+				_rect(x + 116, y - 31, 28, 28, ink); _rect(x + 108, y - 4, 44, 7, ink)
+			1:
+				_rect(x, y - 105, 18, 139, ink); _rect(x - 5, y - 105, 28, 8, glow)
+				_poly([Vector2(x - 2, y - 105), Vector2(x + 9, y - 132), Vector2(x + 20, y - 105)], ink)
+				for lantern in [48, 76, 104]:
+					_rect(x + lantern, y - 16, 6, 13, glow)
+			2:
+				_poly([Vector2(x, y + 36), Vector2(x + 52, y - 26), Vector2(x + 68, y + 36)], Color(trim, 0.35))
+			3:
+				_poly([Vector2(x, base + 8), Vector2(x + 86, y - 83), Vector2(x + 186, base + 8)], ink)
+			4, 6:
+				for trunk in [0, 65, 118]:
+					_rect(x + trunk, y - 47, 5, 92, ink)
+					_poly([Vector2(x + trunk - 30, y - 35), Vector2(x + trunk + 2, y - 61), Vector2(x + trunk + 31, y - 43)], ink)
+			5:
+				for stack in [0, 52]:
+					_rect(x + stack, y - 108, 16, 142, ink)
+					_rect(x + stack - 3, y - 111, 22, 6, glow)
+			7:
+				_poly([Vector2(x, y), Vector2(x + 45, y - 33), Vector2(x + 90, y)], ink)
+				_rect(x + 8, y, 74, 40, ink)
+				for loft in [24, 45, 66]:
+					_rect(x + loft, y + 8, 7, 10, glow)
+			8, 10:
+				_stroke([Vector2(x, y + 45), Vector2(x, y - 112), Vector2(x + 138, y - 112), Vector2(x + 105, y - 56)], ink, 5)
+				_stroke([Vector2(x, y - 72), Vector2(x + 102, y - 112), Vector2(x + 102, y - 34)], glow, 2)
+			9:
+				_rect(x, y - 122, 81, 175, ink)
+				for strip in range(10, 77, 18):
+					_rect(x + strip, y - 114, 3, 130, glow)
+			11:
+				_rect(x, y - 68, 21, 102, ink); _rect(x - 5, y - 75, 31, 12, glow)
+			12:
+				_stroke([Vector2(x, y - 20), Vector2(x + 47, y - 73), Vector2(x + 68, y - 57), Vector2(x + 115, y - 85)], glow, 2)
+			13:
+				for pillar in [0, 35, 70, 105]:
+					_rect(x + pillar, y - 56, 14, 95, ink)
+				_rect(x - 8, y - 65, 137, 12, ink)
+			14:
+				_stroke([Vector2(x - 38, y + 45), Vector2(x, y - 130), Vector2(x + 38, y + 45)], ink, 4)
+				_rect(x - 3, y - 134, 6, 7, glow)
