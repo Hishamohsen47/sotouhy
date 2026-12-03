@@ -37,6 +37,7 @@ func _ready() -> void:
 	_add("jump", Vector2(904, 466), "jump")
 	_add("map", Vector2(866, 160), "map", false, true)
 	_add("pause", Vector2(920, 160), "pause", false, true)
+	_add("flask", Vector2(850, 302), "flask", false, true)
 
 static func _circle(d: int, fill: Color, edge: Color) -> ImageTexture:
 	var img := Image.create_empty(d, d, false, Image.FORMAT_RGBA8)
@@ -87,7 +88,7 @@ func _process(_dt: float) -> void:
 			"move_left", "move_right": button.visible = map_open
 			"move_up": button.visible = map_open and not travel
 			"move_down", "secondary": button.visible = not travel
-			"attack", "skill", "dash", "pause": button.visible = not map_open
+			"attack", "skill", "dash", "pause", "flask": button.visible = not map_open
 
 func _tri(g: Node2D, pts: Array) -> void:
 	g.draw_colored_polygon(PackedVector2Array(pts), INK)
@@ -109,6 +110,10 @@ func _glyph(g: Node2D, kind: String, k: float) -> void:
 				var a := i * TAU / 8
 				g.draw_line(Vector2(cos(a), sin(a)) * s * 0.4, Vector2(cos(a), sin(a)) * s * 1.15, INK, 2.5 * k)
 			g.draw_circle(Vector2.ZERO, s * 0.32, INK)
+		"flask":
+			g.draw_rect(Rect2(-5, -4, 10, 13), INK, false, 2.0)
+			g.draw_rect(Rect2(-3, -8, 6, 4), INK)
+			g.draw_line(Vector2(-4, 3), Vector2(4, 3), INK, 2.0)
 		"attack":   # two crossed sticks (⚔)
 			g.draw_line(Vector2(-s, -s), Vector2(s, s), INK, 3.5 * k)
 			g.draw_line(Vector2(s, -s), Vector2(-s, s), INK, 3.5 * k)

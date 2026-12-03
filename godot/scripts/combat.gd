@@ -698,9 +698,10 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 				lv.coins.append({x = e.x + e.w / 2.0 + R(-20, 20), y = e.y + e.h / 2.0 - 10 - i * 8, taken = false})
 	if drops:
 		var n: int = (7 if e.type == "ghoul" else (3 if e.type in ["lantern", "shisha", "kite", "spark", "wraith", "dish", "tower", "tuktuk"] else (4 if e.type == "rigl" else 2))) * (3 if e.get("elite", false) else 1)
+		var mana_drop := randf() < 0.18
 		for i in n:
-			lv.orbs.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = R(-140, 140), vy = R(-320, -160), t = 0.0})
-		if randf() < 0.5:
+			lv.orbs.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = R(-140, 140), vy = R(-320, -160), t = 0.0, mana = 6 if mana_drop and i == 0 else 0})
+		if randf() < 0.85:
 			lv.coins.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0 - 10, taken = false})
 		if nour.mark == "lucky" and randf() < 0.6:   # round 24: a Lucky weapon
 			lv.coins.append({x = e.x + e.w / 2.0 + R(-12, 12), y = e.y + e.h / 2.0 - 18, taken = false})
@@ -1815,7 +1816,7 @@ func _upd_proj(dt: float) -> void:
 				o.got = true
 				P.noor += 1
 				sfx("orb", 0.6)
-				P.mana = minf(P.mana_max, P.mana + 2)
+				P.mana = minf(P.mana_max, P.mana + float(o.get("mana", 2)))
 	lv.orbs = lv.orbs.filter(func(o): return not o.get("got", false))
 
 func _update_gear_throw(p: Dictionary, dt: float) -> void:
@@ -1961,6 +1962,8 @@ func _draw() -> void:
 			draw_rect(Rect2(it.x - 10, it.y - 10, 20, 20), Color("2a6fd6"))
 	for o in lv.orbs:
 		draw_circle(Vector2(o.x, o.y), 4, Color("9fe8ff"))
+		if o.get("mana", 0) > 0:
+			draw_arc(Vector2(o.x, o.y), 7, 0, TAU, 12, Color("a193ff"), 2)
 	var sd: Dictionary = lv.get("side", {})   # Mona's side order (Godot only): the parcel, then a box over the kiosk it goes to
 	if not sd.is_empty() and not sd.done:
 		var px: float = sd.x

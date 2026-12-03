@@ -109,7 +109,7 @@ func _ready() -> void:
 	tch = tch.duplicate(); tch.pressed = false
 	Input.parse_input_event(tch)
 	await get_tree().process_frame
-	check(acts.size() == 11 and ["move_left", "move_right", "jump", "attack", "dash", "secondary", "skill", "pause"].all(func(a): return acts.has(a)) and held and not Input.is_action_pressed("jump"),
+	check(acts.size() == 12 and ["move_left", "move_right", "jump", "attack", "dash", "secondary", "skill", "pause", "flask"].all(func(a): return acts.has(a)) and held and not Input.is_action_pressed("jump"),
 		"touch buttons cover every action, and tapping ▲ presses jump")
 	var map_up: TouchScreenButton = pad._buttons[acts.find("move_up")]
 	check(not map_up.visible, "the map up control stays hidden while running")
@@ -1659,6 +1659,25 @@ func _ready() -> void:
 	main.run.route[1] = 1
 	main.start_district()
 	check(main.room.lv.maze.lantern_plan.is_empty(), "Daily City keeps the original Islamic Cairo generator")
+	main.new_run(64, false)
+	P.hp = 60
+	check(P.flasks == 3 and P.drink_flask() and P.hp == 95 and P.flasks == 2, "fresh runs carry three flasks and drinking restores 35 life")
+	P.hp = P.max_hp
+	check(not P.drink_flask() and P.flasks == 2, "full life does not waste a charge")
+	P.mana = P.mana_max - 2.0
+	P.regenerate_mana(1.0)
+	check(is_equal_approx(P.mana, P.mana_max - 1.0), "mana recovers one point per active gameplay second")
+	P.regenerate_mana(3.0)
+	check(P.mana == P.mana_max, "passive mana stops at the cap")
+	main.start_district()
+	P.flasks = 1
+	main._suspend()
+	P.flasks = 0
+	main.continue_run()
+	check(P.flasks == 1, "Continue restores flask charges from the checkpoint")
+	Save.meta.suspend.nour.erase("flasks")
+	main.continue_run()
+	check(P.flasks == 3, "a save from before flasks starts with three charges")
 	check(main.combat.SECONDS.has("kanzaya") and not main.combat.WEAPONS.has("kanzaya"), "Kanzaya is equipped as a throwable only")
 	main.new_run(3, false)
 	main.start_district()

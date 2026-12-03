@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Flasks and mana (round 64):** Three health flasks per run, one mana per gameplay second, more frequent coins from enemies, and occasional mana-bearing Noor orbs.
 - **Campaign seeds and combat fixes (round 63):** New regular runs use planned branches across the normal districts, plus seeded variations in the authored finales. Kanzaya is a throwable, roof animals can take hits, the phantom vehicle reads as a tuk-tuk, and lower-floor cistern recovery stays downstairs.
 - **Lantern maze prototype (round 62):** Regular Islamic Cairo runs now build a seeded rooftop route and an alley route around an early fork, a kiosk junction, a shortcut and a treasure cul-de-sac. The map reveals connections as you explore.
 - **Startup audio and ability picker (round 61):** The title loads its backdrop silently before starting the menu theme. Between deliveries, the free abilities get their own screen and Am Sayed’s shop opens separately.
