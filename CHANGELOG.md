@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Startup audio and ability picker (round 61):** The title loads its backdrop silently before starting the menu theme. Between deliveries, the free abilities get their own screen and Am Sayed’s shop opens separately.
 - **Whole-game polish (round 60):** Smoother pause transitions, safer Continue handling, consistent door names, hit feedback that follows camera zoom, more readable underground rooms, and an effects volume control that updates sounds already playing.
 - **Control cleanup (round 59):** Map and interaction buttons no longer trigger a jump, attack, throw, roll or drop-through as the game resumes. Touch movement clears immediately on map, pause and title transitions, and the stick only redraws when it changes.
 - **Home menu and touch controls (round 58):** A separate Play menu holds Continue, New Run, Daily and Practice. Touch players get a left analog stick, a dedicated Down button, and spaced action controls. Home and Settings offer a fullscreen toggle.

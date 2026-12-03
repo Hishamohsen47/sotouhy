@@ -838,36 +838,34 @@ func show_kiosk(fresh := false) -> void:
 			Save.save_meta()
 	var box := _open("kiosk", show_kiosk, Callable())
 	var run: Dictionary = main.run
-	_label(box, T("Delivered %d of %d · Kiosk stop" % [run.delivered, run.route.size()], "وصّلت %d من %d · وقفة الكشك" % [run.delivered, run.route.size()]), 18, C_DIM, false, true)
-	_label(box, T("Am Sayed's kiosk", "كشك عم سيد"), 46, C_GOLD, true, true)
-	var nx: String
-	if run.stage == 0 and run.route[1] < 0:
-		nx = T("you choose", "انت تختار")
-	else:
-		var D: Dictionary = main.data.districts[run.route[run.stage + 1]]
-		nx = T(D.name, D.ar)
+	_label(box, T("Delivery %d of %d" % [run.stage + 1, run.route.size()],
+		"توصيلة %d من %d" % [run.stage + 1, run.route.size()]), 17, C_DIM, false, true)
+	_label(box, T("Choose one ability", "اختار قدرة واحدة"), 46, C_GOLD, true, true)
+	var next_id: int = run.route[run.stage + 1]
+	var destination: String = T("Choose a route", "اختار المشوار") if next_id < 0 		else main.door_destination({to = next_id, final_signal = next_id == 3 and run.get("final_signal", false)})
 	var P = main.nour
-	_label(box, T("Life %d/%d · Noor banked %d · Score %d · Next: %s" % [P.hp, P.max_hp, Save.meta.noor, main.score(), nx],
-		"الصحة %d/%d · النور المتشال %d · السكور %d · الجاية: %s" % [P.hp, P.max_hp, Save.meta.noor, main.score(), nx]), 18, C_TEXT, false, true)
+	_label(box, T("Life %d/%d · Next: %s" % [P.hp, P.max_hp, destination],
+		"الصحة %d/%d · الجاية: %s" % [P.hp, P.max_hp, destination]), 18, C_TEXT, false, true)
+	var abilities := VBoxContainer.new()
+	abilities.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	abilities.custom_minimum_size.x = 620
+	abilities.add_theme_constant_override("separation", 10)
+	box.add_child(abilities)
+	for perk in perk_opts:
+		var choice: Dictionary = perk
+		var card := _card(abilities, perk.g, T(perk.tag, perk.tA), nm(perk), dsc(perk), "", false, func(): main.pick_perk(choice))
+		card.custom_minimum_size.y = 59
+		card.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_button(abilities, T("Browse Am Sayed’s stall", "بصّ على بضاعة عم سيد"), show_stall)
+	_focus_first()
+
+func show_stall() -> void:
+	var right := _open("kiosk_stall", show_stall, show_kiosk)
+	_label(right, T("Am Sayed’s stall", "كشك عم سيد"), 46, C_GOLD, true, true)
+	_button(right, T("Back to abilities", "ارجع للقدرات"), show_kiosk)
 	for line in radio:
-		_label(box, say_line(line), 16, Color("9fe8ff"), false, true)
-	var cols := _row(box)
-	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# left: the free perk
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 1.1
-	left.add_theme_constant_override("separation", 8)
-	cols.add_child(left)
-	_label(left, T("Pick one, on the house", "اختار واحدة، على حساب المحل"), 22, C_GOLD)
-	for p in perk_opts:
-		var pp: Dictionary = p
-		_card(left, p.g, T(p.tag, p.tA), nm(p), dsc(p), "", false, func(): main.pick_perk(pp))
-	# right: the stall
-	var right := VBoxContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.add_theme_constant_override("separation", 8)
-	cols.add_child(right)
+		_label(right, say_line(line), 16, Color("9fe8ff"), false, true)
+	var P = main.nour
 	_label(right, T("In your pocket: ", "في جيبك: ") + money(P.coins), 20, C_GOLD)
 	_label(right, T(stall.msg[0], stall.msg[1]), 16, C_DIM)
 	for it in main.SHOP:
@@ -883,7 +881,8 @@ func show_kiosk(fresh := false) -> void:
 			stall.msg = main.pick_say("haggleWin")
 		else:
 			stall.msg = main.pick_say("haggleLose")
-		show_kiosk())
+		show_stall())
+	_button(right, T("Back to abilities", "ارجع للقدرات"), show_kiosk)
 	_focus_first()
 
 func _buy(it: Dictionary) -> void:
@@ -893,7 +892,7 @@ func _buy(it: Dictionary) -> void:
 	if main.nour.coins < pr:
 		Audio.sfx("boop")
 		stall.msg = main.pick_say("broke")
-		show_kiosk()
+		show_stall()
 		return
 	main.nour.coins -= pr
 	main.run.spent += pr
@@ -903,7 +902,10 @@ func _buy(it: Dictionary) -> void:
 	var got: String = main.shop_buy(it)
 	var c: Array = main.pick_say("bought")
 	stall.msg = [c[0] + (" (" + got + ")" if got != "" else ""), c[1] + (" (" + got + ")" if got != "" else "")]
-	show_kiosk()
+	if it.id == "reroll":
+		show_kiosk()
+	else:
+		show_stall()
 
 func show_routes() -> void:
 	var box := _open("routes", show_routes, Callable())
