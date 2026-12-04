@@ -79,5 +79,5 @@ godot --rendering-driver opengl3 --resolution 960x540 -- --shot=shot.png --distr
 
 ### Recorded sound effects
 
-- Tea pickup uses seconds 2–4 of [sipping a coffee](https://freesound.org/s/447388/) by Florian Reichelt, licensed CC0.
+- Tea pickup uses seconds 3.08–3.98 of [sipping a coffee](https://freesound.org/s/447388/) by Florian Reichelt, licensed CC0.
 - Dog attack uses [Dog bark 1](https://freesound.org/people/Sadiquecat/sounds/850822/) by Sadiquecat, licensed CC0.

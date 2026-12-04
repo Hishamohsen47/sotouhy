@@ -33,6 +33,10 @@ func _ready() -> void:
 		for d in main.data.districts.size():
 			for ev in ["", "power", "wedding", "match"]:
 				main.new_run(sd, false)
+				var crossroads := (sd + d) % 2 == 0
+				main.run.far_exits = crossroads
+				main.run.varied_rooms = crossroads
+				main.run.crossroads = crossroads
 				main.di = d
 				main.loop = 1 if (d == 3 and sd % 2 == 1) else 0   # some Giza runs on night 2, to meet En-Nadaha
 				main.run.stage = 0 if d == 0 else (2 if d == 3 else 1)

@@ -2,10 +2,17 @@ extends RefCounted
 ## The same hand-drawn contours serve the game sprites and the pencil studies.
 var canvas: CanvasItem
 var pencil := false
+var _ink_left: float
 
-func _init(target: CanvasItem, sketch := false) -> void:
+func _init(target: CanvasItem, sketch := false, ink := INF) -> void:
 	canvas = target
 	pencil = sketch
+	_ink_left = ink
+
+func _next_stroke() -> float:
+	var amount := clampf(_ink_left, 0.0, 1.0)
+	_ink_left -= 1.0
+	return amount
 
 func _color(paint: Color) -> Color:
 	if not pencil:
@@ -13,25 +20,50 @@ func _color(paint: Color) -> Color:
 	return Color("685143").lerp(Color("e8d4ae"), paint.get_luminance() * 0.85)
 
 func _poly(coords: Array, paint: Color) -> void:
+	var ink := _next_stroke() if pencil else 1.0
+	if ink <= 0.0:
+		return
 	var path := PackedVector2Array()
 	for i in range(0, coords.size(), 2):
 		path.append(Vector2(coords[i], coords[i + 1]))
-	canvas.draw_colored_polygon(path, _color(paint))
+	var wash := _color(paint)
+	if ink < 1.0:
+		wash.a *= smoothstep(0.65, 1.0, ink)
+	if wash.a > 0.0:
+		canvas.draw_colored_polygon(path, wash)
 	path.append(path[0])
+	if ink < 1.0:
+		var progress := float(path.size() - 1) * ink
+		var corner := floori(progress)
+		var tip := path[corner].lerp(path[corner + 1], progress - corner)
+		path.resize(corner + 1)
+		path.append(tip)
 	canvas.draw_polyline(path, Color("513727") if pencil else Color("201922"), 0.8, true)
 
 func _bar(x: float, y: float, w: float, h: float, paint: Color) -> void:
 	_poly([x, y, x + w, y, x + w, y + h, x, y + h], paint)
 
 func _disc(x: float, y: float, r: float, paint: Color) -> void:
+	var ink := _next_stroke() if pencil else 1.0
+	if ink <= 0.0:
+		return
+	if ink < 1.0:
+		canvas.draw_arc(Vector2(x, y), r, -PI * 0.5, TAU * ink - PI * 0.5, 16, Color("624530"), 0.8, true)
+		return
 	canvas.draw_circle(Vector2(x, y), r, _color(paint), true, -1.0, true)
 	canvas.draw_circle(Vector2(x, y), r, Color("624530") if pencil else Color("201922"), false, 0.8, true)
 
 func _line(x: float, y: float, end_x: float, end_y: float, width: float, paint: Color) -> void:
-	canvas.draw_line(Vector2(x, y), Vector2(end_x, end_y), _color(paint), width, true)
+	var ink := _next_stroke() if pencil else 1.0
+	if ink > 0.0:
+		var start := Vector2(x, y)
+		var end := Vector2(end_x, end_y)
+		canvas.draw_line(start, start.lerp(end, ink) if ink < 1.0 else end, _color(paint), width, true)
 
 func _arc(x: float, y: float, r: float, start: float, stop: float, width: float, paint: Color) -> void:
-	canvas.draw_arc(Vector2(x, y), r, start, stop, 16, _color(paint), width, true)
+	var ink := _next_stroke() if pencil else 1.0
+	if ink > 0.0:
+		canvas.draw_arc(Vector2(x, y), r, start, lerpf(start, stop, ink), 16, _color(paint), width, true)
 
 func figure(id: int, accent: Color, ready: float, breath: float) -> void:
 	match id:
@@ -49,14 +81,14 @@ func figure(id: int, accent: Color, ready: float, breath: float) -> void:
 		11: _fish_seller(accent, ready)
 		12: _wadi_guide(accent, ready, breath)
 		13: _sailor(accent, ready)
-		14: _dog()
-		15: _pigeon()
-		16: _ardi()
-		17: _antel()
-		18: _breakwater()
-		19: _sand_caller()
-		20: _granite_keeper()
-		21: _jammer()
+		14: _dog(ready, breath)
+		15: _pigeon(ready)
+		16: _ardi(ready)
+		17: _antel(ready)
+		18: _breakwater(breath)
+		19: _sand_caller(ready)
+		20: _granite_keeper(ready)
+		21: _jammer(ready)
 
 func _usher(a: Color, r: float) -> void:
 	var wrist := 3.0 - 6.0 * r
@@ -248,64 +280,67 @@ func _sailor(a: Color, r: float) -> void:
 	_line(7, -6, 18, -7, 2.3, Color("eccd9b"))
 	_line(3, -22, 18, 8, 1.2, Color("cab791"))
 
-func _dog() -> void:
+func _dog(ready: float, breath: float) -> void:
 	var coat := Color("ba9270")
-	_poly([-22, 5, -26, 0, -30, -12, -28, -15, -19, -5, -12, -5, -3, -7, 9, -8, 16, -16, 24, -12, 26, -6, 31, -4, 29, 2, 22, 4, 16, 8, 12, 17, 6, 17, 7, 7, -8, 9, -15, 17, -20, 17, -16, 7], coat)
-	_poly([14, -12, 14, -21, 20, -19, 23, -13, 18, -8], Color("946d60"))
+	var tail := sin(breath * 7.0) * 3.2
+	_poly([-22, 5, -26, 0, -30, -12 + tail, -28, -15 + tail, -19, -5, -12, -5, -3, -7, 9, -8, 16, -16, 24, -12, 26, -6, 31, -4, 29, 2, 22, 4, 16, 8, 12, 17, 6, 17, 7, 7, -8, 9, -15, 17, -20, 17, -16, 7], coat)
+	_poly([14, -12, 14 + ready * 3, -21 - ready * 4, 20, -19, 23, -13, 18, -8], Color("946d60"))
 	_line(10, -7, 16, 3, 2.7, Color("69534e"))
 	_disc(23, -7, 1.25, Color("372e32"))
 	_line(26, 0, 30, -1, 1.2, Color("5a443a"))
 
-func _pigeon() -> void:
+func _pigeon(ready: float) -> void:
 	_poly([-23, 8, -12, 2, -3, -5, 5, -8, 12, -15, 17, -17, 22, -13, 24, -8, 31, -6, 23, -2, 18, 5, 11, 9, -1, 10, -14, 15], Color("88978d"))
-	_poly([-12, 6, -12, 1, -18, -9, -22, -23, -8, -18, 3, -10, 9, 0, 3, 7], Color("b3afa0"))
+	var lift := ready * 8.0
+	_poly([-12, 6, -12, 1, -18, -9 - lift * 0.5, -22, -23 - lift, -8, -18 - lift, 3, -10, 9, 0, 3, 7], Color("b3afa0"))
 	for i in 4:
-		_line(-18 + i * 4, -17 + i * 4, -7 + i * 3, 4, 1.1, Color("6f6262"))
+		_line(-18 + i * 4, -17 + i * 4 - lift * 0.65, -7 + i * 3, 4, 1.1, Color("6f6262"))
 	_disc(19, -11, 1.2, Color("40393e"))
 	_line(7, 9, 10, 16, 1.3, Color("976a61"))
 	_line(13, 8, 16, 14, 1.3, Color("976a61"))
 
-func _ardi() -> void:
+func _ardi(ready: float) -> void:
 	_poly([-27, 16, -14, 10, -19, 1, -25, -8, -22, -13, -13, -11, -10, -7, -4, -13, -4, -20, 0, -26, 8, -22, 12, -17, 10, -9, 23, -5, 27, 8, 24, 14, 14, 12, 10, 17, 4, 19, -7, 17], Color("74616b"))
 	_poly([-4, -13, 3, -17, 8, -13, 5, -9, -2, -10], Color("dfb698"))
 	_line(-10, 10, 12, -4, 2.5, Color("b98d77"))
-	_line(-1, 19, 3, 11, 1.4, Color("533d3c"))
-	_line(3, 11, 10, 9, 1.4, Color("533d3c"))
+	var fault := lerpf(3.0, 1.0, ready)
+	_line(-1, 19, fault, 11, 1.4, Color("533d3c"))
+	_line(fault, 11, 10 + ready * 4, 9 - ready * 3, 1.4, Color("533d3c"))
 
-func _antel() -> void:
+func _antel(ready: float) -> void:
 	_poly([-16, 7, -5, 9, -6, 17, -23, 18], Color("6c5963"))
 	_poly([3, 7, 16, 8, 23, 18, 5, 18], Color("786265"))
 	_poly([-24, 7, -20, -9, -15, -13, 16, -13, 23, -7, 27, 7, 21, 12, 12, 6, 8, 12, -14, 11, -17, 6, -21, 12], Color("a96f61"))
 	_bar(-12, -7, 24, 14, Color("827166"))
 	_poly([-8, -19, -1, -25, 8, -23, 13, -15, 7, -9, -5, -10], Color("b69271"))
 	_line(-5, -17, 9, -17, 2, Color("524242"))
-	_bar(-22, 4, 7, 6, Color("ded0ad"))
-	_bar(19, 4, 7, 6, Color("ded0ad"))
+	_bar(-22, 4 - ready * 5, 7, 6, Color("ded0ad"))
+	_bar(19, 4 - ready * 5, 7, 6, Color("ded0ad"))
 
-func _breakwater() -> void:
+func _breakwater(breath: float) -> void:
 	_poly([-21, 14, -24, 7, -15, 4, -18, -12, -10, -14, -7, -23, 5, -25, 11, -14, 17, -12, 15, 4, 24, 7, 22, 14], Color("697c7b"))
 	_poly([-11, -13, 11, -13, 10, 6, -9, 6], Color("e1cd9e"))
 	for rail in [-9, 0, 9]:
 		_line(rail, -13, rail, 6, 2.1, Color("756759"))
 	for wave in [-20, 0, 20]:
-		_arc(wave, 20, 9, PI, TAU, 2, Color("9e937c"))
+		_arc(wave + sin(breath * 3.0 + wave) * 2.0, 20, 9, PI, TAU, 2, Color("9e937c"))
 
-func _sand_caller() -> void:
+func _sand_caller(ready: float) -> void:
 	_poly([-24, 13, -18, -3, -11, -10, -8, -19, 0, -24, 8, -20, 12, -10, 20, -2, 23, 15, 12, 13, 2, 16, -7, 13], Color("936a62"))
 	_poly([-8, -16, -2, -20, 5, -19, 7, -12, 3, -9, -5, -11], Color("e8cc9f"))
-	_arc(-21, -2, 12, -1.4, 1.65, 2.1, Color("c5a881"))
-	_arc(15, 6, 14, -1.3, 0.65, 2, Color("c5a881"))
+	_arc(-21, -2 - ready * 3, 12 + ready * 2, -1.4, 1.65, 2.1, Color("c5a881"))
+	_arc(15, 6 - ready * 4, 14 + ready * 3, -1.3, 0.65, 2, Color("c5a881"))
 	_line(-5, -15, 6, -15, 2, Color("59444b"))
 
-func _granite_keeper() -> void:
+func _granite_keeper(ready: float) -> void:
 	_poly([-23, 17, -24, 1, -18, -12, -14, -16, -14, -24, 14, -24, 15, -16, 20, -10, 25, 4, 23, 17], Color("9d8278"))
 	_poly([-14, 17, -14, 0, -7, -9, 7, -9, 14, 0, 14, 17], Color("66565c"))
 	_bar(-8, -21, 16, 6, Color("d7bd93"))
 	_line(-21, 3, -14, 3, 1.5, Color("ded1a8"))
 	_line(14, 3, 24, 3, 1.5, Color("ded1a8"))
-	_disc(0, 3, 2.5, Color("cdae78"))
+	_disc(0, 3, 2.5 + ready * 1.8, Color("cdae78"))
 
-func _jammer() -> void:
+func _jammer(ready: float) -> void:
 	_poly([-19, -11, -9, -16, 17, -12, 23, 12, 14, 17, -17, 15, -24, 9], Color("82748a"))
 	_line(7, -14, 18, -26, 1.8, Color("796878"))
 	_line(-9, -15, -11, -23, 2.0, Color("796878"))
@@ -313,4 +348,4 @@ func _jammer() -> void:
 	_disc(-7, 2, 4, Color("746577"))
 	_bar(5, -4, 13, 4, Color("dbc89d"))
 	_bar(6, 4, 10, 2, Color("b7a587"))
-	_arc(13, -24, 9, -PI, -0.35, 1.5, Color("b1919b"))
+	_arc(13, -24, 7 + ready * 5, -PI, -0.35, 1.5, Color("b1919b"))

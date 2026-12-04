@@ -76,10 +76,20 @@ func _ready() -> void:
 	main.menus._story_end()
 	var P = main.nour
 	check(main.dispatch_step == 0 and main.practice, "the campaign starts on the playable dispatch roof")
+	var dispatch_layouts := {}
 	for actor73 in main.DISPATCH:
+		dispatch_layouts[str(main.room.lv.maze.tiles)] = true
+		P.place(Vector2(actor73.x - 10.0, 480.0 - P.H))
+		if not actor73.controls.is_empty():
+			check(not main._dispatch_talk(), "the dispatcher waits for the local objective")
+		for control76 in actor73.controls:
+			P.place(Vector2(control76.x - 10.0, control76.y - P.H))
+			check(main._dispatch_talk(), "the prologue objective can be used at its own height")
 		P.place(Vector2(actor73.x - 10.0, 480.0 - P.H))
 		check(main._dispatch_talk(), "each dispatcher can be spoken to in order")
+		check(main.menus._story.cards.size() == 2, "each encounter contains two dialogue beats")
 		main.menus._story_end()
+	check(dispatch_layouts.size() == 3, "Teta, Am Sayed and Mona use three distinct room layouts")
 	check(Save.meta.get("dispatch_intro", false) and not main.practice, "Mona starts the run after the rescue briefing")
 	check(Save.meta.story.has("city"), "and unlocks the first notebook page")
 	check(main.state == "play" and main.menus.page == "" and P.max_hp == 125 and P.sec == "slipper", "a run starts with the workshop upgrades (125 life, shibshib)")
@@ -1712,6 +1722,7 @@ func _ready() -> void:
 	check(dog63.defeated, "dogs can be defeated after taking damage")
 	main.combat._hit_animals({x = 20, y = 80, w = 80, h = 50}, 15, [])
 	check(main.room.lv.coins.size() == animal_money67 + 3 and main.room.lv.orbs.size() == animal_noor67 + 1, "wildlife loot is granted exactly once")
+	_check_wildlife_abilities(main)
 	var layout_seeds63 := preload("res://scripts/lantern_maze.gd")
 	var distinct_seeds63 := {}
 	for map63 in range(layout_seeds63.LAST_CALL + 1):
@@ -1950,6 +1961,7 @@ func _ready() -> void:
 	check(wall75.hp == 1 and main.room._cracked_walls.has(wall75), "damage updates the same cracked wall the room draws")
 	main.combat.hit_crack(wall75, 1)
 	check(not main.room._cracked_walls.has(wall75) and not main.room.solids.has(wall75), "breaking a cracked wall removes it from rendering and collision")
+	_test_crossroads(main)
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")
@@ -1964,3 +1976,91 @@ func _ready() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])
 	get_tree().quit(1 if fails else 0)
+
+func _test_crossroads(main: Node) -> void:
+	var profiles := {}
+	for district in 11:
+		var layouts := {}
+		for city in [3, 4, 5]:
+			main.new_run(city, false)
+			main.run.far_exits = true
+			main.run.varied_rooms = true
+			main.run.crossroads = true
+			main.run.stage = 0 if district == 0 else (2 if district == 3 else 1)
+			main.run.route[1] = district
+			main.di = district
+			main.loop = int(main.EgyptRoutes.GATEWAYS.has(district))
+			main.start_district(false)
+			var maze: Dictionary = main.room.lv.maze
+			var plan: Dictionary = maze.lantern_plan
+			layouts[str(plan.backbone)] = true
+			profiles[plan.profile] = true
+			var minimum := ceili(maze.dist.size() * 0.55)
+			check(not maze.dist.has(-1) and maze.exits.all(func(door): return maze.dist[door.cell] >= minimum),
+				"crossroads district %d city %d connects all rooms and puts doors past the side routes" % [district, city])
+			check(maze.adj.any(func(neighbors): return neighbors.size() >= 3) and not plan.cache.is_empty(),
+				"a crossroads district has a junction and a side room")
+			check(main.room.lv.lamps.all(func(lamp): return lamp.has("ground_y") and main.room.tile_at(lamp.x, lamp.ground_y + 1) in ["#", "="]),
+				"courtyard lamps sit on physical supports")
+			if district in [0, 1] and city == 5:
+				var shaft_rooms: Array = maze.cells.filter(func(cell): return cell.r == 0 and cell.down)
+				check(not shaft_rooms.is_empty() and climb_lantern_shaft(main.room, shaft_rooms[0]),
+					"an original jump can climb a crossroads shaft back to the roof")
+		check(layouts.size() == 3, "the three plans for district %d use different paths" % district)
+	check(profiles.size() == 11, "each Cairo district has its own crossroads profile")
+	var journal: Dictionary = Save.meta.get("route_journal", {}).duplicate(true)
+	Save.meta.route_journal = {}
+	for destination in [main.EgyptRoutes.ALEXANDRIA, main.EgyptRoutes.SINAI, main.EgyptRoutes.ASWAN]:
+		main.new_run(108, false)
+		main.run.crossroads = true
+		main.run.far_exits = true
+		main.run.varied_rooms = true
+		main.next_night(false, false, destination)
+		var gateway: int = main.run.preferred_gateway
+		check(main.room.lv.exits.any(func(door): return door.to == gateway), "an unexplored regional choice appears in Downtown")
+		main.di = gateway
+		main.run.stage = 1
+		main.run.route[1] = gateway
+		main.start_district(false)
+		check(main.room.lv.exits.any(func(door): return door.get("regional", false) and door.to == destination),
+			"the selected gateway has a real departure door for the destination")
+	Save.meta.route_journal = journal
+
+func _check_wildlife_abilities(main: Node) -> void:
+	var combat: Node = main.combat
+	var player: Node = main.nour
+	var level: Dictionary = main.room.lv
+	player.place(Vector2(100, 111))
+	player.face = 1
+	level.enemies = []
+	level.birds = []
+	level.perch = []
+	for skill in ["nova", "bolts", "flock", "ward"]:
+		# Bolts must home backward. A stray forward projectile cannot satisfy this check.
+		var dog := {x = (22.0 if skill == "bolts" else 186.0), y = 117.0, w = 34, h = 22, hp = 28.0}
+		level.dogs = [dog]
+		level.proj = []
+		player.skill = skill
+		player.skill_cd = 0.0
+		player.mana = player.mana_max
+		combat.on_skill()
+		for frame in 75:
+			combat._upd_proj(1.0 / 120)
+		check(dog.hp == 28.0 if skill == "ward" else dog.hp < 28.0, "RB %s %s the dog" % [skill, "leaves alone" if skill == "ward" else "hits"])
+	for item in ["slipper", "ball", "qulla", "cracker", "kanzaya", "bricks", "molotov", "pepsi", "thread_spool"]:
+		var dog := {x = 186.0, y = 117.0, w = 34, h = 22, hp = 28.0}
+		level.dogs = [dog]
+		level.proj = []
+		player.sec = item
+		player.sec_cd = 0.0
+		combat.on_secondary()
+		var hit: Dictionary = level.proj.front()
+		level.proj = [hit]
+		hit.x = dog.x + 10.0
+		hit.y = dog.y + 11.0
+		if item in ["qulla", "cracker"]:
+			hit.x = dog.x - 35.0
+			hit.t = 1.5
+		combat._upd_proj(1.0 / 120)
+		var expected := maxf(0.0, 28.0 - combat.SECONDS[item].dmg * combat.mul())
+		check(is_equal_approx(dog.hp, expected), "LB %s deals its listed impact damage to the dog" % item)

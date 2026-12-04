@@ -168,7 +168,7 @@ static func _draw_character(canvas: CanvasItem, e: Dictionary, at: Vector2, tint
 		canvas.draw_arc(Vector2.ZERO, 17.0, -0.95, 0.46, 10, Color(1, 0.88, 0.65, 0.7), 1.5, true)
 	canvas.draw_set_transform(Vector2.ZERO)
 
-static func draw_sketch(canvas: Control, district: int) -> void:
+static func draw_sketch(canvas: Control, district: int, age := -1.0) -> void:
 	var page := Rect2(Vector2(3, 2), canvas.size - Vector2(6, 5))
 	canvas.draw_rect(page, Color("dfc9a3"))
 	canvas.draw_rect(page.grow(-3), Color("9f8062"), false, 1.0)
@@ -182,5 +182,15 @@ static func draw_sketch(canvas: Control, district: int) -> void:
 		var x := -21.0 + stroke * 5.0
 		canvas.draw_line(Vector2(x, 23), Vector2(x + 6, 19), Color(0.31, 0.20, 0.15, 0.36), 0.65, true)
 	var accent := Color(CAST[district][2]) if district < CAST.size() else Color("c7a878")
-	Art.new(canvas, true).figure(district, accent, 0.65, 0.4)
+	if age < 0.0:
+		Art.new(canvas, true).figure(district, accent, 0.65, 0.4)
+	else:
+		var breath := age + district * 0.07
+		var beat := fposmod(maxf(age - 0.8, 0.0), 3.6)
+		var ready := smoothstep(0.35, 1.55, beat) * (1.0 - smoothstep(1.8, 2.8, beat))
+		var bob := sin(breath * 3.0) * 0.6 + ready * 1.15
+		var lean := -0.025 - ready * 0.055 + sin(breath * 2.0) * 0.009
+		var ink := 36.0 * clampf(age / 0.9, 0.0, 1.0)
+		canvas.draw_set_transform(at + Vector2(ready * 2.25, bob) * s, lean, Vector2.ONE * s)
+		Art.new(canvas, true, ink).figure(district, accent, ready, breath)
 	canvas.draw_set_transform(Vector2.ZERO)
