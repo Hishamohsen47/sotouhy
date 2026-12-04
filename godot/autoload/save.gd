@@ -11,6 +11,7 @@ var PATH := "user://save.json"   # tests point this at user://test_save.json
 var SET_PATH := "user://settings.cfg"
 const SLOT_COUNT := 3
 const ENDING_KEYS := ["3", "signal", "11", "12", "13"]
+const LEGACY_AFAREET := {qahwa_chair = "salawa", coal_iron = "abu_fanous", bike_bell = "jathoom", jumping_basket = "omna_ghoula"}
 var current_slot := 0
 var slot_revision := 0
 
@@ -45,7 +46,32 @@ func _read_slot(slot: int) -> Dictionary:
 			result.merge(data, true)
 	if not result.lv is Dictionary:
 		result.lv = {}
+	_upgrade_legacy_profile(result)
 	return result
+
+func _upgrade_legacy_profile(profile: Dictionary) -> void:
+	if int(profile.lv.get("tanaya", 0)) > 0:
+		profile.noor = int(profile.noor) + 40
+	profile.lv.erase("tanaya")
+	_migrate_afareet(profile.get("beasts", {}), true)
+	_migrate_afareet(profile.get("met", {}), false)
+	var snapshot = profile.get("suspend", {})
+	if snapshot is Dictionary and snapshot.get("combat") is Dictionary:
+		_migrate_afareet(snapshot.combat.get("kinds", {}), true)
+		_migrate_afareet(snapshot.combat.get("seen", {}), false)
+
+func _migrate_afareet(records, count: bool) -> void:
+	if not records is Dictionary:
+		return
+	for old in LEGACY_AFAREET:
+		if not records.has(old):
+			continue
+		var replacement: String = LEGACY_AFAREET[old]
+		if count:
+			records[replacement] = int(records.get(replacement, 0)) + int(records[old])
+		elif not records.has(replacement):
+			records[replacement] = records[old]
+		records.erase(old)
 
 func select_slot(slot: int) -> Error:
 	if slot < 0 or slot >= SLOT_COUNT:

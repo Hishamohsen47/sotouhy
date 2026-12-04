@@ -74,7 +74,9 @@ var combat: Node2D            # scripts/combat.gd, or null in movement-only test
 var weapon := "stick"
 var weapon_alt := ""
 var weapon_slot := 0
-var sec := ""                 # the "Spare shibshib" workshop upgrade starts runs with the slipper
+var weapon_cd := 0.0
+var weapon_alt_cd := 0.0
+var sec := ""                 # legacy scripted projectile tests and photo presets
 var sec_cd := 0.0
 var skill := "nova"
 var skill_cd := 0.0
@@ -114,6 +116,15 @@ var touch_x := 0.0
 
 func weapon_at(slot: int) -> String:
 	return weapon_alt if slot == 1 else weapon
+
+func weapon_slot_cd(slot: int) -> float:
+	return weapon_alt_cd if slot == 1 else weapon_cd
+
+func set_weapon_slot_cd(slot: int, cooldown: float) -> void:
+	if slot == 1:
+		weapon_alt_cd = cooldown
+	else:
+		weapon_cd = cooldown
 
 func mark_at(slot: int) -> String:
 	return mark_alt if slot == 1 else mark
@@ -193,6 +204,8 @@ func step(dt: float) -> void:
 	if roll_cd > 0:
 		roll_cd -= dt
 	if sec_cd > 0: sec_cd -= dt
+	if weapon_cd > 0: weapon_cd = maxf(0.0, weapon_cd - dt)
+	if weapon_alt_cd > 0: weapon_alt_cd = maxf(0.0, weapon_alt_cd - dt)
 	if skill_cd > 0: skill_cd -= dt
 	if skill_alt_cd > 0: skill_alt_cd -= dt
 	if ward > 0: ward -= dt
@@ -285,7 +298,7 @@ func step(dt: float) -> void:
 		vy += GRAVITY * gravity_scale * dt
 		if atk and not ground and vy > 0 and not slam:
 			vy *= exp(-5.0 * dt)
-		glide = (perks.glide or (combat != null and combat.WEAPONS[held_weapon()].get("float", false))) and inp.jump and vy > 0
+		glide = (perks.glide or (combat != null and combat.weapon_spec(held_weapon()).get("float", false))) and inp.jump and vy > 0
 		sliding = wall_t > 0 and vy > 0 and want != -wall_dir and wall_j < same_max and wall_all < WALL.total
 		var ff: bool = inp.down and vy > 0 and not sliding and not glide and not slam   # fast-fall: hold down in the air
 		if ff:

@@ -32,19 +32,18 @@ func _process(dt: float) -> void:
 
 func _draw_loadout(P, C, at: Vector2, touch: bool) -> void:
 	var slots := [
-		{action = "attack", item = P.weapon, mark = P.mark, icons = ICON_W, cd = 0.0, touch_label = "1"},
-		{action = "weapon_alt", item = P.weapon_alt, mark = P.mark_alt, icons = ICON_W, cd = 0.0, touch_label = "2"},
+		{action = "attack", item = P.weapon, mark = P.mark, spec = C.weapon_spec(P.weapon), icons = ICON_W, cd = P.weapon_slot_cd(0), touch_label = "1"},
+		{action = "weapon_alt", item = P.weapon_alt, mark = P.mark_alt, spec = C.weapon_spec(P.weapon_alt), icons = ICON_W, cd = P.weapon_slot_cd(1), touch_label = "2"},
 		{action = "skill", item = P.skill, spec = C.SKILLS.get(P.skill, {}), icons = ICON_SKILL, cd = P.skill_cd, touch_label = "1"},
 		{action = "skill_alt", item = P.skill_alt, spec = C.SKILLS.get(P.skill_alt, {}), icons = ICON_SKILL, cd = P.skill_alt_cd, touch_label = "2"},
-		{action = "secondary", item = P.sec, spec = C.SECONDS.get(P.sec, {}), icons = ICON_THROW, cd = P.sec_cd, touch_label = ""},
 	]
 	const SIDE := 40.0
 	for index in slots.size():
 		var slot: Dictionary = slots[index]
 		var panel := Rect2(at + Vector2(index * 46.0 + (4.0 if index >= 2 else 0.0), 0.0), Vector2(SIDE, SIDE))
 		var weapon_slot := index < 2
-		var skill_slot := index == 2 or index == 3
-		var accent := Color("a78a87" if weapon_slot else ("7d9bb5" if skill_slot else "9a906d"))
+		var skill_slot := not weapon_slot
+		var accent := Color("a78a87" if weapon_slot else "7d9bb5")
 		draw_rect(panel, Color(0.05, 0.03, 0.08, 0.7))
 		draw_rect(panel, Color("ffd79c") if weapon_slot and P.weapon_slot == index else accent, false, 2.0)
 		var item: String = slot.item
@@ -53,11 +52,11 @@ func _draw_loadout(P, C, at: Vector2, touch: bool) -> void:
 		elif WorkshopGear.GEAR.has(item):
 			WorkshopGear.draw_icon(self, item, panel.get_center(), 2.8)
 		else:
-			var icon: int = slot.icons.get(item, 0)
+			var icon: int = slot.icons.get(item, ICON_THROW.get(item, 0) if weapon_slot else 0)
 			var atlas := tex_icons2 if icon >= 100 else tex_icons
 			draw_texture_rect_region(atlas, panel.grow(-6.0), Rect2(posmod(icon, 100) * 14, 0, 14, 14))
 		var spec: Dictionary = slot.get("spec", {})
-		var cooldown_scale: float = P.perks.cdMul if index == 4 else 1.0
+		var cooldown_scale: float = P.perks.cdMul if weapon_slot else 1.0
 		var cd := clampf(slot.cd / maxf(0.01, float(spec.get("cd", 1.0)) * cooldown_scale), 0.0, 1.0)
 		if cd > 0.0:
 			draw_rect(Rect2(panel.position.x, panel.end.y - SIDE * cd, SIDE, SIDE * cd), Color(0, 0, 0, 0.55))

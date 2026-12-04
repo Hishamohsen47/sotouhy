@@ -12,6 +12,7 @@ const TCOL := 32
 const TROW := 18
 const CW := TS * TCOL
 const CH := TS * TROW
+const DistrictSurfaces := preload("res://scripts/district_surfaces.gd")
 
 var c: Dictionary
 var m: Dictionary        # the maze: tiles, cols, rows
@@ -173,8 +174,7 @@ func _draw() -> void:
 				else:
 					vgrad(px, py - 60, TS, TS + 60, Color(10 / 255.0, 6 / 255.0, 20 / 255.0, 0), Color(1, 150 / 255.0, 70 / 255.0, 0.35))
 	var col := base if roof else shade(base, -0.48) if under else shade(base, -0.3)
-	var profile: int = D.get("visual_profile", 0)
-	var detail := col.lightened(0.25)
+	var profile := clampi(int(D.get("visual_profile", 0)), 0, 14)
 	for y in TROW:
 		for x in TCOL:
 			var v := t(x, y)
@@ -191,15 +191,6 @@ func _draw() -> void:
 						fr(px + (hv >> 3) % 24, py + (hv >> 7) % 24, 4, 2, Color(0, 0, 0, 0.09))
 					if hv % 5 == 0:
 						fr(px + (hv >> 5) % 26, py + (hv >> 9) % 26, 2, 2, Color(1, 1, 1, 0.06))
-				if not sol(x, y - 1):
-					if profile in [0, 4, 6, 7]:
-						fr(px + hv % 10, py + 5, 8, 2, Color(detail, 0.34))
-					elif profile in [2, 5, 8, 9, 10]:
-						fr(px + 4, py + 5, 20, 2, Color(detail, 0.26))
-						fr(px + 4, py + 5, 2, 7, Color(detail, 0.22))
-					elif profile in [1, 3, 11, 12, 13, 14]:
-						fr(px + 2, py + 7, TS - 4, 2, Color(detail, 0.21))
-						fr(px + 2 + hv % 15, py + 10, 6, 2, Color(detail, 0.15))
 				if roof and sol(x, y - 1) and x % 3 == 1 and y % 2 == 0 and sol(x - 1, y) and sol(x + 1, y) and sol(x, y + 1):
 					var lit := 2 if hv % 7 == 0 else 1 if hv % 3 == 0 else 0
 					_facade_window(px, py, col, window_trim, lit, hv)
@@ -213,20 +204,17 @@ func _draw() -> void:
 						fr(px, py, TS, 4, shade(col, 0.16)); fr(px, py + 4, TS, 2, Color(0, 0, 0, 0.3))
 						if x % 2 == 0:
 							fr(px, py, 2, 4, Color(0, 0, 0, 0.16))
+					DistrictSurfaces.top(self, Vector2(px, py), profile, hv)
 				if not sol(x - 1, y):
 					fr(px, py, 3, TS, Color(0, 0, 0, 0.22))
+					if not sol(x, y - 1):
+						fr(px, py + 2, 2, 7, Color(Color(DistrictSurfaces.TRIM[profile]), 0.35))
 				if not sol(x + 1, y):
 					fr(px + TS - 3, py, 3, TS, Color(0, 0, 0, 0.32))
 				if not sol(x, y + 1) and y < TROW - 1:
 					fr(px, py + TS - 4, TS, 4, Color(0, 0, 0, 0.38))
 			elif v == "=":
-				var shaft := x >= 13 and x <= 18
-				fr(px, py, TS, 8, "#6a6a74" if shaft else "#7a5032")
-				fr(px, py, TS, 2, "#9a9aa6" if shaft else "#a57448")
-				if x % 2 == 0:
-					fr(px + 12, py + 8, 4, 10, Color(0, 0, 0, 0.35))
-				if shaft and x % 3 == 0:
-					fr(px + 2, py - 22, 2, 22, Color(150 / 255.0, 150 / 255.0, 160 / 255.0, 0.35))
+				DistrictSurfaces.ledge(self, Vector2(px, py), profile, x, x >= 13 and x <= 18)
 	if not roof:   # shade under every ledge so the rooms read in depth
 		for y in range(1, TROW):
 			for x in TCOL:

@@ -138,6 +138,7 @@ func refresh_all() -> void:
 # locks, crates and doors (static), and below in _draw_dynamic the things that move or change.
 
 const CellArt = preload("res://scripts/cell_art.gd")
+const DistrictSurfaces = preload("res://scripts/district_surfaces.gd")
 const C_REBAR := Color("b9a48c")
 const C_HUT := Color("6b5a52")
 const C_DISH := Color("e8f4ff")
@@ -288,7 +289,7 @@ func _draw_dynamic() -> void:
 			var sag: float = 4.0 + o.wob * 6.0
 			_dyn.draw_line(Vector2(o.x, o.y), Vector2(o.x + o.w * 0.5, o.y + sag), C_LINE, 2)
 			_dyn.draw_line(Vector2(o.x + o.w * 0.5, o.y + sag), Vector2(o.x + o.w, o.y), C_LINE, 2)
-		else:
+		elif not DistrictSurfaces.regional_deck(_dyn, o, lv.get("landscape", "")):
 			_r(o.x, o.y, o.w, o.h, C_PLAT.lightened(0.15))
 			_r(o.x, o.y, o.w, 2, C_PLAT.lightened(0.4))
 			match o.get("route_platform", ""):
@@ -506,7 +507,10 @@ func _draw_landscape(time: float) -> void:
 					light + point + Vector2(0, 36)]), Color(lamp, 0.19))
 		"ridge":
 			_dyn.draw_set_transform(origin)
-			_dyn.draw_rect(Rect2(-90, -20, 180, 20), Color("5b5947"))
+			_dyn.draw_rect(Rect2(-90, -20, 180, 20), Color("6e664d"))
+			_dyn.draw_line(Vector2(-90, -18), Vector2(90, -18), Color("9c9876"), 3)
+			for x in range(-82, 84, 21):
+				_dyn.draw_line(Vector2(x, -15), Vector2(x + 3, -3), Color("504d43"), 2)
 			_dyn.draw_circle(Vector2(1, -9), 18, Color("70bbab"))
 			for x in [-78, -48, 43, 74]:
 				var palm_top := Vector2(x + 4, -83)

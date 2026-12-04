@@ -1,14 +1,18 @@
 extends RefCounted
 ## Roaming groups use a small shared pool. Every district keeps its signature enemy.
 const CLASSIC := ["smoke", "lantern", "shisha", "ghoul", "kite", "spark"]
-const NEW := ["qahwa_chair", "coal_iron", "bike_bell", "jumping_basket"]
+const NEW := ["salawa", "abu_fanous", "jathoom", "omna_ghoula"]
 const BODY := {
 	smoke = Vector3i(24, 40, 30), lantern = Vector3i(24, 32, 24),
 	shisha = Vector3i(28, 44, 36), ghoul = Vector3i(42, 58, 66), kite = Vector3i(26, 30, 26), spark = Vector3i(24, 38, 31),
-	qahwa_chair = Vector3i(32, 34, 44), coal_iron = Vector3i(31, 28, 34), bike_bell = Vector3i(30, 29, 28), jumping_basket = Vector3i(32, 31, 38),
+	salawa = Vector3i(49, 35, 35), abu_fanous = Vector3i(33, 47, 34), jathoom = Vector3i(39, 42, 34), omna_ghoula = Vector3i(45, 53, 56),
 }
 const FLYERS := ["lantern", "shisha", "kite"]
 const CampaignSections = preload("res://scripts/campaign_sections.gd")
+const NIGHT_HAUNTS := {
+	1: "abu_fanous", 3: "jathoom", 4: "salawa", 5: "omna_ghoula", 6: "salawa",
+	7: "abu_fanous", 8: "jathoom", 10: "omna_ghoula", 11: "abu_fanous", 12: "salawa", 13: "jathoom",
+}
 
 static func place(room: Node, seed_value: int, district: int, night: int) -> void:
 	var random := RandomNumberGenerator.new()
@@ -17,10 +21,16 @@ static func place(room: Node, seed_value: int, district: int, night: int) -> voi
 	var candidates: Array = level.enemies.filter(func(enemy):
 		return (enemy.type == "smoke" and not enemy.get("elite", false)
 			and _safe(room, Vector2(enemy.x + enemy.w * 0.5, enemy.y + enemy.h))))
-	var cast: Array = [NEW[random.randi_range(0, NEW.size() - 1)]]
+	var folklore := NEW.duplicate()
+	var haunt: String = NIGHT_HAUNTS.get(district, "")
+	var lead: String = haunt if not haunt.is_empty() and random.randf() < 0.43 else folklore[random.randi_range(0, folklore.size() - 1)]
+	folklore.erase(lead)
+	var cast: Array = [lead]
 	var classic := CLASSIC.duplicate()
 	var count := 2 if level.has("landscape") or level.has("relays") else 3
-	for i in range(1, count):
+	if count == 3 and night > 0 and random.randf() < 0.4:
+		cast.append(folklore[random.randi_range(0, folklore.size() - 1)])
+	for i in range(cast.size(), count):
 		cast.append(classic.pop_at(random.randi_range(0, classic.size() - 1)))
 	var occupied: Array[int] = []
 	for kind in cast:

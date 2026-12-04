@@ -12,7 +12,7 @@ Godot is the active game. The archived Classic edition lives in `../game/`.
 
 Open **Play** from Home to start or continue a run, play the Daily City, or enter practice. Settings, the journal and the guide are available from Home. Use **Fullscreen / windowed** on Home or in Settings. On the web, tap or click it to request fullscreen. The game keeps its aspect ratio on wide screens.
 
-On touch screens, drag the left stick to walk or run. Use ▼ for doors, kiosks, drop-throughs and slams. Weapon and Noor buttons are numbered 1 and 2. Jump, roll, throw and the health flask have their own buttons. The map switches to directional buttons and releases movement.
+On touch screens, drag the left stick to walk or run. Use ▼ for doors, kiosks, drop-throughs and slams. Weapon and Noor buttons are numbered 1 and 2. Throwing weapons use the same two slots as other weapons. Jump, roll and the health flask have their own buttons. The map switches to directional buttons and releases movement.
 
 | Action | Keyboard | Xbox pad | PlayStation pad |
 |---|---|---|---|
@@ -24,7 +24,6 @@ On touch screens, drag the left stick to walk or run. Use ▼ for doors, kiosks,
 | Weapon 2 (hold for heavy; ↓ in the air to slam) | U / H | Y | △ |
 | Noor skill 1 (costs mana) | Q / I / V | RB | R1 |
 | Noor skill 2 (costs mana) | E / G | LB | L1 |
-| Throw (equipped throwable) | K / C | LT | L2 |
 | Drink health flask | F | R3 | R3 |
 | Map | Tab | View | Create |
 | Travel (standing at a found kiosk) | S / ↓, then ← → and jump | Down, then ← → and A | Down, then ← → and ✕ |

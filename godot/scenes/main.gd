@@ -338,8 +338,9 @@ func new_run(seed: int, daily: bool) -> void:
 	nour.flasks = nour.MAX_FLASKS
 	nour.skill = "nova"; nour.skill_cd = 0.0; nour.ward = 0.0
 	nour.skill_alt = "ward"; nour.skill_alt_cd = 0.0
-	nour.weapon = "stick"; nour.mark = ""; nour.sec = "slipper" if ml("slipper") else ""; nour.sec_cd = 0.0
-	nour.weapon_alt = ""; nour.mark_alt = ""
+	nour.weapon = "stick"; nour.mark = ""; nour.sec = ""; nour.sec_cd = 0.0
+	nour.weapon_alt = "slipper" if ml("slipper") else ""; nour.mark_alt = ""
+	nour.weapon_cd = 0.0; nour.weapon_alt_cd = 0.0
 	nour.weapon_slot = 0; nour.charge_slot = 0; nour.mark_n = 0; nour.mark_alt_n = 0
 	nour.atk = null; nour.roll_cd = 0.0
 	nour.coins = 0; nour.noor = 0
@@ -433,6 +434,9 @@ func start_dispatch_prologue(done: Callable, remember := false) -> void:
 	_call_t = 0.0
 	_event_t = 0.0
 	nour.weapon = "stick"
+	nour.weapon_alt = ""
+	nour.weapon_cd = 0.0
+	nour.weapon_alt_cd = 0.0
 	nour.sec = ""
 	_load_dispatch_stop(0)
 
@@ -610,7 +614,7 @@ func next_night(blackout := false, final_signal := false, destination := -1) -> 
 ## Losing or finishing the run (_on_died, _show_over) deletes the save.
 
 const NOUR_KEEP := ["hp", "max_hp", "flasks", "mana", "mana_max", "skill", "skill_alt", "weapon",
-	"weapon_alt", "sec", "coins", "noor", "perks", "mark", "mark_alt", "curse"]
+	"weapon_alt", "coins", "noor", "perks", "mark", "mark_alt", "curse"]
 const COMBAT_KEEP := ["kills", "elites", "offroof", "boops", "boss_kills", "mid_kills", "nadaha_kills", "kinds", "seen", "burn_kills", "rule", "heat"]
 
 func _suspend(kiosk := false) -> void:
@@ -675,10 +679,7 @@ func continue_run() -> void:
 	for k in COMBAT_KEEP:
 		if s.combat.has(k):
 			combat.set(k, s.combat[k])
-	if nour.weapon == "kanzaya":
-		nour.weapon = "stick"
-		nour.sec = "kanzaya"
-		nour.mark = ""
+	_restore_legacy_weapons(s.nour)
 	nour.trail = nour.hp
 	nour.mana = float(nour.mana); nour.mana_max = float(nour.mana_max)
 	var p0: Dictionary = nour.PERKS0.duplicate()
@@ -690,6 +691,21 @@ func continue_run() -> void:
 		_show_kiosk()
 	else:
 		start_district()
+
+func _restore_legacy_weapons(saved: Dictionary) -> void:
+	if nour.weapon == "tanaya":
+		nour.weapon = "matwa"
+	if nour.weapon_alt == "tanaya":
+		nour.weapon_alt = "matwa"
+	var legacy: String = str(saved.get("sec", ""))
+	if not combat.SECONDS.has(legacy) or legacy in [nour.weapon, nour.weapon_alt]:
+		return
+	# Before Round 77, a save never stored a Y slot.
+	if str(saved.get("weapon_alt", "")).is_empty():
+		nour.weapon_alt = legacy
+		nour.mark_alt = ""
+	else:
+		run.recovered_weapon = legacy
 
 func to_title() -> void:
 	dispatch_step = -1
@@ -724,8 +740,10 @@ func start_practice(weapon: String, throwable: String, alt_weapon := "", skill :
 			vx = 0.0, vy = 0.0, face = -1, state = "idle", t = 0.0, cd = 0.0, min_x = station, max_x = station,
 			flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true, practice_dummy = true})
 	nour.weapon = weapon
-	nour.weapon_alt = alt_weapon
-	nour.sec = throwable
+	nour.weapon_alt = throwable if alt_weapon.is_empty() else alt_weapon
+	nour.weapon_cd = 0.0
+	nour.weapon_alt_cd = 0.0
+	nour.sec = ""
 	nour.skill = skill
 	nour.skill_alt = alt_skill
 	nour.mana = nour.mana_max
@@ -750,7 +768,7 @@ func start_practice(weapon: String, throwable: String, alt_weapon := "", skill :
 
 func resume() -> void:
 	hud.pad.reset_movement()
-	for action in ["jump", "attack", "weapon_alt", "secondary", "skill", "skill_alt", "dash", "move_down", "flask"]:
+	for action in ["jump", "attack", "weapon_alt", "skill", "skill_alt", "dash", "move_down", "flask"]:
 		if Input.is_action_pressed(action) or Input.is_action_just_pressed(action):
 			_ui_actions_held[action] = true
 	menus.close()
@@ -887,7 +905,11 @@ func start_district(play_music := true) -> void:
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
 	nour.atk = null; nour.inv = 0.0; nour.sec_cd = 0.0
+	nour.weapon_cd = 0.0; nour.weapon_alt_cd = 0.0
 	nour.place(room.spawn_point())
+	if run.has("recovered_weapon"):
+		room.lv.items.append({kind = "s", id = run.recovered_weapon, x = nour.x + 72.0, y = nour.y + nour.H - 12.0,
+			gone = false, block = false, recovered_weapon = true})
 	cam_tl = _cam_target(); zoom = 1.22; _apply_cam()
 	hud.district_card(district, loop, seed_value)
 	hud.map_full.wp = -1
@@ -1115,8 +1137,6 @@ func _physics_process(dt: float) -> void:
 	nour.inp.weapon_alt = alt_ready and Input.is_action_pressed("weapon_alt")
 	if alt_ready and Input.is_action_just_pressed("weapon_alt"):
 		combat.on_attack(1)
-	if _gameplay_action_ready("secondary") and Input.is_action_just_pressed("secondary"):
-		combat.on_secondary()
 	if _gameplay_action_ready("skill") and Input.is_action_just_pressed("skill"):
 		combat.on_skill()
 	if _gameplay_action_ready("skill_alt") and Input.is_action_just_pressed("skill_alt"):
@@ -1148,6 +1168,9 @@ func offer_loadout(item: Dictionary) -> bool:
 			return
 		if slot >= 0:
 			combat.equip_pickup(item, slot)
+			if item.get("recovered_weapon", false):
+				item.erase("recovered_weapon")
+				run.erase("recovered_weapon")
 		for action in ["weapon_alt", "attack", "skill_alt", "skill", "jump", "dash"]:
 			if Input.is_action_pressed(action):
 				_ui_actions_held[action] = true
@@ -2435,7 +2458,7 @@ func perk_ok(p: Dictionary) -> bool:
 	var k: Dictionary = nour.perks
 	match p.id:
 		"dmg": return k.dmg < 3
-		"cd": return k.cdMul == 1.0 and nour.sec != ""
+		"cd": return k.cdMul == 1.0 and (combat.SECONDS.has(nour.weapon) or combat.SECONDS.has(nour.weapon_alt))
 		"heart": return nour.max_hp < 200
 		"spring": return k.spring < 3
 		"regen": return not k.regen
@@ -2938,8 +2961,8 @@ func _unhandled_input(e: InputEvent) -> void:
 					hud.say("Waypoint set. Follow the arrow.", "العلامة اتحطّت. امشي ورا السهم.", 2.5)
 				else:
 					hud.say("Waypoint cleared", "العلامة اتشالت", 2.0)
-			elif e.is_action_pressed("secondary"):
-				_ui_actions_held["secondary"] = true
+			elif e.is_action_pressed("weapon_alt"):
+				_ui_actions_held["weapon_alt"] = true
 				hud.map_full.wp = -1
 				_close_map()
 				hud.say("Waypoint cleared", "العلامة اتشالت", 2.0)

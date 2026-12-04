@@ -4,7 +4,7 @@ extends Node2D
 ## so the game code doesn't know or care where the press came from.
 ##
 ## Left thumb: analog movement and a separate Down button. Right thumb: jump, roll, both
-## weapons (hold for heavy), both Noor skills, throw and heal. Map and pause sit under the minimap.
+## weapons (including throwables), both Noor skills, and heal. Map and pause sit under the minimap.
 ## `force = true` shows them anywhere (screenshots and tests: `--touch`).
 
 var main: Node
@@ -33,10 +33,9 @@ func _ready() -> void:
 	_add("skill_alt", Vector2(751, 300), "skill", false, false, 2)
 	_add("skill", Vector2(827, 300), "skill", false, false, 1)
 	_add("flask", Vector2(903, 288), "flask")
-	_add("secondary", Vector2(751, 382), "throw")
-	_add("weapon_alt", Vector2(827, 382), "attack", false, false, 2)
+	_add("weapon_alt", Vector2(751, 382), "attack", false, false, 2)
 	_add("dash", Vector2(903, 382), "roll")
-	_add("attack", Vector2(827, 466), "attack", false, false, 1)
+	_add("attack", Vector2(827, 382), "attack", false, false, 1)
 	_add("jump", Vector2(904, 466), "jump")
 	_add("map", Vector2(866, 160), "map", false, true)
 	_add("pause", Vector2(920, 160), "pause", false, true)
@@ -89,8 +88,8 @@ func _process(_dt: float) -> void:
 		match button.action:
 			"move_left", "move_right": button.visible = map_open
 			"move_up": button.visible = map_open and not travel
-			"move_down", "secondary": button.visible = not travel
-			"attack", "weapon_alt", "skill", "skill_alt", "dash", "pause", "flask": button.visible = not map_open
+			"move_down", "weapon_alt": button.visible = not travel
+			"attack", "skill", "skill_alt", "dash", "pause", "flask": button.visible = not map_open
 
 func _tri(g: Node2D, pts: Array) -> void:
 	g.draw_colored_polygon(PackedVector2Array(pts), INK)
@@ -105,8 +104,6 @@ func _glyph(g: Node2D, kind: String, k: float, slot: int) -> void:
 		"roll":
 			g.draw_arc(Vector2.ZERO, s, -PI * 0.2, PI * 1.4, 20, INK, 3 * k)
 			_tri(g, [Vector2(s * 0.81, -s * 0.59) + Vector2(5, 3) * k, Vector2(s * 0.81, -s * 0.59) + Vector2(-5, 3) * k, Vector2(s * 0.81, -s * 0.59) + Vector2(0, -6) * k])
-		"throw":   # a four-pointed star (✦)
-			_tri(g, [Vector2(0, -s * 1.2), Vector2(s * 0.3, -s * 0.3), Vector2(s * 1.2, 0), Vector2(s * 0.3, s * 0.3), Vector2(0, s * 1.2), Vector2(-s * 0.3, s * 0.3), Vector2(-s * 1.2, 0), Vector2(-s * 0.3, -s * 0.3)])
 		"skill":   # a burst (✺)
 			for i in 8:
 				var a := i * TAU / 8

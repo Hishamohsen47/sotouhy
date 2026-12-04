@@ -31,6 +31,7 @@ func _initialize() -> void:
 	test_maze_play()
 	test_combat()
 	test_dual_loadout()
+	test_throwable_weapon_slots()
 	test_roaming_afareet()
 	test_strings()
 	test_audio_files()
@@ -467,6 +468,50 @@ func test_dual_loadout() -> void:
 	check(nour.mana == mana, "LB cannot cast again while its skill is cooling down")
 	for n in world: n.queue_free()
 
+func test_throwable_weapon_slots() -> void:
+	print("Throwable weapon slots")
+	var world := combat_world(0)
+	var nour = world[1]
+	var combat = world[2]
+	var level: Dictionary = world[0].lv
+	level.proj.clear()
+	nour.weapon = "kanzaya"
+	nour.weapon_alt = "pepsi"
+	check(combat.weapon_ids().has("kanzaya") and not combat.weapon_ids().has("tanaya"),
+		"the weapon catalog includes throwable weapons and omits Tanaya")
+	combat.on_attack(0)
+	for frame in 20:
+		combat._upd_attack(DT)
+	check(level.proj.size() == 1 and level.proj[0].id == "kanzaya" and
+		nour.weapon_slot_cd(0) > 0.0 and nour.weapon_slot_cd(1) == 0.0,
+		"X throws its own weapon and starts only its own cooldown")
+	combat.on_attack(0)
+	combat.on_attack(1)
+	for frame in 80:
+		combat._upd_attack(DT)
+	check(level.proj.size() == 4 and level.proj[3].id == "pepsi" and nour.weapon_slot_cd(1) > 0.0,
+		"Y can throw a different weapon while X is cooling down")
+	combat.on_attack(0)
+	check(nour.atk == null, "the same throwable cannot launch again before it is ready")
+	var pickup := {kind = "w", id = "maqroota", x = nour.x, y = nour.y, gone = false, block = false}
+	level.items.append(pickup)
+	var old_cooldown: float = nour.weapon_slot_cd(0)
+	combat.equip_pickup(pickup, 0)
+	check(nour.weapon == "maqroota" and pickup.kind == "s" and pickup.id == "kanzaya" and
+		nour.weapon_slot_cd(0) == 0.0, "equipping a weapon correctly drops the previous throwable")
+	combat.on_attack(0)
+	var bursts := 0
+	for frame in 100:
+		combat._upd_attack(DT)
+		if nour.atk:
+			bursts = int(nour.atk.get("pulse_count", 0))
+	check(bursts == 2, "the Maqroota fires exactly two pulses per tap")
+	combat.equip_pickup(pickup, 0)
+	check(nour.weapon == "kanzaya" and pickup.kind == "w" and pickup.id == "maqroota" and
+		is_equal_approx(nour.weapon_slot_cd(0), old_cooldown), "a dropped throwable retains its remaining cooldown")
+	for node in world:
+		node.queue_free()
+
 func test_roaming_afareet() -> void:
 	print("Roaming afareet")
 	var world := combat_world(0)
@@ -485,11 +530,21 @@ func test_roaming_afareet() -> void:
 		combat.lv.proj.clear()
 		RoamingAfareet.step(combat, enemy, DT, 83.0, -1.0, true)
 		match type:
-			"qahwa_chair": check(enemy.state == "lunge" and enemy.vx < -300.0, "the chair folds into a short charge")
-			"coal_iron": check(combat.lv.proj.size() == 1 and combat.lv.proj[0].gravity > 0.0, "the iron throws a falling ember")
-			"bike_bell": check(combat.lv.proj.size() == 2 and combat.lv.proj[0].vx < 0.0 and combat.lv.proj[1].vx > 0.0,
-				"the bell sends visible rings both ways")
-			"jumping_basket": check(enemy.state == "leap" and enemy.vy < -400.0, "the basket jumps toward the player")
+			"salawa": check(enemy.state == "lunge" and enemy.vx < -300.0, "the Salawa charges across the roof")
+			"abu_fanous": check(combat.lv.proj.size() == 2 and combat.lv.proj[0].gravity > 0.0 and combat.lv.proj[1].t < 0.0, "Abu Fanous throws two staggered flames")
+			"jathoom": check(combat.lv.proj.size() == 2 and combat.lv.proj[0].vx < 0.0 and combat.lv.proj[1].vx > 0.0,
+				"Al-Jathoom sends rings in opposite directions")
+			"omna_ghoula": check(enemy.state == "leap" and enemy.vy < -400.0, "Omna El-Ghoula leaps before slamming")
+	var first := smoke_at(nour, 85, "wind")
+	first.type = "jathoom"
+	var second := smoke_at(nour, 105, "idle")
+	second.merge({type = "salawa", ground = true, cd = 0.0}, true)
+	combat.lv.enemies = [first, second]
+	RoamingAfareet.step(combat, second, DT, 102.0, -1.0, true)
+	check(second.state == "idle", "a nearby folklore enemy waits while another winds up")
+	first.state = "rec"
+	RoamingAfareet.step(combat, second, DT, 102.0, -1.0, true)
+	check(second.state == "wind", "the next folklore enemy can start after the first attack")
 	for n in world: n.queue_free()
 
 func test_strings() -> void:

@@ -26,7 +26,7 @@ func _ready() -> void:
 	rng.seed = 2026
 	var P = main.nour
 	var seen := {}   # what the random play ran into, printed at the end
-	var weapons := ["stick", "kettle", "broom", "pan", "fanous", "matwa", "senga", "tanaya", "kazlak", "saforya", "maqroota", "seif", "ali", "motaaded", "signal_mirror"]
+	var weapons := ["stick", "kettle", "broom", "pan", "fanous", "matwa", "senga", "kazlak", "saforya", "maqroota", "seif", "ali", "motaaded", "signal_mirror"]
 	var throws := ["slipper", "cracker", "ball", "qulla", "bricks", "molotov", "pepsi", "kanzaya", "thread_spool"]
 	print("Fuzz: %d districts × 6 seeds × 4 events, 12 s of random input each" % main.data.districts.size())
 	for sd in [3, 7, 11, 42, 99, 1234]:
@@ -46,7 +46,7 @@ func _ready() -> void:
 				main._goal_t = 3.0   # on match night, a goal (and its freeze and fireworks) early in the 12 s
 				P.perks.pigeon = rng.randf() < 0.5
 				P.weapon = weapons[rng.randi_range(0, weapons.size() - 1)]
-				P.sec = throws[rng.randi_range(0, throws.size() - 1)]
+				P.weapon_alt = throws[rng.randi_range(0, throws.size() - 1)]
 				main.menus.close()
 				main.state = "play"
 				var where := "district %d seed %d event '%s'" % [d, sd, main.room.lv.event]
@@ -65,7 +65,7 @@ func _ready() -> void:
 						if P.inp.jump: P.on_jump()
 						if rng.randf() < 0.4: main.combat.on_attack()
 						if rng.randf() < 0.08: P.on_dash()
-						if rng.randf() < 0.05: main.combat.on_secondary()
+						if rng.randf() < 0.05: main.combat.on_attack(1)
 						if rng.randf() < 0.03: main.combat.on_skill()
 					P.hp = maxi(P.hp, 40)   # keep going: this is about errors, not survival
 					main._physics_process(1.0 / 120)
