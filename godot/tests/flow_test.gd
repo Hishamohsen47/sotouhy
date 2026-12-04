@@ -1942,6 +1942,14 @@ func _ready() -> void:
 					if main.room.tile_at(cell73.x + (side73[1] + 0.5) * main.room.TS, cell73.y + (row73 + 0.5) * main.room.TS) != "#":
 						blocked_seams73 = false
 	check(blocked_seams73, "wall seams with no connection are solid from floor to ceiling")
+	var wall75 := {x = 120.0, y = 420.0, w = 30, h = 30, crack = true, hp = 2}
+	main.room.solids.append(wall75)
+	main.room.refresh_all()
+	check(main.room._cracked_walls.has(wall75), "a cracked wall is included when the room refreshes")
+	main.combat.hit_crack(wall75, 1)
+	check(wall75.hp == 1 and main.room._cracked_walls.has(wall75), "damage updates the same cracked wall the room draws")
+	main.combat.hit_crack(wall75, 1)
+	check(not main.room._cracked_walls.has(wall75) and not main.room.solids.has(wall75), "breaking a cracked wall removes it from rendering and collision")
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
 	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")

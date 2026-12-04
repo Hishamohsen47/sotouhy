@@ -122,14 +122,21 @@ func song(name: String) -> void:
 		return
 	_start_song(name)
 
+## Build the same waveform silently while the startup poster covers the world.
+func prepare_menu_theme() -> void:
+	_generated_track("menu_theme")
+
+func _generated_track(name: String) -> AudioStreamWAV:
+	if not _cache.has(name):
+		_cache[name] = SignalMusic.render(name == "broadcast_reprise", name == "menu_theme", name == "st_afareet")
+	return _cache[name]
+
 func _start_song(name: String, explore: AudioStream = null, fight: AudioStream = null) -> void:
 	# the playing track becomes the fading one
 	var t := _old; _old = _a; _a = t
 	t = _old_b; _old_b = _b; _b = t
 	if _generated_song(name):
-		if not _cache.has(name):
-			_cache[name] = SignalMusic.render(name == "broadcast_reprise", name == "menu_theme", name == "st_afareet")
-		_a.stream = _cache[name]
+		_a.stream = _generated_track(name)
 		_b.stream = null
 	elif OS.has_feature("pages_music"):
 		_a.stream = explore
