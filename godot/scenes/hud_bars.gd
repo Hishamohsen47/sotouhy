@@ -17,6 +17,7 @@ var _fps := 0
 const ICON_W := {stick = 0, tray = 1, keys = 2, broom = 11, pan = 12, umbrella = 1, kettle = 100, fanous = 103}   # 100+ = sprites/icons_godot.png
 var tex_icons2: Texture2D = load("res://sprites/icons_godot.png")
 const ICON_SKILL := {nova = 5, bolts = 6, ward = 7, flock = 101}
+const ICON_THROW := {slipper = 3, cracker = 4, ball = 102, qulla = 104}
 const WorkshopGear = preload("res://scripts/workshop_gear.gd")
 const DistrictTrials = preload("res://scripts/district_trials.gd")
 
@@ -28,6 +29,57 @@ func _process(dt: float) -> void:
 		_fps_t = 0.5
 		_fps = int(Engine.get_frames_per_second())
 	queue_redraw()
+
+func _draw_loadout(P, C, at: Vector2, touch: bool) -> void:
+	var slots := [
+		{action = "attack", item = P.weapon, mark = P.mark, icons = ICON_W, cd = 0.0, touch_label = "1"},
+		{action = "weapon_alt", item = P.weapon_alt, mark = P.mark_alt, icons = ICON_W, cd = 0.0, touch_label = "2"},
+		{action = "skill", item = P.skill, spec = C.SKILLS.get(P.skill, {}), icons = ICON_SKILL, cd = P.skill_cd, touch_label = "1"},
+		{action = "skill_alt", item = P.skill_alt, spec = C.SKILLS.get(P.skill_alt, {}), icons = ICON_SKILL, cd = P.skill_alt_cd, touch_label = "2"},
+		{action = "secondary", item = P.sec, spec = C.SECONDS.get(P.sec, {}), icons = ICON_THROW, cd = P.sec_cd, touch_label = ""},
+	]
+	const SIDE := 40.0
+	for index in slots.size():
+		var slot: Dictionary = slots[index]
+		var panel := Rect2(at + Vector2(index * 46.0 + (4.0 if index >= 2 else 0.0), 0.0), Vector2(SIDE, SIDE))
+		var weapon_slot := index < 2
+		var skill_slot := index == 2 or index == 3
+		var accent := Color("a78a87" if weapon_slot else ("7d9bb5" if skill_slot else "9a906d"))
+		draw_rect(panel, Color(0.05, 0.03, 0.08, 0.7))
+		draw_rect(panel, Color("ffd79c") if weapon_slot and P.weapon_slot == index else accent, false, 2.0)
+		var item: String = slot.item
+		if item.is_empty():
+			draw_line(panel.get_center() - Vector2(4, 0), panel.get_center() + Vector2(4, 0), Color(accent, 0.6), 2.0)
+		elif WorkshopGear.GEAR.has(item):
+			WorkshopGear.draw_icon(self, item, panel.get_center(), 2.8)
+		else:
+			var icon: int = slot.icons.get(item, 0)
+			var atlas := tex_icons2 if icon >= 100 else tex_icons
+			draw_texture_rect_region(atlas, panel.grow(-6.0), Rect2(posmod(icon, 100) * 14, 0, 14, 14))
+		var spec: Dictionary = slot.get("spec", {})
+		var cooldown_scale: float = P.perks.cdMul if index == 4 else 1.0
+		var cd := clampf(slot.cd / maxf(0.01, float(spec.get("cd", 1.0)) * cooldown_scale), 0.0, 1.0)
+		if cd > 0.0:
+			draw_rect(Rect2(panel.position.x, panel.end.y - SIDE * cd, SIDE, SIDE * cd), Color(0, 0, 0, 0.55))
+		if skill_slot and not spec.is_empty() and P.mana < spec.cost:
+			draw_rect(panel, Color(0.2, 0.3, 0.6, 0.35))
+		if weapon_slot and item == "motaaded" and P.atk and P.atk.get("slot", 0) == index:
+			var weapon: Dictionary = C.WEAPONS[item]
+			var duration: float = weapon.get(P.atk.ph, 0.0)
+			var remaining := 1.0 - clampf(P.atk.t / maxf(0.01, duration), 0.0, 1.0)
+			var bar := Color("8ad7df" if P.atk.ph == "rec" else "efb767")
+			draw_rect(Rect2(panel.position + Vector2(2, 34), Vector2(36, 4)), Color("211626"))
+			draw_rect(Rect2(panel.position + Vector2(2, 34), Vector2(36 * remaining, 4)), bar)
+		var mark: String = slot.get("mark", "")
+		if weapon_slot and C.MARKS.has(mark):
+			var corner := panel.position + Vector2(34, 6)
+			var diamond := PackedVector2Array([corner + Vector2(0, -5), corner + Vector2(5, 0), corner + Vector2(0, 5), corner + Vector2(-5, 0)])
+			draw_colored_polygon(diamond, Color(C.MARKS[mark].col))
+			diamond.append(diamond[0])
+			draw_polyline(diamond, Color("1a1222"), 1.5)
+		var badge: String = slot.touch_label if touch else Controls.binding_name(slot.action)
+		if not badge.is_empty():
+			_text(panel.position + Vector2(0, 52), badge, 13, Color("c8b8d8"), HORIZONTAL_ALIGNMENT_CENTER, SIDE)
 
 ## a soft coloured band along every edge of the screen (the low-life and hurt vignette)
 func _edges(col: Color, w: float) -> void:
@@ -112,52 +164,9 @@ func _draw() -> void:
 	draw_rect(Rect2(x0 - 3, my - 3, bw * 0.8 + 6, 12), Color(0.05, 0.03, 0.08, 0.75))
 	var mcol := Color("6fa8ff").lerp(Color("ff6f6f"), clampf(P.mana_flash, 0, 1))
 	draw_rect(Rect2(x0, my, bw * 0.8 * clampf(P.mana / P.mana_max, 0, 1), 6), mcol)
-	# slots: weapon, throwable, skill
-	var slots := [
-		[ICON_W.get(P.weapon, 0), 0.0, Controls.key_name("attack")],
-		[{slipper = 3, cracker = 4, ball = 102, qulla = 104}.get(P.sec, 4), P.sec_cd / maxf(0.01, C.SECONDS[P.sec].cd) if P.sec != "" else 0.0, Controls.key_name("secondary")],
-		[ICON_SKILL.get(P.skill, 5), P.skill_cd / maxf(0.01, C.SKILLS[P.skill].cd) if P.skill != "" else 0.0, Controls.key_name("skill")],
-	]
-	var touch: bool = main.hud.pad.force or DisplayServer.is_touchscreen_available()
-	var pad: String = Controls.pad_kind()
-	if pad == "sony":
-		slots[0][2] = "□"; slots[1][2] = "△"; slots[2][2] = "R1"
-	elif pad == "xbox":
-		slots[0][2] = "X"; slots[1][2] = "Y"; slots[2][2] = "RB"
 	var sy := my + 16
-	for i in slots.size():
-		var sx := x0 + i * 50
-		var r := Rect2(sx, sy, 42, 42)
-		draw_rect(r, Color(0.05, 0.03, 0.08, 0.7))
-		draw_rect(r, Color("8a7aa0"), false, 2.0)
-		if i == 1 and P.sec == "":
-			continue   # no throwable yet (the workshop's "Spare shibshib", or one from a crate)
-		var gear_id: String = str([P.weapon, P.sec, P.skill][i])
-		if WorkshopGear.GEAR.has(gear_id):
-			WorkshopGear.draw_icon(self, gear_id, r.get_center(), 3.0)
-		elif slots[i][0] >= 100:
-			draw_texture_rect_region(tex_icons2, Rect2(sx + 7, sy + 7, 28, 28), Rect2((slots[i][0] - 100) * 14, 0, 14, 14))
-		else:
-			draw_texture_rect_region(tex_icons, Rect2(sx + 7, sy + 7, 28, 28), Rect2(slots[i][0] * 14, 0, 14, 14))
-		var cd: float = clampf(slots[i][1], 0, 1)
-		if cd > 0:
-			draw_rect(Rect2(sx, sy + 42 * (1 - cd), 42, 42 * cd), Color(0, 0, 0, 0.55))
-		if i == 0 and P.weapon == "motaaded" and P.atk:
-			var weapon: Dictionary = C.WEAPONS[P.weapon]
-			var phase: String = P.atk.ph
-			var duration: float = weapon.wind if phase == "wind" else (weapon.act if phase == "act" else weapon.rec)
-			var remaining := 1.0 - clampf(P.atk.t / duration, 0.0, 1.0)
-			var bar := Color("efb767") if phase != "rec" else Color("8ad7df")
-			draw_rect(Rect2(sx + 2, sy + 36, 38, 4), Color("211626"))
-			draw_rect(Rect2(sx + 2, sy + 36, 38 * remaining, 4), bar)
-		if i == 2 and P.skill != "" and P.mana < C.SKILLS[P.skill].cost:
-			draw_rect(r, Color(0.2, 0.3, 0.6, 0.35))
-		if not touch:
-			_text(Vector2(sx + 2, sy + 54), slots[i][2], 12, Color("c8b8d8"))
-	if P.mark != "" and C.MARKS.has(P.mark):   # round 24: the weapon's craft mark, a gem on its slot
-		var gc := Vector2(x0 + 36, sy + 6)
-		draw_colored_polygon(PackedVector2Array([gc + Vector2(0, -6), gc + Vector2(6, 0), gc + Vector2(0, 6), gc + Vector2(-6, 0)]), Color(C.MARKS[P.mark].col))
-		draw_polyline(PackedVector2Array([gc + Vector2(0, -6), gc + Vector2(6, 0), gc + Vector2(0, 6), gc + Vector2(-6, 0), gc + Vector2(0, -6)]), Color("1a1222"), 1.5)
+	var touch: bool = main.hud.pad.force or DisplayServer.is_touchscreen_available()
+	_draw_loadout(P, C, Vector2(x0, sy), touch)
 	# noor carried (lost if you die before delivering) and the blue eye charm
 	_text(Vector2(x0 + 160, y0 + 30), Lang.t("noor %d" % P.noor, "نور %d" % P.noor), 15, Color("9fe8ff"))
 	if P.perks.get("charm", false):
@@ -167,13 +176,13 @@ func _draw() -> void:
 	# combo
 	if P.combo >= 3:
 		var pop: float = 1.0 + maxf(0.0, P.combo_pop) * 0.4
-		_text(Vector2(x0 + 160, sy + 30), Lang.t("%d hits" % P.combo, "%d ضربة" % P.combo), int(22 * pop), Color("ffd36b"))
+		_text(Vector2(x0 + 244, sy + 30), Lang.t("%d hits" % P.combo, "%d ضربة" % P.combo), int(22 * pop), Color("ffd36b"))
 	# round 23: the kill streak (a bar that runs down) and the hex counter
 	if C.streak >= 2:
 		var sc := Color("ff8fd0") if C.streak >= 10 else (Color("ffd36b") if C.streak >= 6 else Color("ffb347"))
-		_text(Vector2(x0 + 160, sy + 56), Lang.t("streak ×%d" % C.streak, "سلسلة ×%d" % C.streak), 16, sc)
-		draw_rect(Rect2(x0 + 160, sy + 62, 80, 4), Color(0.05, 0.03, 0.08, 0.7))
-		draw_rect(Rect2(x0 + 160, sy + 62, 80 * clampf(C.streak_t / (C.STREAK_T * (5.0 / 3.0 if P.perks.get("drum", false) else 1.0)), 0, 1), 4), sc)
+		_text(Vector2(x0 + 244, sy + 56), Lang.t("streak ×%d" % C.streak, "سلسلة ×%d" % C.streak), 16, sc)
+		draw_rect(Rect2(x0 + 244, sy + 62, 80, 4), Color(0.05, 0.03, 0.08, 0.7))
+		draw_rect(Rect2(x0 + 244, sy + 62, 80 * clampf(C.streak_t / (C.STREAK_T * (5.0 / 3.0 if P.perks.get("drum", false) else 1.0)), 0, 1), 4), sc)
 	if P.curse > 0:
 		var pulse := 0.75 + 0.25 * sin(t * 5)
 		_text(Vector2(x0, sy + 84), Lang.t("HEXED · defeat %d" % P.curse, "عليك عمل · اغلب %d" % P.curse), 16, Color(0.78, 0.6, 1.0, pulse))

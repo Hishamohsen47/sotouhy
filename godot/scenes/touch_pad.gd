@@ -3,8 +3,8 @@ extends Node2D
 ## running. Each button is a TouchScreenButton that presses the same input action as the keyboard or a pad,
 ## so the game code doesn't know or care where the press came from.
 ##
-## Left thumb: analog movement and a separate Down button. Right thumb: roll, throw, Noor skill,
-## hit (hold for a heavy), jump (hold to jump higher). Top right, under the minimap: map and pause.
+## Left thumb: analog movement and a separate Down button. Right thumb: jump, roll, both
+## weapons (hold for heavy), both Noor skills, throw and heal. Map and pause sit under the minimap.
 ## `force = true` shows them anywhere (screenshots and tests: `--touch`).
 
 var main: Node
@@ -30,14 +30,16 @@ func _ready() -> void:
 	_add("move_down", Vector2(199, 459), "down", false, true)
 	_add("move_up", Vector2(98, 346), "jump", false, true)
 	_buttons.back().hide()
-	_add("dash", Vector2(810, 374), "roll")
-	_add("secondary", Vector2(734, 459), "throw")
-	_add("skill", Vector2(901, 374), "skill")
-	_add("attack", Vector2(819, 466), "attack")
+	_add("skill_alt", Vector2(751, 300), "skill", false, false, 2)
+	_add("skill", Vector2(827, 300), "skill", false, false, 1)
+	_add("flask", Vector2(903, 288), "flask")
+	_add("secondary", Vector2(751, 382), "throw")
+	_add("weapon_alt", Vector2(827, 382), "attack", false, false, 2)
+	_add("dash", Vector2(903, 382), "roll")
+	_add("attack", Vector2(827, 466), "attack", false, false, 1)
 	_add("jump", Vector2(904, 466), "jump")
 	_add("map", Vector2(866, 160), "map", false, true)
 	_add("pause", Vector2(920, 160), "pause", false, true)
-	_add("flask", Vector2(850, 274), "flask")
 
 static func _circle(d: int, fill: Color, edge: Color) -> ImageTexture:
 	var img := Image.create_empty(d, d, false, Image.FORMAT_RGBA8)
@@ -51,7 +53,7 @@ static func _circle(d: int, fill: Color, edge: Color) -> ImageTexture:
 				img.set_pixel(x, y, edge)
 	return ImageTexture.create_from_image(img)
 
-func _add(action: String, center: Vector2, glyph: String, passby := false, small := false) -> void:
+func _add(action: String, center: Vector2, glyph: String, passby := false, small := false, slot := 0) -> void:
 	var b := TouchScreenButton.new()
 	var d := 44 if small else 64
 	b.texture_normal = _tex.sn if small else _tex.n
@@ -66,7 +68,7 @@ func _add(action: String, center: Vector2, glyph: String, passby := false, small
 	add_child(b)
 	var g := Node2D.new()
 	g.position = Vector2(d, d) / 2.0
-	g.draw.connect(_glyph.bind(g, glyph, d / 64.0))
+	g.draw.connect(_glyph.bind(g, glyph, d / 64.0, slot))
 	b.add_child(g)
 	_buttons.append(b)
 
@@ -88,12 +90,12 @@ func _process(_dt: float) -> void:
 			"move_left", "move_right": button.visible = map_open
 			"move_up": button.visible = map_open and not travel
 			"move_down", "secondary": button.visible = not travel
-			"attack", "skill", "dash", "pause", "flask": button.visible = not map_open
+			"attack", "weapon_alt", "skill", "skill_alt", "dash", "pause", "flask": button.visible = not map_open
 
 func _tri(g: Node2D, pts: Array) -> void:
 	g.draw_colored_polygon(PackedVector2Array(pts), INK)
 
-func _glyph(g: Node2D, kind: String, k: float) -> void:
+func _glyph(g: Node2D, kind: String, k: float, slot: int) -> void:
 	var s := 10.0 * k
 	match kind:
 		"left": _tri(g, [Vector2(-s, 0), Vector2(s * 0.8, -s), Vector2(s * 0.8, s)])
@@ -125,6 +127,8 @@ func _glyph(g: Node2D, kind: String, k: float) -> void:
 		"pause":
 			g.draw_rect(Rect2(-s * 0.6, -s * 0.7, s * 0.4, s * 1.4), INK)
 			g.draw_rect(Rect2(s * 0.2, -s * 0.7, s * 0.4, s * 1.4), INK)
+	if slot > 0:
+		g.draw_string(ThemeDB.fallback_font, Vector2(12, 20) * k, str(slot), HORIZONTAL_ALIGNMENT_CENTER, 12 * k, 13, Color("ffcd93"))
 
 func _stick_enabled() -> bool:
 	return (force or DisplayServer.is_touchscreen_available()) and (main == null or (main.state == "play" and not main.map_open))

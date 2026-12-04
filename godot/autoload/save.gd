@@ -1,6 +1,7 @@
 extends Node
 ## Saves (autoload "Save"): the workshop progress and run history ("meta" on the web, same field names)
-## in user://save.json, and the settings (SET on the web) in user://settings.cfg next to the language.
+## Slot 1 keeps user://save.json. Other slots have separate progress and resumed runs.
+## Settings (SET on the web) and the language are shared through user://settings.cfg.
 ## On Windows user:// is %APPDATA%\Godot\app_userdata\Sotouhy.
 ##
 ## meta: noor (unspent), noorAll (ever banked), lv {workshop id: level}, deaths, wins, best, daily {date: best},
@@ -8,6 +9,10 @@ extends Node
 
 var PATH := "user://save.json"   # tests point this at user://test_save.json
 var SET_PATH := "user://settings.cfg"
+const SLOT_COUNT := 3
+const ENDING_KEYS := ["3", "signal", "11", "12", "13"]
+var current_slot := 0
+var slot_revision := 0
 
 var meta := {noor = 0, lv = {}}
 var settings := {music = 100, sfx = 100, shake = 100, flash = false, rumble = true, speed = 100, light = false, station = "auto", tells = true, fps = false, cb = false, tips = true, assist = 0, courier_outfit = 0, graphics_1440 = false, display_size = -1}
@@ -17,21 +22,69 @@ func _ready() -> void:
 	load_all()
 
 func load_all() -> void:
-	if FileAccess.file_exists(PATH):
-		var d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-		if d is Dictionary:
-			meta.merge(d, true)
-	if not meta.lv is Dictionary:
-		meta.lv = {}
 	var cfg := ConfigFile.new()
 	if cfg.load(SET_PATH) == OK:
 		for k in settings:
 			settings[k] = cfg.get_value("settings", k, settings[k])
+	var previous = cfg.get_value("profiles", "active_slot", 0)
+	current_slot = clampi(previous, 0, SLOT_COUNT - 1) if previous is int else 0
+	meta = _read_slot(current_slot)
+
+func _slot_path(slot: int) -> String:
+	return PATH if slot == 0 else PATH.get_basename() + "_slot_%d.json" % (slot + 1)
+
+func slot_data(slot: int) -> Dictionary:
+	return meta if slot == current_slot else _read_slot(slot)
+
+func _read_slot(slot: int) -> Dictionary:
+	var result := {noor = 0, lv = {}}
+	var path := _slot_path(slot)
+	if FileAccess.file_exists(path):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if data is Dictionary:
+			result.merge(data, true)
+	if not result.lv is Dictionary:
+		result.lv = {}
+	return result
+
+func select_slot(slot: int) -> Error:
+	if slot < 0 or slot >= SLOT_COUNT:
+		return ERR_INVALID_PARAMETER
+	if current_slot == slot:
+		return OK
+	if meta != {noor = 0, lv = {}}:
+		var save_error := _write_meta()
+		if save_error != OK:
+			return save_error
+	var cfg := ConfigFile.new()
+	if FileAccess.file_exists(SET_PATH):
+		var config_error := cfg.load(SET_PATH)
+		if config_error != OK:
+			return config_error
+	cfg.set_value("profiles", "active_slot", slot)
+	var error := cfg.save(SET_PATH)
+	if error != OK:
+		return error
+	current_slot = slot
+	slot_revision += 1
+	meta = _read_slot(slot)
+	return OK
 
 func save_meta() -> void:
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(meta, " "))
+	_write_meta()
+
+func _write_meta() -> Error:
+	var path := _slot_path(current_slot)
+	var temporary := "%s.%d.tmp" % [path, OS.get_process_id()]
+	var f := FileAccess.open(temporary, FileAccess.WRITE)
+	if not f:
+		return FileAccess.get_open_error()
+	f.store_string(JSON.stringify(meta, " "))
+	var error := f.get_error()
+	f.close()
+	if error != OK:
+		return error
+	return DirAccess.rename_absolute(temporary, path)
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -39,6 +92,34 @@ func save_settings() -> void:
 	for k in settings:
 		cfg.set_value("settings", k, settings[k])
 	cfg.save(SET_PATH)
+
+## Each finished ending, notebook page, workshop level and achievement counts once.
+func slot_progress(profile: Dictionary, pages: Array, workshop: Array) -> Dictionary:
+	var journal = profile.get("route_journal", {})
+	var story = profile.get("story", [])
+	var achievements = profile.get("ach", {})
+	var levels = profile.get("lv", {})
+	var endings := 0
+	if journal is Dictionary:
+		for key in ENDING_KEYS:
+			var entry = journal.get(key, {})
+			if entry is Dictionary:
+				var cards = entry.get("cards", [])
+				endings += int(cards is Array and not cards.is_empty())
+	var notebook := pages.filter(func(page): return story is Array and story.has(page.id)).size()
+	var awarded := ACH.filter(func(achievement): return achievements is Dictionary and achievements.has(achievement.id)).size()
+	var bought := Vector2i.ZERO
+	for upgrade in workshop:
+		var maximum := int(upgrade.max)
+		var level = levels.get(upgrade.id, 0) if levels is Dictionary else 0
+		if level is int or level is float:
+			bought.x += clampi(int(level), 0, maximum)
+		bought.y += maximum
+	var goal := ENDING_KEYS.size() + pages.size() + bought.y + ACH.size()
+	var completed := endings + notebook + bought.x + awarded
+	var percent := 100 if completed == goal else clampi(roundi(100.0 * completed / goal), int(completed > 0), 99)
+	return {percent = percent, endings = Vector2i(endings, ENDING_KEYS.size()),
+		pages = Vector2i(notebook, pages.size()), workshop = bought, achievements = Vector2i(awarded, ACH.size())}
 
 ## ml(id) on the web: the workshop level of an upgrade (0 when not bought)
 func ml(id: String) -> int:
@@ -173,7 +254,7 @@ func export_csv() -> String:
 				v = "\"" + v.replace("\"", "\"\"") + "\""
 			vals.append(v)
 		lines.append(",".join(vals))
-	var p := "user://sotouhy-runs.csv"
+	var p := "user://sotouhy-runs.csv" if current_slot == 0 else "user://sotouhy-runs-slot-%d.csv" % (current_slot + 1)
 	var f := FileAccess.open(p, FileAccess.WRITE)
 	if f:
 		f.store_string("\n".join(lines) + "\n")

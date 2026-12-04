@@ -8,6 +8,7 @@ extends Control
 
 var scene := "skyline"
 var light := false
+var notebook_portrait := false
 
 var _st: Array = []    # strokes: [PackedVector2Array, width]
 var _wa: Array = []    # washes: [PackedVector2Array, Color]
@@ -19,6 +20,8 @@ var _paper: Control
 func _ready() -> void:
 	var sv := get_node_or_null("/root/Save")
 	light = sv != null and sv.settings.get("light", false)
+	if notebook_portrait and sv != null:
+		light = light or sv.settings.get("flash", false)
 	_paper = Control.new()
 	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_paper.show_behind_parent = true
@@ -196,6 +199,10 @@ func _build() -> void:
 		"a_dish": _a_dish()
 		"a_tower": _a_tower()
 		"a_tuktuk": _a_tuktuk()
+		"a_qahwa_chair": _a_qahwa_chair()
+		"a_coal_iron": _a_coal_iron()
+		"a_bike_bell": _a_bike_bell()
+		"a_jumping_basket": _a_jumping_basket()
 		"cat": _cat()
 		_: _skyline()
 	_built = scene
@@ -536,10 +543,16 @@ func _notebook() -> void:
 # ---------------------------------------------------------------- drawing (skPaper, skDraw)
 
 func _fit() -> Transform2D:
+	if notebook_portrait:
+		var scale_factor := minf((size.x - 16) / 216.0, (size.y - 13) / 150.0)
+		return Transform2D(0, Vector2.ONE * scale_factor, 0, (size - Vector2(360, 150) * scale_factor) * 0.5)
 	var k := minf(size.x / 360.0, size.y / 150.0)
 	return Transform2D(0, Vector2(k, k), 0, (size - Vector2(360, 150) * k) / 2)
 
 func _draw_paper() -> void:
+	if notebook_portrait:
+		preload("res://scripts/district_afareet.gd").draw_sketch_paper(_paper)
+		return
 	var tf := _fit()
 	_paper.draw_set_transform_matrix(tf)
 	_paper.draw_rect(Rect2(0, 0, 360, 150), Color("efe5cf"))
@@ -573,6 +586,9 @@ func _draw() -> void:
 	var boil := 0 if light else int(floor(_t / 0.16)) % 3
 	for w in _wa:
 		var c: Color = w[1]
+		if notebook_portrait:
+			var highlight := Color("725446").lerp(Color("d6bb93"), c.get_luminance())
+			c = Color(highlight, c.a * 0.68)
 		c.a *= minf(1.0, p * 1.5)
 		if w[0].size() >= 3:
 			draw_colored_polygon(w[0], c)
@@ -584,11 +600,94 @@ func _draw() -> void:
 			var pts := PackedVector2Array()
 			for q in s[0]:
 				pts.append(q + Vector2((rr.call() - 0.5) * 1.1, (rr.call() - 0.5) * 1.1))
-			var col := Color(42 / 255.0, 34 / 255.0, 48 / 255.0, 0.35 if pass_i else 0.9)
+			var ink := Color("513727") if notebook_portrait else Color("2a2230")
+			var col := Color(ink, 0.35 if pass_i else 0.9)
 			draw_polyline(pts, col, s[1] * (0.7 if pass_i else 0.9), true)
 
 
 # ---------------------------------------------------------------- sketchbook portraits (Godot round 28)
+
+## The café chair snaps its wooden legs inward and shoots over the pavement.
+func _a_qahwa_chair() -> void:
+	W([[113, 69], [100, 24], [110, 22], [130, 69], [178, 75], [191, 82], [153, 91]], "rgba(161,74,48,.6)")
+	P([[112, 70], [100, 25], [106, 19], [112, 23], [130, 69]], 2.0)
+	P([[138, 77], [130, 24], [137, 20], [143, 24], [157, 77]], 2.0)
+	for slat in 3:
+		var y := 31.0 + 11.0 * slat
+		var drift := slat * 4.0
+		P([[104 + drift, y], [137 + drift, y - 1], [139 + drift, y + 6], [106 + drift, y + 7]], 1.2, true)
+	var seat := [[111, 71], [151, 74], [187, 81], [154, 91], [117, 84]]
+	W(seat, "rgba(200,139,64,.59)"); P(seat, 1.8, true)
+	for reed in 4:
+		L(121 + reed * 9, 74 + reed * 0.8, 135 + reed * 8, 86 + reed * 0.4, 0.55)
+	P([[119, 86], [104, 110], [113, 122], [119, 122], [116, 111], [127, 89]], 1.7, true)
+	P([[148, 89], [160, 112], [191, 121], [197, 117], [167, 106], [157, 87]], 1.7, true)
+	P([[165, 86], [150, 103], [132, 107]], 1.35)
+	E(153, 91, 3, 3, 0.8); E(168, 86, 2.8, 2.8, 0.7)
+	for line in 3:
+		L(204 + line * 6, 79 + line * 11, 246 - line * 6, 76 + line * 11, 0.8)
+	L(82, 129, 260, 129, 0.85)
+
+## The lid of a heavy charcoal iron lifts and spills embers from its pointed nose.
+func _a_coal_iron() -> void:
+	var shell := [[116, 86], [116, 62], [132, 54], [188, 61], [211, 73], [235, 90], [188, 108], [129, 107]]
+	W(shell, "rgba(74,62,63,.65)"); P(shell, 1.75, true)
+	P([[116, 87], [129, 102], [187, 103], [228, 91]], 1.2)
+	var lid := [[116, 64], [131, 50], [182, 55], [200, 64], [184, 72], [130, 69]]
+	W(lid, "rgba(177,128,74,.63)"); P(lid, 1.55, true)
+	P([[139, 54], [138, 33], [145, 27], [181, 30], [189, 39], [186, 57]], 1.9)
+	P([[145, 51], [145, 39], [152, 36], [177, 38], [181, 44], [179, 55]], 1.2)
+	for i in 5:
+		var x := 135.0 + i * 12.0
+		E(x, 83, 3.5, 2.8, 1.1)
+		P([[x - 4, 94], [x, 90], [x + 4, 94], [x, 98]], 0.7, true)
+	E(220, 88, 3, 2, 1.1)
+	for i in 4:
+		var x := 222.0 + i * 13.0
+		var y := 68.0 - i * 9.0
+		WE(x, y, 4.2 - i * 0.6, "rgba(218,91,36,.8)")
+		P([[x - 3, y + 7], [x, y], [x + 5, y - 3]], 0.7)
+	L(94, 123, 248, 123, 0.8)
+	H(111, 124, 111, 10, 8)
+
+## A brass bicycle bell with its thumb striker and ringing arcs.
+func _a_bike_bell() -> void:
+	var bar := [[89, 108], [120, 105], [144, 98], [198, 98], [212, 109], [249, 111], [251, 120], [206, 120], [193, 108], [144, 108], [117, 115], [91, 118]]
+	W(bar, "rgba(78,89,77,.58)"); P(bar, 1.3, true)
+	for groove in 5:
+		L(95 + groove * 5, 109 - groove * 0.45, 96 + groove * 5, 116 - groove * 0.4, 0.7)
+	B(157, 87, 27, 18, 1.15); E(176, 103, 4, 2, 0.9)
+	var dome := [[129, 83], [133, 64], [145, 46], [162, 40], [177, 41], [193, 51], [204, 66], [209, 83]]
+	W(dome, "rgba(210,157,64,.69)"); P(dome, 1.7, true)
+	E(169, 84, 40, 8, 1.55); E(169, 85, 33, 3.5, 0.8)
+	E(168, 53, 4, 3, 0.85); E(168, 61, 10, 7, 1.05)
+	for ray in 5:
+		L(154 + ray * 7, 69, 151 + ray * 9, 78, 0.65)
+	P([[201, 86], [214, 92], [225, 86], [232, 89]], 1.5); WE(232, 89, 4, "rgba(124,70,31,.57)")
+	for ring in 3:
+		E(180, 47, 37 + ring * 12, 27 + ring * 7, 0.8, -0.82, 0.12)
+		E(153, 59, 37 + ring * 9, 28 + ring * 6, 0.8, PI - 0.19, PI + 0.33)
+
+## A woven palm basket in mid-hop, its handle bouncing above the rim.
+func _a_jumping_basket() -> void:
+	var outline := [[124, 64], [146, 59], [202, 62], [226, 70], [218, 87], [207, 106], [188, 114], [159, 108], [142, 101]]
+	W(outline, "rgba(190,139,72,.68)"); P(outline, 1.6, true)
+	W([[124, 65], [143, 59], [180, 56], [212, 59], [226, 69], [211, 78], [163, 78], [141, 75]], "rgba(84,59,41,.55)")
+	P([[124, 64], [143, 58], [180, 55], [210, 59], [226, 68], [211, 77], [166, 78], [140, 74]], 1.5, true)
+	P([[135, 65], [151, 60], [181, 58], [209, 62], [217, 68], [203, 73], [168, 73], [145, 70]], 0.85, true)
+	P([[143, 63], [141, 45], [150, 28], [169, 21], [184, 27], [200, 40], [208, 61]], 2.1)
+	P([[147, 63], [146, 47], [154, 33], [170, 26], [183, 31], [196, 42], [203, 61]], 1.0)
+	for row in 4:
+		var top := 78.0 + row * 7.1
+		var start := 136.0 + row * 5.0
+		var finish := 220.0 - row * 5.1
+		P([[start, top], [(start + finish) / 2, top + 4.7], [finish, top - 1]], 0.8)
+		for reed in range(5 + row % 2, int(finish - start - 4), 8):
+			L(start + reed, top + 1.5, start + reed + 4, top + 6.7, 0.55)
+	for dust in 3:
+		var x := 140.0 + dust * 36.0
+		P([[x - 8, 126], [x, 122 - dust], [x + 8, 127]], 0.7)
+	E(177, 130, 42, 4, 0.7, 0.15, PI - 0.16)
 
 ## Teta Zeinab at her window: headscarf, glasses, a glass of shai, a pigeon on the sill
 func _teta() -> void:
