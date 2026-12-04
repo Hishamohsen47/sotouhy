@@ -987,6 +987,8 @@ func _ready() -> void:
 	check(main.menus.page == "sketchbook", "the sketchbook opens on the guide tab")
 	main.menus.show_sketchbook("afareet", main.menus.show_title)
 	check(main.menus.page == "sketchbook", "and on the afareet tab")
+	var sketches: Array[Node] = main.menus.root.find_children("EnemySketch*", "Control", true, false)
+	check(sketches.size() == 22, "the sketchbook includes all district enemies, hostile wildlife, special encounters and regional guardians")
 	main.menus.close()
 	# round 29: Maadi, Helwan and El-Shobak El-Gharbi, and the fork out of Downtown
 	check(main.data.districts.size() == 14 and main.data.sizes.size() == 14 and main.ROUTES.size() == 12, "fourteen locations have maze sizes and route descriptions")

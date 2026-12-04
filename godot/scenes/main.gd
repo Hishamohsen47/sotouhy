@@ -16,6 +16,7 @@ var tips = Tips.new()
 const Photo = preload("res://scenes/photo.gd")
 var photo: CanvasLayer   # photo mode (scenes/photo.gd), opened from the pause menu
 const Menus = preload("res://scenes/menus.gd")
+const StartupPoster := preload("res://scenes/startup_poster.gd")
 const VIEW_W := 960.0
 const VIEW_H := 540.0
 
@@ -68,6 +69,11 @@ var _ui_actions_held := {}
 var causes_ar: Dictionary = {}
 
 const DISPLAY_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
+
+func _show_initial_title() -> void:
+	state = "title"
+	Audio.song("menu_theme")
+	menus.show_title()
 
 func display_size_index() -> int:
 	var chosen := int(Save.settings.display_size)
@@ -151,10 +157,14 @@ func _ready() -> void:
 		# the title screen, with a district playing behind it
 		new_run(seed_value, false)
 		start_district(false)
-		state = "title"
 		hud.hide()
-		Audio.song("menu_theme")
-		menus.show_title()
+		if _shot.is_empty() and DisplayServer.get_name() != "headless":
+			state = "startup"
+			var opening := StartupPoster.new()
+			opening.menu_requested.connect(_show_initial_title)
+			add_child(opening)
+		else:
+			_show_initial_title()
 		return
 	var want_di := di
 	new_run(seed_value, false)

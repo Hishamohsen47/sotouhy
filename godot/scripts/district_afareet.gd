@@ -2,21 +2,51 @@ extends RefCounted
 ## Each district owns a silhouette, a warning duration and a shot pattern.
 ## Shot columns are angle offset, speed, delay, and optional vertical acceleration.
 const CAST := [
-	["Lamba el-Senesma", "لمبة السينما", "f29a5d", 0.65, [[0, 320, 0], [0, 320, 0.22]]],
-	["Fanous el-Hara", "فانوس آخر الحارة", "ffd178", 0.8, [[-0.30, 230, 0], [0, 230, 0], [0.30, 230, 0]]],
-	["Mourad el-Maaddawy", "مراد المعدّاوي", "6ed7d9", 0.7, [[-0.32, 270, 0, 430]]],
-	["Eda el-Naqqash", "إيد النقّاش", "d9b995", 0.9, [[-0.48, 190, 0, 510], [0.15, 260, 0.28]]],
-	["Om el-Lablab", "أم اللبلاب", "9bdb92", 0.78, [[-0.5, 180, 0], [-0.16, 210, 0.14], [0.16, 240, 0.28], [0.5, 270, 0.42]]],
-	["Boiler Shaaban", "شعبان الغلّاية", "d1dcef", 0.85, [[-0.10, 130, 0, -190], [0.1, 130, 0, -190]]],
-	["Hagga el-Naoura", "حجّة الناعورة", "7dc894", 0.64, [[0.30, 300, 0, -350], [0.30, 280, 0.36, -350]]],
-	["Seif el-Risha", "سيف الريشة", "b8a4f4", 0.82, [[-0.42, 300, 0], [0.42, 300, 0], [0, 390, 0.32]]],
-	["Morsi el-Wensh", "مرسي الونش", "e9a774", 0.92, [[-0.55, 230, 0, 680], [-0.3, 270, 0.32, 630], [0, 330, 0.64]]],
-	["Bey el-Ezaz", "بيه الإزاز", "8fc6ff", 0.72, [[0, 450, 0]]],
-	["Fadda el-Lahham", "فضّة اللحّام", "f6a3aa", 0.80, [[-0.24, 210, 0], [0.24, 210, 0], [-0.24, 330, 0.26], [0.24, 330, 0.26]]],
-	["Galal Bousla", "جلال بوصلة", "70e3de", 0.9, [[-0.4, 270, 0, 280], [-0.4, 270, 0.2, 280], [-0.4, 270, 0.4, 280]]],
-	["Maghawry el-Wadi", "مغاوري الوادي", "efb47e", 0.84, [[-0.7, 220, 0, 410], [-0.36, 300, 0, 480], [0, 400, 0.3]]],
-	["Saber el-Maabad", "صابر المعبد", "eac66e", 0.94, [[-0.65, 210, 0], [-0.32, 240, 0], [0, 290, 0], [0.32, 240, 0], [0.65, 210, 0]]],
+	["Fathy the Usher", "فتحي بتاع التذاكر", "f3ae73", 0.73, [[0,300,0], [0,350,0.3]],
+		"His ticket punch flashes twice along the same line. Change lanes before the second flash.",
+		"خرّامة التذاكر بتلمع مرتين في نفس الخط. اطلع من الخط قبل التانية."],
+	["Hagga Naima the Spice Seller", "الحاجة نعيمة العطّارة", "e3ab5c", 0.92, [[-0.44,240,0], [0.44,240,0], [0,325,0.32]],
+		"Her brass scales tilt before two side shots. The middle shot comes a beat later.",
+		"كفّتين الميزان بيميلوا قبل ضربتين ع الجنب. اللي في النص بتيجي بعدهم بلحظة."],
+	["Am Sami the Boatman", "عم سامي المراكبي", "8ecdd0", 0.8, [[-0.52,260,0,440]],
+		"When he lifts the paddle, watch for one high arc. Move in under it.",
+		"لما يرفع المجداف استنّى رمية عالية واحدة. قرّب من تحتها."],
+	["Hamada the Bricklayer", "حمادة البنّا", "e8a782", 0.9, [[-0.52,205,0,520], [0.08,285,0.32]],
+		"The trowel goes up first. Let the lob pass and roll through the flatter follow-up.",
+		"المسطرين بيطلع الأول. سيب الرمية العالية تعدّي واعمل رول من اللي بعدها."],
+	["Sanaa the Gardener", "سناء بتاعة الجناين", "a3d795", 0.77, [[-0.38,200,0], [-0.12,260,0.16], [0.13,310,0.32], [0.38,350,0.48]],
+		"She squeezes the hose nozzle before sweeping four drops across the lane. Cross after the sweep.",
+		"بتضغط على بزبوز الخرطوم قبل ما ترش أربع نقط على الخط. عدّي بعد الرشّة."],
+	["Reda and His Compressor", "رضا بالكمبروسر", "cad8eb", 0.92, [[0.22,143,0,-260], [-0.04,215,0.32,-210]],
+		"The pressure needle jumps before two bursts of air curve up. Stay low as you close in.",
+		"إبرة الضغط بتعلى قبل نفختين هوا بيطلعوا لفوق. خليك واطي وإنت بتقرّب."],
+	["Hassan of the Canal", "حسن بتاع الترعة", "92c999", 0.8, [[0.36,265,0,-370], [0.15,315,0.3,-320]],
+		"His scoop dips before two splashes curl upward. Move sideways before you jump.",
+		"المغرفة بتنزل قبل رشتين ميّه بيطلعوا لفوق. اتحرّك جنب قبل ما تنط."],
+	["Sabry the Loft Keeper", "صبري بتاع الغيّة", "c4acf2", 0.85, [[-0.35,245,0], [0,352,0.19], [0.35,245,0.38]],
+		"The crate lid lifts before a left-to-right burst. Watch for the fast shot down the middle.",
+		"غطا قفص الحمام بيترفع قبل دفعة من ناحية للتانية. خلّي بالك من الضربة السريعة في النص."],
+	["Morsi the Rigger", "مرسي بتاع السقالة", "f4be81", 1, [[-0.62,220,0,620], [-0.25,280,0.28,570], [0,345,0.55]],
+		"The hoist lowers its load before two falling shots and a straight follow-up. Watch where the first two land.",
+		"الونش بينزّل الحمولة قبل رميتين نازلين وبعدهم ضربة مستقيمة. راقب أول اتنين هينزلوا فين."],
+	["Khaled the Window Cleaner", "خالد بتاع الإزاز", "9ad9f5", 0.79, [[0,435,0]],
+		"His glass tilts and catches the light before one quick shot. Dodge on the reflection.",
+		"لوح الإزاز بيميل ويلقط النور قبل ضربة سريعة واحدة. اتحرّك مع اللمعة."],
+	["Diaa the Tyre Fitter", "ضياء بتاع الكاوتش", "efa286", 0.84, [[-0.36,225,0], [0.36,225,0], [-0.2,335,0.35], [0.2,335,0.35]],
+		"The wrench lifts over the wheel. The second pair of sparks is faster and closer together.",
+		"المفتاح بيترفع فوق العجلة. دفعة الشرر التانية أسرع وأضيق."],
+	["Nabawiya the Fish Seller", "نبوية السمّاكة", "8edce4", 0.87, [[-0.42,250,0,360], [-0.3,300,0.23,330], [-0.18,340,0.46,290]],
+		"Her tray tips forward before three falling shots reach progressively farther. Step in after the nearest one lands.",
+		"صينية السمك بتميل قبل تلات رميات كل واحدة أبعد من اللي قبلها. قرّب بعد ما أقرب واحدة تنزل."],
+	["Suleiman of the Wadi", "سليمان بتاع الوادي", "ebad80", 0.92, [[-0.68,225,0,445], [-0.32,310,0.3,495], [0,395,0.57]],
+		"His walking stick rises before two sand arcs, then a straight shot. Change height after the second arc.",
+		"العصاية بتترفع قبل رميتين رمل وبعدهم ضربة مستقيمة. غيّر ارتفاعك بعد الرمية التانية."],
+	["Am Abdo the Sailor", "عم عبده بتاع الفلوكة", "efc774", 1.02, [[-0.65,220,0], [-0.3,245,0], [0,335,0.18], [0.3,245,0], [0.65,220,0]],
+		"The folded sail snaps open for four wide shots. The faster center shot follows a moment later.",
+		"الشراع المطوي بيتفتح لأربع ضربات واسعة. الضربة السريعة في النص بتيجي بعدها بلحظة."],
 ]
+
+const Art = preload("res://scripts/district_enemy_art.gd")
 
 const EMBLEMS := [
 	["..###..", ".#####.", "..###..", "...#...", "...#..."],
@@ -128,95 +158,29 @@ static func _draw_trim(canvas: CanvasItem, at: Vector2, id: int, tint: Color, an
 			canvas.draw_polyline(PackedVector2Array([at + Vector2(-W, -6), at + Vector2(-8, -25), at + Vector2(1, -16), at + Vector2(12, -23), at + Vector2(W, -7)]), low, 3)
 
 static func _draw_character(canvas: CanvasItem, e: Dictionary, at: Vector2, tint: Color) -> void:
-	var id: int = e.native.style
-	var f: float = e.face
 	var warning := clampf(e.t / e.native.wind, 0.0, 1.0) if e.state == "wind" else 0.0
-	var bend := Vector2(-f * warning * 6.0, warning * 4.0)
-	var ink := Color("1b171e")
-	var pale := tint.lightened(0.31)
-	canvas.draw_set_transform(at + bend, f * warning * 0.13, Vector2(f, 1))
-	match id:
-		0: # Old cinema projector, reflector and filament.
-			canvas.draw_rect(Rect2(-15, -14, 24, 26), ink)
-			canvas.draw_circle(Vector2(-7, -15), 8, tint)
-			canvas.draw_circle(Vector2(9, -15), 6, pale)
-			_shape(canvas, [Vector2(7,-7),Vector2(19,-10),Vector2(19,6),Vector2(8,4)], tint)
-			canvas.draw_circle(Vector2(17,-2), 4 + warning * 4, pale)
-			if warning > 0.0:
-				_shape(canvas, [Vector2(18,-2),Vector2(34+warning*13,-7),Vector2(34+warning*13,3)], Color(pale,0.25+warning*0.25))
-		1: # A long brass alley lantern with swing hooks.
-			_shape(canvas, [Vector2(-13,-12),Vector2(0,-25),Vector2(14,-12),Vector2(8,14),Vector2(0,19),Vector2(-8,14)], tint.darkened(0.42))
-			canvas.draw_rect(Rect2(-7,-9,15,21), pale)
-			for bar in [-5, 0, 5]:
-				var open: float = bar * warning * 0.55
-				canvas.draw_line(Vector2(bar+open,-12),Vector2(bar+open,13),ink,2)
-			canvas.draw_arc(Vector2(0,-24), 6, PI, TAU, 12, tint, 3)
-		2: # Ferryman in a striped coat with one long oar.
-			_shape(canvas, [Vector2(-10,-12),Vector2(7,-12),Vector2(14,16),Vector2(-12,17)], tint.darkened(0.55))
-			canvas.draw_circle(Vector2(0,-15), 7, tint)
-			canvas.draw_line(Vector2(-13,-20),Vector2(11,-20),pale,4)
-			canvas.draw_line(Vector2(-17,15),Vector2(18,-13-warning*10),pale,3)
-			canvas.draw_circle(Vector2(19,-14-warning*10),4,tint)
-		3: # Floating stone hand, separate fingers and chiselled joints.
-			canvas.draw_rect(Rect2(-11,-4,22,19),tint.darkened(0.35))
-			for finger in 4:
-				canvas.draw_rect(Rect2(-11+finger*6,-17-2*(finger%2)-warning*6,4,15+warning*6),tint)
-			canvas.draw_rect(Rect2(10,-1,8,7),pale)
-			canvas.draw_line(Vector2(-6,3),Vector2(8,7),ink,2)
-		4: # Ivy gardener in a wide palm-leaf cape.
-			_shape(canvas, [Vector2(-21,15),Vector2(-9,-12),Vector2(4,-17),Vector2(20,14),Vector2(1,9)], tint.darkened(0.43))
-			canvas.draw_circle(Vector2(4,-15),6,pale)
-			for leaf in [-1, 1]:
-				canvas.draw_arc(Vector2(leaf*11, 1), 10, PI, TAU, 12, tint, 3)
-		5: # Capped pressure tank with bent pipe.
-			canvas.draw_rect(Rect2(-10,-12,22,27),tint.darkened(0.52))
-			canvas.draw_circle(Vector2(1,-2),8,tint)
-			canvas.draw_line(Vector2(1,-2),Vector2(5,-4-warning*6),ink,2)
-			canvas.draw_polyline(PackedVector2Array([Vector2(5,-12),Vector2(5,-20),Vector2(15,-20),Vector2(15,-13)]),pale,4)
-		6: # Waterwheel with oak spokes.
-			canvas.draw_arc(Vector2.ZERO,17,0,TAU,28,tint,5)
-			for spoke in 6:
-				var shaft := Vector2.from_angle(float(spoke)*TAU/6+e.anim*0.9)
-				canvas.draw_line(shaft * 3,shaft * 17,pale,2)
-			canvas.draw_circle(Vector2.ZERO,6,ink)
-		7: # Loft keeper with folded feathers that flare at wind-up.
-			for side in [-1, 1]:
-				_shape(canvas,[Vector2(side*4,9),Vector2(side*(14+warning*12),-10),Vector2(side*18,9),Vector2(side*6,16)],tint.darkened(0.28))
-			_shape(canvas,[Vector2(-7,-13),Vector2(7,-13),Vector2(11,11),Vector2(-10,16)],ink)
-			canvas.draw_circle(Vector2(2,-11),6,pale)
-			if warning > 0.0:
-				canvas.draw_line(Vector2(6,-10),Vector2(18,-6),pale,2)
-		8: # Crane hook suspended from a little travelling gantry.
-			canvas.draw_rect(Rect2(-19,-16,38,5),tint)
-			for stop in [-15, 14]: canvas.draw_circle(Vector2(stop,-17),4,pale)
-			canvas.draw_line(Vector2(2,-11),Vector2(2,8+warning*5),pale,3)
-			canvas.draw_arc(Vector2(5,8+warning*5),7,0,PI,14,tint,4)
-		9: # Glass awning folded like a collar.
-			_shape(canvas,[Vector2(-19,-10),Vector2(-5,-19),Vector2(20,-12),Vector2(12,17),Vector2(-12,11)],Color(tint,0.73))
-			canvas.draw_polyline(PackedVector2Array([Vector2(-16,-9),Vector2(11,13),Vector2(11,-13)]),pale,2)
-			canvas.draw_circle(Vector2(1,-3),4,ink)
-		10: # Welder: split visor and bright electrode.
-			_shape(canvas,[Vector2(-12,-20),Vector2(10,-18),Vector2(14,2),Vector2(6,14),Vector2(-13,4)],tint.darkened(0.52))
-			canvas.draw_rect(Rect2(-7,-13,17,7),ink)
-			canvas.draw_line(Vector2(6,5),Vector2(19,-5-warning*4),pale,3)
-			canvas.draw_circle(Vector2(20,-6-warning*4),2+warning*4,pale)
-		11: # Compass rose with a needle fixed on its target.
-			canvas.draw_arc(Vector2.ZERO,17,0,TAU,30,tint,4)
-			_shape(canvas,[Vector2(-16,1),Vector2(-1,-5),Vector2(17,-6),Vector2(1,6)],pale)
-			canvas.draw_circle(Vector2.ZERO,3,ink)
-		12: # Folded wadi cloak and trailing headcloth.
-			_shape(canvas,[Vector2(-20,13),Vector2(-8,-14),Vector2(7,-20),Vector2(16,-9),Vector2(12,14)],tint.darkened(0.45))
-			canvas.draw_line(Vector2(-4,-13),Vector2(11,-11),pale,4)
-			canvas.draw_line(Vector2(-7,-10),Vector2(-20,6+sin(e.anim*7)*5),tint,4)
-		13: # Granite-lined temple scribe with a rolled ledger.
-			canvas.draw_rect(Rect2(-11,-16,17,33),tint.darkened(0.45))
-			canvas.draw_rect(Rect2(-14,-20,21,5),tint)
-			canvas.draw_rect(Rect2(2,-4,16,16),pale)
-			for mark in 3: canvas.draw_line(Vector2(5,-1+4*mark),Vector2(13,-1+4*mark),ink,1.5)
-	if warning > 0.0:
-		canvas.draw_line(Vector2(9,-2),Vector2(26+warning*10,-2),Color(pale,0.28+warning*0.46),2)
+	var recoil := clampf((e.cd - 1.9) * 5.0, 0.0, 1.0) if e.state == "idle" else 0.0
+	var bob := sin(e.anim * 4.0) * 0.85
+	canvas.draw_set_transform(at + Vector2(-e.face * (warning * 2.0 + recoil * 3.0), bob),
+		e.face * (recoil * -0.10 + warning * 0.055), Vector2(e.face, 1))
+	Art.new(canvas).figure(e.native.style, tint, warning, e.anim)
+	if e.flash > 0.0:
+		canvas.draw_arc(Vector2.ZERO, 17.0, -0.95, 0.46, 10, Color(1, 0.88, 0.65, 0.7), 1.5, true)
 	canvas.draw_set_transform(Vector2.ZERO)
-	canvas.draw_circle(at + Vector2(f*4,-5),2.4,pale)
 
-static func _shape(canvas: CanvasItem, points: Array, tint: Color) -> void:
-	canvas.draw_colored_polygon(PackedVector2Array(points), tint)
+static func draw_sketch(canvas: Control, district: int) -> void:
+	var page := Rect2(Vector2(3, 2), canvas.size - Vector2(6, 5))
+	canvas.draw_rect(page, Color("dfc9a3"))
+	canvas.draw_rect(page.grow(-3), Color("9f8062"), false, 1.0)
+	for row in range(12, int(page.size.y) - 5, 12):
+		canvas.draw_line(Vector2(10, row), Vector2(canvas.size.x - 10, row), Color(0.45, 0.32, 0.23, 0.20), 1.0)
+	canvas.draw_line(Vector2(17, 6), Vector2(17, canvas.size.y - 7), Color(0.66, 0.38, 0.34, 0.38), 1.0)
+	var at := Vector2(canvas.size.x * 0.53, canvas.size.y * 0.54)
+	var s := minf(canvas.size.x / 73.0, canvas.size.y / 64.0)
+	canvas.draw_set_transform(at, -0.025, Vector2.ONE * s)
+	for stroke in 9:
+		var x := -21.0 + stroke * 5.0
+		canvas.draw_line(Vector2(x, 23), Vector2(x + 6, 19), Color(0.31, 0.20, 0.15, 0.36), 0.65, true)
+	var accent := Color(CAST[district][2]) if district < CAST.size() else Color("c7a878")
+	Art.new(canvas, true).figure(district, accent, 0.65, 0.4)
+	canvas.draw_set_transform(Vector2.ZERO)
