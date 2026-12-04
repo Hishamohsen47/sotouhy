@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Districts from photographs (round 79):** New playable landmarks in Downtown, Helwan and El-Shobak, reworked lower and upper routes through Sinai and Aswan, and five illustrated pins in the route journal.
 - **Folklore and steel (round 78):** Throwing weapons share the two main weapon slots. Refined the Kazlak, Saforya and Maqroota, replaced four roaming afareet with Egyptian folklore figures, and redrew district foreground surfaces.
 - **Loadouts and roaming afareet (round 77):** Three save slots with completion percentages, two weapon slots, two skill slots, and four new roaming afareet with animated pencil portraits.
 - **Crossroads (round 76):** District-specific plans add side rooms, stair patterns and rooftop shortcuts. Choose Alexandria, Sinai or Aswan after clearing Cairo. The rescue prologue visits three locations with two animated cutscenes. Newer guide portraits move, offensive skills and throws hit hostile wildlife, and rooftop decorations have physical supports.

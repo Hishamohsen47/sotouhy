@@ -16,14 +16,31 @@ const W := 960.0
 const H := 540.0
 const LW := 1600.0
 const CH := 540.0   # one maze room's height (Room.CH)
+const DEFAULT_CITY_COLORS := ["e68b72", "f9c079"]
 const CITY_COLORS := {
-	"Downtown": ["e68b72", "f9c079"],
+	"Downtown": ["c58c59", "e7b57a"],
 	"Islamic Cairo": ["ba708d", "f4c885"],
 	"Zamalek": ["629cae", "b7e5dd"],
 	"Giza": ["9f85bf", "e4bef5"],
 	"Maadi": ["79a68c", "e5d5a3"],
-	"Helwan": ["a27383", "f7ac7c"],
-	"El-Shobak El-Gharbi": ["7d9eb1", "d1e8ff"],
+	"Helwan": ["6683ac", "e7ac68"],
+	"El-Shobak El-Gharbi": ["86a3a3", "b3c9ae"],
+	"Sinai": ["7796a7", "b3c7d0"],
+	"Aswan": ["748299", "e9b46f"],
+}
+const DISTRICT_SKIES := {
+	"Downtown": ["41364c", "9c6254", "efb56a"],
+	"Helwan": ["101b33", "223852", "506577"],
+	"El-Shobak El-Gharbi": ["101c2a", "2a474f", "5c7e70"],
+	"Sinai": ["223647", "61717a", "a4b5b8"],
+	"Aswan": ["101a2e", "2b3b51", "796255"],
+}
+const DISTRICT_ORBS := {
+	"Downtown": {c = "ffe6ab", x = 0.66, y = 0.52, r = 35.0, glow = "rgba(255,181,103,.52)"},
+	"Helwan": {c = "a9bdd8", x = 0.79, y = 0.27, r = 14.0, glow = "rgba(106,154,220,.15)"},
+	"El-Shobak El-Gharbi": {c = "dfe6cf", x = 0.69, y = 0.24, r = 20.0, glow = "rgba(180,211,206,.24)"},
+	"Sinai": {c = "c9d8dc", x = 0.76, y = 0.27, r = 16.0, glow = "rgba(167,205,221,.18)"},
+	"Aswan": {c = "c2cbca", x = 0.26, y = 0.20, r = 11.0, glow = "rgba(151,177,208,.14)"},
 }
 
 var D: Dictionary = {}
@@ -58,6 +75,7 @@ var _vig: ColorRect
 var _lists := {}        # node name -> list of draw commands
 var _blob: GradientTexture2D
 var _orb_glow: GradientTexture2D
+var _orb: Dictionary
 
 func set_layers_visible(enabled: bool) -> void:
 	visible = enabled
@@ -172,78 +190,32 @@ static func quad(a: Vector2, c: Vector2, b: Vector2, n := 12) -> Array:
 		out.append(a.lerp(c, k).lerp(c.lerp(b, k), k))
 	return out
 
-## Godot round 29: landmarks on the mid layer of the new districts, on their own stream (rng is left alone)
+## Maadi villas use their own random stream, separate from the city layers.
 func _godot_mid(name: String, mb: float, midc: Color, win: Color) -> void:
-	if not name in ["Maadi", "Helwan", "El-Shobak El-Gharbi"]:
+	if name != "Maadi":
 		return
 	var rr := RandomNumberGenerator.new()
 	rr.seed = hash([name, int(D.len), 29])
 	var x := rr.randf_range(0, 120)
 	while x < LW:
 		var w := rr.randf_range(120, 200)
-		match name:
-			"Maadi":   # a villa: a tiled roof, a lit rooftop pool, a dish, and palms in the garden
-				var top := mb - rr.randf_range(80, 140)
-				_rect(x, top, w, H, midc.lightened(0.03))
-				_poly([Vector2(x - 8, top), Vector2(x + w * 0.5, top - 26), Vector2(x + w + 8, top)], midc.darkened(0.15))
-				for j in 3:
-					_rect(x + 14 + j * (w - 34) / 2.0, top + 22, 12, 16, Color(win, 0.75))
-				if rr.randf() < 0.7:   # the pool glows on the flat side roof
-					var px := x + w + 4; var pw := rr.randf_range(50, 80)
-					_rect(px, top + 34, pw + 10, H, midc)
-					_rect(px + 5, top + 28, pw, 6, Color("5fe3e8", 0.85)); _rect(px + 5, top + 28, pw, 2, Color("d8ffff", 0.9))
-					_glow(px + 5 + pw / 2, top + 28, 50, Color("6ff0ff", 0.18))
-					w += pw + 10
-				_poly(ell(x + w * 0.3, top - 30, 9, 5, -0.5, 0, TAU, 10), midc); _rect(x + w * 0.3 - 1, top - 30, 2, 18, midc)
-				var px2 := x - rr.randf_range(10, 24); var ph := rr.randf_range(70, 120)
-				_rect(px2 - 2, top - ph + 60, 4, ph, midc)
-				for j in 7:
-					var an := -PI + j * PI / 6.0
-					_poly(ell(px2 + cos(an) * 13, top - ph + 62 + sin(an) * 5, 15, 3, an * 0.6, 0, TAU, 8), midc)
-			"Helwan":   # an unfinished brick block: rebar sticking out of the top, a water tank, washing lines
-				var top := mb - rr.randf_range(150, 240)
-				_rect(x, top, w, H, midc)
-				for j in int(w / 14):
-					_rect(x + 4 + j * 14, top - rr.randf_range(8, 18), 1.5, 18, midc.lightened(0.1))
-				for c in 3:   # bare concrete columns of the next floor
-					_rect(x + 4 + c * (w - 14) / 2.0, top - 26, 6, 26, midc)
-				_rect(x + w * 0.6, top - 16, 18, 16, midc.darkened(0.1))
-				var wy := top + 14
-				while wy < H:
-					var wx := x + 8
-					while wx < x + w - 8:
-						if rr.randf() < 0.3:
-							_rect(wx, wy, 6, 8, Color(win, rr.randf_range(0.4, 0.85)))
-						wx += 12
-					wy += 16
-				var ly := top + rr.randf_range(30, 80)
-				_stroke(quad(Vector2(x + w, ly), Vector2(x + w + 30, ly + 10), Vector2(x + w + 60, ly)), Color(0, 0, 0, 0.5), 1)
-				for j in 5:
-					_rect(x + w + 6 + j * 10, ly + 3 + 6 * sin(j / 5.0 * PI) * 0.6, 6, 9, Color(["#d65a5a", "#e8d6a8", "#5a8ad6", "#e8b04a"][rr.randi_range(0, 3)]))
-				w += 60
-			_:   # El-Shobak: low mud-brick houses, a domed pigeon tower full of holes, palms, a haystack on the roof
-				var top := mb - rr.randf_range(40, 90)
-				_rect(x, top, w, H, midc)
-				_rect(x - 2, top, w + 4, 4, midc.lightened(0.05))
-				if rr.randf() < 0.6:
-					_poly(ell(x + w * 0.7, top, 18, 12, 0, PI, TAU, 10), Color("3a2c1c").lerp(midc, 0.5))
-				for j in 2:
-					_rect(x + 12 + j * (w - 36), top + 18, 10, 12, Color(win, 0.7))
-				if rr.randf() < 0.55:   # the pigeon tower (برج حمام): a tall mud cone dotted with clay pots
-					var tx := x + w * 0.3; var th := rr.randf_range(80, 120)
-					_poly([Vector2(tx - 20, top), Vector2(tx - 8, top - th), Vector2(tx + 8, top - th), Vector2(tx + 20, top)], midc.lightened(0.04))
-					_poly(ell(tx, top - th, 9, 9, 0, PI, TAU, 10), midc.lightened(0.04))
-					for k in 6:
-						var hy := top - 12 - k * (th - 20) / 6.0
-						var hw := 16 - k * 1.6
-						for q in 3:
-							_rect(tx - hw + q * hw - 1, hy, 3, 3, Color(0.05, 0.04, 0.03, 0.8))
-				var px2 := x + w + rr.randf_range(8, 30); var ph := rr.randf_range(80, 140)
-				_poly([Vector2(px2 - 3, mb), Vector2(px2 - 1, mb - ph), Vector2(px2 + 1, mb - ph), Vector2(px2 + 3, mb)], midc)
-				for j in 8:
-					var an := -PI + j * PI / 7.0
-					_poly(ell(px2 + cos(an) * 16, mb - ph + 3 + sin(an) * 6 + 5, 18, 3.4, an * 0.6, 0, TAU, 8), midc)
-				w += 40
+		var top := mb - rr.randf_range(80, 140)
+		_rect(x, top, w, H, midc.lightened(0.03))
+		_poly([Vector2(x - 8, top), Vector2(x + w * 0.5, top - 26), Vector2(x + w + 8, top)], midc.darkened(0.15))
+		for j in 3:
+			_rect(x + 14 + j * (w - 34) / 2.0, top + 22, 12, 16, Color(win, 0.75))
+		if rr.randf() < 0.7:   # the pool glows on the flat side roof
+			var px := x + w + 4; var pw := rr.randf_range(50, 80)
+			_rect(px, top + 34, pw + 10, H, midc)
+			_rect(px + 5, top + 28, pw, 6, Color("5fe3e8", 0.85)); _rect(px + 5, top + 28, pw, 2, Color("d8ffff", 0.9))
+			_glow(px + 5 + pw / 2, top + 28, 50, Color("6ff0ff", 0.18))
+			w += pw + 10
+		_poly(ell(x + w * 0.3, top - 30, 9, 5, -0.5, 0, TAU, 10), midc); _rect(x + w * 0.3 - 1, top - 30, 2, 18, midc)
+		var px2 := x - rr.randf_range(10, 24); var ph := rr.randf_range(70, 120)
+		_rect(px2 - 2, top - ph + 60, 4, ph, midc)
+		for j in 7:
+			var an := -PI + j * PI / 6.0
+			_poly(ell(px2 + cos(an) * 13, top - ph + 62 + sin(an) * 5, 15, 3, an * 0.6, 0, TAU, 8), midc)
 		x += w + rr.randf_range(40, 160)
 
 func _minaret(x: float, base: float, h: float, w: float, col: Color) -> void:
@@ -262,31 +234,22 @@ func setup(district: Dictionary, seed_value: int) -> void:
 	var river: bool = D.get("river", false)
 	var farc := Color(D.far)
 	var midc := Color(D.mid)
-	var palette: Array = CITY_COLORS.get(name, CITY_COLORS.Downtown)
+	var palette: Array = CITY_COLORS.get(name, DEFAULT_CITY_COLORS)
 	var sky_tint := Color(palette[0])
 	var trim := Color(palette[1])
 	_setup_clouds(seed_value, sky_tint)
 	var base := H * 0.74
 	var art: String = D.get("art", "")
 	var regional := art in ["harbour", "ridge", "islands"]
+	var has_district_backdrop := DISTRICT_SKIES.has(name)
 	# far skyline
 	_cur = []
 	var x := 0.0
 	var fh: Array = D.get("far_h", [30, 120])   # Godot-only districts set their own heights (same number of draws)
-	if not regional:
+	if not regional and not has_district_backdrop:
 		while x < LW:
 			var w := R(30, 90); var h := R(fh[0], fh[1])
 			_rect(x, base - h, w, H, farc); x += w + R(-6, 10)
-	if name == "Downtown":   # a tall lattice tower on the river
-		var tx := LW * 0.62
-		_poly([Vector2(tx - 9, base), Vector2(tx - 5, base - 250), Vector2(tx - 12, base - 268), Vector2(tx + 12, base - 268), Vector2(tx + 5, base - 250), Vector2(tx + 9, base)], farc)
-		_rect(tx - 1, base - 300, 2, 34, farc)
-		for y in range(0, 230, 24):
-			_stroke([Vector2(tx - 5, base - y), Vector2(tx + 5, base - y - 12)], Color(trim, 0.22), 1.5)
-		_rect(tx - 2, base - 301, 4, 5, Color("f39e87"))
-		for i in 6:
-			var bx := R(0, LW); var by := base - R(140, 190)
-			_rect(bx, by, R(30, 46), 300, farc)
 	if name == "Islamic Cairo":
 		for i in 9:
 			var cx := R(0, LW); var r := R(18, 40)
@@ -318,39 +281,7 @@ func setup(district: Dictionary, seed_value: int) -> void:
 			var cx := R(0, LW); var r := R(14, 30)
 			_rect(cx - 2, base - r, 4, r, farc)
 			_poly(ell(cx, base - r - r * 0.5, r, r * 0.8, 0, 0, TAU, 14), farc.lightened(0.04))
-	if name == "Helwan":   # round 29: the factories: sawtooth sheds, cement silos, tall chimneys breathing smoke
-		var xx := R(0, 120)
-		while xx < LW:
-			var w := R(120, 220); var top := base - R(30, 60)
-			_rect(xx, top, w, H, farc)
-			var k := 0.0
-			while k < w - 20:
-				_poly([Vector2(xx + k, top), Vector2(xx + k + 22, top - 16), Vector2(xx + k + 22, top)], farc); k += 22
-			if rng.next() < 0.6:
-				var sx := xx + R(10, w - 30)
-				for j in 3:
-					_rect(sx + j * 18, top - 70, 16, 70, farc); _poly(ell(sx + j * 18 + 8, top - 70, 8, 4, 0, PI, TAU, 8), farc)
-			xx += w + R(60, 200)
-		for i in 7:
-			var cx := R(0, LW); var ch := R(140, 230)
-			_poly([Vector2(cx - 7, base), Vector2(cx - 4, base - ch), Vector2(cx + 4, base - ch), Vector2(cx + 7, base)], farc)
-			_rect(cx - 5, base - ch + 12, 10, 3, css("rgba(255,90,70,.6)"))
-			for j in 6:   # the plume, drifting east
-				_poly(ell(cx + j * 16 + R(-4, 4), base - ch - 10 - j * 9, 10 + j * 4, 6 + j * 2.5, 0.2, 0, TAU, 10), css("rgba(120,96,90,%.2f)" % (0.42 - j * 0.05)))
-	if name == "El-Shobak El-Gharbi":   # round 29: the countryside: palm groves on the horizon, a canal catching the moon
-		for i in 40:
-			var px2 := R(0, LW); var ph := R(40, 110)
-			_poly([Vector2(px2 - 2, base), Vector2(px2 - 1, base - ph), Vector2(px2 + 1, base - ph), Vector2(px2 + 2, base)], farc)
-			for j in 7:
-				var an := -PI + j * PI / 6.0
-				_poly(ell(px2 + cos(an) * 11, base - ph + 2 + sin(an) * 5 + 4, 13, 2.6, an * 0.6, 0, TAU, 8), farc)
-		for i in 2:
-			_minaret(R(0, LW), base, R(80, 120), 6, farc)
-		var wy2 := base - 2
-		_cur.append([1, PackedVector2Array([Vector2(0, wy2), Vector2(LW, wy2), Vector2(LW, wy2 + 24), Vector2(0, wy2 + 24)]), PackedColorArray([Color("1d3a48"), Color("1d3a48"), Color("0e1c22"), Color("0e1c22")])])
-		for i in 120:
-			_rect(R(0, LW), R(wy2 + 2, wy2 + 22), R(4, 16), 1, css("rgba(230,240,255,.35)"))
-	if river:   # the Nile: water, a lit bridge and feluccas
+	if river and not has_district_backdrop:   # the Nile: water, a lit bridge and feluccas
 		var wy := base - 4
 		_cur.append([1, PackedVector2Array([Vector2(0, wy), Vector2(LW, wy), Vector2(LW, H), Vector2(0, H)]), PackedColorArray([Color("1d3b5c"), Color("1d3b5c"), Color("0a1426"), Color("0a1426")])])
 		var glints := [css("rgba(255,220,150,.5)"), css("rgba(140,200,255,.4)"), css("rgba(255,120,120,.35)")]
@@ -382,14 +313,31 @@ func setup(district: Dictionary, seed_value: int) -> void:
 			_poly([Vector2(fx - 22 * sc, fy), Vector2(fx + 22 * sc, fy), Vector2(fx + 16 * sc, fy + 6 * sc), Vector2(fx - 16 * sc, fy + 6 * sc)], Color("0b1222"))
 			_poly([Vector2(fx - 2 * sc, fy), Vector2(fx - 2 * sc, fy - 44 * sc), Vector2(fx + 22 * sc, fy - 4 * sc)], css("rgba(240,230,210,.85)"))
 			_rect(fx + 10 * sc, fy - 3 * sc, 3, 3, css("rgba(255,200,110,.9)"))
-	_draw_regional_skyline(art, base, farc, trim)
-	_draw_district_landmarks(base, farc, trim)
+	if has_district_backdrop:
+		var scenery := RandomNumberGenerator.new()
+		scenery.seed = hash([seed_value, name, "district_backdrop"])
+		match name:
+			"Downtown": _draw_downtown(base, scenery)
+			"Helwan": _draw_helwan(base, scenery)
+			"El-Shobak El-Gharbi": _draw_shobak(base, scenery)
+			"Sinai": _draw_sinai(base, scenery)
+			"Aswan": _draw_aswan(base, scenery)
+	else:
+		_draw_regional_skyline(art, base, farc, trim)
+		_draw_district_landmarks(base, farc, trim)
 	_lists.far = _cur
 	_cur = []
-	if regional:
-		_draw_regional_midground(art, midc, trim)
-	else:
-		_draw_city_mid(name, river, midc, trim)
+	match name:
+		"Downtown": _draw_stone_blocks(H * 0.91, Color("503c3b"), Color("b08662"), 67.0, seed_value)
+		"Helwan": _draw_stone_blocks(H * 0.96, Color("243144"), Color("9a7670"), 55.0, seed_value)
+		"El-Shobak El-Gharbi": _draw_field_bands(H * 0.91, Color("213e36"), Color("537051"))
+		"Sinai": _draw_regional_midground(art, Color("203447"), Color("668391"))
+		"Aswan": _draw_regional_midground(art, Color("132333"), Color("a18567"))
+		_:
+			if regional:
+				_draw_regional_midground(art, midc, trim)
+			else:
+				_draw_city_mid(name, river, midc, trim)
 	_lists.mid = _cur
 	# foreground: near rooftops and cables (the web blurs these a little, like a camera's depth of field)
 	_cur = []
@@ -438,18 +386,208 @@ func setup(district: Dictionary, seed_value: int) -> void:
 	_cur = []
 	for i in 70:
 		var fx2 := R(0, LW); var fy := R(60, 220); var r := R(50, 140)
-		_glow(fx2, fy, r, rgb(D.fog, R(0.10, 0.22)))
+		var opacity := R(0.10, 0.22)
+		var fog := Color(sky_tint, opacity * 0.65) if has_district_backdrop else rgb(D.fog, opacity)
+		_glow(fx2, fy, r, fog)
 	_lists.fog = _cur
 	_cur = []
 	# sky: a gradient quantised with a 4×4 Bayer pattern, for that dithered pixel-art banding
-	_sky.texture = ImageTexture.create_from_image(_sky_image(D.sky))
+	_sky.texture = ImageTexture.create_from_image(_sky_image(DISTRICT_SKIES.get(name, D.sky)))
+	_orb = DISTRICT_ORBS.get(name, D.orb)
 	stars.clear()
 	sky_life.clear(); _sky_cd = 1.5
 	for i in int(D.stars):
 		stars.append([randf_range(0, W), randf_range(0, H * 0.55), randf_range(0.4, 1.4), randf_range(0, 6)])
-	_haze.color = css(D.haze)
+	_haze.color = Color(sky_tint, 0.08) if has_district_backdrop else css(D.haze)
 	for n in [_clouds, _far, _mid, _fog_b, _fog_f, _fore]:
 		n.queue_redraw()
+
+func _draw_downtown(base: float, scenery: RandomNumberGenerator) -> void:
+	var bank := base - 37.0
+	var ink := Color("63483e")
+	var x := 0.0
+	while x < LW:
+		var width := scenery.randf_range(24, 58)
+		var roof := bank - scenery.randf_range(20, 65)
+		var stone := ink.lightened(scenery.randf_range(0.0, 0.12))
+		_rect(x, roof, width, bank - roof, stone)
+		_rect(x + 3, roof - 3, width - 6, 3, stone)
+		_rect(x, roof + 4, width, 2, Color("ae825f", 0.43))
+		x += width + 2
+	# The Cairo Tower rises from the low bank across the river.
+	var tower := 394.0
+	_poly([Vector2(tower - 8, bank), Vector2(tower - 4, bank - 139),
+		Vector2(tower - 10, bank - 155), Vector2(tower + 10, bank - 155),
+		Vector2(tower + 4, bank - 139), Vector2(tower + 8, bank)], ink)
+	_rect(tower - 1, bank - 171, 2, 17, ink)
+	for y in range(18, 140, 13):
+		_stroke([Vector2(tower - 4, bank - y), Vector2(tower + 4, bank - y - 6)], Color("b49172", 0.34), 1)
+	_water_band(bank, Color("725946"), Color("272d3a"))
+	_rect(0, bank - 4, LW, 4, Color("ad7b53", 0.56))
+	for i in 108:
+		var y := scenery.randf_range(2, 108)
+		var glint := scenery.randf_range(610 - y, 674 + y)
+		var amber := Color("efb874", lerpf(0.41, 0.08, y / 108.0))
+		_rect(glint, bank + y, scenery.randf_range(7, 38), 1.5, amber)
+	for i in 60:
+		_rect(scenery.randf_range(0, LW), bank + scenery.randf_range(5, 119),
+			scenery.randf_range(7, 24), 1, Color("d7a170", 0.19))
+	_felucca(308, bank + 36, 0.68, Color("b49a80"))
+	_felucca(1080, bank + 70, 0.92, Color("ba9e80"))
+
+func _draw_helwan(base: float, scenery: RandomNumberGenerator) -> void:
+	var ground := base - 7.0
+	var ink := Color("263649")
+	_rect(0, ground - 4, LW, H, Color("202c3d"))
+	for x in range(8, int(LW), 275):
+		var roof := ground - scenery.randf_range(38, 77)
+		var face := ink.lightened(scenery.randf_range(0.0, 0.07))
+		_rect(x, roof, 188, ground - roof, face)
+		for bay in range(0, 180, 36):
+			_poly([Vector2(x + bay, roof), Vector2(x + bay + 34, roof - 18), Vector2(x + bay + 34, roof)], face)
+		for stack in [57, 83]:
+			var top := roof - scenery.randf_range(46, 100)
+			_rect(x + stack, top, 12, roof - top, ink)
+			_rect(x + stack - 2, top, 16, 4, Color("3a4a57"))
+		for lamp in [23, 111, 158]:
+			if scenery.randf() < 0.75:
+				_glow(x + lamp, roof + 22, 17, Color("df9558", 0.20))
+				_rect(x + lamp - 2, roof + 20, 5, 3, Color("dba56c"))
+	# The low blue station canopy and two rails sit beneath the factory skyline.
+	for x in [126, 932]:
+		_rect(x, ground - 31, 180, 34, Color("263e54"))
+		_poly([Vector2(x - 12, ground - 30), Vector2(x + 12, ground - 41),
+			Vector2(x + 168, ground - 41), Vector2(x + 193, ground - 30)], Color("496682"))
+		_rect(x + 12, ground - 30, 155, 2, Color("7798ae", 0.67))
+		for post in [18, 72, 126, 174]:
+			_rect(x + post, ground - 27, 4, 28, Color("182839"))
+		for pane in [33, 90, 142]:
+			_rect(x + pane, ground - 22, 23, 10, Color("658eac", 0.48))
+	for x in range(0, int(LW), 22):
+		_rect(x, ground + 8, 4, 16, Color("121d2a"))
+	for y in [8, 20]:
+		_rect(0, ground + y, LW, 2, Color("687c86", 0.51))
+
+func _draw_shobak(base: float, scenery: RandomNumberGenerator) -> void:
+	var bank := base - 34.0
+	var ink := Color("263d35")
+	_draw_field_bands(bank - 37, Color("334b3e"), Color("6b896d"))
+	_water_band(bank, Color("416066"), Color("1e393d"))
+	_rect(0, bank - 4, LW, 4, Color("263d35"))
+	for x in range(20, int(LW), 134):
+		var height := scenery.randf_range(32, 81)
+		var palm_x := x + scenery.randf_range(-9, 29)
+		_palm(palm_x, bank, height, ink)
+		_palm(palm_x, bank + 3, -height * 0.53, Color("263d35", 0.55))
+		if x % 3 == 1:
+			_rect(x + 31, bank - 12, 42, 12, Color("546557"))
+			_rect(x + 29, bank - 14, 46, 2, ink)
+	_minaret(668, bank, 51, 4, ink)
+	for i in 82:
+		var y := scenery.randf_range(3, 85)
+		_rect(scenery.randf_range(0, LW), bank + y, scenery.randf_range(8, 27), 1, Color("b1c8bd", 0.17))
+
+func _draw_sinai(base: float, scenery: RandomNumberGenerator) -> void:
+	# Gray granite ranges step from pale distant peaks to blue shadow in the wadi.
+	var colors := [Color("909b9f"), Color("586976"), Color("364b5a"), Color("253746")]
+	for layer_index in colors.size():
+		var bottom := base + layer_index * 21.0
+		var crest := base - 169.0 + layer_index * 26.0
+		var ridge: Array[Vector2] = [Vector2(0, crest + 56)]
+		for x in range(80, int(LW), 80):
+			var slope := cos(x * TAU / LW * (2 + layer_index) + layer_index) * 43.0
+			var y := crest + slope + scenery.randf_range(-48, 32)
+			ridge.append(Vector2(x, y))
+		ridge.append(Vector2(LW, crest + 56))
+		var faces := ridge.duplicate()
+		faces.append(Vector2(LW, bottom))
+		faces.append(Vector2(0, bottom))
+		_poly(faces, colors[layer_index])
+		for i in range(2, ridge.size() - 1, 3):
+			var peak := ridge[i]
+			var adjacent := ridge[i + 1]
+			_poly([peak, adjacent, Vector2(peak.x + 24, bottom - 10)], colors[layer_index].darkened(0.12))
+	_water_band(base + 43, Color("427c8c"), Color("233e51"))
+	for x in range(62, int(LW), 256):
+		_palm(x, base + 55, scenery.randf_range(28, 44), Color("213641"))
+		_stroke([Vector2(x + 24, base + 64), Vector2(x + 88, base + 64)], Color("94b3b7", 0.32), 1)
+
+func _draw_aswan(base: float, scenery: RandomNumberGenerator) -> void:
+	var bank := base - 16.0
+	_water_band(bank, Color("263e50"), Color("111c30"))
+	_rect(0, bank - 5, LW, 5, Color("574638"))
+	for hill_x in [-35, 318, 742, 1165, 1460]:
+		var x := float(hill_x)
+		var hill := bank - scenery.randf_range(43, 92)
+		var crest := x + scenery.randf_range(110, 186)
+		_poly([Vector2(x, bank), Vector2(x + 52, hill + 27), Vector2(crest, hill - 13),
+			Vector2(x + 228, hill + 2), Vector2(x + 305, hill + 35), Vector2(x + 408, bank)], Color("51464a"))
+		_poly([Vector2(x + 30, bank), Vector2(x + 98, hill + 25), Vector2(x + 177, hill + 1),
+			Vector2(x + 220, hill + 7), Vector2(x + 291, bank)], Color("936948", 0.62))
+		_stroke([Vector2(x + 42, bank - 9), Vector2(x + 127, hill + 29), Vector2(x + 204, hill + 19),
+			Vector2(x + 250, hill + 33)], Color("c79564", 0.36), 2)
+		for house in [49, 75, 121, 198, 249, 272, 315]:
+			var light_x := x + float(house) + scenery.randf_range(-6, 6)
+			var roof := bank - scenery.randf_range(8, 29)
+			_rect(light_x - 5, roof, 12, bank - roof, Color("655049"))
+			_glow(light_x, bank - 5, 19, Color("e7a763", 0.33))
+			_rect(light_x - 1, bank - 7, 4, 3, Color("edbe77"))
+			for ripple in 5:
+				var spread := ripple * 2.5
+				var y := bank + 4 + ripple * scenery.randf_range(4, 8)
+				_rect(light_x + scenery.randf_range(-spread, spread) - 2, y, 4 + spread, 1.5,
+					Color("dd9e59", 0.62 - ripple * 0.10))
+		_palm(x + 344, bank, 31, Color("302f33"))
+	for i in 54:
+		_rect(scenery.randf_range(0, LW), bank + scenery.randf_range(9, 118),
+			scenery.randf_range(5, 25), 1, Color("7892a1", 0.19))
+	_felucca(442, bank + 61, 0.83, Color("7f807b"))
+	_felucca(1060, bank + 84, 0.62, Color("8a847b"))
+
+func _water_band(top: float, start: Color, finish: Color) -> void:
+	_cur.append([1, PackedVector2Array([Vector2(0, top), Vector2(LW, top), Vector2(LW, H), Vector2(0, H)]),
+		PackedColorArray([start, start, finish, finish])])
+
+func _palm(x: float, base: float, height: float, ink: Color) -> void:
+	_rect(x - 1.5, minf(base, base - height), 3, absf(height), ink)
+	for j in 5:
+		var angle := PI + j * PI / 4.0
+		var canopy := Vector2(cos(angle) * 11, sin(angle) * signf(height) * 8)
+		_poly(ell(x + canopy.x, base - height + canopy.y, 11, 2, canopy.x * signf(height) * 0.036, 0, TAU, 8), ink)
+
+func _felucca(x: float, y: float, size: float, sail: Color) -> void:
+	_poly([Vector2(x - 18 * size, y), Vector2(x + 21 * size, y),
+		Vector2(x + 16 * size, y + 4 * size), Vector2(x - 15 * size, y + 4 * size)], Color("182333"))
+	_poly([Vector2(x - 3 * size, y - 2 * size), Vector2(x - size, y - 43 * size),
+		Vector2(x + 21 * size, y - 5 * size)], sail)
+
+func _draw_field_bands(base: float, soil: Color, crop: Color) -> void:
+	_rect(0, base, LW, H, soil)
+	for y in [0, 12, 30, 55]:
+		for x in range(-110, int(LW), 160):
+			var offset := float(y) * 2.4
+			var row := Color(crop, 0.20 + y * 0.002)
+			_poly([Vector2(x + offset, base + y), Vector2(x + offset + 126, base + y),
+				Vector2(x + offset + 111, base + y + 4), Vector2(x + offset - 24, base + y + 4)], row)
+
+func _draw_stone_blocks(base: float, ink: Color, trim: Color, max_height: float, seed_value: int) -> void:
+	var scenery := RandomNumberGenerator.new()
+	scenery.seed = hash([seed_value, D.name, "district_blocks"])
+	for cluster in [18, 437, 996, 1304]:
+		var x := float(cluster) + scenery.randf_range(-7, 7)
+		for building in 3:
+			var width := scenery.randf_range(39, 72)
+			var roof := base - scenery.randf_range(26, max_height)
+			var stone := ink.lightened(scenery.randf_range(0.0, 0.09))
+			_rect(x, roof, width, H - roof, stone)
+			_rect(x + width - 8, roof, 8, H - roof, stone.darkened(0.14))
+			_rect(x - 2, roof, width + 4, 3, stone.lerp(trim, 0.24))
+			for y in range(int(roof + 10), int(H), 16):
+				_rect(x + 4, y + 9, width - 10, 1, Color(trim, 0.14))
+				for portal in range(9, int(width - 9), 13):
+					var window := Color(trim, 0.52) if scenery.randf() < 0.14 else stone.darkened(0.30)
+					_rect(x + portal, y, 6, 7, window)
+			x += width + 2
 
 func _draw_city_mid(name: String, river: bool, midc: Color, trim: Color) -> void:
 	var mb := H * 0.86
@@ -632,13 +770,13 @@ func follow(cam: Vector2, dt: float, deep: bool) -> void:
 var _cam := Vector2.ZERO
 
 func _orb_pos() -> Vector2:
-	var o: Dictionary = D.orb
+	var o := _orb
 	return Vector2(W * o.x - _cam.x * 0.02, H * o.y - _cam.y * 0.05)
 
 func _draw_sky_fx() -> void:
 	for s in stars:
 		_sky_fx.draw_rect(Rect2(s[0], s[1], s[2], s[2]), Color(1, 1, 1, 0.4 + 0.4 * sin(t * 1.5 + s[3])))
-	var o: Dictionary = D.orb
+	var o := _orb
 	var p := _orb_pos()
 	var r: float = o.r
 	_sky_fx.draw_texture_rect(_orb_glow, Rect2(p - Vector2(r, r) * 5, Vector2(r, r) * 10), false, css(o.glow))

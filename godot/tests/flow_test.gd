@@ -45,6 +45,23 @@ func climb_lantern_shaft(room: Node, upper: Dictionary) -> bool:
 	courier.free()
 	return false
 
+func jump_onto_landmark(room: Node, stop: Dictionary) -> bool:
+	var courier: Node = load("res://scripts/nour.gd").new()
+	courier.room = room
+	courier.reset_perks()
+	courier.place(Vector2(stop.x - courier.W * 0.5, stop.y - courier.H))
+	for frame in 4:
+		courier.step(1.0 / 120.0)
+	courier.inp.jump = true
+	courier.on_jump()
+	for frame in 100:
+		courier.step(1.0 / 120.0)
+		if courier.ground and is_equal_approx(courier.y + courier.H, stop.deck.y):
+			courier.free()
+			return true
+	courier.free()
+	return false
+
 func _ready() -> void:
 	Save.PATH = "user://test_save.json"
 	Save.SET_PATH = "user://test_settings.cfg"
@@ -1767,6 +1784,11 @@ func _ready() -> void:
 			main.start_district()
 			var layout63: Dictionary = main.room.lv
 			check(layout63.exits.all(func(door): return layout63.maze.dist[door.cell] >= 0), "district %d seed %d connects every exit" % [district63, seed63])
+			if district63 in [12, 13]:
+				var lower: String = "wadi_ledge" if district63 == 12 else "quay_steps"
+				var upper: String = "oasis_terrace" if district63 == 12 else "temple_gallery"
+				check(layout63.oneway.any(func(deck): return deck.route_platform == lower) and layout63.oneway.any(func(deck): return deck.route_platform == upper),
+					"the regional course has distinct low and high photo landmark platforms")
 			if layout63.has("landscape"):
 				var geometry63: Array = layout63.oneway.map(func(deck): return [deck.x, deck.y, deck.get("mover", {}).get("sp", 0)])
 				variants63[str(geometry63)] = true
@@ -2095,12 +2117,33 @@ func _test_crossroads(main: Node) -> void:
 				"a crossroads district has a junction and a side room")
 			check(main.room.lv.lamps.all(func(lamp): return lamp.has("ground_y") and main.room.tile_at(lamp.x, lamp.ground_y + 1) in ["#", "="]),
 				"courtyard lamps sit on physical supports")
+			if district in [0, 5, 6]:
+				var stop: Dictionary = main.room.lv.get("campaign_stop", {})
+				var deck: Dictionary = stop.get("deck", {})
+				var style: String = {0: "corner_balcony", 5: "metro_walkway", 6: "canal_loft"}[district]
+				check(deck.get("route_platform") == style and main.room.oneway.has(deck),
+					"district %d seed %d has a playable photo landmark deck" % [district, city])
+				if not deck.is_empty():
+					check(jump_onto_landmark(main.room, stop), "the starting jump lands on the landmark deck")
 			if district in [0, 1] and city == 5:
 				var shaft_rooms: Array = maze.cells.filter(func(cell): return cell.r == 0 and cell.down)
 				check(not shaft_rooms.is_empty() and climb_lantern_shaft(main.room, shaft_rooms[0]),
 					"an original jump can climb a crossroads shaft back to the roof")
 		check(layouts.size() == 3, "the three plans for district %d use different paths" % district)
 	check(profiles.size() == 11, "each Cairo district has its own crossroads profile")
+	for night in [0, 1, 2]:
+		main.new_run(79, false)
+		main.run.crossroads = true
+		main.run.far_exits = true
+		main.run.varied_rooms = true
+		main.run.stage = 1
+		main.run.route[1] = 6
+		main.di = 6
+		main.loop = night
+		main.start_district(false)
+		var stop: Dictionary = main.room.lv.get("campaign_stop", {})
+		check(stop.has("deck") and jump_onto_landmark(main.room, stop),
+			"El-Shobak has a working pump stop as the map grows on night %d" % [night + 1])
 	var journal: Dictionary = Save.meta.get("route_journal", {}).duplicate(true)
 	Save.meta.route_journal = {}
 	for destination in [main.EgyptRoutes.ALEXANDRIA, main.EgyptRoutes.SINAI, main.EgyptRoutes.ASWAN]:

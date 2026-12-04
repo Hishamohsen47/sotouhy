@@ -15,8 +15,15 @@ const STOPS := {
 	10: ["Workshop loading roof", "سطح تحميل الورش", "The cargo lift pauses at each end. Step on while it loads.", "رافعة البضاعة بتقف عند كل طرف. اركبها وهي بتحمّل.", "e8ad76"],
 }
 
-static func stop_at(room: Node, district: int, night: int) -> Dictionary:
-	if not STOPS.has(district) or (district == 0 and night == 0) or room.lv.has("relays"):
+const PHOTO_STOPS := {
+	0: ["Corner balconies", "بلكونات الناصية", "The balconies climb over the shopfront. You can also pass at street level.", "اطلع من بلكونات الناصية فوق المحلات، أو كمّل من الشارع.", "ffd085", "corner_balcony"],
+	5: ["Metro footbridge", "كوبري المترو", "Climb to the blue walkway or pass under the canopy.", "اطلع للمعدّية الزرقا، أو كمّل من تحت المظلة.", "9ed3f2", "metro_walkway"],
+	6: ["Irrigation pump", "طلمبة الري", "Follow the canal below the pump or use the haystack to reach the loft.", "امشي جنب الترعة تحت الطلمبة، أو نط من القش للغيّة.", "c9dfa0", "canal_loft"],
+}
+
+static func stop_at(room: Node, district: int, night: int, references := false) -> Dictionary:
+	var photo: bool = references and PHOTO_STOPS.has(district)
+	if not STOPS.has(district) or (district == 0 and night == 0 and not photo) or room.lv.has("relays"):
 		return {}
 	var finish: int = room.lv.door.cell
 	var best: Dictionary = {}
@@ -24,20 +31,50 @@ static func stop_at(room: Node, district: int, night: int) -> Dictionary:
 	for cell in room.cells:
 		if cell.kind == "closed" or cell.i == 0 or cell.i == finish or cell.i == room.lv.maze.vault:
 			continue
-		var indoor := district in [0, 1]
-		if (cell.kind == "roof") == indoor:
+		if photo and room.lv.exits.any(func(door): return door.cell == cell.i):
 			continue
-		var point := _find_floor(room, cell, 5)
-		if point == Vector2.ZERO:
+		var indoor := district in [0, 1]
+		var preferred_elevation: bool = (cell.kind == "roof") != indoor
+		if not photo and not preferred_elevation:
+			continue
+		var point := _find_photo_floor(room, cell, district) if photo else _find_floor(room, cell, 5)
+		if point == Vector2.ZERO and not photo:
 			point = _find_floor(room, cell, 2)
 		if point == Vector2.ZERO:
 			continue
 		var distance: float = room.lv.maze.dist[cell.i]
 		var rank := -absf(distance - 3.0) if district == 0 else -absf(distance - 5.0)
+		if photo and preferred_elevation:
+			rank += 6.0
 		if rank > best_score:
 			best_score = rank
-			best = {x = point.x, y = point.y, cell = cell.i, info = STOPS[district], kind = district}
+			best = {x = point.x, y = point.y, cell = cell.i, info = PHOTO_STOPS[district] if photo else STOPS[district], kind = district}
+	if photo and not best.is_empty():
+		best.deck = _photo_deck(Vector2(best.x, best.y), district)
 	return best
+
+static func _photo_deck(feet: Vector2, district: int) -> Dictionary:
+	var rise := 84.0 if district == 6 else 69.0 if district == 5 else 61.0
+	var width := 108.0 if district == 6 else 160.0 if district == 5 else 118.0
+	return {x = feet.x - width * 0.5, y = feet.y - rise, w = width, h = 8.0,
+		plank = true, route_platform = PHOTO_STOPS[district][5]}
+
+static func _find_photo_floor(room: Node, cell: Dictionary, district: int) -> Vector2:
+	for row in range(17, 8, -1):
+		for col in [14, 18, 10, 22, 7, 24, 12, 20, 16, 5, 26]:
+			var feet := Vector2(cell.x + col * room.TS + 15.0, cell.y + row * room.TS)
+			var deck := _photo_deck(feet, district)
+			var clear := true
+			for dx in range(4, int(deck.w), 12):
+				var x: float = deck.x + dx
+				var floor: bool = room.tile_at(x, feet.y + 4) == "#"
+				var headroom: bool = room.tile_at(x, deck.y - 38) == "." and room.tile_at(x, deck.y - 5) == "."
+				if not floor or not headroom or room.tile_at(x, feet.y - 17) != ".":
+					clear = false
+					break
+			if clear:
+				return feet
+	return Vector2.ZERO
 
 static func _find_floor(room: Node, cell: Dictionary, right_tiles := 5) -> Vector2:
 	for row in range(9, 18):
@@ -68,12 +105,15 @@ static func draw_stop(canvas: CanvasItem, stop: Dictionary) -> void:
 static func space_encounters(room: Node, district: int, night: int) -> void:
 	var level: Dictionary = room.lv
 	var start: Vector2 = room.spawn_point()
+	var stop: Dictionary = level.get("campaign_stop", {})
 	var kept: Array = []
 	for enemy in level.enemies:
 		var position := Vector2(enemy.x, enemy.y)
 		if district == 0 and night == 0 and position.distance_to(start) < 205.0:
 			continue
 		if enemy.type == "smoke" and not enemy.get("elite", false):
+			if stop.has("deck") and absf(position.x - stop.x) < stop.deck.w * 0.5 and absf(enemy.y + enemy.h - stop.y) < 34.0:
+				continue
 			var count := 0
 			for other in kept:
 				if other.type == "smoke" and Vector2(other.x, other.y).distance_to(position) < 132.0:

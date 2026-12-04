@@ -124,6 +124,12 @@ func update_movers(dt: float, nour) -> void:
 		_dyn.queue_redraw()
 
 func refresh() -> void:
+	var stop: Dictionary = lv.get("campaign_stop", {})
+	if _cells_node and stop.has("deck"):
+		var art := _cells_node.get_node_or_null("Cell%d" % int(stop.cell)) as CellArt
+		if art and art.landmark.is_empty():
+			art.landmark = stop
+			art.queue_redraw()
 	_dyn.queue_redraw()
 
 ## a solid was removed (an opened lock): redraw the static layer too
@@ -139,6 +145,9 @@ func refresh_all() -> void:
 
 const CellArt = preload("res://scripts/cell_art.gd")
 const DistrictSurfaces = preload("res://scripts/district_surfaces.gd")
+const PhotoLandmarks = preload("res://scripts/photo_landmarks.gd")
+const KIOSK_FONT_AR = preload("res://fonts/Lalezar-Regular.ttf")
+const KIOSK_FONT_EN = preload("res://fonts/ComicNeue-Bold.ttf")
 const C_REBAR := Color("b9a48c")
 const C_HUT := Color("6b5a52")
 const C_DISH := Color("e8f4ff")
@@ -162,6 +171,7 @@ func _build_cells() -> void:
 		if c.kind == "closed":
 			continue
 		var n := CellArt.new()
+		n.name = "Cell%d" % int(c.i)
 		_cells_node.add_child(n)
 		n.setup(c, lv.maze, district, tex_win)
 
@@ -262,7 +272,11 @@ func _draw_dynamic() -> void:
 		_dyn.draw_polyline(PackedVector2Array([center + Vector2(-31, 0), center + Vector2(-9, -5),
 			center + Vector2(5, -1), center + Vector2(24, -6), center + Vector2(41, -2)]), Color("9a8264"), 2)
 	if lv.has("campaign_stop"):
-		preload("res://scripts/campaign_sections.gd").draw_stop(_dyn, lv.campaign_stop)
+		var stop: Dictionary = lv.campaign_stop
+		if stop.has("deck"):
+			_draw_landmark_marker(stop)
+		else:
+			preload("res://scripts/campaign_sections.gd").draw_stop(_dyn, stop)
 	if lv.has("landscape"):
 		_draw_landscape(t)
 	if lv.has("relays"):
@@ -289,7 +303,7 @@ func _draw_dynamic() -> void:
 			var sag: float = 4.0 + o.wob * 6.0
 			_dyn.draw_line(Vector2(o.x, o.y), Vector2(o.x + o.w * 0.5, o.y + sag), C_LINE, 2)
 			_dyn.draw_line(Vector2(o.x + o.w * 0.5, o.y + sag), Vector2(o.x + o.w, o.y), C_LINE, 2)
-		elif not DistrictSurfaces.regional_deck(_dyn, o, lv.get("landscape", "")):
+		elif not PhotoLandmarks.draw_deck(_dyn, o) and not DistrictSurfaces.regional_deck(_dyn, o, lv.get("landscape", "")):
 			_r(o.x, o.y, o.w, o.h, C_PLAT.lightened(0.15))
 			_r(o.x, o.y, o.w, 2, C_PLAT.lightened(0.4))
 			match o.get("route_platform", ""):
@@ -398,6 +412,9 @@ func _draw_dynamic() -> void:
 		var Y: float = k.y
 		if not visible_area.intersects(Rect2(X, Y, 60, 70)):
 			continue
+		if district.get("name") == "Downtown":
+			_draw_downtown_kiosk(Vector2(X, Y).round(), k.on)
+			continue
 		_r(X, Y + 14, 60, 56, "2f6e5a")
 		for i in 6:
 			_r(X - 4 + i * 12, Y + 6, 12, 10, "e8d6a8" if i % 2 else "c0463c")
@@ -438,6 +455,44 @@ func _draw_dynamic() -> void:
 	for c in coins:
 		if not c.taken and visible_area.has_point(Vector2(c.x, c.y)):
 			_icon(8, Vector2(c.x, c.y), 20)
+
+func _draw_landmark_marker(stop: Dictionary) -> void:
+	var post := Vector2(stop.x + 54.0, stop.y).round()
+	var light := Color(stop.info[4])
+	var claimed: bool = stop.get("claimed", false)
+	_dyn.draw_rect(Rect2(post - Vector2(2, 36), Vector2(4, 36)), Color("594852"))
+	_dyn.draw_rect(Rect2(post - Vector2(7, 38), Vector2(14, 9)), Color("3a313d"))
+	_dyn.draw_rect(Rect2(post - Vector2(4, 36), Vector2(8, 4)), light.darkened(0.44) if claimed else light)
+
+func _draw_downtown_kiosk(at: Vector2, open: bool) -> void:
+	_dyn.draw_set_transform(at)
+	_r(0, 14, 60, 56, "34494b")
+	_r(1, 18, 4, 48, "627066")
+	_r(54, 18, 5, 48, "26323d")
+	_dyn.draw_colored_polygon(PackedVector2Array([Vector2(-7, 11), Vector2(1, 2), Vector2(58, 1),
+		Vector2(67, 10), Vector2(66, 24), Vector2(55, 22), Vector2(43, 25), Vector2(33, 23),
+		Vector2(20, 25), Vector2(8, 22), Vector2(-6, 24)]), Color("a67b65"))
+	_r(-3, 10, 66, 11, "d2af86")
+	_r(1, 5, 56, 2, "e4c398")
+	_dyn.draw_string(KIOSK_FONT_EN, Vector2(4, 19), "KIOSK", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("654148"))
+	_dyn.draw_string(KIOSK_FONT_AR, Vector2(36, 20), "كشك", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("654148"))
+	_r(8, 25, 44, 26, "21262d")
+	if open:
+		_r(10, 26, 40, 3, "fff0be")
+		_r(11, 29, 38, 18, "969782")
+		for i in 6:
+			var x := 13 + i * 6
+			var h := 5 + i % 3 * 2
+			_r(x, 45 - h, 4, h, ["d5ad73", "a76a58", "d0c5a6"][i % 3])
+		_r(10, 44, 40, 3, "656965")
+		_dyn.draw_line(Vector2(13, 41), Vector2(31, 29), Color("b4d5cf", 0.66), 2)
+		_r(28, 29, 2, 18, "464646")
+	else:
+		for y in range(29, 48, 4):
+			_r(10, y, 40, 2, "65716b")
+	_r(5, 51, 50, 3, "ac927d")
+	_r(8, 56, 44, 11, "455d53")
+	_dyn.draw_set_transform(Vector2.ZERO)
 
 func _draw_dispatch_location() -> void:
 	var location: int = lv.dispatch_location
@@ -488,8 +543,8 @@ func _draw_landscape(time: float) -> void:
 	var origin := Vector2(site.x + site.w * 0.5, site.y + site.h)
 	if lv.landscape in ["harbour", "islands"]:
 		var sea: bool = lv.landscape == "harbour"
-		var water := Color("194e66") if sea else Color("27586c")
-		var crest := Color("78b8c1") if sea else Color("caaf85")
+		var water := Color("194e66") if sea else Color("403e55")
+		var crest := Color("78b8c1") if sea else Color("dfa967")
 		_dyn.draw_rect(Rect2(30, 470, 1860, 40), water)
 		for i in 54:
 			var x := 34.0 + i * 34.0
@@ -506,25 +561,69 @@ func _draw_landscape(time: float) -> void:
 				_dyn.draw_colored_polygon(PackedVector2Array([light, light + point - Vector2(0, 36),
 					light + point + Vector2(0, 36)]), Color(lamp, 0.19))
 		"ridge":
-			_dyn.draw_set_transform(origin)
-			_dyn.draw_rect(Rect2(-90, -20, 180, 20), Color("6e664d"))
-			_dyn.draw_line(Vector2(-90, -18), Vector2(90, -18), Color("9c9876"), 3)
-			for x in range(-82, 84, 21):
-				_dyn.draw_line(Vector2(x, -15), Vector2(x + 3, -3), Color("504d43"), 2)
-			_dyn.draw_circle(Vector2(1, -9), 18, Color("70bbab"))
-			for x in [-78, -48, 43, 74]:
-				var palm_top := Vector2(x + 4, -83)
-				_dyn.draw_line(Vector2(x, -20), palm_top, Color("79513f"), 5)
-				for tip in [-23, -12, 0, 12, 23]:
-					_dyn.draw_line(palm_top, palm_top + Vector2(tip, 12 - absf(tip) * 0.45), Color("74af79"), 4)
-			_dyn.draw_set_transform(Vector2.ZERO)
+			_draw_oasis(origin.round(), site.visited, time)
 		"islands":
-			var stone := Color("bd9169")
-			for x in range(-126, 146, 55):
-				_dyn.draw_rect(Rect2(origin + Vector2(x, -104), Vector2(15, 104)), stone.darkened(0.16))
-				_dyn.draw_rect(Rect2(origin + Vector2(x - 4, -108), Vector2(23, 9)), stone)
-			_dyn.draw_rect(Rect2(origin - Vector2(134, 124), Vector2(273, 18)), stone)
-			var tablet := origin - Vector2(22, 37)
-			_dyn.draw_rect(Rect2(tablet, Vector2(44, 32)), Color("7b594a"))
-			_dyn.draw_polyline(PackedVector2Array([tablet + Vector2(6, 14), tablet + Vector2(13, 21),
-				tablet + Vector2(31, 21), tablet + Vector2(39, 11)]), Color("ffdc9c"), 2)
+			_draw_temple(origin.round(), site.visited)
+
+func _draw_oasis(origin: Vector2, visited: bool, time: float) -> void:
+	_dyn.draw_set_transform(origin)
+	_dyn.draw_colored_polygon(PackedVector2Array([Vector2(-153, -4), Vector2(-123, -31),
+		Vector2(-86, -40), Vector2(-42, -39), Vector2(-15, -30), Vector2(39, -34),
+		Vector2(86, -44), Vector2(127, -28), Vector2(151, -6), Vector2(119, 0),
+		Vector2(-120, 0)]), Color("81715d"))
+	_dyn.draw_colored_polygon(PackedVector2Array([Vector2(-114, -10), Vector2(-83, -25),
+		Vector2(-21, -24), Vector2(21, -18), Vector2(49, -28), Vector2(104, -26),
+		Vector2(120, -12), Vector2(84, -2), Vector2(-73, -2)]), Color("326975"))
+	for i in 11:
+		var x := -96 + i * 19
+		var y := -7.0 - (i * 7) % 13
+		var length := 12.0 + sin(time * 2.1 + i * 0.7) * 3.0
+		_dyn.draw_line(Vector2(x, y), Vector2(x + length, y), Color("89c3bb", 0.58), 2)
+	for x in [-109, -77, 72, 103]:
+		var height: float = 73.0 + (x + 110) % 24
+		var root := Vector2(x, -27)
+		var crown := root + Vector2(8, -height)
+		_dyn.draw_polyline(PackedVector2Array([root, root + Vector2(2, -height * 0.55), crown]), Color("ad8761"), 5)
+		for tip in [Vector2(-30, 14), Vector2(-26, -7), Vector2(-5, -20), Vector2(17, -14), Vector2(30, 5)]:
+			var bend: Vector2 = crown + tip * 0.56 - Vector2(0, 7)
+			_dyn.draw_polyline(PackedVector2Array([crown, bend, crown + tip]), Color("729868"), 4)
+		for offset in [0, 5, 10]:
+			_r(x + offset * 0.4, -22 + offset, 7, 2, Color("b3a080", 0.65))
+	for x in [-108, -63, 64, 107]:
+		_dyn.draw_line(Vector2(x, -2), Vector2(x + 12, -6), Color("bba387"), 2)
+	if not visited:
+		_dyn.draw_circle(Vector2(0, -16), 14, Color("a5e4d2", 0.16))
+		_dyn.draw_line(Vector2(-8, -15), Vector2(8, -15), Color("a5e4d2"), 2)
+	_dyn.draw_set_transform(Vector2.ZERO)
+
+func _draw_temple(origin: Vector2, visited: bool) -> void:
+	_dyn.draw_set_transform(origin)
+	_r(-141, -2, 282, 5, "b28259")
+	_r(-138, -126, 276, 12, "936952")
+	_r(-133, -114, 266, 14, "a87957")
+	_r(-144, -132, 288, 5, "dfae73")
+	_r(-137, -124, 274, 3, "c29263")
+	for x in [-120, -66, 66, 120]:
+		_r(x - 19, -104, 38, 8, "c6966b")
+		_r(x - 16, -96, 32, 90, "a37859")
+		_r(x - 14, -96, 8, 90, "d1a573")
+		_r(x + 9, -96, 6, 90, "815d4f")
+		_r(x - 20, -10, 40, 10, "be8e5f")
+		for y in [-78, -52, -25]:
+			_r(x - 14, y, 24, 2, "936951")
+	for x in [-38, 38]:
+		_r(x - 13, -7, 26, 7, "a67452")
+		_r(x - 8, -88, 16, 14, "b38058")
+		_r(x - 5, -96, 10, 10, "af825e")
+		_r(x - 6, -85, 12, 2, "d5a371")
+		_dyn.draw_colored_polygon(PackedVector2Array([Vector2(x - 12, -76), Vector2(x + 12, -76),
+			Vector2(x + 10, -55), Vector2(x + 7, -46), Vector2(x + 7, -8),
+			Vector2(x - 7, -8), Vector2(x - 7, -46), Vector2(x - 10, -55)]), Color("b3845d"))
+		_dyn.draw_polyline(PackedVector2Array([Vector2(x - 9, -70), Vector2(x + 6, -59),
+			Vector2(x + 10, -66)]), Color("725145"), 3)
+		_dyn.draw_line(Vector2(x - 7, -59), Vector2(x + 8, -72), Color("dfaf78"), 3)
+	_r(-21, -37, 42, 31, "7e5547")
+	var gold := Color("deb483") if visited else Color("ffe0a0")
+	_dyn.draw_polyline(PackedVector2Array([Vector2(-15, -22), Vector2(-8, -17), Vector2(8, -17),
+		Vector2(15, -24)]), gold, 2)
+	_dyn.draw_set_transform(Vector2.ZERO)
