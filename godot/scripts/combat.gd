@@ -277,6 +277,7 @@ func on_skill() -> void:
 			var d := Vector2(e.x + e.w / 2.0 - cx, e.y + e.h / 2.0 - cy).length()
 			if d < 160:
 				damage_enemy(e, S.dmg * mul(), signf(e.x + e.w / 2.0 - cx if e.x + e.w / 2.0 != cx else 1.0) * 380, true, "")
+		_hit_animals_in_radius(Vector2(cx, cy), 160.0, S.dmg * mul())
 		for p in lv.proj:
 			if (p.kind == "fire" or p.kind == "ring") and Vector2(p.x - cx, p.y - cy).length() < 170:
 				p.dead = true
@@ -379,36 +380,65 @@ func _animal_box(animal: Dictionary, bird: bool) -> Dictionary:
 		return animal
 	return {x = animal.x - 9, y = animal.y - 8, w = animal.get("w", 18), h = animal.get("h", 14)}
 
-func _hit_animals(box: Dictionary, damage: float, already_hit: Array) -> bool:
+const WILDLIFE_GROUPS := ["dogs", "birds", "perch"]
+
+func _damage_animal(animal: Dictionary, group: String, damage: float) -> void:
+	var bird := group != "dogs"
+	animal.hp = maxf(0.0, animal.get("hp", 14.0 if bird else 28.0) - damage)
+	float_text(animal.x, animal.y - 10, str(roundi(damage)), "#f3d59a")
+	puff(animal.x, animal.y, 4, "#cbd2d8", 65, 90, 2, 0.3)
+	if is_zero_approx(animal.hp):
+		animal.defeated = true
+		var ground_y: float = _ground_top(animal.x, animal.y, animal.y + 340.0)
+		var reward_y: float = ground_y - 16.0 if is_finite(ground_y) and ground_y <= animal.y + 340.0 else animal.y
+		for coin_index in (1 if bird else 2):
+			lv.coins.append({x = animal.x + coin_index * 13, y = reward_y, taken = false})
+		if not bird:
+			lv.orbs.append({x = animal.x, y = animal.y, vx = 0.0, vy = -150.0, t = 0.0, mana = 0})
+	elif group == "birds":
+		animal.scat = 0.85
+	elif not bird:
+		animal.stun = 0.65
+
+func _animal_hit(box: Dictionary, target: Dictionary, radius: float) -> bool:
+	if radius == 0.0:
+		return _ov(box, target)
+	return Vector2(box.x, box.y).distance_squared_to(Vector2(target.x + target.w * 0.5, target.y + target.h * 0.5)) < radius * radius
+
+func _hit_animals_in_radius(center: Vector2, radius: float, damage: float) -> void:
+	_hit_animals({x = center.x, y = center.y}, damage, [], radius)
+
+func _hit_animals(box: Dictionary, damage: float, already_hit: Array, radius := 0.0) -> bool:
 	var landed := false
-	for group in ["dogs", "birds", "perch"]:
+	for group in WILDLIFE_GROUPS:
 		var bird: bool = group != "dogs"
 		for animal in lv.get(group, []):
-			if animal.get("defeated", false) or _has(already_hit, animal) or not _ov(box, _animal_box(animal, bird)):
+			if animal.get("defeated", false) or _has(already_hit, animal) or not _animal_hit(box, _animal_box(animal, bird), radius):
 				continue
 			already_hit.append(animal)
 			landed = true
-			animal.hp = maxf(0.0, animal.get("hp", 14.0 if bird else 28.0) - damage)
-			float_text(animal.x, animal.y - 10, str(roundi(damage)), "#f3d59a")
-			puff(animal.x, animal.y, 4, "#cbd2d8", 65, 90, 2, 0.3)
-			if is_zero_approx(animal.hp):
-				animal.defeated = true
-				var ground_y: float = _ground_top(animal.x, animal.y, animal.y + 340.0)
-				var reward_y: float = ground_y - 16.0 if is_finite(ground_y) and ground_y <= animal.y + 340.0 else animal.y
-				for coin_index in (1 if bird else 2):
-					lv.coins.append({x = animal.x + coin_index * 13, y = reward_y, taken = false})
-				if not bird:
-					lv.orbs.append({x = animal.x, y = animal.y, vx = 0.0, vy = -150.0, t = 0.0, mana = 0})
-			elif bird and group == "birds":
-				animal.scat = 0.85
-			elif not bird:
-				animal.stun = 0.65
+			_damage_animal(animal, group, damage)
 	for projectile in lv.get("proj", []):
-		if projectile.kind == "dive" and projectile.t >= 0 and not projectile.get("dead", false) 				and _ov(box, _animal_box(projectile, true)):
-			projectile.dead = true
-			puff(projectile.x, projectile.y, 5, "#d8d8e0", 100, 60, 2, 0.4)
+		if projectile.kind != "dive" or projectile.t < 0 or projectile.get("dead", false):
+			continue
+		if _animal_hit(box, _animal_box(projectile, true), radius):
+			_scatter_dive(projectile)
 			landed = true
 	return landed
+
+func _scatter_dive(projectile: Dictionary) -> void:
+	projectile.dead = true
+	puff(projectile.x, projectile.y, 5, "#d8d8e0", 100, 60, 2, 0.4)
+
+func _wildlife_overlap(box: Dictionary) -> bool:
+	for group in WILDLIFE_GROUPS:
+		for animal in lv.get(group, []):
+			if not animal.get("defeated", false) and _ov(box, _animal_box(animal, group != "dogs")):
+				return true
+	for projectile in lv.get("proj", []):
+		if projectile.kind == "dive" and projectile.t >= 0 and not projectile.get("dead", false) and _ov(box, _animal_box(projectile, true)):
+			return true
+	return false
 
 func _upd_birds(dt: float) -> void:
 	var P := nour
@@ -1608,10 +1638,6 @@ func _upd_proj(dt: float) -> void:
 		if p.get("dead", false):
 			continue
 		p.t += dt
-		if p.t >= 0.0 and p.kind in ["slip", "ball", "qulla", "crack", "bolt", "flock"]:
-			if not p.has("wildlife_hits"):
-				p.wildlife_hits = []
-			_hit_animals({x = p.x - 10, y = p.y - 10, w = 20, h = 20}, 13.0 * mul(), p.wildlife_hits)
 		match p.kind:
 			"workshop_throw":
 				_update_gear_throw(p, dt)
@@ -1735,8 +1761,10 @@ func _upd_proj(dt: float) -> void:
 					p.x += cos(ang) * 600 * dt; p.y += sin(ang) * 600 * dt
 					if Vector2(tx - p.x, ty - p.y).length() < 20 or p.t > 3:
 						p.dead = true
+				var hitbox := {x = p.x - 9, y = p.y - 6, w = 18, h = 12}
+				_hit_animals(hitbox, SECONDS.slipper.dmg * mul(), p.hit)
 				for e in lv.enemies:
-					if e.dead or _has(p.hit, e) or not _ov({x = p.x - 9, y = p.y - 6, w = 18, h = 12}, e):
+					if e.dead or _has(p.hit, e) or not _ov(hitbox, e):
 						continue
 					p.hit.append(e)
 					damage_enemy(e, SECONDS.slipper.dmg * mul(), signf(e.x - p.x if e.x != p.x else 1.0) * 130, false, "")
@@ -1759,8 +1787,11 @@ func _upd_proj(dt: float) -> void:
 						sfx("land", 0.4)
 					p.vy = -p.vy * 0.62 if p.vy > 120 else 0.0
 					p.vx *= 0.97
+				var hitbox := {x = p.x - 6, y = p.y - 6, w = 12, h = 12}
+				if _hit_animals(hitbox, SECONDS.ball.dmg * mul(), p.hit):
+					p.vy = -260.0; p.vx *= 0.85
 				for e in lv.enemies:
-					if e.dead or _has(p.hit, e) or not _ov({x = p.x - 6, y = p.y - 6, w = 12, h = 12}, e):
+					if e.dead or _has(p.hit, e) or not _ov(hitbox, e):
 						continue
 					p.hit.append(e)
 					p.hitn += 1
@@ -1773,10 +1804,12 @@ func _upd_proj(dt: float) -> void:
 					puff(p.x, p.y, 6, "#f4f0e6", 60, 0, 2, 0.3)
 			"qulla":
 				p.vy += 1200 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.spin += dt * 9
-				var q_hit := false
+				var hitbox := {x = p.x - 7, y = p.y - 7, w = 14, h = 14}
+				var q_hit := _wildlife_overlap(hitbox)
 				for e in lv.enemies:
-					if not e.dead and _ov({x = p.x - 7, y = p.y - 7, w = 14, h = 14}, e):
+					if not e.dead and _ov(hitbox, e):
 						q_hit = true
+						break
 				if not q_hit:
 					for s in lv.solids:
 						if p.x > s.x and p.x < s.x + s.w and p.y > s.y and p.y < s.y + s.h + 4:
@@ -1791,6 +1824,7 @@ func _upd_proj(dt: float) -> void:
 						if q.kind in ["fire", "lamp"] and Vector2(q.x - p.x, q.y - p.y).length() < 110:
 							q.dead = true
 							puff(q.x, q.y, 6, "#e0f0ff", 60, -40, 3, 0.4)
+					_hit_animals_in_radius(Vector2(p.x, p.y), 80.0, SECONDS.qulla.dmg * mul())
 					for e in lv.enemies:
 						if e.dead:
 							continue
@@ -1805,10 +1839,12 @@ func _upd_proj(dt: float) -> void:
 				p.vy += 1200 * dt; p.x += p.vx * dt; p.y += p.vy * dt
 				if randf() < 0.7:
 					parts.append({x = p.x, y = p.y, vx = R(-30, 30), vy = R(-30, 30), g = 0.0, life = 0.25, max = 0.25, col = Color("ffe08a"), s = 2.0})
-				var hit_e := false
+				var hitbox := {x = p.x - 5, y = p.y - 5, w = 10, h = 10}
+				var hit_e := _wildlife_overlap(hitbox)
 				for e in lv.enemies:
-					if not e.dead and _ov({x = p.x - 5, y = p.y - 5, w = 10, h = 10}, e):
+					if not e.dead and _ov(hitbox, e):
 						hit_e = true
+						break
 				var hit_g := false
 				for s in lv.solids:
 					if p.x > s.x and p.x < s.x + s.w and p.y > s.y:
@@ -1823,6 +1859,7 @@ func _upd_proj(dt: float) -> void:
 					for s in lv.solids.duplicate():
 						if s.get("crack", false) and Vector2(s.x + 15 - p.x, s.y + 15 - p.y).length() < 90:
 							hit_crack(s, 9)
+					_hit_animals_in_radius(Vector2(p.x, p.y), 85.0, SECONDS.cracker.dmg * mul())
 					for e in lv.enemies:
 						if e.dead:
 							continue
@@ -1838,10 +1875,12 @@ func _upd_proj(dt: float) -> void:
 			continue
 		p.x += p.vx * dt
 		p.y += sin(p.t * 9 + p.ph) * 40 * dt
+		var hitbox := {x = p.x - 8, y = p.y - 6, w = 16, h = 12}
+		_hit_animals(hitbox, SKILLS.flock.dmg * mul(), p.hit)
 		for e in lv.enemies:
 			if e.dead or _has(p.hit, e):
 				continue
-			if _ov({x = p.x - 8, y = p.y - 6, w = 16, h = 12}, e):
+			if _ov(hitbox, e):
 				p.hit.append(e)
 				damage_enemy(e, SKILLS.flock.dmg * mul(), signf(p.vx) * 160, false, "")
 				for k in 3:
@@ -1855,16 +1894,10 @@ func _upd_proj(dt: float) -> void:
 		p.t += dt
 		if p.t < 0:
 			continue
-		var tg = null
-		var bd := 520.0
-		for e in lv.enemies:
-			if e.dead:
-				continue
-			var d := Vector2(e.x + e.w / 2.0 - p.x, e.y + e.h / 2.0 - p.y).length()
-			if d < bd:
-				bd = d; tg = e
-		if tg and p.t > 0.12:
-			var ang := atan2(tg.y + tg.h / 2.0 - p.y, tg.x + tg.w / 2.0 - p.x)
+		var target := _bolt_target(Vector2(p.x, p.y))
+		var target_box: Dictionary = target.get("box", {})
+		if not target_box.is_empty() and p.t > 0.12:
+			var ang := atan2(target_box.y + target_box.h / 2.0 - p.y, target_box.x + target_box.w / 2.0 - p.x)
 			var spd := minf(720, 300 + p.t * 900)
 			p.vx = lerpf(p.vx, cos(ang) * spd, dt * 7); p.vy = lerpf(p.vy, sin(ang) * spd, dt * 7)
 		else:
@@ -1872,10 +1905,16 @@ func _upd_proj(dt: float) -> void:
 		p.x += p.vx * dt; p.y += p.vy * dt
 		if randf() < 0.8:
 			parts.append({x = p.x, y = p.y, vx = R(-20, 20), vy = R(-20, 20), g = 0.0, life = 0.3, max = 0.3, col = Color("bfe9ff"), s = 2.5})
-		if tg and _ov({x = p.x - 6, y = p.y - 6, w = 12, h = 12}, tg):
+		var hitbox := {x = p.x - 6, y = p.y - 6, w = 12, h = 12}
+		if not target_box.is_empty() and _ov(hitbox, target_box):
 			p.dead = true
-			damage_enemy(tg, SKILLS.bolts.dmg * mul(), signf(p.vx if p.vx != 0 else 1.0) * 120, false, "")
+			if target.group.is_empty():
+				damage_enemy(target.actor, SKILLS.bolts.dmg * mul(), signf(p.vx if p.vx != 0 else 1.0) * 120, false, "")
+			else:
+				_damage_animal(target.actor, target.group, SKILLS.bolts.dmg * mul())
 			puff(p.x, p.y, 8, "#bfe9ff", 120, 0, 3, 0.4)
+		elif _hit_animals(hitbox, SKILLS.bolts.dmg * mul(), []):
+			p.dead = true
 		if p.t > 2.4:
 			p.dead = true
 	lv.proj = lv.proj.filter(func(p): return not p.get("dead", false))
@@ -1901,6 +1940,27 @@ func _upd_proj(dt: float) -> void:
 				P.mana = minf(P.mana_max, P.mana + float(o.get("mana", 2)))
 	lv.orbs = lv.orbs.filter(func(o): return not o.get("got", false))
 
+func _bolt_target(origin: Vector2) -> Dictionary:
+	var target := {}
+	var nearest := 520.0 * 520.0
+	for enemy in lv.enemies:
+		if enemy.dead:
+			continue
+		var distance := origin.distance_squared_to(Vector2(enemy.x + enemy.w * 0.5, enemy.y + enemy.h * 0.5))
+		if distance < nearest:
+			nearest = distance
+			target = {actor = enemy, box = enemy, group = ""}
+	for group in WILDLIFE_GROUPS:
+		for animal in lv.get(group, []):
+			if animal.get("defeated", false):
+				continue
+			var box := _animal_box(animal, group != "dogs")
+			var distance := origin.distance_squared_to(Vector2(box.x + box.w * 0.5, box.y + box.h * 0.5))
+			if distance < nearest:
+				nearest = distance
+				target = {actor = animal, box = box, group = group}
+	return target
+
 func _update_gear_throw(p: Dictionary, dt: float) -> void:
 	p.vy += 980.0 * dt
 	p.x += p.vx * dt
@@ -1914,13 +1974,7 @@ func _update_gear_throw(p: Dictionary, dt: float) -> void:
 		if not enemy.dead and _ov({x = p.x - 6, y = p.y - 6, w = 12, h = 12}, enemy):
 			hit = true
 			break
-	var impact_box := {x = p.x - 6, y = p.y - 6, w = 12, h = 12}
-	if not hit:
-		for group in ["dogs", "birds", "perch"]:
-			if lv.get(group, []).any(func(animal): return not animal.get("defeated", false) and _ov(impact_box, _animal_box(animal, group != "dogs"))):
-				hit = true
-				break
-	if hit or p.t > 1.5:
+	if hit or p.t > 1.5 or _wildlife_overlap({x = p.x - 6, y = p.y - 6, w = 12, h = 12}):
 		p.dead = true
 		_gear_impact(p.id, Vector2(p.x, p.y))
 
@@ -1936,7 +1990,7 @@ func _gear_impact(id: String, center: Vector2, excluded: Dictionary = {}) -> voi
 		"pepsi": gravity = -55.0
 		"bricks": gravity = 440.0
 	puff(center.x, center.y, impact_particles, gear.col, 150, gravity, 3, 0.44)
-	_hit_animals({x = center.x - radius, y = center.y - radius, w = radius * 2, h = radius * 2}, float(gear.dmg), [])
+	_hit_animals_in_radius(center, radius, float(gear.dmg) * mul())
 	if id == "kanzaya":
 		puff(center.x, center.y, 11, "#e0e4e5", 200, 90, 2, 0.45)
 		sfx("crate", 1.35)

@@ -6,6 +6,7 @@ const ALEXANDRIA := 11
 const SINAI := 12
 const ASWAN := 13
 const GATEWAYS := {FIFTH: SINAI, OCTOBER: ALEXANDRIA, 5: ASWAN, 6: ASWAN}
+const REGIONAL_CHOICES := [OCTOBER, FIFTH, 5]
 const TRANSFERS := {
 	ALEXANDRIA: ["The courier van heads northwest. By the time Sotouhy sees the Mediterranean, the harbour lamps are coming on.",
 		"عربية التوصيل طلعت ناحية الشمال الغربي. لما سطوحي شاف البحر، لمبات المينا كانت لسه بتنور."],
@@ -14,6 +15,16 @@ const TRANSFERS := {
 	ASWAN: ["Sotouhy takes the southbound transfer up the Nile Valley. His last stop is the island landing in Aswan.",
 		"سطوحي ركب المواصلة اللي نازلة جنوب على وادي النيل. آخر محطة ليه مرسى الجزيرة في أسوان."],
 }
+
+static func gateway_for(destination: int, discovered_gateway := -1) -> int:
+	if not TRANSFERS.has(destination):
+		return -1
+	if GATEWAYS.get(discovered_gateway, -1) == destination:
+		return discovered_gateway
+	for gateway in REGIONAL_CHOICES:
+		if GATEWAYS[gateway] == destination:
+			return gateway
+	return -1
 
 const PLACES := [
 	{base = 4, size = Vector2i(6, 3), art = "avenue", platform = "maintenance", speed = 82.0,

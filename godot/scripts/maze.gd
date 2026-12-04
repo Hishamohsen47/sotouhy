@@ -13,6 +13,7 @@ extends RefCounted
 ## scripts/nour.gd collides with it.
 
 const Rng = preload("res://autoload/rng.gd")
+const DistrictRoutes = preload("res://scripts/district_routes.gd")
 
 const TS := 30
 const TCOL := 32
@@ -31,6 +32,7 @@ var marks: Dictionary = {}
 var any_col: Array = []
 var diff := 0
 var di := 0
+var grounded_props := false
 
 func _init() -> void:
 	for x in range(2, 30):
@@ -55,8 +57,9 @@ static func jclamp(v: float, a: float, b: float) -> float:
 # ---------------------------------------------------------------- genMaze
 
 ## data = {rooms, districts, sizes} from data/*.json; seed = run.seed (the web adds di and loop itself)
-func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false, campaign_layout := false, shift_variant := -1, far_exits := false, varied_rooms := false) -> Dictionary:
+func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false, campaign_layout := false, shift_variant := -1, far_exits := false, varied_rooms := false, crossroads := false) -> Dictionary:
 	di = district
+	grounded_props = campaign_layout
 	var D: Dictionary = data.districts[di]
 	diff = int(D.diff) + loop * 2
 	rng = Rng.new((seed_value if seed_value != 0 else 1) + di * 7919 + loop * 104729)
@@ -75,7 +78,9 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 			cols = maxi(cols, 6)
 			N = cols * rows
 		var planner := preload("res://scripts/lantern_maze.gd")
-		if far_exits:
+		if crossroads:
+			plan = DistrictRoutes.build(cols, rows, di, seed_value, split_finale or di == 0, regional_exit >= 0)
+		elif far_exits:
 			plan = planner.hall_route(cols, rows, split_finale or di == 0, regional_exit >= 0) if varied_rooms else planner.far_route(cols, rows, split_finale or di == 0, regional_exit >= 0, posmod(seed_value, 3))
 		else:
 			plan = planner.build(cols, rng, split_finale or di == 0, rows, regional_exit >= 0, shift_variant)
@@ -253,6 +258,8 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 	if varied_rooms:
 		_carve_varied_connections(seed_value)
 		_close_unused_seams()
+	if crossroads:
+		_carve_district_architecture(seed_value)
 	if not plan.is_empty() and surface_drops and plan.fork >= 0:
 		_carve_lantern_drop(plan.fork)
 	if campaign_layout and di == 8 and not far_exits:
@@ -518,6 +525,47 @@ func _close_unused_seams() -> void:
 			for x in TCOL:
 				_set_t(cell, x, TROW - 1, "#")
 
+## The central stairs and the two room seams stay clear. Side bays can get low
+## dividers, overhangs and drop-through ledges according to the district profile.
+func _carve_district_architecture(seed_value: int) -> void:
+	var profile: Array = DistrictRoutes.PROFILES[di]
+	var step_width: int = profile[3] + 3
+	var span: int = profile[4]
+	for cell in cells:
+		if cell.kind in ["closed", "arena"] or cell.i == 0:
+			continue
+		var pattern := posmod(hash([seed_value, di, cell.i]), 4)
+		if cell.up:
+			for y in range(1, 14):
+				for x in range(13, 19):
+					_set_t(cell, x, y, ".")
+			for y in [1, 4, 7, 10, 13]:
+				var first := 13 if (y / 3 + pattern) % 2 == 0 else 19 - step_width
+				for x in range(first, first + step_width):
+					_set_t(cell, x, y, "=")
+		var bank := 4 if pattern % 2 == 0 else 28 - span
+		var shelf := 11 - ((pattern + di) % 3)
+		if _open_bay(cell, bank, shelf - 2, span, 4):
+			for x in range(bank, bank + span):
+				_set_t(cell, x, shelf, "=")
+			cell.ledge = shelf
+		var edge := bank if pattern < 2 else bank + span - 1
+		var height: int = 1 if di in [2, 6, 10] else 2
+		if _open_bay(cell, edge, 16 - height, 1, height) and _local_tile(cell, edge, 16) == "#":
+			for y in range(16 - height, 16):
+				_set_t(cell, edge, y, "#")
+			cell.divider = height
+
+func _open_bay(cell: Dictionary, x: int, y: int, width: int, height: int) -> bool:
+	for tile_y in range(y, y + height):
+		for tile_x in range(x, x + width):
+			if _local_tile(cell, tile_x, tile_y) != ".":
+				return false
+	return true
+
+func _local_tile(cell: Dictionary, x: int, y: int) -> String:
+	return _t(cell.c * TCOL + x, cell.r * TROW + y)
+
 func _set_t(c: Dictionary, x: int, y: int, v: String) -> void:
 	tiles[c.r * TROW + y][c.c * TCOL + x] = v
 
@@ -679,7 +727,11 @@ func tiles_to_level() -> void:
 						crates += 1
 						lv.crates.append({x = px, y = fy - 26, w = 30, h = 26, broken = false})
 				"l":
-					lv.lamps.append({x = px + 15, y = maxf(0.0, py - 26.0)})
+					if grounded_props:
+						if _solid(x, y + 1) or _t(x, y + 1) == "=":
+							lv.lamps.append({x = px + 15, y = fy - 38.0, ground_y = fy})
+					else:
+						lv.lamps.append({x = px + 15, y = maxf(0.0, py - 26.0)})
 
 func _enemy(type: String, x: float, y: float, w: int, h: int, hp: float, cd: float, min_x: float, max_x: float) -> Dictionary:
 	var e := {type = type, x = x, y = y, w = w, h = h, hp = hp, max = hp, vx = 0.0, vy = 0.0, face = -1, state = "idle", t = 0.0, cd = cd,

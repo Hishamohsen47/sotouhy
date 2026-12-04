@@ -278,8 +278,9 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 75
+const PATCH_ROUND := 76
 const PATCH_NOTES := [
+	["Crossroads", "مفترق الطرق", "New district routes, selectable regional departures, and a longer rescue opening.", "سكك جديدة لكل حي، ومشاوير سفر تختارها، ومقدّمة إنقاذ أطول."],
 	["Faster rooftops", "سطوح أخفّ", "Less work drawing rooftops and a smoother handoff from the poster to the menu.", "رسم أخفّ للسطوح وانتقال أنعم من البوستر للقايمة."],
 	["Faces after dark", "وشوش بعد المغرب", "Fourteen district enemies with new silhouettes, illustrated sketches and a poster opening.", "أربعتاشر عدو برسومات جديدة وكراسة رسم ومقدّمة ببوستر اللعبة."],
 	["The first dispatch", "أول مشوار", "Meet Teta Zeinab, Am Sayed and Mona. See the restored kiosk and district afareet guide.", "قابل تيتا زينب وعم سيد ومنى. شوف الكشك القديم ودليل عفاريت الأحياء."],
@@ -752,16 +753,17 @@ func person_known(id: String) -> bool:
 	return false
 
 const DistrictCast := preload("res://scripts/district_afareet.gd")
+const DistrictEnemySketch := preload("res://scenes/district_enemy_sketch.gd")
 
 func _enemy_sketch(box: Control, style: int, title: String, description: String) -> void:
 	var row := _row(box)
-	var portrait := Control.new()
+	var portrait := DistrictEnemySketch.new()
 	portrait.name = "EnemySketch%d" % style
+	portrait.style = style
 	portrait.custom_minimum_size = Vector2(190, 118)
 	portrait.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(portrait)
-	portrait.draw.connect(func(): DistrictCast.draw_sketch(portrait, style))
 	var captions := VBoxContainer.new()
 	captions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	captions.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -880,6 +882,13 @@ func _input(e: InputEvent) -> void:
 
 func show_pause() -> void:
 	var box := _open("pause", show_pause, func(): main.resume())
+	if main.dispatch_step >= 0:
+		_label(box, T("Rescue briefing", "مشوار الإنقاذ"), 52, C_GOLD, true, true)
+		_button(box, T("Resume", "كمّل"), func(): main.resume())
+		_button(box, T("Settings", "الإعدادات"), func(): show_settings(show_pause))
+		_button(box, T("Back to title", "ارجع للبداية"), func(): main.to_title())
+		_focus_first()
+		return
 	if main.practice:
 		_label(box, T("Weapon practice", "تجربة السلاح"), 52, C_GOLD, true, true)
 		_button(box, T("Resume practice", "كمّل التجربة"), func(): main.resume())
@@ -1093,7 +1102,6 @@ func show_over(o: Dictionary) -> void:
 			_button(box, T("Choose a route for next night", "اختار مشوار لليلة الجاية"), func(): show_route_journal(func(): show_over(o), true))
 			_button(box, T("Blackout shift · +500 for a full clear", "وردية من غير كهربا · +٥٠٠ لو خلّصت الليلة"), func(): main.next_night(true))
 			_label(box, T("The middle district will be without power.", "الكهربا هتقطع في حيّ التوصيلة التانية."), 15, C_DIM, false, true)
-			_label(box, T("On later nights, look for Last Call and intercity departures in the middle district.", "في الليالي اللي بعدها، دوّر على باب اخر ندا وأبواب السفر في حيّ التوصيلة التانية."), 15, C_DIM, false, true)
 		_button(box, T("Credits", "أسماء فريق العمل"), func(): show_credits(func(): show_over(o)))
 	_button(row, T("Retry the daily city", "عيد مدينة النهارده") if o.daily else T("Replay this city", "عيد نفس المدينة"), func(): main.replay())
 	_button(row, T("New city", "مدينة جديدة"), func(): main.start_run(false))
@@ -1189,6 +1197,9 @@ func show_route_journal(back: Callable, plan_next := false) -> void:
 	var atlas := preload("res://scenes/route_atlas.gd").new()
 	atlas.main = main
 	box.add_child(atlas)
+	if not plan_next:
+		_label(box, T("After clearing Cairo, choose a regional destination from the results screen.",
+			"بعد ما تخلّص القاهرة، اختار وجهة السفر من شاشة النتيجة."), 17, C_DIM, false, true)
 	for key in ["11", "12", "13", "3", "signal"]:
 		var entry: Dictionary = main.journal_entry(key)
 		var finished: bool = not entry.get("cards", []).is_empty()
@@ -1207,8 +1218,10 @@ func show_route_journal(back: Callable, plan_next := false) -> void:
 		if finished:
 			if not entry.get("shift", "").is_empty():
 				_label(box, main.shift_outcome(entry.shift), 17, C_DIM)
+		if finished or (plan_next and main.EgyptRoutes.TRANSFERS.has(id)):
 			var choices := _row(box)
-			_button(choices, T("Replay ending", "شوف النهاية"), func(): play_story(entry.cards, redraw))
+			if finished:
+				_button(choices, T("Replay ending", "شوف النهاية"), func(): play_story(entry.cards, redraw))
 			if plan_next and main.EgyptRoutes.TRANSFERS.has(id):
 				_button(choices, T("Choose " + title, "اختار " + title), func(): main.next_night(false, false, id))
 	_button(box, T("Back", "رجوع"), back)

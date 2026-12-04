@@ -402,55 +402,127 @@ const OPENING := [
 	["", "Sotouhy knows the city by its rooftops. Tonight, every delivery takes him a little farther from home.", "سطوحي عارف البلد من فوق سطوحها. الليلة دي كل توصيلة هتبعده عن البيت شوية.", "nour"],
 ]
 
-const DISPATCH := [
-	{x = 350.0, person = ["Teta Zeinab", "تيتا زينب"], color = "c296bd", card = ["teta", "Leila is trapped below the old radio room. Her signal went quiet when the power failed. Take this battery to Am Sayed. We need to get her out.", "ليلى محبوسة تحت أوضة الراديو القديمة. الإشارة قطعت لما النور راح. خد البطارية دي لعم سيد. لازم نطلّعها.", "teta"]},
-	{x = 535.0, person = ["Am Sayed", "عم سيد"], color = "dbab74", card = ["sayed", "I wrapped the battery and checked your flasks. My kiosks are safe stops where you can change gear. Mona knows who can reconnect the line.", "غلّفت البطارية واتأكدت من قزايز العلاج. أكشاكي محطات أمان تبدّل فيها العِدّة. منى عارفة مين يقدر يرجّع الخط.", "sayed"]},
-	{x = 765.0, person = ["Mona", "منى"], color = "85bec1", card = ["mona", "I have a rescue team waiting by the basement stairs. Pick a route across the roofs. Whoever receives our battery can relay my call. Once I hear Leila, the team goes in.", "فريق الإنقاذ مستني عند سِلّم البدروم. اختار طريقك من فوق السطوح. اللي يستلم البطارية هيوصّل ندائي. أول ما أسمع ليلى، الفريق هيدخل.", "mona"]},
-]
+const DispatchPrologue := preload("res://scripts/dispatch_prologue.gd")
+const DispatchFilm := preload("res://scenes/dispatch_film.gd")
+const DISPATCH := DispatchPrologue.STOPS
 var dispatch_step := -1
+var _dispatch_control := 0
 var _dispatch_done: Callable
 var _dispatch_remember := false
 
 func start_dispatch_prologue(done: Callable, remember := false) -> void:
-	start_practice("stick", "")
-	combat.lv.enemies.clear()
+	menus.close()
+	get_tree().paused = false
+	Audio.stop_music()
+	new_run(47, false)
 	practice = true
-	dispatch_step = 0
 	_dispatch_done = done
 	_dispatch_remember = remember
-	room.lv.dispatch_people = DISPATCH
-	room.lv.dispatch_active = 0
-	room.refresh()
+	map_open = false
+	hud.close_map()
+	hud.map_full.wp = -1
+	hud._card_t = hud._card_len
+	hud.cine.intro_t = 0.0
+	hud.cine.iris_v = 1.0
+	hud.cine.iris_t = 1.0
+	hitstop = 0.0
+	slowmo = 1.0
+	_call_t = 0.0
+	_event_t = 0.0
+	nour.weapon = "stick"
+	nour.sec = ""
+	_load_dispatch_stop(0)
+
+func _load_dispatch_stop(stop: int) -> void:
+	dispatch_step = stop
+	_dispatch_control = 0
+	var actor: Dictionary = DISPATCH[stop]
+	var level := MazeGen.new().strip([{id = "dispatch_%d" % stop, kind = "roof", rows = DispatchPrologue.layout(stop)}])
+	level.D = data.districts[[0, 5, 2][stop]]
+	level.dispatch_people = [actor]
+	level.dispatch_active = 0 if actor.controls.is_empty() else -1
+	level.dispatch_controls = actor.controls
+	level.dispatch_selected = _dispatch_control
+	level.dispatch_location = stop
+	room.load_level(level)
+	combat.reset(room.lv, 0)
+	combat.heat = []
+	combat.rule = ""
+	backdrop.event = ""
+	backdrop.setup(level.D, 47 + stop)
+	nour.place(Vector2(120, 480.0 - nour.H))
+	nour.mana = nour.mana_max
+	hud.pad.reset_movement()
+	hud.show()
+	state = "play"
+	cam_tl = _cam_target()
+	_apply_cam()
 	_show_dispatch_hint()
 
 func _show_dispatch_hint() -> void:
 	if dispatch_step not in range(DISPATCH.size()):
 		return
-	var person: Array = DISPATCH[dispatch_step].person
-	hud.say("%s is up ahead. Press %s to talk." % [person[0], Controls.key_name("move_down")],
-		"%s قدّامك. دوس %s عشان تتكلّم." % [person[1], Controls.key_name("move_down")], 5.0)
+	var actor: Dictionary = DISPATCH[dispatch_step]
+	var action := Controls.key_name("move_down")
+	if _dispatch_control < actor.controls.size():
+		var control: Array = actor.controls[_dispatch_control].n
+		hud.say("%s · Find the %s. Press %s when close." % [actor.location[0], control[0], action],
+			"%s · دوّر على %s ودوس %s لما تقرّب." % [actor.location[1], control[1], action], 6.0)
+	else:
+		hud.say("%s is ahead. Press %s to talk." % [actor.person[0], action],
+			"%s قدّامك. دوس %s عشان تتكلّم." % [actor.person[1], action], 5.0)
 
 func _dispatch_talk() -> bool:
-	if dispatch_step not in range(DISPATCH.size()) or absf(nour.x + 10.0 - DISPATCH[dispatch_step].x) > 58.0 or nour.y + nour.H < 424.0:
+	if dispatch_step not in range(DISPATCH.size()) or state != "play":
 		return false
-	var card: Array = DISPATCH[dispatch_step].card
-	state = "cut"
-	menus.play_story([card], func():
-		dispatch_step += 1
-		if dispatch_step < DISPATCH.size():
-			room.lv.dispatch_active = dispatch_step
-			state = "play"
+	var actor: Dictionary = DISPATCH[dispatch_step]
+	var feet := Vector2(nour.x + nour.W * 0.5, nour.y + nour.H)
+	if _dispatch_control < actor.controls.size():
+		var control: Dictionary = actor.controls[_dispatch_control]
+		var within_reach := absf(feet.x - control.x) <= 53.0 and absf(feet.y - control.y) <= 34.0
+		if within_reach:
+			_dispatch_control += 1
+			room.lv.dispatch_selected = _dispatch_control
+			if _dispatch_control == actor.controls.size():
+				room.lv.dispatch_active = 0
+			room.refresh()
+			Audio.sfx("blip")
 			_show_dispatch_hint()
-			return
-		if _dispatch_remember:
-			Save.meta.dispatch_intro = true
-			Save.save_meta()
-		dispatch_step = -1
-		practice = false
-		var finish := _dispatch_done
-		_dispatch_done = Callable()
-		finish.call())
+		return within_reach
+	if absf(feet.x - actor.x) > 58.0 or absf(feet.y - 480.0) > 56.0:
+		return false
+	state = "cut"
+	var dialogue := func(): menus.play_story(actor.cards, _finish_dispatch_encounter)
+	if dispatch_step == 0:
+		_play_dispatch_film(0, dialogue)
+	else:
+		dialogue.call()
 	return true
+
+func _finish_dispatch_encounter() -> void:
+	if dispatch_step + 1 < DISPATCH.size():
+		_load_dispatch_stop(dispatch_step + 1)
+	else:
+		_play_dispatch_film(1, _complete_dispatch)
+
+func _play_dispatch_film(chapter: int, continuation: Callable) -> void:
+	if DisplayServer.get_name() == "headless":
+		continuation.call()
+		return
+	var film := DispatchFilm.new()
+	film.chapter = chapter
+	film.finished.connect(continuation)
+	add_child(film)
+
+func _complete_dispatch() -> void:
+	if _dispatch_remember:
+		Save.meta.dispatch_intro = true
+		Save.save_meta()
+	dispatch_step = -1
+	practice = false
+	var finish := _dispatch_done
+	_dispatch_done = Callable()
+	finish.call()
 
 func start_run(daily: bool) -> void:
 	practice = false
@@ -460,6 +532,7 @@ func start_run(daily: bool) -> void:
 		run.live = true   # a real run: start_district saves it, so it can be continued (Godot only)
 		run.far_exits = not daily
 		run.varied_rooms = not daily
+		run.crossroads = not daily
 		unlock_page("city")
 		if daily: _ach("daily")
 		start_district()
@@ -498,17 +571,20 @@ func unlock_page(id: String) -> void:
 
 func replay() -> void:
 	menus.close()
+	var crossroads: bool = run.get("crossroads", false)
 	new_run(run.seed, run.daily)
 	run.live = true
+	if crossroads:
+		run.far_exits = true
+		run.varied_rooms = true
+		run.crossroads = true
 	start_district()
 
 func next_night(blackout := false, final_signal := false, destination := -1) -> void:
 	menus.close()
 	loop += 1
 	nour.flasks = nour.MAX_FLASKS
-	run.preferred_gateway = -1
-	if not run.daily and EgyptRoutes.TRANSFERS.has(destination) and not journal_entry(str(destination)).get("cards", []).is_empty():
-		run.preferred_gateway = int(journal_entry(str(destination)).gateway)
+	run.preferred_gateway = -1 if run.daily else EgyptRoutes.gateway_for(destination, int(journal_entry(str(destination)).get("gateway", -1)))
 	run.late_shift = blackout and not run.daily
 	run.final_signal = final_signal and not run.daily
 	run.new_pages = []
@@ -739,7 +815,7 @@ func start_district(play_music := true) -> void:
 		if EgyptRoutes.TRANSFERS.has(di):
 			lvd = MazeGen.new().landscape_finale(district, di, loop, layout_seed, variant)
 		else:
-			lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout, variant if run.stage == 1 and not run.get("shift", {}).is_empty() else -1, run.get("far_exits", false), run.get("varied_rooms", false))
+			lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout, variant if run.stage == 1 and not run.get("shift", {}).is_empty() else -1, run.get("far_exits", false), run.get("varied_rooms", false), run.get("crossroads", false))
 			Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
 		_pick_doors(lvd)
 		if run.get("rule", "") in ["wedding", "power"]:
@@ -898,17 +974,29 @@ func _pick_doors(lv: Dictionary) -> void:
 		ex.to = pool[k]
 		pool.remove_at(k)
 	if loop > 0 and not run.daily:
-		var gateways := EgyptRoutes.GATEWAYS.keys()
+		var preferred: int = run.get("preferred_gateway", -1)
+		var gateways: Array = EgyptRoutes.GATEWAYS.keys()
 		gateways.erase(lv.exits[0].to)
 		lv.exits[1].to = gateways[rr.randi_range(0, gateways.size() - 1)]
-		var preferred: int = run.get("preferred_gateway", -1)
-		if EgyptRoutes.GATEWAYS.has(preferred) and preferred != lv.exits[0].to:
+		if gateways.has(preferred):
 			lv.exits[1].to = preferred
 
 func room_label(i: int) -> Array:
 	var c: Dictionary = room.cells[i]
 	var plan: Dictionary = room.lv.maze.get("lantern_plan", {})
-	if not plan.is_empty():
+	if plan.has("profile"):
+		if i == plan.reward:
+			return ["Side cache", "مخبأ جانبي"]
+		if i == plan.join:
+			return ["Kiosk junction", "ملتقى الكشك"]
+		var links: Array = room.lv.maze.adj[i]
+		if links.size() >= 3:
+			return ["Crossroads", "مفترق الطرق"]
+		if c.up and c.down:
+			return ["Through shaft", "منور متصل"]
+		if c.left and c.right:
+			return ["Cross passage", "ممر عابر"]
+	elif not plan.is_empty():
 		if i == plan.fork:
 			return ["Lantern crossroads", "مفترق الفوانيس"] if di == 1 else ["Crossroads", "مفترق الطرق"]
 		if i == plan.join:

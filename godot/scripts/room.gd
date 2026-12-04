@@ -230,6 +230,8 @@ func _draw_dynamic() -> void:
 	# The canvas transform already accounts for camera motion, zoom and the render resolution.
 	var visible_area := (_dyn.get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()).grow(PROP_DRAW_MARGIN)
 	var dispatch: Array = lv.get("dispatch_people", [])
+	if not dispatch.is_empty():
+		_draw_dispatch_location()
 	for index in dispatch.size():
 		var actor: Dictionary = dispatch[index]
 		var at := Vector2(actor.x, 480.0)
@@ -240,15 +242,15 @@ func _draw_dynamic() -> void:
 		var shade := tint.darkened(0.49)
 		_dyn.draw_colored_polygon(PackedVector2Array([at + Vector2(-13,-2), at + Vector2(-9,-35), at + Vector2(9,-35), at + Vector2(14,-2)]), shade)
 		_dyn.draw_circle(at + Vector2(0,-42), 9, Color("bd856b"))
-		match int(actor.x):
-			350:
+		match lv.get("dispatch_location", 0):
+			0:
 				_dyn.draw_arc(at + Vector2(0,-41), 11, PI, TAU, 14, tint, 5)
 				_dyn.draw_line(at + Vector2(-8,-43),at + Vector2(-12,-23),tint,4)
 				_dyn.draw_rect(Rect2(at + Vector2(-28,-31),Vector2(17,11)), Color("b57948"))
-			535:
+			1:
 				_dyn.draw_rect(Rect2(at + Vector2(-8,-33),Vector2(16,29)),tint)
 				_dyn.draw_line(at + Vector2(-11,-49),at + Vector2(11,-49),tint,4)
-			765:
+			2:
 				_dyn.draw_arc(at + Vector2(0,-44),10,PI,TAU,14,tint,3)
 				_dyn.draw_rect(Rect2(at + Vector2(-20,-34),Vector2(10,14)),tint.darkened(0.14))
 				_dyn.draw_line(at + Vector2(-15,-35),at + Vector2(-15,-43),tint,2)
@@ -354,7 +356,12 @@ func _draw_dynamic() -> void:
 		var l: Dictionary = lamps[li]
 		if not visible_area.has_point(Vector2(l.x, l.y)):
 			continue
-		_r(l.x, l.y - 8, 2, 8, Color(30 / 255.0, 24 / 255.0, 30 / 255.0, 0.9))
+		var iron := Color("534454")
+		_r(l.x, l.y - 8, 2, 8, iron)
+		if l.has("ground_y"):
+			_r(l.x - 12, l.y - 8, 13, 2, iron)
+			_r(l.x - 12, l.y - 8, 3, l.ground_y - l.y + 8, iron)
+			_r(l.x - 15, l.ground_y - 3, 9, 3, iron)
 		if ramadan:   # a fanous: a brass cap, a coloured glass belly, a point below
 			var gc: Color = LANTERN_GLASS[li % LANTERN_GLASS.size()]
 			var X: float = l.x + 1
@@ -430,6 +437,36 @@ func _draw_dynamic() -> void:
 	for c in coins:
 		if not c.taken and visible_area.has_point(Vector2(c.x, c.y)):
 			_icon(8, Vector2(c.x, c.y), 20)
+
+func _draw_dispatch_location() -> void:
+	var location: int = lv.dispatch_location
+	match location:
+		0:
+			_r(205, 470, 48, 10, "84635e")
+			_r(210, 458, 13, 12, "615573")
+			_r(232, 452, 14, 18, "876251")
+			for x in [216, 239]:
+				_dyn.draw_line(Vector2(x, 460), Vector2(x + 6, 445), Color("79946a"), 3.0)
+		1:
+			for x in [150, 200, 690, 825]:
+				_r(x, 451, 39, 29, "704c4d")
+				_r(x + 4, 456, 31, 19, "9a6a54")
+				_dyn.draw_line(Vector2(x + 4, 473), Vector2(x + 34, 456), Color("ba936a"), 2.0)
+		2:
+			_r(840, 341, 7, 139, "6f6474")
+			_dyn.draw_arc(Vector2(843, 346), 36, 0.15, 2.9, 20, Color("9e88a0"), 5.0, true)
+			_dyn.draw_line(Vector2(843, 372), Vector2(874, 336), Color("b9afb0"), 2.0)
+	var controls: Array = lv.get("dispatch_controls", [])
+	for index in controls.size():
+		var control: Dictionary = controls[index]
+		var at := Vector2(control.x, control.y - 18.0)
+		var selected: int = lv.dispatch_selected
+		var light := Color("85be99") if index < selected else Color("eac375") if index == selected else Color("756783")
+		_r(at.x - 14, at.y, 28, 18, "49394d")
+		_r(at.x - 10, at.y + 3, 20, 11, "786079")
+		_dyn.draw_circle(at + Vector2(5, 8), 3.0, light)
+		if index == selected:
+			_dyn.draw_arc(at - Vector2(0, 10), 7 + sin(t * 5.0) * 1.4, 0, TAU, 16, light, 2.0, true)
 
 func _draw_broadcast_mast(time: float) -> void:
 	var steel := Color("30263c")
