@@ -327,8 +327,9 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 77
+const PATCH_ROUND := 78
 const PATCH_NOTES := [
+	["Folklore and steel", "عفاريت وحديد", "Four folklore afareet, a single pair of slots for all weapons, and new district artwork.", "أربع عفاريت من الحواديت، خانتين لكل الأسلحة، ورسومات جديدة للأحياء."],
 	["Three saves and two loadouts", "تلات ملفات وخانتين", "Pick a save slot, assign two weapons and two skills, and meet four roaming afareet.", "اختار ملف حفظ، وجهّز سلاحين ومهارتين، وقابل أربع عفاريت بتتنقّل بين الأحياء."],
 	["Crossroads", "مفترق الطرق", "New district routes, selectable regional departures, and a longer rescue opening.", "سكك جديدة لكل حي، ومشاوير سفر تختارها، ومقدّمة إنقاذ أطول."],
 	["Faster rooftops", "سطوح أخفّ", "Less work drawing rooftops and a smoother handoff from the poster to the menu.", "رسم أخفّ للسطوح وانتقال أنعم من البوستر للقايمة."],
@@ -469,17 +470,16 @@ func show_practice(back := Callable()) -> void:
 	var box := _open("practice", func(): show_practice(back), back)
 	_label(box, T("Weapon practice", "تجربة السلاح"), 52, C_GOLD, true, true)
 	_label(box, T("Try weapons and Noor skills against targets at three distances.", "جرّب الأسلحة ومهارات النور على تلات أهداف بمسافات مختلفة."), 17, C_DIM, false, true)
-	var weapons: Array = main.combat.WEAPONS.keys()
+	var weapons: Array = main.combat.weapon_ids()
+	var weapon_catalog: Dictionary = main.combat.WEAPONS.merged(main.combat.SECONDS)
 	var skills: Array = [""] + main.combat.SKILLS.keys()
-	var throwables: Array = [""] + main.combat.SECONDS.keys()
 	var loadout := _grid(box, 2)
-	var weapon_picker := _practice_picker(loadout, "PracticeWeapon1", T("Weapon 1", "السلاح الأول"), weapons, main.combat.WEAPONS, main.nour.weapon)
-	var alt_weapon_picker := _practice_picker(loadout, "PracticeWeapon2", T("Weapon 2", "السلاح التاني"), [""] + weapons, main.combat.WEAPONS, main.nour.weapon_alt)
+	var weapon_picker := _practice_picker(loadout, "PracticeWeapon1", T("Weapon 1", "السلاح الأول"), weapons, weapon_catalog, main.nour.weapon)
+	var alt_weapon_picker := _practice_picker(loadout, "PracticeWeapon2", T("Weapon 2", "السلاح التاني"), [""] + weapons, weapon_catalog, main.nour.weapon_alt)
 	var skill_picker := _practice_picker(loadout, "PracticeSkill1", T("Noor skill 1", "مهارة النور الأولى"), skills, main.combat.SKILLS, main.nour.skill)
 	var alt_skill_picker := _practice_picker(loadout, "PracticeSkill2", T("Noor skill 2", "مهارة النور التانية"), skills, main.combat.SKILLS, main.nour.skill_alt)
-	var throwable_picker := _practice_picker(loadout, "PracticeThrowable", T("Throwable", "المقذوف"), throwables, main.combat.SECONDS, main.nour.sec)
 	_button(box, T("Enter practice room", "ادخل أوضة التجربة"), func():
-		main.start_practice(weapon_picker.get_selected_metadata(), throwable_picker.get_selected_metadata(),
+		main.start_practice(weapon_picker.get_selected_metadata(), "",
 			alt_weapon_picker.get_selected_metadata(), skill_picker.get_selected_metadata(), alt_skill_picker.get_selected_metadata()))
 	_button(box, T("Back", "رجوع"), back)
 	_focus_first()
@@ -671,10 +671,10 @@ const BEASTS := [
 	{id = "ghoul", n = ["Tank ghoul", "غول الخزان"], d = ["Winds up and slams the floor, and nothing knocks it back while it does. Back off, then hit it after the slam.", "بيرفع إيده ويخبط الأرض، ومافيش حاجة بتزقّه وهو بيعمل كده. ابعد، واضربه بعد الخبطة."]},
 	{id = "kite", n = ["Possessed kite", "طيارة ورق ملبوسة"], d = ["Shudders in the sky, then dives. Step aside when it shakes, and hit it as it climbs back.", "بتترعش في السما وبعدين تنزل عليك. اتحرك لما تترعش، واضربها وهي طالعة."]},
 	{id = "spark", n = ["Spark afreet", "عفريت الكهربا"], d = ["Tangled power cables that send a spark along the floor. Jump the spark and close in.", "سلوك كهربا متلخبطة بتبعت شرارة على الأرض. نط فوق الشرارة وقرّب."]},
-	{id = "qahwa_chair", n = ["Possessed café chair", "الكرسي الملبوس"], d = ["Its wooden legs clatter before the seat folds and charges. Jump the rush and catch it after it unfolds.", "رجليه الخشب بتخبط قبل ما يتني ويجري عليك. نطّ فوقه واضربه لما يتفتح تاني."]},
-	{id = "coal_iron", n = ["Coal iron", "مكواة الفحم"], d = ["Its lid glows before it throws burning embers. Move between the bursts and close in.", "غطاها بينوّر قبل ما ترمي جمر. عَدّي بين الدفعات وقرّب منها."]},
-	{id = "bike_bell", n = ["Bicycle bell", "جرس العجلة"], d = ["The bell shivers before the clang. Back away from the ring and move in while it settles.", "الجرس بيترعش قبل الرنّة. ابعد عن الدايرة وقرّب لما يهدى."]},
-	{id = "jumping_basket", n = ["Hopping basket", "القُفّة الناطّة"], d = ["The wicker squashes before a leap. Step out from under it and strike on landing.", "الخوص بيتكبس قبل النطّة. اطلع من تحتها واضربها وهي بتنزل."]},
+	{id = "salawa", n = ["The Salawa", "السلعوة"], d = ["The creature lowers its shoulders before a long rush. Jump over it and turn while it recovers.", "بتوطّي كتافها قبل ما تندفع. نطّ فوقها ولفّ لها وهي بتاخد نفسها."]},
+	{id = "abu_fanous", n = ["Abu Fanous", "أبو فانوس"], d = ["He raises his lantern before sending two staggered flames. Get under the arcs or approach after the second.", "بيرفع فانوسه قبل ما يرمي شعلتين ورا بعض. عَدّي تحت القوس أو قرّب بعد الشعلة التانية."]},
+	{id = "jathoom", n = ["Al-Jathoom", "الجاثوم"], d = ["Its shroud ripples before two low rings travel in opposite directions. Jump a ring while the haze fades.", "الكفن بيتموّج قبل دايرتين واطيين يروحوا في اتجاهين. نطّ فوق الدايرة لما الشبورة تخفّ."]},
+	{id = "omna_ghoula", n = ["Omna El-Ghoula", "أمنا الغولة"], d = ["She crouches before a heavy leap. Clear the landing or jump above the shock, then strike as she rises.", "بتوطّي قبل نطّة تقيلة. اطلع من مكان نزولها أو انطّ فوق الدبّة، واضربها وهي بتقوم."]},
 	{id = "wraith", n = ["Laundry wraith", "عفريت الغسيل"], d = ["A haunted bedsheet that waits above you and drops. Keep moving; if it wraps you, you slow down.", "ملاية ملبوسة بتستناك من فوق وتقع عليك. فضّل متحرك، لو لفّتك هتبطّأ."]},
 	{id = "dish", n = ["Satellite dish afreet", "عفريت الدش"], d = ["Turns slowly, aims a red line, then fires a beam at chest height. Jump it, roll through it, or get behind the dish.", "بيلف بالراحة، ويوجّه خط أحمر، وبعدين يضرب شعاع في مستوى صدرك. نط فوقه، أو اعمل رول، أو لف ورا الدش."]},
 	{id = "tower", n = ["Haunted pigeon tower", "برج حمام ملبوس"], d = ["A rooftop coop that coos, then sends pigeons diving along a straight line at you. Step out of the line, then break it: it never moves.", "غية فوق السطح بتهدل، وبعدين تبعت حمام ينزل عليك في خط مستقيم. اطلع من الخط، واكسرها: هي مابتتحركش."]},
@@ -723,7 +723,7 @@ const PEOPLE := [
 	{id = "hak", sc = "radio", n = ["The Hakawati", "الحكواتي"], d = ["The storyteller of the roofs, remembered. Teta knew his name all along.", "حكواتي السطوح، لما اتفكر. تيتا كانت عارفة اسمه من الأول."]},
 ]
 const BEAST_SC := {smoke = "a_smoke", lantern = "a_lantern", shisha = "a_shisha", ghoul = "a_ghoul", kite = "a_kite", spark = "a_spark", wraith = "a_wraith",
-	qahwa_chair = "a_qahwa_chair", coal_iron = "a_coal_iron", bike_bell = "a_bike_bell", jumping_basket = "a_jumping_basket",
+	salawa = "a_salawa", abu_fanous = "a_abu_fanous", jathoom = "a_jathoom", omna_ghoula = "a_omna_ghoula",
 	dish = "a_dish", tower = "a_tower", tuktuk = "a_tuktuk", rigl = "rigl", watch = "ghaffir", nadaha = "nadaha", boss = "mansi"}
 
 ## the guide: [title en, title ar, body en, body ar]; {jump}-style keys are filled in with your controls
@@ -738,8 +738,8 @@ const GUIDE := [
 		"الضربات ورا بعض بتعمل كومبو. العفاريت اللي بتغلبها في أقل من ٣ ثواني بين كل واحد والتاني بتعمل سلسلة: ×٣ فلوس، ×٦ نور ومانا، ×١٠ زغروطة بترجّعلك صحة. أي ضربة تيجي فيك بتقطع الاتنين."],
 	["Weapons and craft marks", "الأسلحة والصنعة", "When you find a weapon, choose {attack} or {weapon_alt}. Replaced gear falls beside you. Many weapons carry a craft mark: Hot burns, Sharp lands critical hits, Heavy increases impact, Lucky earns more coins, and Thirsty restores mana. The gem shows each weapon's mark.",
 		"لما تلاقي سلاح، اختار {attack} أو {weapon_alt}. السلاح اللي بتبدّله بينزل جنبك. كتير من الأسلحة عليها صنعة: الحامية بتولّع، المسنونة بتعمل ضربات قاضية، التقيلة بتزقّ أكتر، المبروكة بتطلّع فلوس أكتر، والعطشانة بترجّع مانا. الجوهرة بتوريك صنعة كل سلاح."],
-	["Throwables and Noor skills", "الحاجات اللي بتترمي ومهارات النور", "{secondary} throws your equipped throwable. Assign skills to {skill} and {skill_alt}. Each skill has its own cooldown, and both spend mana. The Gear tab lists every item and skill.",
-		"{secondary} بيرمي المقذوف. حطّ مهاراتك على {skill} و{skill_alt}. كل مهارة بتتشحن لوحدها والاتنين بيصرفوا مانا. كل الأسلحة والمهارات موجودة في تبويب العِدّة."],
+	["Throwing weapons and Noor skills", "أسلحة الرمي ومهارات النور", "Equip a throwing weapon on {attack} or {weapon_alt}. Its cooldown belongs to that slot. Assign Noor skills to {skill} and {skill_alt}. Both skills spend mana.",
+		"حطّ سلاح الرمي في {attack} أو {weapon_alt}. كل خانة بتتشحن لوحدها. حطّ مهارات النور على {skill} و{skill_alt}، والاتنين بيصرفوا مانا."],
 	["Delivering", "التوصيل", "Find the key, open the locks, and reach a delivery door. Noor is banked when you deliver and unbanked Noor is lost if the run ends. Stand at a kiosk and press {move_down} to travel. {map} opens the map, where you can set a waypoint.",
 		"لاقي المفتاح، وافتح الأقفال، ووصل لباب التوصيل. النور بيتحوّش لما توصّل، واللي لسه معاك بيضيع لو الجولة خلصت. اقف عند كشك ودوس {move_down} عشان تتنقّل. {map} بيفتح الخريطة، وتقدر تحط عليها علامة."],
 	["Risks worth taking", "مخاطرة تستاهل", "A hexed parcel pays big, but one hit ends your night until you beat 8 afareet. The express chest closes when its shutter comes down. A rooftop arena pays a crafted weapon for 3 waves. Mona's side orders pay a tip. Gas cylinders blow up whatever is near them, you included.",
@@ -759,7 +759,7 @@ const GUIDE := [
 ]
 
 func _keys(txt: String) -> String:
-	for a in ["jump", "dash", "attack", "secondary", "skill", "map", "move_down", "radio"]:
+	for a in Controls.REBINDABLE:
 		txt = txt.replace("{%s}" % a, Controls.key_name(a))
 	return txt
 

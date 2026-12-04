@@ -267,13 +267,16 @@ func setup(district: Dictionary, seed_value: int) -> void:
 	var trim := Color(palette[1])
 	_setup_clouds(seed_value, sky_tint)
 	var base := H * 0.74
+	var art: String = D.get("art", "")
+	var regional := art in ["harbour", "ridge", "islands"]
 	# far skyline
 	_cur = []
 	var x := 0.0
 	var fh: Array = D.get("far_h", [30, 120])   # Godot-only districts set their own heights (same number of draws)
-	while x < LW:
-		var w := R(30, 90); var h := R(fh[0], fh[1])
-		_rect(x, base - h, w, H, farc); x += w + R(-6, 10)
+	if not regional:
+		while x < LW:
+			var w := R(30, 90); var h := R(fh[0], fh[1])
+			_rect(x, base - h, w, H, farc); x += w + R(-6, 10)
 	if name == "Downtown":   # a tall lattice tower on the river
 		var tx := LW * 0.62
 		_poly([Vector2(tx - 9, base), Vector2(tx - 5, base - 250), Vector2(tx - 12, base - 268), Vector2(tx + 12, base - 268), Vector2(tx + 5, base - 250), Vector2(tx + 9, base)], farc)
@@ -379,61 +382,14 @@ func setup(district: Dictionary, seed_value: int) -> void:
 			_poly([Vector2(fx - 22 * sc, fy), Vector2(fx + 22 * sc, fy), Vector2(fx + 16 * sc, fy + 6 * sc), Vector2(fx - 16 * sc, fy + 6 * sc)], Color("0b1222"))
 			_poly([Vector2(fx - 2 * sc, fy), Vector2(fx - 2 * sc, fy - 44 * sc), Vector2(fx + 22 * sc, fy - 4 * sc)], css("rgba(240,230,210,.85)"))
 			_rect(fx + 10 * sc, fy - 3 * sc, 3, 3, css("rgba(255,200,110,.9)"))
-	_draw_regional_skyline(D.get("art", ""), base, farc, trim)
+	_draw_regional_skyline(art, base, farc, trim)
 	_draw_district_landmarks(base, farc, trim)
 	_lists.far = _cur
-	# mid layer: closer blocks with lit windows and dishes
 	_cur = []
-	var mb := H * 0.86
-	var win := Color(D.win)
-	x = -20.0
-	while x < LW:
-		var mh2: Array = D.get("mid_h", [70, 200])
-		var w := R(60, 150); var h := R(mh2[0], mh2[1]); var top := mb - h
-		_rect(x, top, w, H, midc)
-		_rect(x + w - 12, top + 4, 12, H - top, midc.darkened(0.16))
-		_rect(x, top, w, 3, midc.lerp(trim, 0.20))
-		_rect(x + 4, top + 6, w - 8, 2, midc.darkened(0.20))
-		var wy := top + 12
-		while wy < H:
-			var wx := x + 8
-			while wx < x + w - 8:
-				var r := rng.next()
-				if r < 0.22:
-					var c := css("rgba(130,170,255,.55)") if r < 0.04 else Color(win, R(0.35, 0.8))
-					_rect(wx - 2, wy - 2, 10, 12, midc.darkened(0.32))
-					_rect(wx, wy, 6, 8, c.lerp(Color(trim, c.a), 0.26))
-					_rect(wx, wy + 4, 6, 1, midc.darkened(0.2))
-					_rect(wx - 2, wy + 9, 10, 2, midc.lerp(trim, 0.18))
-				wx += 14
-			wy += 18
-		var nd := RI(0, 4)
-		var k := 0
-		while k < nd:   # RI() is re-rolled each time round on the web, so match that
-			var dx := x + R(6, w - 16)
-			_poly(ell(dx, top - 5, 7, 4, -0.5, 0, TAU, 10), midc); _rect(dx - 1, top - 5, 2, 5, midc)
-			k += 1
-			nd = RI(0, 4)
-		if rng.next() < 0.15:
-			_rect(x + w * 0.5 - 1, top - 26, 2, 26, midc)
-		if name != "Downtown" and not river and rng.next() < 0.12:
-			var mh := R(70, 120)
-			_minaret(x + w * 0.5, top + 4, mh, 7, midc)
-		if river and rng.next() < 0.35:   # palm trees on the bank
-			var px2 := x + R(0, w); var ph := R(50, 90)
-			_rect(px2 - 2, top - ph + 20, 4, ph, midc)
-			for j in 6:
-				_poly(ell(px2 + cos(j) * 12, top - ph + 22 + sin(j) * 3, 14, 3, cos(j) * 0.7, 0, TAU, 10), midc)
-		x += w + R(0, 14)
-	_godot_mid(name, mb, midc, win)
-	if name == "Islamic Cairo":   # strings of lanterns between roofs
-		for i in 14:
-			var x0 := R(0, LW); var y0 := R(mb - 200, mb - 90); var ln := R(80, 160)
-			_stroke(quad(Vector2(x0, y0), Vector2(x0 + ln / 2, y0 + 24), Vector2(x0 + ln, y0)), css("rgba(255,220,160,.25)"), 1)
-			for j in range(1, 8):
-				var q := j / 8.0
-				var lc: Color = Color(pick(["#ffcf6b", "#ff7f6b", "#7fe0c9", "#ffd9a0"]), 0.8)
-				_rect(x0 + ln * q - 1.5, y0 + 24 * 4 * q * (1 - q) * 0.5 * 2, 3, 4, lc)
+	if regional:
+		_draw_regional_midground(art, midc, trim)
+	else:
+		_draw_city_mid(name, river, midc, trim)
 	_lists.mid = _cur
 	# foreground: near rooftops and cables (the web blurs these a little, like a camera's depth of field)
 	_cur = []
@@ -494,6 +450,78 @@ func setup(district: Dictionary, seed_value: int) -> void:
 	_haze.color = css(D.haze)
 	for n in [_clouds, _far, _mid, _fog_b, _fog_f, _fore]:
 		n.queue_redraw()
+
+func _draw_city_mid(name: String, river: bool, midc: Color, trim: Color) -> void:
+	var mb := H * 0.86
+	var win := Color(D.win)
+	var x := -20.0
+	while x < LW:
+		var mh2: Array = D.get("mid_h", [70, 200])
+		var w := R(60, 150); var h := R(mh2[0], mh2[1]); var top := mb - h
+		_rect(x, top, w, H, midc)
+		_rect(x + w - 12, top + 4, 12, H - top, midc.darkened(0.16))
+		_rect(x, top, w, 3, midc.lerp(trim, 0.20))
+		_rect(x + 4, top + 6, w - 8, 2, midc.darkened(0.20))
+		var wy := top + 12
+		while wy < H:
+			var wx := x + 8
+			while wx < x + w - 8:
+				var r := rng.next()
+				if r < 0.22:
+					var c := css("rgba(130,170,255,.55)") if r < 0.04 else Color(win, R(0.35, 0.8))
+					_rect(wx - 2, wy - 2, 10, 12, midc.darkened(0.32))
+					_rect(wx, wy, 6, 8, c.lerp(Color(trim, c.a), 0.26))
+					_rect(wx, wy + 4, 6, 1, midc.darkened(0.2))
+					_rect(wx - 2, wy + 9, 10, 2, midc.lerp(trim, 0.18))
+				wx += 14
+			wy += 18
+		var nd := RI(0, 4)
+		var k := 0
+		while k < nd:   # RI() is re-rolled each time round on the web, so match that
+			var dx := x + R(6, w - 16)
+			_poly(ell(dx, top - 5, 7, 4, -0.5, 0, TAU, 10), midc); _rect(dx - 1, top - 5, 2, 5, midc)
+			k += 1
+			nd = RI(0, 4)
+		if rng.next() < 0.15:
+			_rect(x + w * 0.5 - 1, top - 26, 2, 26, midc)
+		if name != "Downtown" and not river and rng.next() < 0.12:
+			var mh := R(70, 120)
+			_minaret(x + w * 0.5, top + 4, mh, 7, midc)
+		if river and rng.next() < 0.35:   # palm trees on the bank
+			var px2 := x + R(0, w); var ph := R(50, 90)
+			_rect(px2 - 2, top - ph + 20, 4, ph, midc)
+			for j in 6:
+				_poly(ell(px2 + cos(j) * 12, top - ph + 22 + sin(j) * 3, 14, 3, cos(j) * 0.7, 0, TAU, 10), midc)
+		x += w + R(0, 14)
+	_godot_mid(name, mb, midc, win)
+	if name == "Islamic Cairo":   # strings of lanterns between roofs
+		for i in 14:
+			var x0 := R(0, LW); var y0 := R(mb - 200, mb - 90); var ln := R(80, 160)
+			_stroke(quad(Vector2(x0, y0), Vector2(x0 + ln / 2, y0 + 24), Vector2(x0 + ln, y0)), css("rgba(255,220,160,.25)"), 1)
+			for j in range(1, 8):
+				var q := j / 8.0
+				var lc: Color = Color(pick(["#ffcf6b", "#ff7f6b", "#7fe0c9", "#ffd9a0"]), 0.8)
+				_rect(x0 + ln * q - 1.5, y0 + 24 * 4 * q * (1 - q) * 0.5 * 2, 3, 4, lc)
+
+func _draw_regional_midground(art: String, ink: Color, trim: Color) -> void:
+	# Lower outlines leave the playable decks and ledges against open space.
+	for x in range(-60, int(LW), 170):
+		var step := float(posmod(x, 23))
+		match art:
+			"harbour":
+				var y := 475.0 + step
+				_stroke([Vector2(x, y), Vector2(x + 68, y + 1)], Color(trim, 0.25), 1)
+				_stroke([Vector2(x + 35, y + 26), Vector2(x + 108, y + 26)], Color(trim, 0.17), 1)
+			"ridge":
+				var y := 452.0 + step
+				_poly([Vector2(x - 28, H), Vector2(x + 13, y), Vector2(x + 82, y - 16),
+					Vector2(x + 118, y + 4), Vector2(x + 190, H)], Color(ink, 0.71))
+				_stroke([Vector2(x + 16, y + 16), Vector2(x + 79, y + 2), Vector2(x + 115, y + 20)],
+					Color(trim, 0.19), 2)
+			"islands":
+				var y := 485.0 + step
+				_stroke([Vector2(x, y), Vector2(x + 51, y), Vector2(x + 77, y + 3)], Color(trim, 0.25), 1.5)
+				_stroke([Vector2(x + 22, y + 15), Vector2(x + 55, y + 17)], Color(trim, 0.15), 1)
 
 func _setup_clouds(seed_value: int, tint: Color) -> void:
 	var cosmetic := RandomNumberGenerator.new()

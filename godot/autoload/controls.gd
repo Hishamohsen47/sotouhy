@@ -4,17 +4,17 @@ extends Node
 ## Pads use Godot's built-in Xbox / PlayStation mapping: bottom face button (A / ✕) jumps,
 ## right face button (B / ○) or the right trigger rolls, the d-pad or left stick moves.
 ## The left and top face buttons use the two weapons. The shoulder buttons cast
-## the two Noor skills, and the left trigger throws the carried throwable.
+## the two Noor skills. Throwables share the X/Y weapon slots.
 
 const DEADZONE := 0.3
 ## The actions the player can rebind on the keyboard in Settings → Controls.
 ## A rebind replaces the action's main key (its first key); the other keys stay as spares, except a key taken
 ## by another action, which that action loses. Saved in user://settings.cfg under [keys].
-const REBINDABLE := ["move_left", "move_right", "move_down", "jump", "attack", "weapon_alt", "skill", "skill_alt", "secondary", "dash", "map", "pause", "radio", "flask"]
+const REBINDABLE := ["move_left", "move_right", "move_down", "jump", "attack", "weapon_alt", "skill", "skill_alt", "dash", "map", "pause", "radio", "flask"]
 const ACTION_NAME := {
 	"move_left": ["Move left", "شمال"], "move_right": ["Move right", "يمين"], "move_down": ["Down (drop, slam)", "تحت (انزل، دبّة)"],
 	"jump": ["Jump", "نط"], "attack": ["Weapon 1 (hold: heavy)", "السلاح الأول (اضغط مطوّل للتقيلة)"],
-	"weapon_alt": ["Weapon 2 (hold: heavy)", "السلاح التاني (اضغط مطوّل للتقيلة)"], "secondary": ["Throw", "ارمي"],
+	"weapon_alt": ["Weapon 2 (hold: heavy)", "السلاح التاني (اضغط مطوّل للتقيلة)"],
 	"skill": ["Noor skill 1", "مهارة النور الأولى"], "skill_alt": ["Noor skill 2", "مهارة النور التانية"],
 	"dash": ["Roll", "دحرجة"], "map": ["Map", "الخريطة"], "pause": ["Pause", "استراحة"],
 	"radio": ["Radio station", "محطة الراديو"], "flask": ["Drink health flask", "اشرب قزازة علاج"]}
@@ -38,7 +38,6 @@ func _setup() -> void:
 	_add("dash", [KEY_SHIFT, KEY_L], [JOY_BUTTON_B], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]])
 	_add("attack", [KEY_J, KEY_X], [JOY_BUTTON_X], [])
 	_add("weapon_alt", [KEY_U, KEY_H], [JOY_BUTTON_Y], [])
-	_add("secondary", [KEY_K, KEY_C], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]])
 	_add("skill", [KEY_Q, KEY_I, KEY_V], [JOY_BUTTON_RIGHT_SHOULDER], [])
 	_add("skill_alt", [KEY_E, KEY_G], [JOY_BUTTON_LEFT_SHOULDER], [])
 	_add("map", [KEY_TAB], [JOY_BUTTON_BACK], [])
@@ -82,9 +81,6 @@ func button_name(action: String) -> String:
 	var b := main_button(action)
 	if b >= 0:
 		return (BTN_SONY if sony else BTN_XBOX).get(b, "Button %d" % b)
-	for event in InputMap.action_get_events(action):
-		if event is InputEventJoypadMotion and event.axis == JOY_AXIS_TRIGGER_LEFT:
-			return "L2" if sony else "LT"
 	return "—"
 
 func binding_name(action: String) -> String:

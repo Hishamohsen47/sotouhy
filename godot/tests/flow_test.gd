@@ -92,7 +92,7 @@ func _ready() -> void:
 	check(dispatch_layouts.size() == 3, "Teta, Am Sayed and Mona use three distinct room layouts")
 	check(Save.meta.get("dispatch_intro", false) and not main.practice, "Mona starts the run after the rescue briefing")
 	check(Save.meta.story.has("city"), "and unlocks the first notebook page")
-	check(main.state == "play" and main.menus.page == "" and P.max_hp == 125 and P.sec == "slipper", "a run starts with the workshop upgrades (125 life, shibshib)")
+	check(main.state == "play" and main.menus.page == "" and P.max_hp == 125 and P.weapon_alt == "slipper", "a run starts with workshop health and shibshib in the second weapon slot")
 	var delivery_map = main.hud.map_full
 	var delivery_door: Dictionary = main.first_delivery_door()
 	check(not delivery_door.is_empty() and delivery_map.wp_aim().get("delivery", false), "the first courier has a route to the delivery door")
@@ -125,7 +125,7 @@ func _ready() -> void:
 	tch = tch.duplicate(); tch.pressed = false
 	Input.parse_input_event(tch)
 	await get_tree().process_frame
-	check(acts.size() == 14 and ["move_left", "move_right", "jump", "attack", "weapon_alt", "dash", "secondary", "skill", "skill_alt", "pause", "flask"].all(func(a): return acts.has(a)) and held and not Input.is_action_pressed("jump"),
+	check(acts.size() == 13 and ["move_left", "move_right", "jump", "attack", "weapon_alt", "dash", "skill", "skill_alt", "pause", "flask"].all(func(a): return acts.has(a)) and held and not Input.is_action_pressed("jump"),
 		"touch buttons cover every action, and tapping ▲ presses jump")
 	var map_up: TouchScreenButton = pad._buttons[acts.find("move_up")]
 	check(not map_up.visible, "the map up control stays hidden while running")
@@ -144,7 +144,7 @@ func _ready() -> void:
 	check(map_up.visible and main.hud.map_full.cur == 0, "touch can move the map cursor up a row")
 	var alt_weapon_button: TouchScreenButton = pad._buttons[acts.find("weapon_alt")]
 	var alt_skill_button: TouchScreenButton = pad._buttons[acts.find("skill_alt")]
-	check(not alt_weapon_button.visible and not alt_skill_button.visible, "alternate combat controls hide while the map is open")
+	check(alt_weapon_button.visible and not alt_skill_button.visible, "weapon two clears the map waypoint and the alternate skill hides")
 	map_touch = map_touch.duplicate()
 	map_touch.pressed = false
 	Input.parse_input_event(map_touch)
@@ -257,12 +257,11 @@ func _ready() -> void:
 	P.mana = 0
 	main.shop_buy(ful)
 	check(cheap_pr == roundi(base_pr * 0.8) and P.mana == P.mana_max and main.META_DEF.any(func(m): return m.id == "friend"), "the ful sandwich fills mana and Am Sayed's friend makes the stall cheaper")
-	# rebinding: K becomes jump, so throw loses K but keeps C; reset brings Space back
-	Controls.rebind("jump", KEY_K)
-	var sec_keys := InputMap.action_get_events("secondary").filter(func(ev): return ev is InputEventKey).map(func(ev): return ev.physical_keycode)
-	check(Controls.main_key("jump") == KEY_K and not sec_keys.has(KEY_K) and sec_keys.has(KEY_C) and Controls.key_name("jump") == "K", "a rebound key moves to its new action and leaves the old one")
+	Controls.rebind("jump", KEY_U)
+	var alt_keys := InputMap.action_get_events("weapon_alt").filter(func(ev): return ev is InputEventKey).map(func(ev): return ev.physical_keycode)
+	check(Controls.main_key("jump") == KEY_U and not alt_keys.has(KEY_U) and not alt_keys.is_empty(), "a rebound key moves to its new action and leaves the old one")
 	Controls.reset_keys()
-	check(Controls.main_key("jump") == KEY_SPACE and Controls.main_key("secondary") == KEY_K, "reset brings the standard keys back")
+	check(Controls.main_key("jump") == KEY_SPACE and Controls.main_key("weapon_alt") == KEY_U, "reset brings the standard keys back")
 	# Godot-only afareet: spark afreet and laundry wraith appear across seeds; El-Ghaffir guards the door in district 2
 	var types := {}
 	for sd in range(1, 9):
@@ -401,7 +400,7 @@ func _ready() -> void:
 	Controls.reset_keys()
 	check(Controls.main_button("attack") == JOY_BUTTON_X and Controls.main_button("weapon_alt") == JOY_BUTTON_Y, "reset maps weapon slots to X and Y")
 	check(Controls.main_button("skill") == JOY_BUTTON_RIGHT_SHOULDER and Controls.main_button("skill_alt") == JOY_BUTTON_LEFT_SHOULDER, "reset maps the Noor skills to RB and LB")
-	check(Controls.button_name("secondary") in ["LT", "L2"] and Controls.main_key("secondary") == KEY_K, "the throwable stays on K and now uses the left trigger")
+	check(not InputMap.has_action("secondary"), "throwing is part of the two weapon actions and has no left-trigger action")
 	var elite_new := false
 	for sd in range(1, 30):
 		var lvx: Dictionary = main.MazeGen.new().generate(2, 1, sd, main.data)
@@ -1131,8 +1130,6 @@ func _ready() -> void:
 			check(enemy.hp < 999.0, "%s lands its finisher" % id)
 			if id == "matwa":
 				check(enemy.get("slow", 0.0) > 0, "Matwa's finisher slows the target")
-			elif id == "tanaya":
-				check(enemy.vx < 0, "Tanaya pulls a target toward Sotouhy")
 			elif id == "motaaded":
 				var behind := enemy.duplicate()
 				behind.x = P.x - 45; behind.hp = 999.0
@@ -1647,7 +1644,7 @@ func _ready() -> void:
 	pad58._input(touch58)
 	check(is_zero_approx(pad58.movement_axis()), "lifting the movement thumb stops motion")
 	pad58.force = false
-	for action59 in ["jump", "attack", "secondary", "dash"]:
+	for action59 in ["jump", "attack", "weapon_alt", "dash"]:
 		main._open_map(false)
 		var confirm59 := InputEventAction.new()
 		confirm59.action = action59
@@ -1733,7 +1730,7 @@ func _ready() -> void:
 	Save.meta.suspend.nour.erase("flasks")
 	main.continue_run()
 	check(P.flasks == 3, "a save from before flasks starts with three charges")
-	check(main.combat.SECONDS.has("kanzaya") and not main.combat.WEAPONS.has("kanzaya"), "Kanzaya is equipped as a throwable only")
+	check(main.combat.SECONDS.has("kanzaya") and main.combat.weapon_ids().has("kanzaya"), "Kanzaya is a throwing weapon available to either slot")
 	main.new_run(3, false)
 	main.start_district()
 	P.sec = "kanzaya"
@@ -1993,7 +1990,7 @@ func _ready() -> void:
 	_test_crossroads(main)
 	var saved_run: Dictionary = Save.meta.get("suspend", {}).duplicate(true)
 	main.start_practice("motaaded", "slipper")
-	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.sec == "slipper", "weapon practice enters with the chosen loadout")
+	check(main.practice and main.state == "play" and P.weapon == "motaaded" and P.weapon_alt == "slipper", "weapon practice places the chosen throwing weapon in Y")
 	check(main.combat.lv.enemies.size() == 3, "the practice room has three targets")
 	var target: Dictionary = main.combat.lv.enemies[0]
 	main.combat.damage_enemy(target, 2000, 1.0, true, "")
@@ -2008,6 +2005,22 @@ func _ready() -> void:
 	main._suspend()
 	main.continue_run()
 	check(P.weapon_alt == "broom" and P.mark_alt == "hot" and P.skill_alt == "bolts", "continuing a run restores the Y weapon, its mark and LB ability")
+	var legacy78: Dictionary = Save.meta.suspend.duplicate(true)
+	legacy78.nour.weapon = "tanaya"
+	legacy78.nour.sec = "kanzaya"
+	Save.meta.suspend = legacy78
+	main.continue_run()
+	check(P.weapon == "matwa" and P.weapon_alt == "broom" and main.room.lv.items.any(func(it): return it.id == "kanzaya" and it.get("recovered_weapon", false)),
+		"Round 77 loadouts retain both weapons and recover the former LT weapon on the ground")
+	legacy78.nour.weapon_alt = ""
+	Save.meta.suspend = legacy78
+	main.continue_run()
+	check(P.weapon == "matwa" and P.weapon_alt == "kanzaya", "an old LT weapon fills an empty Y slot")
+	var retired78 := {noor = 7, lv = {tanaya = 1}, beasts = {qahwa_chair = 3}, met = {bike_bell = 1}}
+	Save._upgrade_legacy_profile(retired78)
+	Save._upgrade_legacy_profile(retired78)
+	check(retired78.noor == 47 and not retired78.lv.has("tanaya") and retired78.beasts == {salawa = 3} and retired78.met == {jathoom = 1},
+		"old unlocks are refunded once and previous bestiary discoveries follow the folklore replacements")
 	main.to_title()
 	_test_save_slots(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))

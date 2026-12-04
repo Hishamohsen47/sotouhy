@@ -274,9 +274,9 @@ func _refresh() -> void:
 	if map_full.travel:
 		map_title.text = Lang.t("Travel: ← → pick a kiosk, jump to go", "تنقّل: ← → اختار كشك، ونط عشان تروح")
 	elif touch:
-		map_title.text = Lang.t("Pick a room · Right ▲ marks it · ✦ clears it", "اختار أوضة · ▲ اليمين يحط علامة · ✦ يشيلها")
+		map_title.text = Lang.t("Pick a room · Jump marks it · Weapon 2 clears it", "اختار أوضة · النط يحط علامة · سلاح ٢ يشيلها")
 	else:
-		map_title.text = Lang.t("Map: arrows pick a room, jump sets a waypoint, throw clears it", "الخريطة: الأسهم تختار أوضة، النط يحط علامة، الرمي يشيلها")
+		map_title.text = Lang.t("Map · Arrows pick a room · Jump marks it · Weapon 2 clears it", "الخريطة · الأسهم تختار أوضة · النط يحط علامة · السلاح التاني يشيلها")
 	map_guide.text = Lang.t("▯ Delivery door   ● Kiosk   ■ Chest   ◇ Waypoint   ◉ Trial", "▯ باب التوصيل   ● كشك   ■ صندوق   ◇ علامة الطريق   ◉ تحدّي")
 	if map_full.travel:
 		map_guide.text = Lang.t("Only discovered kiosks are available for travel.", "تقدر تتنقّل للأكشاك اللي اكتشفتها.")
@@ -286,15 +286,15 @@ func _refresh() -> void:
 	elif pad_k != "":
 		var pad_keys := [Controls.button_name("jump"), Controls.button_name("dash"),
 			Controls.button_name("attack"), Controls.button_name("weapon_alt"), Controls.button_name("skill"),
-			Controls.button_name("skill_alt"), Controls.button_name("secondary"), Controls.button_name("map"), Controls.button_name("pause")]
-		hint.text = Lang.t("%s jump · %s roll · %s/%s weapons · %s/%s Noor · %s throw · %s map · %s pause" % pad_keys,
-			"%s نط · %s دحرجة · %s/%s سلاح · %s/%s نور · %s ارمي · %s الخريطة · %s استراحة" % pad_keys)
+			Controls.button_name("skill_alt"), Controls.button_name("map"), Controls.button_name("pause")]
+		hint.text = Lang.t("%s jump · %s roll · %s/%s weapons · %s/%s Noor · %s map · %s pause" % pad_keys,
+			"%s نط · %s دحرجة · %s/%s سلاح · %s/%s نور · %s الخريطة · %s استراحة" % pad_keys)
 	else:
 		var k := func(a): return Controls.key_name(a)   # the keys can be changed in Settings → Controls
 		var keys := [k.call("move_left"), k.call("move_right"), k.call("jump"), k.call("dash"), k.call("attack"),
-			k.call("weapon_alt"), k.call("skill"), k.call("skill_alt"), k.call("secondary"), k.call("map"), k.call("pause")]
-		hint.text = Lang.t("%s/%s move · %s jump · %s roll · %s/%s weapons · %s/%s Noor · %s throw · %s map · %s pause" % keys,
-			"%s/%s تمشي · %s نط · %s دحرجة · %s/%s سلاح · %s/%s نور · %s ارمي · %s الخريطة · %s استراحة" % keys)
+			k.call("weapon_alt"), k.call("skill"), k.call("skill_alt"), k.call("map"), k.call("pause")]
+		hint.text = Lang.t("%s/%s move · %s jump · %s roll · %s/%s weapons · %s/%s Noor · %s map · %s pause" % keys,
+			"%s/%s تمشي · %s نط · %s دحرجة · %s/%s سلاح · %s/%s نور · %s الخريطة · %s استراحة" % keys)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_IN and root:
