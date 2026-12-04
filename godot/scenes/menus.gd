@@ -327,8 +327,9 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 78
+const PATCH_ROUND := 79
 const PATCH_NOTES := [
+	["Five districts from photographs", "خمس مناطق من الصور", "Explore the corner balconies, metro crossing, canal pump, Sinai oasis and Aswan temple.", "استكشف بلكونات الناصية وكوبري المترو وطلمبة الري وواحة سينا ومعبد أسوان."],
 	["Folklore and steel", "عفاريت وحديد", "Four folklore afareet, a single pair of slots for all weapons, and new district artwork.", "أربع عفاريت من الحواديت، خانتين لكل الأسلحة، ورسومات جديدة للأحياء."],
 	["Three saves and two loadouts", "تلات ملفات وخانتين", "Pick a save slot, assign two weapons and two skills, and meet four roaming afareet.", "اختار ملف حفظ، وجهّز سلاحين ومهارتين، وقابل أربع عفاريت بتتنقّل بين الأحياء."],
 	["Crossroads", "مفترق الطرق", "New district routes, selectable regional departures, and a longer rescue opening.", "سكك جديدة لكل حي، ومشاوير سفر تختارها، ومقدّمة إنقاذ أطول."],

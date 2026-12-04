@@ -13,11 +13,13 @@ const TROW := 18
 const CW := TS * TCOL
 const CH := TS * TROW
 const DistrictSurfaces := preload("res://scripts/district_surfaces.gd")
+const PhotoLandmarks := preload("res://scripts/photo_landmarks.gd")
 
 var c: Dictionary
 var m: Dictionary        # the maze: tiles, cols, rows
 var D: Dictionary
 var tex_win: Texture2D
+var landmark: Dictionary = {}
 
 func setup(cell: Dictionary, maze: Dictionary, district: Dictionary, windows: Texture2D) -> void:
 	c = cell; m = maze; D = district; tex_win = windows
@@ -164,6 +166,8 @@ func _draw() -> void:
 			y += 4
 	if c.get("art", "") != "":
 		_room_art()
+	if not landmark.is_empty():
+		PhotoLandmarks.draw_stop(self, Vector2(landmark.x, landmark.y) - position, landmark)
 	for y in TROW:
 		for x in TCOL:
 			if t(x, y) == "p":

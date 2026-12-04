@@ -1948,13 +1948,15 @@ func _setup_campaign_section() -> void:
 	var lv: Dictionary = room.lv
 	if run.daily:
 		return
-	var stop := CampaignSections.stop_at(room, di, loop)
+	var stop := CampaignSections.stop_at(room, di, loop, run.get("crossroads", false))
 	if stop.is_empty():
 		return
 	lv.campaign_stop = stop
 	stop.claimed = run.get("campaign_stops", {}).has("%d:%d" % [loop, di])
 	var x: float = stop.x
 	var y: float = stop.y
+	if stop.has("deck"):
+		room.oneway.append(stop.deck)
 	match di:
 		2, 7, 8:
 			var art: String = "nile" if di == 2 else ("planter" if di == 7 else "scaffold")
@@ -1967,12 +1969,14 @@ func _setup_campaign_section() -> void:
 		4:
 			room.oneway.append({x = x - 57.0, y = y - 64.0, w = 114.0, h = 8.0, plank = true, route_platform = "planter"})
 		5:
-			for side in [-1, 1]:
-				lv.props.append({kind = "vent", x = x + side * 43.0, y = y, w = 24.0, t = 1.35 + side,
-					on = false, used = false, wob = 0.0})
+			if not stop.has("deck"):
+				for side in [-1, 1]:
+					lv.props.append({kind = "vent", x = x + side * 43.0, y = y, w = 24.0, t = 1.35 + side,
+						on = false, used = false, wob = 0.0})
 		6:
 			lv.props.append({kind = "hay", x = x - 42.0, y = y, w = 40.0, t = 0.0, on = false, used = false, wob = 0.0})
-			room.oneway.append({x = x - 35.0, y = y - 88.0, w = 97.0, h = 8.0, plank = true, route_platform = "planter"})
+			if not stop.has("deck"):
+				room.oneway.append({x = x - 35.0, y = y - 88.0, w = 97.0, h = 8.0, plank = true, route_platform = "planter"})
 	room.refresh()
 
 func _update_campaign_section() -> void:
