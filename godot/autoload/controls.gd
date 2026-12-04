@@ -3,19 +3,20 @@ extends Node
 ## Keys match the web game: arrows/WASD move, Space/Up/W/Z jump, Shift/L roll.
 ## Pads use Godot's built-in Xbox / PlayStation mapping: bottom face button (A / ✕) jumps,
 ## right face button (B / ○) or the right trigger rolls, the d-pad or left stick moves.
-## J/X or the left face button (X / □) hits (hold to charge a heavy), K/C or Y / △ / LB throws,
-## Q/I/V or RB / R1 / the left trigger casts the Noor skill.
+## The left and top face buttons use the two weapons. The shoulder buttons cast
+## the two Noor skills, and the left trigger throws the carried throwable.
 
 const DEADZONE := 0.3
-## the actions the player can rebind in Settings → Controls, on the keyboard and on a pad (buttons only;
-## the sticks, the d-pad moves and the triggers stay as they are).
+## The actions the player can rebind on the keyboard in Settings → Controls.
 ## A rebind replaces the action's main key (its first key); the other keys stay as spares, except a key taken
 ## by another action, which that action loses. Saved in user://settings.cfg under [keys].
-const REBINDABLE := ["move_left", "move_right", "move_down", "jump", "attack", "secondary", "skill", "dash", "map", "pause", "radio", "flask"]
+const REBINDABLE := ["move_left", "move_right", "move_down", "jump", "attack", "weapon_alt", "skill", "skill_alt", "secondary", "dash", "map", "pause", "radio", "flask"]
 const ACTION_NAME := {
 	"move_left": ["Move left", "شمال"], "move_right": ["Move right", "يمين"], "move_down": ["Down (drop, slam)", "تحت (انزل، دبّة)"],
-	"jump": ["Jump", "نط"], "attack": ["Hit (hold: heavy)", "اضرب (اضغط كتير: تقيلة)"], "secondary": ["Throw", "ارمي"],
-	"skill": ["Noor skill", "مهارة النور"], "dash": ["Roll", "دحرجة"], "map": ["Map", "الخريطة"], "pause": ["Pause", "استراحة"],
+	"jump": ["Jump", "نط"], "attack": ["Weapon 1 (hold: heavy)", "السلاح الأول (اضغط مطوّل للتقيلة)"],
+	"weapon_alt": ["Weapon 2 (hold: heavy)", "السلاح التاني (اضغط مطوّل للتقيلة)"], "secondary": ["Throw", "ارمي"],
+	"skill": ["Noor skill 1", "مهارة النور الأولى"], "skill_alt": ["Noor skill 2", "مهارة النور التانية"],
+	"dash": ["Roll", "دحرجة"], "map": ["Map", "الخريطة"], "pause": ["Pause", "استراحة"],
 	"radio": ["Radio station", "محطة الراديو"], "flask": ["Drink health flask", "اشرب قزازة علاج"]}
 var _defaults := {}   # action -> its first key at start-up, for "reset"
 var _pad_defaults := {}   # action -> its first pad button at start-up
@@ -36,8 +37,10 @@ func _setup() -> void:
 	_add("jump", [KEY_SPACE, KEY_UP, KEY_W, KEY_Z], [JOY_BUTTON_A], [])
 	_add("dash", [KEY_SHIFT, KEY_L], [JOY_BUTTON_B], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]])
 	_add("attack", [KEY_J, KEY_X], [JOY_BUTTON_X], [])
-	_add("secondary", [KEY_K, KEY_C], [JOY_BUTTON_Y, JOY_BUTTON_LEFT_SHOULDER], [])
-	_add("skill", [KEY_Q, KEY_I, KEY_V], [JOY_BUTTON_RIGHT_SHOULDER], [[JOY_AXIS_TRIGGER_LEFT, 1.0]])
+	_add("weapon_alt", [KEY_U, KEY_H], [JOY_BUTTON_Y], [])
+	_add("secondary", [KEY_K, KEY_C], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]])
+	_add("skill", [KEY_Q, KEY_I, KEY_V], [JOY_BUTTON_RIGHT_SHOULDER], [])
+	_add("skill_alt", [KEY_E, KEY_G], [JOY_BUTTON_LEFT_SHOULDER], [])
 	_add("map", [KEY_TAB], [JOY_BUTTON_BACK], [])
 	_add("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START], [])
 	# testing helpers (not in the web game), keyboard only now that the pad buttons fight
@@ -73,12 +76,19 @@ func main_button(action: String) -> int:
 const BTN_XBOX := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Back", 6: "Start", 7: "L3", 8: "R3", 9: "LB", 10: "RB", 11: "D-pad up", 12: "D-pad down", 13: "D-pad left", 14: "D-pad right"}
 const BTN_SONY := {0: "✕", 1: "○", 2: "□", 3: "△", 4: "Share", 6: "Options", 7: "L3", 8: "R3", 9: "L1", 10: "R1", 11: "D-pad up", 12: "D-pad down", 13: "D-pad left", 14: "D-pad right"}
 
-## the main pad button's name for the connected pad (Xbox names when none is connected)
+## Pad binding name for the connected pad (Xbox names when none is connected).
 func button_name(action: String) -> String:
+	var sony := pad_kind() == "sony"
 	var b := main_button(action)
-	if b < 0:
-		return "—"
-	return (BTN_SONY if pad_kind() == "sony" else BTN_XBOX).get(b, "Button %d" % b)
+	if b >= 0:
+		return (BTN_SONY if sony else BTN_XBOX).get(b, "Button %d" % b)
+	for event in InputMap.action_get_events(action):
+		if event is InputEventJoypadMotion and event.axis == JOY_AXIS_TRIGGER_LEFT:
+			return "L2" if sony else "LT"
+	return "—"
+
+func binding_name(action: String) -> String:
+	return button_name(action) if not Input.get_connected_joypads().is_empty() else key_name(action)
 
 ## make `button` the action's main pad button; any other action that used it loses it
 func rebind_button(action: String, button: int, save := true) -> void:
@@ -156,7 +166,15 @@ func _load_keys() -> void:
 		for a in cfg.get_section_keys("keys"):
 			if a in REBINDABLE:
 				rebind(a, int(cfg.get_value("keys", a)), false)
-
+		# Old profiles may already use both keys assigned to a new action.
+		for action in ["weapon_alt", "skill_alt"]:
+			if not cfg.has_section_key("keys", action) and main_key(action) == KEY_NONE:
+				for key in [KEY_M, KEY_O, KEY_Y, KEY_8, KEY_9]:
+					var in_use := REBINDABLE.any(func(other):
+						return InputMap.action_get_events(other).any(func(event): return event is InputEventKey and event.physical_keycode == key))
+					if not in_use:
+						rebind(action, key, false)
+						break
 
 func _pad_ui(action: String, button: int) -> void:
 	if not InputMap.has_action(action):

@@ -72,10 +72,14 @@ var noor := 0
 # combat state (Phase 3), same names as the web's P
 var combat: Node2D            # scripts/combat.gd, or null in movement-only tests
 var weapon := "stick"
+var weapon_alt := ""
+var weapon_slot := 0
 var sec := ""                 # the "Spare shibshib" workshop upgrade starts runs with the slipper
 var sec_cd := 0.0
 var skill := "nova"
 var skill_cd := 0.0
+var skill_alt := ""
+var skill_alt_cd := 0.0
 var mana := 60.0
 var mana_max := 100.0
 var mana_flash := 0.0
@@ -83,6 +87,7 @@ var ward := 0.0
 var rush := 0.0   # a goal on match night: faster for a moment (Godot only)
 var wrap := 0.0   # wrapped in a laundry wraith's sheet: slower while > 0 (Godot only)
 var chg := -1.0               # charge time while attack is held (-1 = not charging)
+var charge_slot := 0
 var combo := 0
 var combo_t := 0.0
 var combo_pop := 0.0
@@ -104,8 +109,23 @@ func reset_perks() -> void:
 	perks = PERKS0.duplicate()
 
 ## held inputs, set every tick by main.gd (or by tests)
-var inp := {left = false, right = false, down = false, jump = false, attack = false}
+var inp := {left = false, right = false, down = false, jump = false, attack = false, weapon_alt = false}
 var touch_x := 0.0
+
+func weapon_at(slot: int) -> String:
+	return weapon_alt if slot == 1 else weapon
+
+func mark_at(slot: int) -> String:
+	return mark_alt if slot == 1 else mark
+
+func held_weapon() -> String:
+	if atk:
+		return atk.get("weapon", weapon_at(weapon_slot))
+	var held := weapon_at(weapon_slot)
+	return weapon if held.is_empty() else held
+
+func attack_held(slot: int) -> bool:
+	return bool(inp.get("weapon_alt" if slot == 1 else "attack", false))
 
 @onready var sprite: Sprite2D = get_node_or_null("Sprite")
 
@@ -174,6 +194,7 @@ func step(dt: float) -> void:
 		roll_cd -= dt
 	if sec_cd > 0: sec_cd -= dt
 	if skill_cd > 0: skill_cd -= dt
+	if skill_alt_cd > 0: skill_alt_cd -= dt
 	if ward > 0: ward -= dt
 	mana = minf(mana_max, mana + dt * 2.5 * (1 + perks.regen))
 	if hp_hold > 0:
@@ -187,11 +208,11 @@ func step(dt: float) -> void:
 	if combat:
 		# charged heavy attack: hold attack for CHARGE seconds, then let go
 		if chg >= 0:
-			if inp.attack and dash_t <= 0:
+			if attack_held(charge_slot) and dash_t <= 0:
 				chg += dt
 			else:
 				if chg >= combat.CHARGE and dash_t <= 0:
-					combat.start_heavy()
+					combat.start_heavy(charge_slot)
 				chg = -1
 		combat.update(dt)
 	# horizontal
@@ -208,7 +229,7 @@ func step(dt: float) -> void:
 		var acc := 3400.0 if ground else 1950.0
 		var mx := 110.0 if (atk and ground) else 270.0
 		if atk and ground and combat:
-			match weapon:
+			match held_weapon():
 				"ali": mx = 220.0
 				"motaaded": mx = 55.0 if atk.ph == "act" else 85.0
 		if wrap > 0:
@@ -264,7 +285,7 @@ func step(dt: float) -> void:
 		vy += GRAVITY * gravity_scale * dt
 		if atk and not ground and vy > 0 and not slam:
 			vy *= exp(-5.0 * dt)
-		glide = (perks.glide or (combat != null and combat.WEAPONS[weapon].get("float", false))) and inp.jump and vy > 0
+		glide = (perks.glide or (combat != null and combat.WEAPONS[held_weapon()].get("float", false))) and inp.jump and vy > 0
 		sliding = wall_t > 0 and vy > 0 and want != -wall_dir and wall_j < same_max and wall_all < WALL.total
 		var ff: bool = inp.down and vy > 0 and not sliding and not glide and not slam   # fast-fall: hold down in the air
 		if ff:
@@ -561,6 +582,8 @@ func _draw() -> void:
 
 var mark := ""          # Godot round 24: the craft mark on the weapon you hold (combat.MARKS), "" for none
 var mark_n := 0         # hits landed, for the Sharp mark
+var mark_alt := ""
+var mark_alt_n := 0
 var curse := 0          # Godot round 23: afareet left to defeat before a hexed parcel's curse lifts (0 = not hexed)
 var ghosts: Array = []   # Godot round 22: afterimages left behind by a dash (and the dash strike)
 var _ghost_t := 0.0

@@ -337,7 +337,10 @@ func new_run(seed: int, daily: bool) -> void:
 	nour.mana_max = 100.0 + 20 * ml("well"); nour.mana = roundf(nour.mana_max * 0.6)
 	nour.flasks = nour.MAX_FLASKS
 	nour.skill = "nova"; nour.skill_cd = 0.0; nour.ward = 0.0
+	nour.skill_alt = "ward"; nour.skill_alt_cd = 0.0
 	nour.weapon = "stick"; nour.mark = ""; nour.sec = "slipper" if ml("slipper") else ""; nour.sec_cd = 0.0
+	nour.weapon_alt = ""; nour.mark_alt = ""
+	nour.weapon_slot = 0; nour.charge_slot = 0; nour.mark_n = 0; nour.mark_alt_n = 0
 	nour.atk = null; nour.roll_cd = 0.0
 	nour.coins = 0; nour.noor = 0
 	_boops_seen = 0
@@ -567,7 +570,10 @@ func unlock_page(id: String) -> void:
 	var pg: Dictionary = PAGES.filter(func(p): return p.id == id)[0]
 	hud.say("New notebook page: " + pg.n, "صفحة جديدة في الكشكول: " + pg.nA, 3.0)
 	if id != "name" and PAGES.all(func(p): return p.id == "name" or p.get("bonus", false) or Save.meta.story.has(p.id)):
-		get_tree().create_timer(2.6).timeout.connect(func(): unlock_page("name"))
+		var profile_revision: int = Save.slot_revision
+		get_tree().create_timer(2.6).timeout.connect(func():
+			if Save.slot_revision == profile_revision:
+				unlock_page("name"))
 
 func replay() -> void:
 	menus.close()
@@ -603,7 +609,8 @@ func next_night(blackout := false, final_signal := false, destination := -1) -> 
 ## so it is the same district, with the life, money, perks and weapons you had when you walked in.
 ## Losing or finishing the run (_on_died, _show_over) deletes the save.
 
-const NOUR_KEEP := ["hp", "max_hp", "flasks", "mana", "mana_max", "skill", "weapon", "sec", "coins", "noor", "perks", "mark", "curse"]
+const NOUR_KEEP := ["hp", "max_hp", "flasks", "mana", "mana_max", "skill", "skill_alt", "weapon",
+	"weapon_alt", "sec", "coins", "noor", "perks", "mark", "mark_alt", "curse"]
 const COMBAT_KEEP := ["kills", "elites", "offroof", "boops", "boss_kills", "mid_kills", "nadaha_kills", "kinds", "seen", "burn_kills", "rule", "heat"]
 
 func _suspend(kiosk := false) -> void:
@@ -695,7 +702,7 @@ func to_title() -> void:
 	Audio.song("menu_theme")
 	menus.show_title()
 
-func start_practice(weapon: String, throwable: String) -> void:
+func start_practice(weapon: String, throwable: String, alt_weapon := "", skill := "nova", alt_skill := "ward") -> void:
 	menus.close()
 	get_tree().paused = false
 	new_run(47, false)
@@ -717,7 +724,10 @@ func start_practice(weapon: String, throwable: String) -> void:
 			vx = 0.0, vy = 0.0, face = -1, state = "idle", t = 0.0, cd = 0.0, min_x = station, max_x = station,
 			flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true, practice_dummy = true})
 	nour.weapon = weapon
+	nour.weapon_alt = alt_weapon
 	nour.sec = throwable
+	nour.skill = skill
+	nour.skill_alt = alt_skill
 	nour.mana = nour.mana_max
 	nour.place(Vector2(195, 430))
 	map_open = false
@@ -736,11 +746,11 @@ func start_practice(weapon: String, throwable: String) -> void:
 	cam_tl = _cam_target()
 	_apply_cam()
 	Audio.district_song(0)
-	hud.say("Weapon practice · Pause to change gear or leave.", "تجربة السلاح · افتح الاستراحة عشان تغيّر السلاح أو تخرج.", 6.0)
+	hud.say("Weapon practice · Pause to change loadout or leave.", "تجربة السلاح · افتح الاستراحة عشان تغيّر العِدّة أو تخرج.", 6.0)
 
 func resume() -> void:
 	hud.pad.reset_movement()
-	for action in ["jump", "attack", "secondary", "dash", "move_down", "flask"]:
+	for action in ["jump", "attack", "weapon_alt", "secondary", "skill", "skill_alt", "dash", "move_down", "flask"]:
 		if Input.is_action_pressed(action) or Input.is_action_just_pressed(action):
 			_ui_actions_held[action] = true
 	menus.close()
@@ -867,6 +877,8 @@ func start_district(play_music := true) -> void:
 		preload("res://scripts/finale_afareet.gd").place(lvd, loop)
 	if not run.daily:
 		lvd.enemies.append(preload("res://scripts/district_afareet.gd").place(room, di, loop))
+		if run.get("crossroads", false):
+			preload("res://scripts/roaming_cast.gd").place(room, seed_value, di, loop)
 	_setup_ardi()
 	_setup_arena()
 	if not run.daily:
@@ -1099,10 +1111,16 @@ func _physics_process(dt: float) -> void:
 	nour.inp.attack = attack_ready and Input.is_action_pressed("attack")
 	if attack_ready and Input.is_action_just_pressed("attack"):
 		combat.on_attack()
+	var alt_ready := _gameplay_action_ready("weapon_alt")
+	nour.inp.weapon_alt = alt_ready and Input.is_action_pressed("weapon_alt")
+	if alt_ready and Input.is_action_just_pressed("weapon_alt"):
+		combat.on_attack(1)
 	if _gameplay_action_ready("secondary") and Input.is_action_just_pressed("secondary"):
 		combat.on_secondary()
-	if Input.is_action_just_pressed("skill"):
+	if _gameplay_action_ready("skill") and Input.is_action_just_pressed("skill"):
 		combat.on_skill()
+	if _gameplay_action_ready("skill_alt") and Input.is_action_just_pressed("skill_alt"):
+		combat.on_skill(1)
 	nour.step(dt)
 	if state != "play":
 		return
@@ -1117,6 +1135,25 @@ func _physics_process(dt: float) -> void:
 	cam_tl.x = _clamp_x(lerpf(cam_tl.x, t.x, dt * 4))
 	cam_tl.y = _clamp_y(lerpf(cam_tl.y, t.y, dt * 3))
 	shake = maxf(0.0, shake - dt * 30)
+
+func offer_loadout(item: Dictionary) -> bool:
+	if state != "play" or map_open:
+		return false
+	state = "loadout"
+	hud.pad.reset_movement()
+	nour.inp.attack = false
+	nour.inp.weapon_alt = false
+	menus.show_loadout_choice(item, func(slot: int):
+		if state != "loadout":
+			return
+		if slot >= 0:
+			combat.equip_pickup(item, slot)
+		for action in ["weapon_alt", "attack", "skill_alt", "skill", "jump", "dash"]:
+			if Input.is_action_pressed(action):
+				_ui_actions_held[action] = true
+		menus.close()
+		state = "play")
+	return true
 
 ## Mona's side orders (Godot only): a parcel waits somewhere in the district, and it goes to one of Am Sayed's
 ## other kiosks. Both are marked on the map. Optional: a bonus in money, noor and score.

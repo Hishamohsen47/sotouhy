@@ -82,7 +82,8 @@ func _place_lights(view: Rect2) -> void:
 	if dark > 0.0:
 		var st: String = main.state if main else "play"
 		if st in ["play", "deliver", "dying"]:
-			holes.append([nour.x + 10, nour.y + 10, (330.0 if nour.weapon == "fanous" else 230.0) if lv.get("event", "") == "power" else (260.0 if nour.weapon == "fanous" else 180.0), 0.95])   # a phone light in a power cut
+			var lantern: bool = nour.held_weapon() == "fanous"
+			holes.append([nour.x + 10, nour.y + 10, (330.0 if lantern else 230.0) if lv.get("event", "") == "power" else (260.0 if lantern else 180.0), 0.95])
 		for ex in lv.get("exits", []):
 			holes.append([ex.x + 21, ex.y + 35, 260.0, 1.0])
 		var lit_ok: bool = lv.get("event", "") != "power"
@@ -174,7 +175,7 @@ func _collect_glows(view: Rect2) -> void:
 	var key = lv.get("key")
 	if key and not key.got:
 		_g(key.x, key.y, 40, "255,211,107", 0.3, view)
-	if nour.weapon == "fanous":   # Teta's fanous lights the way
+	if nour.held_weapon() == "fanous":   # Teta's fanous lights the way
 		_g(nour.x + 10 + nour.face * 12, nour.y + 24, 70, "255,190,90", 0.3 + 0.04 * sin(t * 7), view)
 	if lv.get("event", "") == "ramadan":   # the lanterns strung over the roofs for Ramadan
 		var k := 0

@@ -10,6 +10,7 @@ const RoomScript = preload("res://scripts/room.gd")
 const NourScript = preload("res://scripts/nour.gd")
 const MazeGen = preload("res://scripts/maze.gd")
 const CombatScript = preload("res://scripts/combat.gd")
+const RoamingAfareet = preload("res://scripts/roaming_afareet.gd")
 const DT := 1.0 / 120.0
 
 var fails := 0
@@ -29,6 +30,8 @@ func _initialize() -> void:
 	test_maze_parity()
 	test_maze_play()
 	test_combat()
+	test_dual_loadout()
+	test_roaming_afareet()
 	test_strings()
 	test_audio_files()
 	test_backdrop()
@@ -426,6 +429,68 @@ func test_combat() -> void:
 	for n in w: n.queue_free()
 
 # ---------------------------------------------------------------- every player-facing string in both languages (Phase 5)
+
+func test_dual_loadout() -> void:
+	print("Dual loadout")
+	var world := combat_world(0)
+	var nour = world[1]
+	var combat = world[2]
+	nour.weapon_alt = "kettle"
+	nour.mark_alt = "hot"
+	combat.on_attack()
+	combat.on_attack(1)
+	check(nour.atk.weapon == "stick" and nour.atk.next_slot == 1, "Y queues a different weapon without changing the current X swing")
+	for frame in 90:
+		combat._upd_attack(DT)
+		if nour.atk and nour.atk.slot == 1:
+			break
+	check(nour.atk and nour.atk.weapon == "kettle" and nour.atk.mark == "hot" and nour.atk.i == 0,
+		"the queued Y weapon starts at the beginning of its own combo and uses its own mark")
+	nour.atk = null
+	nour.inp.weapon_alt = true
+	combat.on_attack(1)
+	run(nour, combat.CHARGE + 0.1)
+	nour.inp.weapon_alt = false
+	nour.step(DT)
+	check(nour.atk and nour.atk.get("heavy", false) and nour.atk.weapon == "kettle", "holding and releasing Y charges the Y weapon")
+	combat.on_skill(1)
+	check(nour.skill_alt_cd == 0.0, "an empty LB slot does not cast")
+	nour.skill_alt = "bolts"
+	nour.mana = 100.0
+	combat.on_skill()
+	combat.on_skill(1)
+	var mana: float = nour.mana
+	var expected: float = 100.0 - combat.SKILLS.nova.cost - combat.SKILLS.bolts.cost
+	check(nour.skill_cd > 0.0 and nour.skill_alt_cd > 0.0 and is_equal_approx(mana, expected),
+		"RB and LB each cast their own skill with independent cooldowns and one mana pool")
+	combat.on_skill(1)
+	check(nour.mana == mana, "LB cannot cast again while its skill is cooling down")
+	for n in world: n.queue_free()
+
+func test_roaming_afareet() -> void:
+	print("Roaming afareet")
+	var world := combat_world(0)
+	var nour = world[1]
+	var combat = world[2]
+	for type in RoamingAfareet.SPEC:
+		var enemy := smoke_at(nour, 85, "idle")
+		enemy.type = type
+		enemy.ground = true
+		enemy.cd = 0.0
+		RoamingAfareet.step(combat, enemy, DT, 340.0, -1.0, true)
+		check(absf(enemy.vx) > 0.0, "%s patrols instead of waiting in place" % type)
+		RoamingAfareet.step(combat, enemy, DT, 83.0, -1.0, true)
+		check(enemy.state == "wind" and enemy.face < 0, "%s telegraphs toward Sotouhy" % type)
+		enemy.t = RoamingAfareet.SPEC[type].wind + DT
+		combat.lv.proj.clear()
+		RoamingAfareet.step(combat, enemy, DT, 83.0, -1.0, true)
+		match type:
+			"qahwa_chair": check(enemy.state == "lunge" and enemy.vx < -300.0, "the chair folds into a short charge")
+			"coal_iron": check(combat.lv.proj.size() == 1 and combat.lv.proj[0].gravity > 0.0, "the iron throws a falling ember")
+			"bike_bell": check(combat.lv.proj.size() == 2 and combat.lv.proj[0].vx < 0.0 and combat.lv.proj[1].vx > 0.0,
+				"the bell sends visible rings both ways")
+			"jumping_basket": check(enemy.state == "leap" and enemy.vy < -400.0, "the basket jumps toward the player")
+	for n in world: n.queue_free()
 
 func test_strings() -> void:
 	print("Strings")

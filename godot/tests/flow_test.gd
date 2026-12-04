@@ -125,7 +125,7 @@ func _ready() -> void:
 	tch = tch.duplicate(); tch.pressed = false
 	Input.parse_input_event(tch)
 	await get_tree().process_frame
-	check(acts.size() == 12 and ["move_left", "move_right", "jump", "attack", "dash", "secondary", "skill", "pause", "flask"].all(func(a): return acts.has(a)) and held and not Input.is_action_pressed("jump"),
+	check(acts.size() == 14 and ["move_left", "move_right", "jump", "attack", "weapon_alt", "dash", "secondary", "skill", "skill_alt", "pause", "flask"].all(func(a): return acts.has(a)) and held and not Input.is_action_pressed("jump"),
 		"touch buttons cover every action, and tapping ▲ presses jump")
 	var map_up: TouchScreenButton = pad._buttons[acts.find("move_up")]
 	check(not map_up.visible, "the map up control stays hidden while running")
@@ -142,6 +142,9 @@ func _ready() -> void:
 	Input.parse_input_event(map_touch)
 	await get_tree().process_frame
 	check(map_up.visible and main.hud.map_full.cur == 0, "touch can move the map cursor up a row")
+	var alt_weapon_button: TouchScreenButton = pad._buttons[acts.find("weapon_alt")]
+	var alt_skill_button: TouchScreenButton = pad._buttons[acts.find("skill_alt")]
+	check(not alt_weapon_button.visible and not alt_skill_button.visible, "alternate combat controls hide while the map is open")
 	map_touch = map_touch.duplicate()
 	map_touch.pressed = false
 	Input.parse_input_event(map_touch)
@@ -394,9 +397,11 @@ func _ready() -> void:
 	check(pooled and P.hp < P.max_hp, "El-Ghaffir's lantern hurts and leaves fire on the floor")
 	C2.lv.proj.clear()
 	Controls.rebind_button("attack", JOY_BUTTON_Y)
-	check(Controls.main_button("attack") == JOY_BUTTON_Y and Controls.main_button("secondary") != JOY_BUTTON_Y and Controls.button_name("attack") in ["Y", "△"], "a pad button can be rebound, and the old action loses it")
+	check(Controls.main_button("attack") == JOY_BUTTON_Y and Controls.main_button("weapon_alt") == -1 and Controls.button_name("attack") in ["Y", "△"], "a pad button can be rebound, and the old action loses it")
 	Controls.reset_keys()
-	check(Controls.main_button("attack") == JOY_BUTTON_X and Controls.main_button("secondary") == JOY_BUTTON_Y, "reset brings the standard pad buttons back")
+	check(Controls.main_button("attack") == JOY_BUTTON_X and Controls.main_button("weapon_alt") == JOY_BUTTON_Y, "reset maps weapon slots to X and Y")
+	check(Controls.main_button("skill") == JOY_BUTTON_RIGHT_SHOULDER and Controls.main_button("skill_alt") == JOY_BUTTON_LEFT_SHOULDER, "reset maps the Noor skills to RB and LB")
+	check(Controls.button_name("secondary") in ["LT", "L2"] and Controls.main_key("secondary") == KEY_K, "the throwable stays on K and now uses the left trigger")
 	var elite_new := false
 	for sd in range(1, 30):
 		var lvx: Dictionary = main.MazeGen.new().generate(2, 1, sd, main.data)
@@ -421,7 +426,8 @@ func _ready() -> void:
 	C2.lv.enemies.clear()
 	check(["Zapped by a spark afreet", "Wrapped up by a laundry wraith", "Stomped by the watchman"].all(func(k): return main.causes_ar.get(k, k) != k), "the new death causes have Masri text")
 	main.menus.show_stats()
-	check(main.menus.BEASTS.size() == 14, "the stats page shows the afareet guide")
+	check(main.menus.BEASTS.size() == 18 and main.menus.root.find_child("GuideTitle", true, false) != null,
+		"stats show the established afareet and all four roaming additions")
 	# round 13: the satellite dish afreet
 	main.new_run(79, false)
 	# Use the original uninterrupted rooftop for this combat fixture.
@@ -848,9 +854,28 @@ func _ready() -> void:
 	check(marked > 40 and marked < 80, "about 60%% of found weapons carry a craft mark (%d of 100)" % marked)
 	P.weapon = "stick"; P.mark = ""
 	C2.lv.items = [{kind = "w", id = "broom", mark = "hot", x = P.x + 10, y = P.y + 17, gone = false, block = false}]
+	main.state = "play"
 	C2._upd_items()
+	check(main.state == "loadout" and P.weapon == "stick", "a ground weapon offers both loadout slots before replacing anything")
+	main.menus._loadout_done.call(0)
 	check(P.weapon == "broom" and P.mark == "hot" and C2.lv.items[0].id == "stick" and C2.lv.items[0].mark == "", "picking up a weapon takes its mark, and the old weapon is left with yours")
 	check(C2.weapon_label("broom", "hot") != C2.weapon_label("broom", ""), "a marked weapon has its own name")
+	P.weapon_alt = ""
+	C2.lv.items = [{kind = "w", id = "pan", mark = "lucky", x = P.x + 10, y = P.y + 17, gone = false, block = false}]
+	C2._upd_items()
+	main.menus._loadout_done.call(1)
+	check(P.weapon == "broom" and P.weapon_alt == "pan" and P.mark_alt == "lucky" and C2.lv.items[0].gone,
+		"the same ground pickup can fill the other weapon slot while keeping its mark")
+	var skill77 := {kind = "k", id = "bolts", x = P.x + 10, y = P.y + 17, gone = false, block = false}
+	P.skill = "nova"; P.skill_alt = "ward"
+	C2.lv.items = [skill77]
+	C2._upd_items()
+	main.menus._loadout_done.call(-1)
+	check(P.skill_alt == "ward" and skill77.id == "bolts" and skill77.block, "leaving a ground skill keeps the skill and dismisses its chooser")
+	skill77.block = false
+	C2._upd_items()
+	main.menus._loadout_done.call(1)
+	check(P.skill == "nova" and P.skill_alt == "bolts" and skill77.id == "ward", "choosing LB replaces only the second ability")
 	C2.lv.items.clear()
 	var e24 := {type = "smoke", x = P.x + 30, y = P.y, w = 24, h = 40, hp = 999.0, max = 999.0, vx = 0.0, vy = 0.0, face = -1, state = "chase", t = 0.0, cd = 9.0, min_x = 0.0, max_x = 99999.0, flash = 0.0, kb_t = 0.0, anim = 0.0, dead = false, ground = true}
 	C2.lv.enemies = [e24]
@@ -999,6 +1024,10 @@ func _ready() -> void:
 	check(main.menus.page == "sketchbook", "and on the afareet tab")
 	var sketches: Array[Node] = main.menus.root.find_children("EnemySketch*", "Control", true, false)
 	check(sketches.size() == 22, "the sketchbook includes all district enemies, hostile wildlife, special encounters and regional guardians")
+	var old_sketches: Array[Node] = main.menus.root.find_children("LegacyEnemySketch*", "Control", true, false)
+	check(old_sketches.size() == 18 and old_sketches.all(func(sketch):
+		return sketch.notebook_portrait and sketch.custom_minimum_size == sketches[0].custom_minimum_size),
+		"classic and district enemy portraits use the same notebook page size")
 	main.menus.close()
 	# round 29: Maadi, Helwan and El-Shobak El-Gharbi, and the fork out of Downtown
 	check(main.data.districts.size() == 14 and main.data.sizes.size() == 14 and main.ROUTES.size() == 12, "fourteen locations have maze sizes and route descriptions")
@@ -1972,10 +2001,61 @@ func _ready() -> void:
 	check(not target.dead and target.hp == target.max, "practice targets survive hits")
 	main.to_title()
 	check(not main.practice and Save.meta.get("suspend", {}) == saved_run, "practice preserves the saved run")
+	main.new_run(77, false)
+	main.run.live = true
+	main.start_district(false)
+	P.weapon_alt = "broom"; P.mark_alt = "hot"; P.skill_alt = "bolts"
+	main._suspend()
+	main.continue_run()
+	check(P.weapon_alt == "broom" and P.mark_alt == "hot" and P.skill_alt == "bolts", "continuing a run restores the Y weapon, its mark and LB ability")
+	main.to_title()
+	_test_save_slots(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 	print("\n%d passed, %d failed" % [passes, fails])
 	get_tree().quit(1 if fails else 0)
+
+func _test_save_slots(main: Node) -> void:
+	var original := [Save.PATH, Save.SET_PATH, Save.meta, Save.settings.duplicate(true), Save.current_slot]
+	Save.PATH = "user://test_slots_%d.json" % OS.get_process_id()
+	Save.SET_PATH = "user://test_slot_settings_%d.cfg" % OS.get_process_id()
+	Save.current_slot = 0
+	Save.meta = {noor = 27, lv = {soles = 1}, story = ["city"], suspend = {seed = 23},
+		ach = {boss = "2026-12-04"}, route_journal = {"11": {cards = [["ending"]]}, "12": {cards = []}}}
+	Save.save_meta()
+	Save.load_all()
+	check(Save.current_slot == 0 and int(Save.meta.noor) == 27 and int(Save.meta.suspend.seed) == 23,
+		"the legacy save path continues to be slot one")
+	check(Save.select_slot(1) == OK and Save.meta == {noor = 0, lv = {}}, "a new slot has no progress or suspended run")
+	Save.meta.noor = 8
+	Save.save_run({seed = 52})
+	Save.settings.music = 67
+	Save.save_settings()
+	Save.load_all()
+	check(Save.current_slot == 1 and int(Save.meta.suspend.seed) == 52 and int(Save.settings.music) == 67,
+		"reloading restores the active slot, its saved run and shared settings")
+	check(Save.select_slot(2) == OK and Save.meta == {noor = 0, lv = {}}, "the third slot is independent")
+	check(Save.select_slot(0) == OK and int(Save.meta.suspend.seed) == 23 and int(Save.settings.music) == 67,
+		"returning to slot one restores its own run and keeps shared settings")
+	var progress: Dictionary = Save.slot_progress(Save.meta, main.PAGES, main.META_DEF)
+	check(progress.percent > 0 and progress.endings.x == 1 and progress.pages.x == 1
+		and progress.workshop.x == 1 and progress.achievements.x == 1, "save progress counts each recorded completion category")
+	main.menus.show_save_slots()
+	var option: Button = main.menus.root.find_child("SaveSlot2", true, false)
+	var third: Button = main.menus.root.find_child("SaveSlot3", true, false)
+	check(option != null and third != null and "%" in option.text and "0%" in third.text, "title save slots display percentage and allow selecting every slot")
+	if option != null:
+		option.pressed.emit()
+	check(Save.current_slot == 1 and int(Save.meta.noor) == 8 and main.menus.page == "title",
+		"selecting a different save slot returns to that profile's title")
+	for slot in Save.SLOT_COUNT:
+		DirAccess.remove_absolute(Save._slot_path(slot))
+	DirAccess.remove_absolute(Save.SET_PATH)
+	Save.PATH = original[0]
+	Save.SET_PATH = original[1]
+	Save.meta = original[2]
+	Save.settings = original[3]
+	Save.current_slot = original[4]
 
 func _test_crossroads(main: Node) -> void:
 	var profiles := {}

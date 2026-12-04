@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Loadouts and roaming afareet (round 77):** Three save slots with completion percentages, two weapon slots, two skill slots, and four new roaming afareet with animated pencil portraits.
 - **Crossroads (round 76):** District-specific plans add side rooms, stair patterns and rooftop shortcuts. Choose Alexandria, Sinai or Aswan after clearing Cairo. The rescue prologue visits three locations with two animated cutscenes. Newer guide portraits move, offensive skills and throws hit hostile wildlife, and rooftop decorations have physical supports.
 - **Faster rooftops (round 75):** Limit dynamic rooftop rendering to the camera area and prepare the title behind the opening poster.
 - **Faces after dark (round 74):** Fourteen street-inspired district enemies with new silhouettes, visible attack preparations and illustrated notebook entries. The game opens on the Sotouhy poster before revealing the main menu.

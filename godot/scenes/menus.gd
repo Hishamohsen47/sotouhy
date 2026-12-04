@@ -222,12 +222,58 @@ func close() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if page == "":
 		return
-	if e.is_action_pressed("ui_cancel") and _back.is_valid():
+	if page == "loadout_choice" and _loadout_input(e):
+		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("ui_cancel") and _back.is_valid():
 		get_viewport().set_input_as_handled()
 		_back.call()
 	elif e.is_action_pressed("toggle_lang"):
 		get_viewport().set_input_as_handled()
 		Lang.toggle()
+
+var _loadout_actions: Array[String] = []
+var _loadout_done: Callable
+
+func _loadout_input(event: InputEvent) -> bool:
+	for slot in _loadout_actions.size():
+		if event.is_action_pressed(_loadout_actions[slot]):
+			_loadout_done.call(slot)
+			return true
+	return false
+
+func show_loadout_choice(item: Dictionary, done: Callable) -> void:
+	var cancel := func(): done.call(-1)
+	var box := _open("loadout_choice", func(): show_loadout_choice(item, done), cancel)
+	var skill: bool = item.kind == "k"
+	_loadout_actions.assign(["skill", "skill_alt"] if skill else ["attack", "weapon_alt"])
+	_loadout_done = done
+	_label(box, T("Assign ability", "حطّ المهارة") if skill else T("Assign weapon", "حطّ السلاح"), 42, C_GOLD, true, true)
+	_label(box, main.combat.item_name(item), 30, C_TEXT, false, true)
+	var loadout: Array[String] = []
+	var courier = main.nour
+	if skill:
+		for equipped in [courier.skill, courier.skill_alt]:
+			loadout.append(main.combat.item_name({kind = "k", id = equipped}) if equipped != "" else "")
+	else:
+		for gear in [[courier.weapon, courier.mark], [courier.weapon_alt, courier.mark_alt]]:
+			loadout.append(main.combat.weapon_label(gear[0], gear[1]) if gear[0] != "" else "")
+	var recommended := ""
+	for slot in 2:
+		var binding: String = Controls.binding_name(_loadout_actions[slot])
+		var label := T("Weapon %d", "سلاح %d")
+		if skill:
+			label = T("Ability %d", "مهارة %d")
+		label %= slot + 1
+		if not DisplayServer.is_touchscreen_available() or not Input.get_connected_joypads().is_empty():
+			label += " [%s]" % binding
+		var description := T("Empty", "فاضي") if loadout[slot].is_empty() else loadout[slot]
+		var button := _button(box, "%s  ·  %s" % [label, description], func(): done.call(slot))
+		button.name = "EquipSlot%d" % slot
+		if loadout[slot].is_empty() and recommended.is_empty():
+			recommended = button.text
+	_label(box, T("Replaced gear stays on the ground.", "العِدّة اللي بتبدّلها بتفضل على الأرض."), 16, C_DIM, false, true)
+	_button(box, T("Leave it", "سيبها"), cancel)
+	_focus_first(recommended)
 
 # ---------------------------------------------------------------- title
 
@@ -259,6 +305,9 @@ func show_title() -> void:
 	_button(library, T("Route journal", "خريطة المراسيل"), func(): show_route_journal(show_title))
 	_button(library, T("Sketchbook and guide", "كراسة الرسم والدليل"), func(): show_sketchbook("people", show_title))
 	_button(library, T("Stats and achievements", "إحصائياتك وإنجازاتك"), show_stats)
+	var slot := Save.current_slot + 1
+	var slots := _button(library, T("Save slots · %d" % slot, "ملفات الحفظ · %d" % slot), show_save_slots)
+	slots.name = "SaveSlots"
 	_button(library, T("Settings", "الإعدادات"), func(): show_settings(show_title))
 	_button(library, T("عربي · Arabic", "English · الإنجليزي"), func(): Lang.toggle())
 	_button(library, T("Play opening", "شوف المقدّمة"), func():
@@ -278,8 +327,9 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 76
+const PATCH_ROUND := 77
 const PATCH_NOTES := [
+	["Three saves and two loadouts", "تلات ملفات وخانتين", "Pick a save slot, assign two weapons and two skills, and meet four roaming afareet.", "اختار ملف حفظ، وجهّز سلاحين ومهارتين، وقابل أربع عفاريت بتتنقّل بين الأحياء."],
 	["Crossroads", "مفترق الطرق", "New district routes, selectable regional departures, and a longer rescue opening.", "سكك جديدة لكل حي، ومشاوير سفر تختارها، ومقدّمة إنقاذ أطول."],
 	["Faster rooftops", "سطوح أخفّ", "Less work drawing rooftops and a smoother handoff from the poster to the menu.", "رسم أخفّ للسطوح وانتقال أنعم من البوستر للقايمة."],
 	["Faces after dark", "وشوش بعد المغرب", "Fourteen district enemies with new silhouettes, illustrated sketches and a poster opening.", "أربعتاشر عدو برسومات جديدة وكراسة رسم ومقدّمة ببوستر اللعبة."],
@@ -303,9 +353,49 @@ func show_patch_notes() -> void:
 	_button(box, T("Back", "رجوع"), show_title)
 	_focus_first()
 
+func show_save_slots() -> void:
+	var box := _open("save_slots", show_save_slots, show_title)
+	_label(box, T("Save slots", "ملفات الحفظ"), 48, C_GOLD, true, true)
+	_label(box, T("Progress counts route endings, notebook pages, workshop levels and achievements.",
+		"التقدّم بيحسب النهايات وصفحات الكشكول ومستويات الورشة والإنجازات."), 17, C_DIM, false, true)
+	var active_text := ""
+	for slot in Save.SLOT_COUNT:
+		var data: Dictionary = Save.slot_data(slot)
+		var progress: Dictionary = Save.slot_progress(data, main.PAGES, main.META_DEF)
+		var active: bool = slot == Save.current_slot
+		var tag := T("Active", "الملف الحالي") if active else ""
+		if data == {noor = 0, lv = {}}:
+			tag += T(" · Empty", " · فاضي") if active else T("Empty", "فاضي")
+		elif data.get("suspend", {}) is Dictionary and not data.get("suspend", {}).is_empty():
+			tag += T(" · Run saved", " · جولة محفوظة") if active else T("Run saved", "جولة محفوظة")
+		var summary := T("%d%% complete · Endings %d/%d · Pages %d/%d · Workshop %d/%d · Achievements %d/%d",
+			"التقدّم %d%% · النهايات %d/%d · الصفحات %d/%d · الورشة %d/%d · الإنجازات %d/%d") % [
+			progress.percent, progress.endings.x, progress.endings.y, progress.pages.x, progress.pages.y,
+			progress.workshop.x, progress.workshop.y, progress.achievements.x, progress.achievements.y]
+		var card := _card(box, "▪", tag, T("Slot %d", "ملف %d") % (slot + 1), summary,
+			"", false, func(): _select_save_slot(slot))
+		card.name = "SaveSlot%d" % (slot + 1)
+		if active:
+			card.add_theme_color_override("font_color", C_GOLD)
+			active_text = card.text
+	_button(box, T("Back", "رجوع"), show_title)
+	_focus_first(active_text)
+
+func _select_save_slot(slot: int) -> void:
+	if main.state != "title":
+		return
+	if Save.select_slot(slot) == OK:
+		main.to_title()
+	else:
+		var box := _page_scroll.get_child(0) as VBoxContainer
+		_label(box, T("Could not switch saves. Check that storage is available.",
+			"ملف الحفظ ما اتغيّرش. اتأكّد إن فيه مساحة تخزين."), 16, Color("ff9a7a"), false, true)
+
 func show_run_menu() -> void:
 	var box := _open("run_menu", show_run_menu, show_title)
 	_label(box, T("Play Sotouhy", "العب سطوحي"), 56, C_GOLD, true, true)
+	var slot := Save.current_slot + 1
+	_label(box, T("Save slot %d" % slot, "ملف الحفظ %d" % slot), 16, C_DIM, false, true)
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.custom_minimum_size.x = 460
@@ -378,23 +468,34 @@ func show_practice(back := Callable()) -> void:
 		back = show_run_menu
 	var box := _open("practice", func(): show_practice(back), back)
 	_label(box, T("Weapon practice", "تجربة السلاح"), 52, C_GOLD, true, true)
-	_label(box, T("Try a loadout against targets at three distances.", "جرّب السلاح على تلات أهداف بمسافات مختلفة."), 17, C_DIM, false, true)
+	_label(box, T("Try weapons and Noor skills against targets at three distances.", "جرّب الأسلحة ومهارات النور على تلات أهداف بمسافات مختلفة."), 17, C_DIM, false, true)
 	var weapons: Array = main.combat.WEAPONS.keys()
-	var throwables: Array = main.combat.SECONDS.keys()
-	var weapon_picker := _practice_picker(box, T("Weapon", "السلاح"), weapons, main.combat.WEAPONS, main.nour.weapon)
-	var throwable_picker := _practice_picker(box, T("Throwable", "المقذوف"), throwables, main.combat.SECONDS, main.nour.sec)
+	var skills: Array = [""] + main.combat.SKILLS.keys()
+	var throwables: Array = [""] + main.combat.SECONDS.keys()
+	var loadout := _grid(box, 2)
+	var weapon_picker := _practice_picker(loadout, "PracticeWeapon1", T("Weapon 1", "السلاح الأول"), weapons, main.combat.WEAPONS, main.nour.weapon)
+	var alt_weapon_picker := _practice_picker(loadout, "PracticeWeapon2", T("Weapon 2", "السلاح التاني"), [""] + weapons, main.combat.WEAPONS, main.nour.weapon_alt)
+	var skill_picker := _practice_picker(loadout, "PracticeSkill1", T("Noor skill 1", "مهارة النور الأولى"), skills, main.combat.SKILLS, main.nour.skill)
+	var alt_skill_picker := _practice_picker(loadout, "PracticeSkill2", T("Noor skill 2", "مهارة النور التانية"), skills, main.combat.SKILLS, main.nour.skill_alt)
+	var throwable_picker := _practice_picker(loadout, "PracticeThrowable", T("Throwable", "المقذوف"), throwables, main.combat.SECONDS, main.nour.sec)
 	_button(box, T("Enter practice room", "ادخل أوضة التجربة"), func():
-		main.start_practice(weapons[weapon_picker.selected], throwables[throwable_picker.selected]))
+		main.start_practice(weapon_picker.get_selected_metadata(), throwable_picker.get_selected_metadata(),
+			alt_weapon_picker.get_selected_metadata(), skill_picker.get_selected_metadata(), alt_skill_picker.get_selected_metadata()))
 	_button(box, T("Back", "رجوع"), back)
 	_focus_first()
 
-func _practice_picker(box: VBoxContainer, caption: String, ids: Array, gear: Dictionary, current: String) -> OptionButton:
-	_label(box, caption, 18, C_TEXT)
+func _practice_picker(parent: Container, picker_name: String, caption: String, ids: Array, gear: Dictionary, current: String) -> OptionButton:
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(column)
+	_label(column, caption, 18, C_TEXT)
 	var picker := OptionButton.new()
+	picker.name = picker_name
 	for id in ids:
-		picker.add_item(T(gear[id].name, gear[id].ar))
+		picker.add_item(T("Empty", "فاضي") if id == "" else T(gear[id].name, gear[id].ar))
+		picker.set_item_metadata(picker.item_count - 1, id)
 	picker.select(maxi(0, ids.find(current)))
-	box.add_child(picker)
+	column.add_child(picker)
 	return picker
 
 # ---------------------------------------------------------------- Teta's challenges (main.HEAT, Godot only)
@@ -570,6 +671,10 @@ const BEASTS := [
 	{id = "ghoul", n = ["Tank ghoul", "غول الخزان"], d = ["Winds up and slams the floor, and nothing knocks it back while it does. Back off, then hit it after the slam.", "بيرفع إيده ويخبط الأرض، ومافيش حاجة بتزقّه وهو بيعمل كده. ابعد، واضربه بعد الخبطة."]},
 	{id = "kite", n = ["Possessed kite", "طيارة ورق ملبوسة"], d = ["Shudders in the sky, then dives. Step aside when it shakes, and hit it as it climbs back.", "بتترعش في السما وبعدين تنزل عليك. اتحرك لما تترعش، واضربها وهي طالعة."]},
 	{id = "spark", n = ["Spark afreet", "عفريت الكهربا"], d = ["Tangled power cables that send a spark along the floor. Jump the spark and close in.", "سلوك كهربا متلخبطة بتبعت شرارة على الأرض. نط فوق الشرارة وقرّب."]},
+	{id = "qahwa_chair", n = ["Possessed café chair", "الكرسي الملبوس"], d = ["Its wooden legs clatter before the seat folds and charges. Jump the rush and catch it after it unfolds.", "رجليه الخشب بتخبط قبل ما يتني ويجري عليك. نطّ فوقه واضربه لما يتفتح تاني."]},
+	{id = "coal_iron", n = ["Coal iron", "مكواة الفحم"], d = ["Its lid glows before it throws burning embers. Move between the bursts and close in.", "غطاها بينوّر قبل ما ترمي جمر. عَدّي بين الدفعات وقرّب منها."]},
+	{id = "bike_bell", n = ["Bicycle bell", "جرس العجلة"], d = ["The bell shivers before the clang. Back away from the ring and move in while it settles.", "الجرس بيترعش قبل الرنّة. ابعد عن الدايرة وقرّب لما يهدى."]},
+	{id = "jumping_basket", n = ["Hopping basket", "القُفّة الناطّة"], d = ["The wicker squashes before a leap. Step out from under it and strike on landing.", "الخوص بيتكبس قبل النطّة. اطلع من تحتها واضربها وهي بتنزل."]},
 	{id = "wraith", n = ["Laundry wraith", "عفريت الغسيل"], d = ["A haunted bedsheet that waits above you and drops. Keep moving; if it wraps you, you slow down.", "ملاية ملبوسة بتستناك من فوق وتقع عليك. فضّل متحرك، لو لفّتك هتبطّأ."]},
 	{id = "dish", n = ["Satellite dish afreet", "عفريت الدش"], d = ["Turns slowly, aims a red line, then fires a beam at chest height. Jump it, roll through it, or get behind the dish.", "بيلف بالراحة، ويوجّه خط أحمر، وبعدين يضرب شعاع في مستوى صدرك. نط فوقه، أو اعمل رول، أو لف ورا الدش."]},
 	{id = "tower", n = ["Haunted pigeon tower", "برج حمام ملبوس"], d = ["A rooftop coop that coos, then sends pigeons diving along a straight line at you. Step out of the line, then break it: it never moves.", "غية فوق السطح بتهدل، وبعدين تبعت حمام ينزل عليك في خط مستقيم. اطلع من الخط، واكسرها: هي مابتتحركش."]},
@@ -618,6 +723,7 @@ const PEOPLE := [
 	{id = "hak", sc = "radio", n = ["The Hakawati", "الحكواتي"], d = ["The storyteller of the roofs, remembered. Teta knew his name all along.", "حكواتي السطوح، لما اتفكر. تيتا كانت عارفة اسمه من الأول."]},
 ]
 const BEAST_SC := {smoke = "a_smoke", lantern = "a_lantern", shisha = "a_shisha", ghoul = "a_ghoul", kite = "a_kite", spark = "a_spark", wraith = "a_wraith",
+	qahwa_chair = "a_qahwa_chair", coal_iron = "a_coal_iron", bike_bell = "a_bike_bell", jumping_basket = "a_jumping_basket",
 	dish = "a_dish", tower = "a_tower", tuktuk = "a_tuktuk", rigl = "rigl", watch = "ghaffir", nadaha = "nadaha", boss = "mansi"}
 
 ## the guide: [title en, title ar, body en, body ar]; {jump}-style keys are filled in with your controls
@@ -630,10 +736,10 @@ const GUIDE := [
 		"{attack} بيضرب كومبو بسلاحك؛ اضغطه كتير لضربة تقيلة. اضرب العفريت وهو بيجهّز (العلامة !) عشان مرتدّة. دوس {attack} وانت بتزق لزقّة ضاربة (×1.5). في الهوا اضغط {move_down} ودوس {attack} عشان تدبّ. اتدحرج لحظة الضربة لزوغة حلوة بتملا المانا."],
 	["Streaks and combos", "السلسلة والكومبو", "Hits in a row build a combo. Kills within 3 seconds of each other build a streak: ×3 pays coins, ×6 pays noor and mana, ×10 brings a zaghrouta that heals you. A hit that lands breaks both.",
 		"الضربات ورا بعض بتعمل كومبو. العفاريت اللي بتغلبها في أقل من ٣ ثواني بين كل واحد والتاني بتعمل سلسلة: ×٣ فلوس، ×٦ نور ومانا، ×١٠ زغروطة بترجّعلك صحة. أي ضربة تيجي فيك بتقطع الاتنين."],
-	["Weapons and craft marks", "الأسلحة والصنعة", "Weapons lie on the roofs and in crates; walking over one swaps it with yours. Many carry a craft mark: Hot sets afareet burning, Sharp makes every third hit a critical, Heavy hits harder and further, Lucky drops more money, Thirsty fills mana. The gem on your weapon slot shows the mark.",
-		"الأسلحة مرمية على السطوح وفي الصناديق؛ لما تعدّي عليها بتبدّلها بسلاحك. كتير منها عليه صنعة: الحامية بتولّع في العفاريت، المسنونة كل ضربة تالتة قاضية، التقيلة بتوجع أكتر وبتزق أبعد، المبروكة بتوقّع فلوس أكتر، العطشانة بتملا المانا. الجوهرة على خانة السلاح بتوريك الصنعة."],
-	["Throwables and Noor skills", "الحاجات اللي بتترمي ومهارات النور", "{secondary} uses your equipped throwable, which recharges. {skill} spends mana. Defeat afareet to refill mana. The Gear tab lists every item and skill.",
-		"{secondary} بيرمي اللي مجهّزه وبيرجع يتشحن. {skill} بيصرف مانا. اغلب العفاريت عشان تملا المانا. كل الأسلحة والمهارات موجودة في تبويب العِدّة."],
+	["Weapons and craft marks", "الأسلحة والصنعة", "When you find a weapon, choose {attack} or {weapon_alt}. Replaced gear falls beside you. Many weapons carry a craft mark: Hot burns, Sharp lands critical hits, Heavy increases impact, Lucky earns more coins, and Thirsty restores mana. The gem shows each weapon's mark.",
+		"لما تلاقي سلاح، اختار {attack} أو {weapon_alt}. السلاح اللي بتبدّله بينزل جنبك. كتير من الأسلحة عليها صنعة: الحامية بتولّع، المسنونة بتعمل ضربات قاضية، التقيلة بتزقّ أكتر، المبروكة بتطلّع فلوس أكتر، والعطشانة بترجّع مانا. الجوهرة بتوريك صنعة كل سلاح."],
+	["Throwables and Noor skills", "الحاجات اللي بتترمي ومهارات النور", "{secondary} throws your equipped throwable. Assign skills to {skill} and {skill_alt}. Each skill has its own cooldown, and both spend mana. The Gear tab lists every item and skill.",
+		"{secondary} بيرمي المقذوف. حطّ مهاراتك على {skill} و{skill_alt}. كل مهارة بتتشحن لوحدها والاتنين بيصرفوا مانا. كل الأسلحة والمهارات موجودة في تبويب العِدّة."],
 	["Delivering", "التوصيل", "Find the key, open the locks, and reach a delivery door. Noor is banked when you deliver and unbanked Noor is lost if the run ends. Stand at a kiosk and press {move_down} to travel. {map} opens the map, where you can set a waypoint.",
 		"لاقي المفتاح، وافتح الأقفال، ووصل لباب التوصيل. النور بيتحوّش لما توصّل، واللي لسه معاك بيضيع لو الجولة خلصت. اقف عند كشك ودوس {move_down} عشان تتنقّل. {map} بيفتح الخريطة، وتقدر تحط عليها علامة."],
 	["Risks worth taking", "مخاطرة تستاهل", "A hexed parcel pays big, but one hit ends your night until you beat 8 afareet. The express chest closes when its shutter comes down. A rooftop arena pays a crafted weapon for 3 waves. Mona's side orders pay a tip. Gas cylinders blow up whatever is near them, you included.",
@@ -756,11 +862,23 @@ const DistrictCast := preload("res://scripts/district_afareet.gd")
 const DistrictEnemySketch := preload("res://scenes/district_enemy_sketch.gd")
 
 func _enemy_sketch(box: Control, style: int, title: String, description: String) -> void:
-	var row := _row(box)
 	var portrait := DistrictEnemySketch.new()
 	portrait.name = "EnemySketch%d" % style
 	portrait.style = style
+	_enemy_entry(box, portrait, title, description, true)
+
+func _classic_enemy_sketch(box: Control, id: String, title: String, description: String, known: bool) -> void:
+	var portrait := StoryArt.new()
+	portrait.scene = BEAST_SC.get(id, "skyline") if known else "skyline"
+	portrait.notebook_portrait = true
+	portrait.name = "LegacyEnemySketch_" + id
+	portrait.modulate = Color.WHITE if known else Color(1, 1, 1, 0.55)
+	_enemy_entry(box, portrait, title, description, known)
+
+func _enemy_entry(box: Control, portrait: Control, title: String, description: String, known: bool) -> void:
+	var row := _row(box)
 	portrait.custom_minimum_size = Vector2(190, 118)
+	portrait.clip_contents = true
 	portrait.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(portrait)
@@ -768,8 +886,8 @@ func _enemy_sketch(box: Control, style: int, title: String, description: String)
 	captions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	captions.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(captions)
-	_label(captions, title, 21, C_GOLD)
-	_label(captions, description, 16, C_TEXT)
+	_label(captions, title if known else "???", 21, C_GOLD if known else C_DIM)
+	_label(captions, description if known else T("Not met yet. Keep climbing.", "لسه ماقابلتوش. كمّل طلوع."), 16, C_TEXT if known else C_DIM)
 
 func _district_enemy_guide(box: Control) -> void:
 	_label(box, T("District afareet", "عفاريت الأحياء"), 31, C_GOLD, true)
@@ -817,7 +935,7 @@ func show_sketchbook(tab := "people", back := Callable()) -> void:
 			for b in BEASTS:
 				var k := int(beasts.get(b.id, 0))
 				var known: bool = met.has(b.id) or k > 0
-				_sketch_row(box, BEAST_SC.get(b.id, "skyline"), T(b.n[0], b.n[1]) + T("  ·  beaten %d" % k, "  ·  اتغلب %d" % k), T(b.d[0], b.d[1]), known)
+				_classic_enemy_sketch(box, b.id, T(b.n[0], b.n[1]) + T("  ·  beaten %d" % k, "  ·  اتغلب %d" % k), T(b.d[0], b.d[1]), known)
 			_district_enemy_guide(box)
 		"gear":
 			_guide_gear(box)

@@ -16,6 +16,7 @@ const TS := 30
 
 var WEAPONS: Dictionary = {}
 const WorkshopGear = preload("res://scripts/workshop_gear.gd")
+const RoamingAfareet = preload("res://scripts/roaming_afareet.gd")
 var SECONDS: Dictionary = {}
 var SKILLS: Dictionary = {}
 var SHOUTS: Array = []
@@ -192,13 +193,16 @@ func land_dust(x: float, y: float, hard: bool) -> void:
 # ---------------------------------------------------------------- buttons
 
 ## onAttack: tap to swing (taps queue the combo), hold to charge a heavy, down + attack in the air to slam
-func on_attack() -> void:
+func on_attack(slot := 0) -> void:
 	var P := nour
+	var weapon: String = P.weapon_at(slot)
+	if weapon.is_empty():
+		return
 	if P.dash_t > 0:
 		if P.atk == null:   # a dash strike (Godot only): attack during a dash ends it with a strong swing
 			P.dash_t = 0.0
 			P.vx = P.face * 300.0
-			start_swing(0)
+			start_swing(0, slot)
 			P.atk.dash = true
 		return
 	if not P.ground and P.inp.down and not P.slam:
@@ -207,14 +211,16 @@ func on_attack() -> void:
 		sfx("dash")
 		rumble(0.2, 0.3, 80)
 		return
-	P.chg = -1 if P.weapon == "motaaded" else 0
+	P.charge_slot = slot
+	P.chg = -1 if weapon == "motaaded" else 0
 	if P.atk == null:
-		start_swing(0)
+		start_swing(0, slot)
 	elif not P.atk.get("heavy", false):
 		P.atk.queue = true
+		P.atk.next_slot = slot
 
 func cur_w(a) -> Dictionary:
-	var W: Dictionary = WEAPONS[nour.weapon]
+	var W: Dictionary = WEAPONS[a.get("weapon", nour.weapon) if a else nour.held_weapon()]
 	if a and a.get("heavy", false):
 		var h := W.duplicate()
 		h.reach = W.reach * 1.4; h.h = W.h * 1.3; h.wind = 0.08; h.act = 0.14; h.rec = 0.32; h.kb = W.kb * 2.2; h.combo = 1
@@ -222,14 +228,24 @@ func cur_w(a) -> Dictionary:
 		return h
 	return W
 
-func start_heavy() -> void:
+func start_heavy(slot := 0) -> void:
+	if nour.weapon_at(slot).is_empty():
+		return
 	sfx("swing", 1.3)
-	nour.atk = {i = 0, t = 0.0, ph = "wind", hit = [], queue = false, heavy = true}
+	_begin_swing(0, slot)
+	nour.atk.heavy = true
 	rumble(0.3, 0.5, 120)
 
-func start_swing(i: int) -> void:
+func start_swing(i: int, slot := 0) -> void:
+	if nour.weapon_at(slot).is_empty():
+		return
 	sfx("swing")
-	nour.atk = {i = i, t = 0.0, ph = "wind", hit = [], queue = false}
+	_begin_swing(i, slot)
+
+func _begin_swing(i: int, slot: int) -> void:
+	nour.weapon_slot = slot
+	nour.atk = {i = i, t = 0.0, ph = "wind", hit = [], queue = false, slot = slot,
+		weapon = nour.weapon_at(slot), mark = nour.mark_at(slot)}
 
 func on_secondary() -> void:
 	var P := nour
@@ -253,20 +269,25 @@ func on_secondary() -> void:
 	else:
 		lv.proj.append({kind = "crack", x = P.x + 10, y = P.y + 8, vx = P.face * 320 + P.vx * 0.3, vy = -400.0, t = 0.0})
 
-func on_skill() -> void:
+func on_skill(slot := 0) -> void:
 	var P := nour
-	if P.skill == "" or P.skill_cd > 0:
+	var skill: String = P.skill_alt if slot == 1 else P.skill
+	var cooldown: float = P.skill_alt_cd if slot == 1 else P.skill_cd
+	if skill.is_empty() or cooldown > 0:
 		return
-	var S: Dictionary = SKILLS[P.skill]
+	var S: Dictionary = SKILLS[skill]
 	if P.mana < S.cost:
 		P.mana_flash = 1
 		float_text(P.x + 10, P.y - 22, T("Not enough mana", "المانا مش مكفّية"), "#8fb4ff")
 		return
 	P.mana -= S.cost
-	P.skill_cd = S.cd
+	if slot == 1:
+		P.skill_alt_cd = S.cd
+	else:
+		P.skill_cd = S.cd
 	var cx: float = P.x + 10
 	var cy: float = P.y + 16
-	if P.skill == "nova":
+	if skill == "nova":
 		lv.fx.append({kind = "ring", x = cx, y = cy, r = 10.0, max = 160.0, t = 0.0, col = Color("bfe9ff")})
 		shake(9); hitstop(0.05); rumble(0.6, 0.8, 220)
 		sfx("boom")
@@ -282,17 +303,17 @@ func on_skill() -> void:
 			if (p.kind == "fire" or p.kind == "ring") and Vector2(p.x - cx, p.y - cy).length() < 170:
 				p.dead = true
 				puff(p.x, p.y, 8, "#bfe9ff", 100, 0, 3, 0.4)
-	elif P.skill == "bolts":
+	elif skill == "bolts":
 		for k in 3:
 			lv.proj.append({kind = "bolt", x = cx, y = cy - 6, vx = P.face * R(160, 260), vy = -260.0 + k * 130, t = k * -0.06})
 		rumble(0.2, 0.5, 120)
-	elif P.skill == "flock":   # Teta's flock (Godot only): a wave of pigeons from behind you, across the roof ahead
+	elif skill == "flock":   # a wave of pigeons from behind you, across the roof ahead
 		sfx("flap", 1.2)
 		rumble(0.3, 0.4, 200)
 		for k in 9:
 			lv.proj.append({kind = "flock", x = cx - P.face * (80 + R(0, 60)), y = cy - 50 + k * 13 + R(-5, 5), vx = P.face * R(520, 640), vy = 0.0,
 				t = -k * 0.05, ph = R(0, TAU), hit = []})
-	elif P.skill == "ward":
+	elif skill == "ward":
 		P.ward = 4.0
 		lv.fx.append({kind = "ring", x = cx, y = cy, r = 6.0, max = 60.0, t = 0.0, col = Color(0.29, 0.66, 1.0)})
 		rumble(0.2, 0.3, 120)
@@ -518,6 +539,9 @@ func _upd_attack(dt: float) -> void:
 	var a = P.atk
 	if a == null:
 		return
+	var weapon: String = a.get("weapon", P.weapon)
+	var mark: String = a.get("mark", P.mark)
+	var slot: int = a.get("slot", 0)
 	var W := cur_w(a)
 	a.t += dt
 	if a.ph == "wind" and a.t >= W.wind:
@@ -537,7 +561,7 @@ func _upd_attack(dt: float) -> void:
 			a.next_pulse = a.t + W.get("cadence", W.act)
 			a.pulse_t = a.t
 			a.hit.clear()
-			if P.weapon == "maqroota":
+			if weapon == "maqroota":
 				sfx("boom", 0.55)
 			else:
 				sfx("fire", 0.36 if W.has("cadence") else 0.55)
@@ -566,19 +590,23 @@ func _upd_attack(dt: float) -> void:
 			elif W.get("critLast", false) and a.i == W.combo - 1:
 				dmg *= 1.5; crit = true
 			var kbm := 1.0
-			match P.mark:   # round 24: craft marks
+			match mark:
 				"sharp":
-					P.mark_n += 1
-					if P.mark_n % 3 == 0 and not crit:
+					if slot == 1:
+						P.mark_alt_n += 1
+					else:
+						P.mark_n += 1
+					var sharp_hits: int = P.mark_alt_n if slot == 1 else P.mark_n
+					if sharp_hits % 3 == 0 and not crit:
 						dmg *= 1.5; crit = true
 				"heavy":
 					dmg *= 1.1; kbm = 1.5
 				"thirsty":
 					P.mana = minf(P.mana_max, P.mana + 2.5)
-			damage_enemy(e, dmg, P.face * W.kb * kbm * (1.4 if a.i == W.combo - 1 else 1.0), crit, label)
+			damage_enemy(e, dmg, P.face * W.kb * kbm * (1.4 if a.i == W.combo - 1 else 1.0), crit, label, a)
 			if a.i == W.combo - 1 and W.has("slow") and not e.dead and not is_boss(e):
 				e.slow = maxf(e.get("slow", 0.0), W.slow)
-			if P.mark == "hot" and not e.dead:
+			if mark == "hot" and not e.dead:
 				e.burn = maxf(e.get("burn", 0.0), 1.5)
 			if W.get("burn", false) and not e.dead:   # the kettle: the afreet burns for 2 s
 				e.burn = 2.0
@@ -629,16 +657,17 @@ func _upd_attack(dt: float) -> void:
 		if a.t >= W.act:
 			a.ph = "rec"; a.t = 0.0
 	if a.ph == "rec":
+		var next_slot: int = a.get("next_slot", slot)
 		if a.get("heavy", false):
 			if a.t >= W.rec:
 				P.atk = null
-		elif a.queue and a.i + 1 < W.combo and a.t > W.rec * 0.35:
-			start_swing(a.i + 1)
+		elif a.queue and next_slot == slot and weapon == P.weapon_at(slot) and a.i + 1 < W.combo and a.t > W.rec * 0.35:
+			start_swing(a.i + 1, slot)
 		elif a.t >= W.rec:
 			var q: bool = a.queue
 			P.atk = null
 			if q:
-				start_swing(0)
+				start_swing(0, next_slot)
 
 ## 0.6 combo: hits within 2.4 s chain; from the 4th hit each one adds 4% damage (up to +40%). Getting hurt breaks it.
 const COMBO_SHOUTS := [["Nice combo!", "كومبو حلو!"], ["On fire!", "نار يا حبيبي نار!"], ["Unstoppable!", "محدش يقدر يوقفك!"], ["Rooftop legend!", "أسطورة السطوح!"]]
@@ -655,7 +684,7 @@ func combo_hit() -> float:
 		P.mana_flash = 1
 	return 1.0 + minf(0.4, maxf(0, P.combo - 3) * 0.04)
 
-func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "") -> void:
+func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "", attack: Dictionary = {}) -> void:
 	if e.dead:
 		return
 	if e.get("practice_dummy", false):
@@ -677,7 +706,7 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 			return
 	e.hp -= dmg
 	e.flash = 0.12
-	var weapon_tint := Color(WorkshopGear.GEAR.get(nour.weapon, {}).get("col", "#f5d0a5"))
+	var weapon_tint := Color(WorkshopGear.GEAR.get(attack.get("weapon", nour.held_weapon()), {}).get("col", "#f5d0a5"))
 	lv.fx.append({kind = "impact", x = e.x + e.w / 2.0, y = e.y + e.h / 2.0,
 		r = 8.0, max = 39.0 if crit else 21.0, t = 0.0, col = weapon_tint, dir = -1.0 if kb < 0 else 1.0})
 	sfx("hit", 1.2 if crit else 1.0)
@@ -694,9 +723,9 @@ func damage_enemy(e: Dictionary, dmg: float, kb: float, crit: bool, label := "")
 	puff(e.x + e.w / 2.0, e.y + e.h / 2.0, 12 if crit else 7, "#ffd36b" if crit else "#ffffff", 150, 200, 2.5, 0.3)
 	sparks(e.x + e.w / 2.0, e.y + e.h / 2.0, kb if kb != 0 else float(nour.face), 8 if crit else 5, Color("ffe08a") if crit else Color("fff4dc"))
 	if e.hp <= 0:
-		kill_enemy(e, true)
+		kill_enemy(e, true, attack)
 
-func kill_enemy(e: Dictionary, drops: bool) -> void:
+func kill_enemy(e: Dictionary, drops: bool, attack: Dictionary = {}) -> void:
 	e.dead = true
 	kills += 1
 	sfx("kill")
@@ -758,7 +787,7 @@ func kill_enemy(e: Dictionary, drops: bool) -> void:
 			lv.orbs.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0, vx = R(-140, 140), vy = R(-320, -160), t = 0.0, mana = 6 if mana_drop and i == 0 else 0})
 		if randf() < 0.85:
 			lv.coins.append({x = e.x + e.w / 2.0, y = e.y + e.h / 2.0 - 10, taken = false})
-		if nour.mark == "lucky" and randf() < 0.6:   # round 24: a Lucky weapon
+		if attack.get("mark", nour.mark_at(nour.weapon_slot)) == "lucky" and randf() < 0.6:
 			lv.coins.append({x = e.x + e.w / 2.0 + R(-12, 12), y = e.y + e.h / 2.0 - 18, taken = false})
 		if lv.get("event", "") == "wedding":   # the wedding guests' "nuqta": money for every afreet
 			sfx("party", 0.7)
@@ -967,9 +996,9 @@ func break_crate(c: Dictionary) -> void:
 	puff(c.x + 15, c.y + 12, 16, "#b07a44", 140, 300, 4, 0.7)
 	room.queue_redraw()
 	# only weapons and throwables the workshop has unlocked can drop (pool() on the web)
-	var w_opts: Array = pool("w").filter(func(w): return w != nour.weapon)
+	var w_opts: Array = pool("w").filter(func(w): return w != nour.weapon and w != nour.weapon_alt)
 	var s_opts: Array = pool("s").filter(func(x): return x != nour.sec)
-	var k_opts: Array = SKILLS.keys().filter(func(k): return k != nour.skill)
+	var k_opts: Array = SKILLS.keys().filter(func(k): return k != nour.skill and k != nour.skill_alt)
 	var item = null
 	if k_opts.size() > 0 and randf() < 0.22:
 		item = {kind = "k", id = k_opts.pick_random()}
@@ -1033,6 +1062,41 @@ func item_name(it: Dictionary) -> String:
 		"s": return T(SECONDS[it.id].name, SECONDS[it.id].ar)
 		_: return T(SKILLS[it.id].name, SKILLS[it.id].ar)
 
+func equip_pickup(it: Dictionary, slot: int) -> void:
+	if it.gone or not lv.items.has(it) or slot not in [0, 1]:
+		return
+	var P := nour
+	var old: String
+	match it.kind:
+		"k":
+			var prop := "skill" if slot == 0 else "skill_alt"
+			old = P.get(prop)
+			P.set(prop, it.id)
+			float_text(it.x, it.y - 24, item_name(it), "#bfe9ff")
+		"w":
+			var prop := "weapon" if slot == 0 else "weapon_alt"
+			var mark_prop := "mark" if slot == 0 else "mark_alt"
+			var mark: String = it.get("mark", "")
+			old = P.get(prop)
+			P.set(prop, it.id)
+			it.mark = P.get(mark_prop)
+			P.set(mark_prop, mark)
+			P.set("mark_n" if slot == 0 else "mark_alt_n", 0)
+			P.atk = null
+			float_text(it.x, it.y - 24, weapon_label(it.id, mark), "#" + MARKS[mark].col if MARKS.has(mark) else "#ffd36b")
+			if it.get("trial_prize", false) and main:
+				it.erase("trial_prize")
+				main._trial_prize_taken()
+			if MARKS.has(mark):
+				float_text(it.x, it.y - 44, T(MARKS[mark].d[0], MARKS[mark].d[1]), "#e8dcc8", false, 2.2)
+		_:
+			return
+	if old.is_empty():
+		it.gone = true
+	else:
+		it.id = old
+	it.block = true
+
 func _upd_items() -> void:
 	var P := nour
 	for it in lv.items:
@@ -1046,21 +1110,12 @@ func _upd_items() -> void:
 			continue
 		if it.block:
 			continue
-		if it.kind == "k":
-			var old: String = P.skill
-			P.skill = it.id; it.id = old
-			float_text(it.x, it.y - 24, item_name({kind = "k", id = P.skill}), "#bfe9ff")
-		elif it.kind == "w":
-			var old: String = P.weapon
-			var oldm: String = P.mark
-			P.weapon = it.id; it.id = old; P.atk = null
-			P.mark = it.get("mark", ""); it.mark = oldm
-			float_text(it.x, it.y - 24, item_name({kind = "w", id = P.weapon, mark = P.mark}), "#" + MARKS[P.mark].col if P.mark != "" else "#ffd36b")
-			if it.get("trial_prize", false) and main:
-				it.erase("trial_prize")
-				main._trial_prize_taken()
-			if P.mark != "":
-				float_text(it.x, it.y - 44, T(MARKS[P.mark].d[0], MARKS[P.mark].d[1]), "#e8dcc8", false, 2.2)
+		if it.kind in ["k", "w"]:
+			if main and main.offer_loadout(it):
+				it.block = true
+				return
+			if not main:
+				equip_pickup(it, 0)
 		else:
 			var old: String = P.sec
 			P.sec = it.id; P.sec_cd = 0
@@ -1069,7 +1124,7 @@ func _upd_items() -> void:
 				it.id = old
 			else:
 				it.gone = true
-		it.block = true
+			it.block = true
 
 # ---------------------------------------------------------------- enemies (updEnemies)
 
@@ -1297,7 +1352,9 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 		var lim := jclamp(e.x, e.min_x, e.max_x)
 		if e.x != lim and e.state != "hurt":
 			e.x = lim
-	if e.type == "smoke":
+	if RoamingAfareet.SPEC.has(e.type):
+		RoamingAfareet.step(self, e, dt, adx, dir, same)
+	elif e.type == "smoke":
 		if e.state == "hurt":
 			e.vx *= 0.88
 			if e.t > 0.3: e.state = "chase"; e.t = 0.0
@@ -1734,7 +1791,7 @@ func _upd_proj(dt: float) -> void:
 				p.x += p.vx * dt; p.y += p.vy * dt + sin(p.t * 4) * 12 * dt
 				p.vx *= pow(0.55, dt); p.vy *= pow(0.4, dt); p.r = minf(15, p.r + dt * 10)
 				if _ov(hb, {x = p.x - p.r, y = p.y - p.r, w = p.r * 2, h = p.r * 2}):
-					p.dead = true; hurt(p.x, "Choked by shisha smoke", 12)
+					p.dead = true; hurt(p.x, p.get("cause", "Choked by shisha smoke"), p.get("damage", 12))
 				if p.t > 3.4:
 					p.dead = true
 			"rfire":
@@ -2201,6 +2258,8 @@ func _draw() -> void:
 				f = (4 if e.state == "wind" else (5 if e.state == "dive" else (6 if e.state in ["stunned", "rise"] else int(a * 3) % 4))) + (7 if e.phase >= 2 else 0)
 		if e.type in ["district", "finale"]:
 			preload("res://scripts/district_afareet.gd").draw(self, e)
+		elif RoamingAfareet.SPEC.has(e.type):
+			RoamingAfareet.draw(self, e)
 		elif e.type == "kite":
 			_draw_kite(e, t)
 		elif e.type == "spark":
@@ -2873,7 +2932,8 @@ func _draw_front() -> void:
 	if lv.is_empty():
 		return
 	var P := nour
-	if P.weapon != "fanous" and main and main.state in ["play", "deliver", "kiosk"]:
+	var weapon: String = P.held_weapon()
+	if weapon != "fanous" and main and main.state in ["play", "deliver", "kiosk"]:
 		var stride := sin(P.anim * 11.0) * clampf(absf(P.vx) / 100.0, 0.0, 2.5)
 		var hand := Vector2(P.x + 10 + P.face * 14, P.y + 15 + stride)
 		var angle := stride * 0.08
@@ -2887,9 +2947,9 @@ func _draw_front() -> void:
 			else:
 				var heavy: bool = P.atk.get("heavy", false)
 				var long_weapon: bool = gear.reach >= 65.0
-				var thrust: bool = P.weapon in ["kazlak", "saforya"]
+				var thrust: bool = weapon in ["kazlak", "saforya"]
 				var wind_angle := -0.22 if thrust else (-1.60 if heavy else (-1.34 if long_weapon else -0.95))
-				var follow_angle := 0.04 if thrust else (-0.68 if P.weapon == "seif" else (1.34 if heavy else (1.18 if long_weapon else 0.78)))
+				var follow_angle := 0.04 if thrust else (-0.68 if weapon == "seif" else (1.34 if heavy else (1.18 if long_weapon else 0.78)))
 				match P.atk.ph:
 					"wind": angle = lerpf(0.0, wind_angle, smoothstep(0.0, gear.wind, P.atk.t))
 					"act": angle = lerpf(wind_angle, follow_angle, smoothstep(0.0, gear.act, P.atk.t))
@@ -2898,16 +2958,16 @@ func _draw_front() -> void:
 					hand.x += P.face * sin(clampf(P.atk.t / gear.act, 0.0, 1.0) * PI) * 16.0
 				hand += Vector2(P.face * cos(angle) * 5.0, sin(angle) * 7.0)
 		_front.draw_set_transform(hand.round(), angle * P.face, Vector2(P.face, 1))
-		if WorkshopGear.GEAR.has(P.weapon):
-			WorkshopGear.draw_icon(_front, P.weapon, Vector2.ZERO, 2.65 if P.weapon in ["seif", "senga", "motaaded"] else 2.25)
+		if WorkshopGear.GEAR.has(weapon):
+			WorkshopGear.draw_icon(_front, weapon, Vector2.ZERO, 2.65 if weapon in ["seif", "senga", "motaaded"] else 2.25)
 		else:
-			var icon := _item_icon({kind = "w", id = P.weapon})
+			var icon := _item_icon({kind = "w", id = weapon})
 			if icon >= 100:
 				_front.draw_texture_rect_region(tex_icons2, Rect2(-5, -10, 20, 20), Rect2((icon - 100) * 14, 0, 14, 14))
 			elif icon >= 0:
 				_front.draw_texture_rect_region(tex_icons, Rect2(-5, -10, 20, 20), Rect2(icon * 14, 0, 14, 14))
 		_front.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if P.weapon == "fanous" and main and main.state in ["play", "deliver", "kiosk"]:   # Teta's fanous, swinging from Sotouhy's hand
+	if weapon == "fanous" and main and main.state in ["play", "deliver", "kiosk"]:   # Teta's fanous, swinging from Sotouhy's hand
 		var hx: float = P.x + 10 + P.face * 12
 		var hy: float = P.y + P.H / 2.0 + 2 + sin(P.time * 6) * 1.5
 		_front.draw_circle(Vector2(hx, hy + 6), 16, Color(1, 0.75, 0.35, 0.12))
@@ -2917,6 +2977,7 @@ func _draw_front() -> void:
 	# the swing: an arc in the weapon's colour while the hit is active
 	if P.atk and P.atk.ph == "act":
 		var W := cur_w(P.atk)
+		var mark: String = P.atk.get("mark", P.mark)
 		var c := Color(W.col)
 		c.a = 0.75
 		var cx: float = P.x + 10
@@ -2927,20 +2988,20 @@ func _draw_front() -> void:
 			var hb: Dictionary = P.atk.get("pulse_box", {})
 			var age: float = P.atk.t - P.atk.get("pulse_t", -1.0)
 			if age < 0.07 and not hb.is_empty() and hb.w > 0:
-				_draw_noor_shot(hb, P.atk.pulse_face, c, age)
+				_draw_noor_shot(hb, P.atk.pulse_face, c, age, weapon)
 		else:
 			var heavy: bool = P.atk.get("heavy", false)
 			var center := Vector2(cx, cy)
 			var opacity := 0.60 if soft_flash() else 1.0
 			var phase := clampf(float(P.atk.t) / float(W.act), 0.0, 1.0)
 			var sweep := 0.65 + 1.55 * smoothstep(0.0, 1.0, phase)
-			if P.weapon in ["kazlak", "saforya"]:
+			if weapon in ["kazlak", "saforya"]:
 				a0 = (-0.2 if P.face > 0 else PI - 0.2)
 				sweep = 0.42
 				rad *= 0.54 + phase * 0.48
-			elif P.weapon == "seif":
+			elif weapon == "seif":
 				a0 = (-1.94 if P.face > 0 else PI - 1.94)
-			elif P.weapon in ["pan", "tray"]:
+			elif weapon in ["pan", "tray"]:
 				_front.draw_arc(center + Vector2(P.face * 22, 0), 13 + phase * 24, 0, TAU, 22, Color(c, (1.0-phase) * 0.55), 2)
 			var tip := center + Vector2.from_angle(a0 + sweep) * rad
 			_front.draw_circle(tip, 3.0 if heavy else 2.0, Color(c.lightened(0.35), 0.65 * opacity))
@@ -2950,10 +3011,10 @@ func _draw_front() -> void:
 			for spark_index in range(3 if heavy else 2):
 				var direction := Vector2.from_angle(a0 + sweep - (spark_index + 1) * 0.26)
 				_front.draw_line(center + direction * (rad - 5), center + direction * (rad + 6 + 8 * phase), Color(c.lightened(0.4), opacity * (1.0 - phase * 0.7)), 2.0, true)
-		if P.mark != "" and not W.get("pulse", false):
-			var mc := Color(MARKS[P.mark].col)
+		if mark != "" and not W.get("pulse", false):
+			var mc := Color(MARKS[mark].col)
 			_front.draw_arc(Vector2(cx, cy), rad - 6, a0 + 0.2, a0 + 2.0, 14, Color(mc, 0.8), 3)
-			if P.mark == "hot" and randf() < 0.5:
+			if mark == "hot" and randf() < 0.5:
 				var aa := a0 + randf() * 2.2
 				parts.append({x = cx + cos(aa) * rad, y = cy + sin(aa) * rad, vx = R(-20, 20), vy = R(-80, -30), g = -30.0, life = 0.35, max = 0.35, col = Color("ffb347"), s = 2.0})
 	if P.wrap > 0:   # caught by a laundry wraith: a sheet wrapped round Sotouhy
@@ -2980,7 +3041,7 @@ func _draw_front() -> void:
 				_front.draw_circle(Vector2(p.x, p.y), 6, Color("9fe8ff"))
 			"ring":
 				if p.t >= 0:
-					_front.draw_arc(Vector2(p.x, p.y), p.r, 0, TAU, 16, Color(0.86, 0.84, 0.92, 0.8), 3)
+					_front.draw_arc(Vector2(p.x, p.y), p.r, 0, TAU, 16, p.get("col", Color(0.86, 0.84, 0.92, 0.8)), 3)
 			"photo":
 				if p.t < 0:
 					# the shadow on the ground warns where it will land
@@ -3653,14 +3714,14 @@ func _draw_impact(effect: Dictionary, tint: Color) -> void:
 		var middle := inner.lerp(outer, 0.42)
 		_front.draw_colored_polygon(PackedVector2Array([inner, middle + cross, outer, middle - cross]), Color(tint, fade))
 
-func _draw_noor_shot(box: Dictionary, direction: float, tint: Color, age: float) -> void:
+func _draw_noor_shot(box: Dictionary, direction: float, tint: Color, age: float, weapon: String) -> void:
 	var y: float = box.y + box.h / 2.0
 	var start := Vector2(box.x if direction > 0 else box.x + box.w, y)
 	var end := Vector2(box.x + box.w if direction > 0 else box.x, y)
 	var strength := clampf(1.0 - age / 0.07, 0.0, 1.0) * (0.55 if soft_flash() else 1.0)
-	var spread := minf(12.0, box.h * 0.32) if nour.weapon == "maqroota" else 2.0
+	var spread := minf(12.0, box.h * 0.32) if weapon == "maqroota" else 2.0
 	_front.draw_colored_polygon(PackedVector2Array([start + Vector2(0, -3), end + Vector2(0, -spread), end + Vector2(0, spread), start + Vector2(0, 3)]), Color(tint, strength * 0.30))
-	match nour.weapon:
+	match weapon:
 		"maqroota":
 			for offset in [-spread, 0.0, spread]:
 				_front.draw_line(start, end + Vector2(0, offset), Color(tint.lightened(0.35), strength * 0.75), 1.5)

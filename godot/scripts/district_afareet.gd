@@ -168,13 +168,16 @@ static func _draw_character(canvas: CanvasItem, e: Dictionary, at: Vector2, tint
 		canvas.draw_arc(Vector2.ZERO, 17.0, -0.95, 0.46, 10, Color(1, 0.88, 0.65, 0.7), 1.5, true)
 	canvas.draw_set_transform(Vector2.ZERO)
 
-static func draw_sketch(canvas: Control, district: int, age := -1.0) -> void:
+static func draw_sketch_paper(canvas: Control) -> void:
 	var page := Rect2(Vector2(3, 2), canvas.size - Vector2(6, 5))
 	canvas.draw_rect(page, Color("dfc9a3"))
 	canvas.draw_rect(page.grow(-3), Color("9f8062"), false, 1.0)
 	for row in range(12, int(page.size.y) - 5, 12):
 		canvas.draw_line(Vector2(10, row), Vector2(canvas.size.x - 10, row), Color(0.45, 0.32, 0.23, 0.20), 1.0)
 	canvas.draw_line(Vector2(17, 6), Vector2(17, canvas.size.y - 7), Color(0.66, 0.38, 0.34, 0.38), 1.0)
+
+static func draw_sketch(canvas: Control, district: int, age := -1.0) -> void:
+	draw_sketch_paper(canvas)
 	var at := Vector2(canvas.size.x * 0.53, canvas.size.y * 0.54)
 	var s := minf(canvas.size.x / 73.0, canvas.size.y / 64.0)
 	canvas.draw_set_transform(at, -0.025, Vector2.ONE * s)
