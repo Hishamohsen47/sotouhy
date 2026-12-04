@@ -33,7 +33,7 @@ func _ready() -> void:
 		for d in main.data.districts.size():
 			for ev in ["", "power", "wedding", "match"]:
 				main.new_run(sd, false)
-				var crossroads := (sd + d) % 2 == 0
+				var crossroads: bool = (sd + d) % 2 == 0
 				main.run.far_exits = crossroads
 				main.run.varied_rooms = crossroads
 				main.run.crossroads = crossroads
