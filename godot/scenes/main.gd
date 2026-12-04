@@ -67,10 +67,29 @@ var slowmo := 1.0       # brief slow motion on a perfect dodge or a boss kill
 var dying := 0.0
 var _ui_actions_held := {}
 var causes_ar: Dictionary = {}
+var _title_world_ready := false
 
 const DISPLAY_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
 
+func _prepare_title_world() -> void:
+	if _title_world_ready:
+		return
+	_title_world_ready = true
+	new_run(seed_value, false)
+	start_district(false)
+	hud.hide()
+	backdrop.set_layers_visible(true)
+	world_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+
+func _prepare_opening() -> void:
+	_prepare_title_world()
+	state = "startup"
+	await get_tree().process_frame
+	if state == "startup":
+		Audio.prepare_menu_theme()
+
 func _show_initial_title() -> void:
+	_prepare_title_world()
 	state = "title"
 	Audio.song("menu_theme")
 	menus.show_title()
@@ -154,13 +173,13 @@ func _ready() -> void:
 	seed_value = randi_range(1, 999999)
 	_parse_args()
 	if _shot == "" or _menu_for_shot == "title":
-		# the title screen, with a district playing behind it
-		new_run(seed_value, false)
-		start_district(false)
 		hud.hide()
 		if _shot.is_empty() and DisplayServer.get_name() != "headless":
 			state = "startup"
+			backdrop.set_layers_visible(false)
+			world_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 			var opening := StartupPoster.new()
+			opening.preparation_requested.connect(_prepare_opening)
 			opening.menu_requested.connect(_show_initial_title)
 			add_child(opening)
 		else:
@@ -2882,6 +2901,8 @@ func _travel() -> void:
 # ---------------------------------------------------------------- camera
 
 func _process(dt: float) -> void:
+	if state == "startup":
+		return
 	var zt := 1.16 if state == "deliver" else 1.3 if state == "dying" else 1.04 if (state == "play" and nour.dash_t > 0) else 1.0
 	zoom = lerpf(zoom, zt, minf(1.0, dt * (1.2 if hud.cine.intro_t > 0 else 2.5)))
 	_apply_cam()

@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Runtime opening after the engine's black boot screen.
 
 signal menu_requested
+signal preparation_requested
 
 const POSTER := preload("res://art/startup_poster.png")
 
@@ -29,7 +30,10 @@ func _ready() -> void:
 	_sequence = _fade_tween()
 	_sequence.tween_interval(0.12)
 	_sequence.tween_property(_poster, "modulate:a", 1.0, 0.55)
-	_sequence.tween_interval(1.10)
+	# Present the fully opaque poster before preparing the hidden title world.
+	_sequence.tween_interval(0.08)
+	_sequence.tween_callback(preparation_requested.emit)
+	_sequence.tween_interval(1.02)
 	_fade_to_menu(0.50, 0.42)
 
 func _input(event: InputEvent) -> void:

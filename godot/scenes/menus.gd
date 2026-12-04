@@ -278,8 +278,9 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 74
+const PATCH_ROUND := 75
 const PATCH_NOTES := [
+	["Faster rooftops", "سطوح أخفّ", "Less work drawing rooftops and a smoother handoff from the poster to the menu.", "رسم أخفّ للسطوح وانتقال أنعم من البوستر للقايمة."],
 	["Faces after dark", "وشوش بعد المغرب", "Fourteen district enemies with new silhouettes, illustrated sketches and a poster opening.", "أربعتاشر عدو برسومات جديدة وكراسة رسم ومقدّمة ببوستر اللعبة."],
 	["The first dispatch", "أول مشوار", "Meet Teta Zeinab, Am Sayed and Mona. See the restored kiosk and district afareet guide.", "قابل تيتا زينب وعم سيد ومنى. شوف الكشك القديم ودليل عفاريت الأحياء."],
 	["Cleaner rooms", "أوض أوضح", "True desktop render resolutions, quieter rooftops, and new halls and shafts.", "دقّات عرض حقيقية، سطوح أهدى، وممرات ومناور جديدة."],

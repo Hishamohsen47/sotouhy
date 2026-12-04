@@ -59,6 +59,10 @@ var _lists := {}        # node name -> list of draw commands
 var _blob: GradientTexture2D
 var _orb_glow: GradientTexture2D
 
+func set_layers_visible(enabled: bool) -> void:
+	visible = enabled
+	_front.visible = enabled
+
 func _init() -> void:
 	layer = -1
 	scale = Vector2(0.5, 0.5)

@@ -29,6 +29,7 @@ var maze := true             # the web's L.maze: turns on the mantle and tile-ba
 var district: Dictionary = {}
 
 var _dyn: Node2D
+var _cracked_walls: Array = []
 var tex_tank: Texture2D = preload("res://sprites/tank.png")
 var tex_crate: Texture2D = preload("res://sprites/crate.png")
 var tex_icons: Texture2D = preload("res://sprites/icons.png")
@@ -57,8 +58,7 @@ func load_level(level: Dictionary) -> void:
 	bounds = lv.bounds
 	district = lv.get("D", {})
 	_build_cells()
-	queue_redraw()
-	_dyn.queue_redraw()
+	refresh_all()
 
 ## tileAt(x, y) on the web: the tile under a world position
 func tile_at(x: float, y: float) -> String:
@@ -128,6 +128,7 @@ func refresh() -> void:
 
 ## a solid was removed (an opened lock): redraw the static layer too
 func refresh_all() -> void:
+	_cracked_walls = solids.filter(func(s): return s.get("crack", false))
 	queue_redraw()
 	_dyn.queue_redraw()
 
@@ -142,6 +143,8 @@ const C_HUT := Color("6b5a52")
 const C_DISH := Color("e8f4ff")
 const C_LINE := Color(235 / 255.0, 230 / 255.0, 220 / 255.0, 0.8)
 const C_PLAT := Color("a0703c")
+const LANTERN_GLASS := [Color("ffd36b"), Color("7fe8a0"), Color("ff7a5a"), Color("8fb8ff")]
+const PROP_DRAW_MARGIN := 72.0   # Includes ropes, glints, and art that extends beyond collision bounds.
 var tex_win: Texture2D = preload("res://sprites/windows.png")
 var _cells_node: Node2D
 var t := 0.0
@@ -224,6 +227,8 @@ func _r(x: float, y: float, w: float, h: float, c) -> void:
 	_dyn.draw_rect(Rect2(x, y, w, h), c if c is Color else Color(c))
 
 func _draw_dynamic() -> void:
+	# The canvas transform already accounts for camera motion, zoom and the render resolution.
+	var visible_area := (_dyn.get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()).grow(PROP_DRAW_MARGIN)
 	var dispatch: Array = lv.get("dispatch_people", [])
 	for index in dispatch.size():
 		var actor: Dictionary = dispatch[index]
@@ -260,20 +265,28 @@ func _draw_dynamic() -> void:
 	if lv.has("relays"):
 		_draw_broadcast_mast(t)
 	for relay in lv.get("relays", []):
+		if not visible_area.has_point(Vector2(relay.x, relay.y)):
+			continue
 		_r(relay.x - 3, relay.y - 24, 6, 24, "514461")
 		preload("res://scripts/roof_signal.gd").draw_relay(_dyn, Vector2(relay.x, relay.y - 23), relay.lit, t)
 	for l in lines:   # clotheslines sag a little
+		if not visible_area.intersects(Rect2(l.x0, l.y, l.x1 - l.x0, 1)):
+			continue
 		var pts := PackedVector2Array()
 		for i in 9:
 			var k := i / 8.0
 			pts.append(Vector2(lerpf(l.x0, l.x1, k), l.y + 4 * l.get("sag", 8.0) * k * (1 - k)))
 		_dyn.draw_polyline(pts, C_LINE, 1.5)
 	for o in oneway:
+		if not (o.get("springy", false) or o.get("plank", false)):
+			continue
+		if not visible_area.intersects(Rect2(o.x, o.y, o.w, o.h)):
+			continue
 		if o.get("springy", false):
 			var sag: float = 4.0 + o.wob * 6.0
 			_dyn.draw_line(Vector2(o.x, o.y), Vector2(o.x + o.w * 0.5, o.y + sag), C_LINE, 2)
 			_dyn.draw_line(Vector2(o.x + o.w * 0.5, o.y + sag), Vector2(o.x + o.w, o.y), C_LINE, 2)
-		elif o.get("plank", false):
+		else:
 			_r(o.x, o.y, o.w, o.h, C_PLAT.lightened(0.15))
 			_r(o.x, o.y, o.w, 2, C_PLAT.lightened(0.4))
 			match o.get("route_platform", ""):
@@ -316,11 +329,13 @@ func _draw_dynamic() -> void:
 					_r(o.x, o.y + 3, o.w, 12, Color(district.bld[0]).darkened(0.4))
 					_r(o.x, o.y, o.w, 3, Color(district.bld[0]))
 	for d in dishes:
+		if not visible_area.intersects(Rect2(d.x, d.y, d.w, d.h)):
+			continue
 		_r(d.x + 4, d.y, d.w - 8, d.h, C_DISH.lerp(Color.WHITE, d.glint))
 		_r(d.x + d.w * 0.5 - 2, d.y + d.h, 4, 6, C_REBAR)
 	# cracked walls (secrets): drawn live because they break
-	for s in solids:
-		if not s.get("crack", false):
+	for s in _cracked_walls:
+		if not visible_area.intersects(Rect2(s.x, s.y, TS, TS)):
 			continue
 		var c: Dictionary = cells[cell_of(s.x + 15, s.y + 15)]
 		var base := Color(c.col)
@@ -335,24 +350,27 @@ func _draw_dynamic() -> void:
 		_r(X, Y, TS, 2, Color(1, 240 / 255.0, 200 / 255.0, 0.12))
 	var ramadan: bool = lv.get("event", "") == "ramadan"
 	var lamps: Array = lv.get("lamps", [])
-	var li := 0
-	for l in lamps:
+	for li in lamps.size():
+		var l: Dictionary = lamps[li]
+		if not visible_area.has_point(Vector2(l.x, l.y)):
+			continue
 		_r(l.x, l.y - 8, 2, 8, Color(30 / 255.0, 24 / 255.0, 30 / 255.0, 0.9))
 		if ramadan:   # a fanous: a brass cap, a coloured glass belly, a point below
-			var gc: Color = [Color("ffd36b"), Color("7fe8a0"), Color("ff7a5a"), Color("8fb8ff")][li % 4]
+			var gc: Color = LANTERN_GLASS[li % LANTERN_GLASS.size()]
 			var X: float = l.x + 1
 			var Y: float = l.y
-			draw_colored_polygon(PackedVector2Array([Vector2(X - 3, Y), Vector2(X + 3, Y), Vector2(X + 6, Y + 6), Vector2(X + 3, Y + 12), Vector2(X - 3, Y + 12), Vector2(X - 6, Y + 6)]), Color("8a6020"))
-			draw_colored_polygon(PackedVector2Array([Vector2(X - 2, Y + 2), Vector2(X + 2, Y + 2), Vector2(X + 4, Y + 6), Vector2(X + 2, Y + 10), Vector2(X - 2, Y + 10), Vector2(X - 4, Y + 6)]), gc)
-			draw_line(Vector2(X, Y + 12), Vector2(X, Y + 15), Color("8a6020"), 1)
+			_dyn.draw_colored_polygon(PackedVector2Array([Vector2(X - 3, Y), Vector2(X + 3, Y), Vector2(X + 6, Y + 6), Vector2(X + 3, Y + 12), Vector2(X - 3, Y + 12), Vector2(X - 6, Y + 6)]), Color("8a6020"))
+			_dyn.draw_colored_polygon(PackedVector2Array([Vector2(X - 2, Y + 2), Vector2(X + 2, Y + 2), Vector2(X + 4, Y + 6), Vector2(X + 2, Y + 10), Vector2(X - 2, Y + 10), Vector2(X - 4, Y + 6)]), gc)
+			_dyn.draw_line(Vector2(X, Y + 12), Vector2(X, Y + 15), Color("8a6020"), 1)
 		else:
 			_r(l.x - 3, l.y, 6, 6, "4a4038" if lv.get("event", "") == "power" else "ffe0a0")
-		li += 1
 	# exits: a warm beam up into the sky, a glowing door and a bobbing arrow (drawDoor on the web)
 	var pulse := 0.6 + 0.4 * sin(t * 4)
 	for d in lv.get("exits", []):
 		var X: float = d.x
 		var Y: float = d.y
+		if not visible_area.intersects(Rect2(X - 26, Y - 520, d.w + 52, d.h + 524)):
+			continue
 		var beam := Color(1, 210 / 255.0, 130 / 255.0, 0)
 		_dyn.draw_polygon(PackedVector2Array([Vector2(X + 4, Y + d.h), Vector2(X - 26, Y - 520), Vector2(X + d.w + 26, Y - 520), Vector2(X + d.w - 4, Y + d.h)]),
 			PackedColorArray([Color(beam, 0.16 * pulse), beam, beam, Color(beam, 0.16 * pulse)]))
@@ -370,6 +388,8 @@ func _draw_dynamic() -> void:
 	for k in lv.get("kiosks", []):
 		var X: float = k.x
 		var Y: float = k.y
+		if not visible_area.intersects(Rect2(X, Y, 60, 70)):
+			continue
 		_r(X, Y + 14, 60, 56, "2f6e5a")
 		for i in 6:
 			_r(X - 4 + i * 12, Y + 6, 12, 10, "e8d6a8" if i % 2 else "c0463c")
@@ -387,6 +407,8 @@ func _draw_dynamic() -> void:
 	for c in lv.get("chests", []):
 		var X: float = c.x
 		var Y: float = c.y
+		if not visible_area.intersects(Rect2(X, Y, c.w, c.h)):
+			continue
 		var body := Color("2f5f9a") if c.big else Color("7a4a2a")
 		var band := Color("e8c46a") if c.big else Color("c9a24a")
 		_r(X + 2, Y + c.h, c.w, 4, Color(0, 0, 0, 0.3))
@@ -406,7 +428,7 @@ func _draw_dynamic() -> void:
 		_r(X - 8, Y - 6, 10, 10, "ffd36b"); _r(X - 5, Y - 3, 4, 4, "7a5a1a")
 		_r(X + 2, Y - 2, 12, 3, "ffd36b"); _r(X + 10, Y, 2, 5, "ffd36b"); _r(X + 6, Y, 2, 4, "ffd36b")
 	for c in coins:
-		if not c.taken:
+		if not c.taken and visible_area.has_point(Vector2(c.x, c.y)):
 			_icon(8, Vector2(c.x, c.y), 20)
 
 func _draw_broadcast_mast(time: float) -> void:

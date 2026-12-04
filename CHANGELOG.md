@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Faster rooftops (round 75):** Limit dynamic rooftop rendering to the camera area and prepare the title behind the opening poster.
 - **Faces after dark (round 74):** Fourteen street-inspired district enemies with new silhouettes, visible attack preparations and illustrated notebook entries. The game opens on the Sotouhy poster before revealing the main menu.
 - **The first dispatch (round 73):** A playable rescue briefing with Teta Zeinab, Am Sayed, and Mona. Restored striped kiosks, moved Ramadan strings to the top, closed decorative maze gaps, and expanded the illustrated enemy guide.
 - **Cleaner rooms (round 72):** Actual desktop render targets preserve the camera framing. Removed foreground silhouettes, raised lamps and simplified kiosks. New maze paths cross wide halls, low corridors and wall-jump shafts. Dogs signal attacks with a recorded bark and tea pickups use a recorded sip.
