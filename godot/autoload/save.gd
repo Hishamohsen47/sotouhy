@@ -11,6 +11,16 @@ var PATH := "user://save.json"   # tests point this at user://test_save.json
 var SET_PATH := "user://settings.cfg"
 const SLOT_COUNT := 3
 const ENDING_KEYS := ["3", "signal", "11", "12", "13"]
+const DISTRICT_STEPS := {
+	0: ["discovered", "collected", "delivered"],
+	1: ["discovered", "objective", "collected", "delivered"],
+	2: ["discovered", "objective", "collected", "delivered"],
+	3: ["discovered", "objective", "collected", "delivered"],
+	9: ["discovered", "collected", "delivered"],
+	10: ["discovered", "collected", "delivered"],
+	11: ["discovered", "delivered"],
+}
+const DISTRICT_REWARD := 10
 const LEGACY_AFAREET := {qahwa_chair = "salawa", coal_iron = "abu_fanous", bike_bell = "jathoom", jumping_basket = "omna_ghoula"}
 var current_slot := 0
 var slot_revision := 0
@@ -98,6 +108,34 @@ func select_slot(slot: int) -> Error:
 
 func save_meta() -> void:
 	_write_meta()
+
+func district_progress(district: int) -> Array:
+	var records = meta.get("district_progress", {})
+	var entry = records.get(str(district), []) if records is Dictionary else []
+	var required: Array = DISTRICT_STEPS.get(district, [])
+	return required.filter(func(step): return entry is Array and entry.has(step))
+
+## Returns the bonus only when this step completes the district for this profile.
+func record_district_step(district: int, step: String) -> int:
+	var required: Array = DISTRICT_STEPS.get(district, [])
+	var steps := district_progress(district)
+	if step not in required or step in steps:
+		return 0
+	var backup := meta.duplicate(true)
+	var records = meta.get("district_progress", {})
+	if not records is Dictionary:
+		records = {}
+	steps.append(step)
+	records[str(district)] = steps
+	meta.district_progress = records
+	var reward := DISTRICT_REWARD if steps.size() == required.size() else 0
+	if reward > 0:
+		meta.noor = int(meta.noor) + reward
+		meta.noorAll = int(meta.get("noorAll", 0)) + reward
+	if _write_meta() != OK:
+		meta = backup
+		return 0
+	return reward
 
 func _write_meta() -> Error:
 	var path := _slot_path(current_slot)

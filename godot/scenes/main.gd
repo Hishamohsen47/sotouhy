@@ -1453,6 +1453,8 @@ func start_arena() -> void:
 	var ar: Dictionary = room.lv.arena
 	if not _arena_can_start(ar):
 		return
+	if ar.has("trial"):
+		_district_step("discovered")
 	if ar.st == "lost":
 		ar.retried = true
 		ar.nudge = false
@@ -1605,6 +1607,7 @@ func _upd_arena(dt: float) -> void:
 		if not run.has("trials"):
 			run.trials = []
 		run.trials.append(_trial_key())
+		_district_step("objective")
 		if ar.trial.has("page"):
 			unlock_page(ar.trial.page)
 		if run.get("live", false):
@@ -1618,8 +1621,24 @@ func _place_trial_prize(ar: Dictionary, weapon: String, mark: String) -> void:
 
 func _trial_prize_taken() -> void:
 	run.get("trial_prizes", {}).erase(_trial_key())
+	_district_step("collected")
 	if run.get("live", false):
 		_suspend()
+
+func _district_step(step: String) -> int:
+	if practice or not run.get("live", false) or run.get("daily", false):
+		return 0
+	var before := Save.district_progress(di).size()
+	var reward := Save.record_district_step(di, step)
+	if reward > 0 and step != "delivered":
+		hud.toast("District complete · +%d workshop Noor" % reward, "المنطقة خلصت · +%d نور للورشة" % reward)
+	elif step == "discovered" and Save.district_progress(di).size() > before:
+		var trial := route_trial(di)
+		var place: Array = trial.get("title", ["Kiosk landmark", "كشك المنطقة"])
+		if di == 11:
+			place = ["Harbour lantern", "فانوس المينا"]
+		hud.toast("Discovered · " + place[0], "اكتشفت · " + place[1])
+	return reward
 
 ## Godot round 27: gas cylinders (combat.gd ignites and blows them). 1 to 3 per district, stood on roofs
 ## away from the start, with their own rng stream so nothing else moves.
@@ -1882,6 +1901,8 @@ func _upd_maze() -> void:
 			Audio.sfx("pick")
 			room.refresh()
 			hud.say("Kiosk found. Stand at any kiosk and press ↓ to travel.", "لقيت كشك. اقف عند أي كشك ودوس ↓ عشان تتنقّل.", 4.0)
+		if on and int(k.cell) != 0 and di in [0, 9, 10]:
+			_district_step("discovered")
 		k.here = on
 	var guardian: Dictionary = lv.get("finale_guard", {})
 	if not guardian.is_empty() and not guardian.dead and combat.boss == null and absf(nour.x - guardian.x) < 420 and absf(nour.y - guardian.y) < 150:
@@ -2057,6 +2078,8 @@ func _update_landscape() -> void:
 	if landmark.visited or not nour._overlap(landmark):
 		return
 	landmark.visited = true
+	if di == 11:
+		_district_step("discovered")
 	room.refresh()
 	Audio.sfx("pick")
 	match room.lv.landscape:
@@ -2293,6 +2316,8 @@ func _try_delivery_door() -> bool:
 
 func open_chest(c: Dictionary) -> void:
 	c.open = true
+	if di in [0, 9, 10]:
+		_district_step("collected")
 	Audio.sfx("coin")
 	var n: int = (24 if c.big else randi_range(5, 10)) * nour.perks.mult   # after generation, so not seeded (same as the web)
 	nour.coins += n
@@ -2371,6 +2396,7 @@ func _deliver(ex: Dictionary) -> void:
 	run.banked += nb
 	nour.noor = 0
 	Save.save_meta()
+	var district_bonus := _district_step("delivered")
 	_ach("first_delivery")
 	if d_time < 60: _ach("fast")
 	if run.rooms >= 40: _ach("rooms40")
@@ -2380,7 +2406,7 @@ func _deliver(ex: Dictionary) -> void:
 	if Save.meta.noorAll >= 150:
 		unlock_page("noor")
 	Controls.rumble(0.3, 0.7, 320)
-	hud.deliver_card(d_time, bonus, nb)
+	hud.deliver_card(d_time, bonus, nb, district_bonus)
 
 func _after_deliver() -> void:
 	if run.stage < run.route.size() - 1:
