@@ -1,6 +1,8 @@
 # Changelog
 
 ## Godot 0.8.47
+- **Am Sayed's kiosks (round 80):** Every rooftop kiosk uses Downtown's fabric sign, glass hatch, and closed shutter.
+- **District progression (round 80):** District goals, discoveries and collectibles persist per campaign profile. The bilingual HUD shows the next goal, and completing a district banks 10 workshop Noor once. New scenery brings Cairo's arcades, Giza's lit pyramids, the Alexandria shore, 6 October's industrial yards and the GUC-inspired campus into the routes.
 - **Districts from photographs (round 79):** New playable landmarks in Downtown, Helwan and El-Shobak, reworked lower and upper routes through Sinai and Aswan, and five illustrated pins in the route journal.
 - **Folklore and steel (round 78):** Throwing weapons share the two main weapon slots. Refined the Kazlak, Saforya and Maqroota, replaced four roaming afareet with Egyptian folklore figures, and redrew district foreground surfaces.
 - **Loadouts and roaming afareet (round 77):** Three save slots with completion percentages, two weapon slots, two skill slots, and four new roaming afareet with animated pencil portraits.

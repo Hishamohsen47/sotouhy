@@ -25,6 +25,7 @@ var _ach_txt := ["", ""]
 var map_title: Label
 var map_guide: Label
 var door_action: Label
+var district_objective: Label
 var map_mini: Control
 var map_full: Control
 var bars: Control
@@ -64,6 +65,10 @@ func _ready() -> void:
 	ach.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ach.add_theme_color_override("font_color", Color("ffd36b"))
 	ach.modulate.a = 0.0
+	district_objective = _label(17, 46, 150)
+	district_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	district_objective.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	district_objective.hide()
 	card_plate = Control.new()
 	card_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(card_plate)
@@ -163,6 +168,13 @@ func _process(dt: float) -> void:
 	msg.modulate.a = clampf(_msg_t * 2, 0.0, 1.0)
 	var bs = bars.main.combat.boss if bars.main else null
 	var fighting_boss: bool = bs != null and not bs.dead
+	district_objective.hide()
+	if main != null and main.state == "play" and _card_t >= _card_len and not map_full.visible and not fighting_boss:
+		var required: Array = Save.DISTRICT_STEPS.get(main.di, [])
+		var arena: Dictionary = main.room.lv.get("arena", {})
+		if not required.is_empty() and arena.get("st") != "fight" and not main.practice and not main.run.get("daily", false):
+			district_objective.text = _district_objective_text(main.di, required)
+			district_objective.show()
 	var touch: bool = DisplayServer.is_touchscreen_available() or pad.force
 	hint.visible = not touch and not map_full.visible
 	var dock := 370.0 if touch or fighting_boss else 403.0
@@ -175,6 +187,30 @@ func _process(dt: float) -> void:
 	_ach_t -= dt
 	ach.visible = not door_action.visible and not map_full.visible and _card_t >= _card_len
 	ach.modulate.a = clampf(minf(_ach_t * 2, (3.5 - _ach_t) * 4), 0.0, 1.0)
+
+func _district_objective_text(district: int, required: Array) -> String:
+	var progress := Save.district_progress(district)
+	var trial: Dictionary = bars.main.route_trial(district)
+	var next := Lang.t("District complete", "المنطقة خلصت")
+	for step in required:
+		if step in progress:
+			continue
+		match step:
+			"discovered":
+				if district == 11:
+					next = Lang.t("Find the harbour lantern", "دوّر على فانوس المينا")
+				elif not trial.is_empty():
+					next = Lang.t("Find %s and start its trial" % trial.title[0], "دوّر على %s وابدأ التحدّي" % trial.title[1])
+				else:
+					next = Lang.t("Discover another kiosk", "اكتشف كشك تاني")
+			"objective":
+				next = Lang.t("Clear the district trial", "خلّص تحدّي المنطقة")
+			"collected":
+				next = Lang.t("Open a rooftop chest", "افتح صندوق على السطح") if trial.is_empty() else Lang.t("Pick up the trial prize", "خد جايزة التحدّي")
+			"delivered":
+				next = Lang.t("Deliver the order", "سلّم الطلب")
+		break
+	return "%d/%d · %s" % [progress.size(), required.size(), next]
 
 func _draw_card_plate() -> void:
 	var inset := (card_plate.size.x - minf(card_plate.size.x - 48.0, 760.0)) / 2.0
@@ -204,8 +240,10 @@ func district_card(D: Dictionary, loop: int, _seed_value: int) -> void:
 	_refresh()
 
 ## "Order delivered" with the time, speed bonus and banked noor (cine.text after deliver() on the web)
-func deliver_card(secs: float, bonus: int, noor: int) -> void:
+func deliver_card(secs: float, bonus: int, noor: int, district_bonus := 0) -> void:
 	_card = {a = ["Order delivered", "تم التوصيل"], c = ["%.1f s · speed bonus +%d · %d noor banked" % [secs, bonus, noor], "%.1f ث · بونص سرعة +%d · %d نور اتشال" % [secs, bonus, noor]], d = ["", ""]}
+	if district_bonus > 0:
+		_card.d = ["District complete · +%d workshop Noor" % district_bonus, "المنطقة خلصت · +%d نور للورشة" % district_bonus]
 	card_plate.queue_redraw()
 	_card_t = 0.0
 	_card_len = 2.6
@@ -254,7 +292,7 @@ func close_map() -> void:
 func _refresh() -> void:
 	var ar := Lang.is_ar()
 	root.layout_direction = Control.LAYOUT_DIRECTION_RTL if ar else Control.LAYOUT_DIRECTION_LTR
-	for l in [door_action, hint, msg, ach, sub, warn, map_guide]:
+	for l in [door_action, hint, msg, ach, sub, warn, map_guide, district_objective]:
 		l.add_theme_font_override("font", font_ar if ar else font_en)
 	var down := "▼" if DisplayServer.is_touchscreen_available() or pad.force else Controls.key_name("move_down")
 	door_action.text = Lang.t("Press %s to deliver" % down, "دوس %s عشان تسلّم" % down)

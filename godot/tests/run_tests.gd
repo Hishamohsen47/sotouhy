@@ -37,6 +37,7 @@ func _initialize() -> void:
 	test_audio_files()
 	test_backdrop()
 	test_pigeons()
+	test_district_progress()
 	print("\n%d passed, %d failed" % [passes, fails])
 	quit(1 if fails else 0)
 
@@ -47,6 +48,35 @@ func check(ok: bool, what: String) -> void:
 	else:
 		fails += 1
 		print("  FAIL ", what)
+
+func test_district_progress() -> void:
+	var save := root.get_node_or_null("Save")
+	if not check_district_api(save):
+		return
+	var original: Dictionary = save.meta
+	var original_path: String = save.PATH
+	var test_path := "user://district_progress_test.json"
+	save.PATH = test_path
+	save.current_slot = 0
+	save.meta = {noor = 7, lv = {}}
+	check(save.record_district_step(1, "delivered") == 0, "delivery alone does not complete Islamic Cairo")
+	save.record_district_step(1, "discovered")
+	save.record_district_step(1, "objective")
+	check(save.district_progress(1).size() == 3, "partial district progress is visible before the prize")
+	save.meta = save._read_slot(0)
+	check(save.district_progress(1).size() == 3, "partial district progress survives reload")
+	check(save.record_district_step(1, "collected") == 10, "all four steps grant 10 workshop Noor")
+	save.meta = save._read_slot(0)
+	check(save.record_district_step(1, "collected") == 0 and int(save.meta.noor) == 17, "reloading and repeating the prize cannot pay twice")
+	check(save._read_slot(1).get("district_progress", {}).is_empty(), "district progress belongs to the active profile")
+	DirAccess.remove_absolute(test_path)
+	save.PATH = original_path
+	save.meta = original
+
+func check_district_api(save: Node) -> bool:
+	var available := save != null and save.has_method("record_district_step")
+	check(available, "district progress is recorded by the profile save system")
+	return available
 
 # ---------------------------------------------------------------- helpers
 

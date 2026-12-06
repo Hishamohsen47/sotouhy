@@ -259,12 +259,26 @@ func setup(district: Dictionary, seed_value: int) -> void:
 		for i in 12:
 			var mx := R(0, LW); var mh := R(120, 210); var mw := R(6, 10)
 			_minaret(mx, base, mh, mw, farc)
+		for center in [LW * 0.25, LW * 0.74]:
+			var stone := farc.lerp(trim, 0.29)
+			_rect(center - 125, base - 73, 250, 88, stone)
+			for bay in range(-105, 106, 42):
+				var opening := farc.darkened(0.32)
+				_poly(ell(center + bay, base - 38, 15, 17, 0, PI, TAU), opening)
+				_rect(center + bay - 15, base - 38, 30, 46, opening)
+				_poly(ell(center + bay, base - 73, 16, 11, 0, PI, TAU), stone.lightened(0.15))
+				_rect(center + bay - 1, base - 90, 2, 7, stone)
+			_poly(ell(center, base - 77, 51, 47, 0, PI, TAU), stone)
+			_minaret(center - 147, base, 178, 15, stone)
+			_minaret(center + 143, base, 204, 13, stone)
 	if name == "Giza":
 		for p in [[LW * 0.3, 190.0], [LW * 0.3 + 230, 160.0], [LW * 0.3 + 400, 80.0]]:
 			var peak := Vector2(p[0], base + 10 - p[1] * 0.95)
 			var ridge := Vector2(p[0] + p[1] * 0.32, base + 10)
 			_poly([Vector2(p[0] - p[1], base + 10), peak, ridge], farc.lerp(trim, 0.26))
 			_poly([peak, ridge, Vector2(p[0] + p[1], base + 10)], farc.darkened(0.12))
+			var foot := Vector2(p[0] - p[1], base + 10)
+			_poly([foot, peak.lerp(foot, 0.64), peak.lerp(ridge, 0.92), ridge], farc.lerp(Color("d69252"), 0.51))
 			for course in [0.44, 0.60, 0.76, 0.90]:
 				var a := peak.lerp(Vector2(p[0] - p[1], base + 10), course)
 				var b := peak.lerp(ridge, course)
@@ -872,18 +886,39 @@ func _draw_regional_skyline(art: String, base: float, silhouette: Color, trim: C
 		var y := base - rr.randf_range(8, 32)
 		match art:
 			"avenue":
-				_rect(x + 10, y - 70, 145, 134, ink)
-				_rect(x + 180, y - 105, 114, 155, ink)
-				for pane in range(0, 96, 16):
-					_rect(x + 190 + pane, y - 90, 6, 74, Color(trim, 0.37))
-				_stroke([Vector2(x, y + 25), Vector2(x + 160, y + 25), Vector2(x + 380, y + 64)], Color(trim, 0.5), 2)
+				var brick := ink.lerp(Color("bf6949"), 0.66)
+				_rect(x + 22, y - 39, 101, 67, brick.darkened(0.13))
+				_rect(x + 110, y - 75, 265, 107, brick)
+				_rect(x + 223, y - 72, 24, 99, ink)
+				for floor_y in [-62, -44, -26, -8]:
+					_rect(x + 119, y + floor_y, 97, 5, ink)
+					_rect(x + 255, y + floor_y, 110, 5, ink)
+				_rect(x, y + 34, 420, 16, ink)
+				for tree in range(35, 400, 70):
+					_palm(x + tree, y + 35, 29, ink.darkened(0.2))
 			"workshops":
 				_rect(x + 44, y - 18, 247, 72, ink)
 				for bay in range(0, 210, 52):
 					_poly([Vector2(x + 45 + bay, y - 18), Vector2(x + 95 + bay, y - 43), Vector2(x + 95 + bay, y - 18)], ink)
 				_rect(x + 263, y - 89, 12, 75, ink)
 				_rect(x + 265, y - 88, 8, 4, Color(trim, 0.4))
+				var steel := ink.darkened(0.30)
+				var mast := x + 318.0
+				_stroke([Vector2(mast - 23, y + 40), Vector2(mast - 7, y - 125), Vector2(mast + 7, y - 125), Vector2(mast + 23, y + 40)], steel, 3)
+				for rung in range(-118, 31, 25):
+					_stroke([Vector2(mast - 13, y + rung), Vector2(mast + 13, y + rung + 20), Vector2(mast - 13, y + rung + 20)], steel, 2)
+				for wire in [-106, -91, -76]:
+					_stroke([Vector2(x, y + wire - 9), Vector2(mast, y + wire), Vector2(x + 420, y + wire - 9)], steel, 1)
+				for tank in [63, 97, 131]:
+					_rect(x + tank, y + 13, 25, 26, steel)
+					_rect(x + tank + 3, y + 16, 19, 19, ink.lightened(0.24))
 			"harbour":
+				_rect(x, y + 38, 420, 16, Color("9b7766"))
+				for sand in [60, 186, 318]:
+					_stroke([Vector2(x + sand, y + 35), Vector2(x + sand, y + 52)], ink, 2)
+					_poly([Vector2(x + sand - 12, y + 37), Vector2(x + sand, y + 28), Vector2(x + sand + 12, y + 37)], Color("d0a184"))
+				for foam in [35, 102, 224, 337]:
+					_rect(x + foam, y + 34, 36, 2, Color("a9c8ce"))
 				_rect(x + 8, y + 25, 280, 7, ink)
 				for post in range(16, 264, 48):
 					_rect(x + post, y + 21, 5, 18, ink)
