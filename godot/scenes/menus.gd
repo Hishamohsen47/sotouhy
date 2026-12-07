@@ -303,6 +303,7 @@ func show_title() -> void:
 	_button(library, T("Teta's notebook (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()], "كشكول تيتا (%d / %d)" % [Save.meta.get("story", []).size(), main.PAGES.size()]), show_notebook)
 	_button(library, T("Outfits", "لبس سطوحي"), show_outfits)
 	_button(library, T("Route journal", "خريطة المراسيل"), func(): show_route_journal(show_title))
+	_button(library, T("District journal", "دفتر المناطق"), func(): show_district_journal(show_title))
 	_button(library, T("Sketchbook and guide", "كراسة الرسم والدليل"), func(): show_sketchbook("people", show_title))
 	_button(library, T("Stats and achievements", "إحصائياتك وإنجازاتك"), show_stats)
 	var slot := Save.current_slot + 1
@@ -327,8 +328,10 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 79
+const PATCH_ROUND := 81
 const PATCH_NOTES := [
+	["District journal", "دفتر المناطق", "Track every district as unvisited, in progress or complete, see checklist steps, and mark a known objective on your map from Pause.", "تابع كل منطقة: لسه ما اتزارتش، شغّالة، أو خلصت. شوف الأهداف وعلّم الهدف المعروف على الخريطة من الاستراحة."],
+	["District goals and Am Sayed's kiosks", "أهداف الأحياء وأكشاك عم سيد", "Discover regional landmarks, clear local trials, collect rewards and deliver. Every rooftop kiosk now shares the Downtown workshop design.", "اكتشف معالم المناطق، خلّص التحدّيات وخد الجوايز وسلّم الأوردر. كل كشك فوق السطوح بقى بتصميم ورشة وسط البلد."],
 	["Five districts from photographs", "خمس مناطق من الصور", "Explore the corner balconies, metro crossing, canal pump, Sinai oasis and Aswan temple.", "استكشف بلكونات الناصية وكوبري المترو وطلمبة الري وواحة سينا ومعبد أسوان."],
 	["Folklore and steel", "عفاريت وحديد", "Four folklore afareet, a single pair of slots for all weapons, and new district artwork.", "أربع عفاريت من الحواديت، خانتين لكل الأسلحة، ورسومات جديدة للأحياء."],
 	["Three saves and two loadouts", "تلات ملفات وخانتين", "Pick a save slot, assign two weapons and two skills, and meet four roaming afareet.", "اختار ملف حفظ، وجهّز سلاحين ومهارتين، وقابل أربع عفاريت بتتنقّل بين الأحياء."],
@@ -1037,6 +1040,7 @@ func show_pause() -> void:
 	box.add_child(col)
 	_button(col, T("Resume", "كمّل"), func(): main.resume())
 	_button(col, T("Photo mode", "وضع التصوير"), func(): main.photo.open())
+	_button(col, T("District journal", "دفتر المناطق"), func(): show_district_journal(show_pause))
 	_button(col, T("Guide", "الدليل"), func(): show_sketchbook("guide", show_pause))
 	_button(col, T("Settings", "الإعدادات"), func(): show_settings(show_pause))
 	_button(col, T("Give up this run", "سيب الجولة دي"), func(): main.give_up())
@@ -1345,3 +1349,136 @@ func show_route_journal(back: Callable, plan_next := false) -> void:
 				_button(choices, T("Choose " + title, "اختار " + title), func(): main.next_night(false, false, id))
 	_button(box, T("Back", "رجوع"), back)
 	_focus_first()
+
+func district_state(district: int) -> String:
+	var required: Array = Save.DISTRICT_STEPS.get(district, [])
+	var progress := Save.district_progress(district)
+	var entry := _district_journal_entry(district)
+	if not required.is_empty():
+		if progress.size() >= required.size():
+			return "complete"
+	elif entry.get("cards", []) is Array and not entry.get("cards", []).is_empty():
+		return "complete"
+	if not progress.is_empty() or not entry.is_empty():
+		return "progress"
+	return "unvisited"
+
+func district_status_text(district: int) -> String:
+	match district_state(district):
+		"complete": return T("Complete", "خلصت")
+		"progress": return T("In progress", "شغّالة")
+	return T("Unvisited", "لسه ما اتزارتش")
+
+func _district_journal_entry(district: int) -> Dictionary:
+	var entry: Dictionary = main.journal_entry(str(district))
+	if district == 3:
+		var signal_entry: Dictionary = main.journal_entry("signal")
+		if not signal_entry.is_empty():
+			entry = signal_entry
+	return entry
+
+func district_objective_cell() -> int:
+	if main.state not in ["play", "paused"] or main.practice or not main.run.get("live", false) or main.run.get("daily", false):
+		return -1
+	if main.room.lv.get("maze", {}).is_empty():
+		return -1
+	var required: Array = Save.DISTRICT_STEPS.get(main.di, [])
+	var progress := Save.district_progress(main.di)
+	var step := ""
+	for candidate in required:
+		if candidate not in progress:
+			step = candidate
+			break
+	if step.is_empty():
+		return -1
+	var lv: Dictionary = main.room.lv
+	var targets: Array = []
+	var arena: Dictionary = lv.get("arena", {})
+	match step:
+		"discovered":
+			if main.di == 11:
+				var landmark: Dictionary = lv.get("landmark", {})
+				if not landmark.is_empty():
+					targets.append(main.room.cell_of(landmark.x + landmark.get("w", 0.0) * 0.5, landmark.y))
+			elif not main.route_trial(main.di).is_empty() and arena.has("cell"):
+				targets.append(arena.cell)
+			else:
+				for kiosk in lv.kiosks:
+					if not kiosk.get("on", false): targets.append(int(kiosk.get("cell", -1)))
+		"objective":
+			if arena.has("cell"):
+				targets.append(arena.cell)
+		"collected":
+			var prize: Dictionary = arena.get("prize", {})
+			if not prize.is_empty() and not prize.get("gone", false):
+				targets.append(main.room.cell_of(prize.x, prize.y))
+			else:
+				for chest in lv.get("chests", []):
+					if not chest.get("open", false) and not chest.get("shut", false):
+						targets.append(int(chest.get("cell", main.room.cell_of(chest.x, chest.y))))
+		"delivered":
+			var delivery: Dictionary = main.first_delivery_door()
+			if not delivery.is_empty():
+				targets.append(int(delivery.get("cell", -1)))
+			else:
+				for door in lv.get("exits", []): targets.append(int(door.get("cell", -1)))
+	var current: int = main.room.cell_of(main.nour.x + main.nour.W * 0.5, main.nour.y + main.nour.H * 0.5)
+	for cell in targets:
+		var target := int(cell)
+		if target >= 0 and target != current and main.hud.map_full.known(target):
+			return target
+	return -1
+
+func show_district_journal(back: Callable) -> void:
+	var redraw := func(): show_district_journal(back)
+	var box := _open("district_journal", redraw, back)
+	_label(box, T("District journal", "دفتر المناطق"), 46, C_GOLD, true, true)
+	var complete := 0
+	var active := 0
+	var checklist_total := 0
+	var checklist_done := 0
+	for district in main.data.districts.size():
+		var required: Array = Save.DISTRICT_STEPS.get(district, [])
+		var progress := Save.district_progress(district)
+		if not required.is_empty():
+			checklist_total += 1
+			checklist_done += int(progress.size() >= required.size())
+		var state := district_state(district)
+		complete += int(state == "complete")
+		active += int(state != "unvisited")
+	_label(box, T("%d of %d districts complete · %d visited · checklists %d/%d" % [complete, main.data.districts.size(), active, checklist_done, checklist_total],
+		"%d من %d منطقة خلصت · زرت %d · قوائم الأهداف %d/%d" % [complete, main.data.districts.size(), active, checklist_done, checklist_total]), 18, C_DIM, false, true)
+	for district in main.data.districts.size():
+		var info: Dictionary = main.data.districts[district]
+		var required: Array = Save.DISTRICT_STEPS.get(district, [])
+		var progress := Save.district_progress(district)
+		var state := district_state(district)
+		var title := T(info.name, info.ar)
+		_label(box, title + " · " + district_status_text(district), 22, C_TEXT)
+		if not required.is_empty():
+			var checklist_complete: bool = progress.size() >= required.size()
+			var reward_line := T("Reward claimed: +%d workshop Noor" % Save.DISTRICT_REWARD, "الجايزة اتاخدت: +%d نور للورشة" % Save.DISTRICT_REWARD) if checklist_complete else T("Reward: +%d workshop Noor" % Save.DISTRICT_REWARD, "الجايزة: +%d نور للورشة" % Save.DISTRICT_REWARD)
+			var details := T("Objectives %d/%d · %s" % [progress.size(), required.size(), reward_line],
+				"الأهداف %d/%d · %s" % [progress.size(), required.size(), reward_line])
+			_label(box, details, 16, C_DIM, false, true)
+			if state == "progress":
+				_label(box, main.hud._district_objective_text(district, required), 15, C_DIM, false, true)
+		elif state != "unvisited":
+			_label(box, T("Regional route and ending", "طريق المنطقة ونهايتها"), 16, C_DIM, false, true)
+	var target := district_objective_cell()
+	if main.state == "paused" and target >= 0:
+		var required: Array = Save.DISTRICT_STEPS.get(main.di, [])
+		_label(box, T("Current objective · %s" % T(main.data.districts[main.di].name, main.data.districts[main.di].ar),
+			"الهدف الحالي · %s" % T(main.data.districts[main.di].name, main.data.districts[main.di].ar)), 20, C_GOLD)
+		_label(box, main.hud._district_objective_text(main.di, required), 16, C_DIM, false, true)
+		_button(box, T("Mark objective on map & resume", "علّم الهدف على الخريطة وكمّل"), mark_district_objective)
+	_button(box, T("Back", "رجوع"), back)
+	_focus_first()
+
+func mark_district_objective() -> void:
+	var target := district_objective_cell()
+	if target < 0 or main.state != "paused":
+		return
+	main.hud.map_full.set_wp(target)
+	main.resume()
+	main._open_map(false)
