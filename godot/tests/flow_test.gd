@@ -118,6 +118,43 @@ func _ready() -> void:
 	check(main.hud.map_mini.route_waypoint() == delivery_map.wp and not main.hud.map_mini.wp_aim().get("delivery", false),
 		"both maps use the manual waypoint")
 	delivery_map.wp = -1
+	# The paused District Journal may guide only to a target the ordinary map already knows.
+	var meta81: Dictionary = Save.meta.duplicate(true)
+	var kiosks81: Array = main.room.lv.kiosks.duplicate(true)
+	var seen81: Array = main.room.lv.maze.seen.duplicate()
+	var here81: int = main.room.cell_of(P.x + 10, P.y + 17)
+	var target81 := -1
+	for cell81 in main.room.lv.maze.cells.size():
+		if cell81 != here81:
+			target81 = cell81
+			break
+	Save.meta = {noor = 0, lv = {}, district_progress = {}}
+	main.room.lv.maze.seen.fill(1)
+	main.room.lv.kiosks = [{cell = target81, on = false}]
+	main.state = "paused"; get_tree().paused = true
+	main.menus.show_pause(); main.menus.show_district_journal(main.menus.show_pause)
+	check(main.menus.page == "district_journal" and main.menus.district_objective_cell() == target81,
+		"the current District Journal finds a known kiosk objective")
+	main.menus.mark_district_objective()
+	check(main.state == "play" and not get_tree().paused and main.map_open and delivery_map.wp == target81,
+		"marking a district objective resumes to the map with its waypoint")
+	main._close_map()
+	delivery_map.wp = -1
+	main.room.lv.maze.seen.fill(0); main.room.lv.maze.seen[here81] = 1
+	var hidden81 := -1
+	for cell81 in main.room.lv.maze.cells.size():
+		if cell81 != here81 and not delivery_map.known(cell81):
+			hidden81 = cell81
+			break
+	main.room.lv.kiosks = [{cell = hidden81, on = false}]
+	main.state = "paused"; get_tree().paused = true
+	main.menus.show_pause()
+	check(hidden81 >= 0 and main.menus.district_objective_cell() == -1,
+		"an unexplored kiosk stays hidden from District Journal waypoints")
+	main.resume()
+	main.room.lv.kiosks = kiosks81
+	main.room.lv.maze.seen = seen81
+	Save.meta = meta81
 	var tips_enabled: bool = Save.settings.get("tips", true)
 	Save.settings.tips = false
 	check(delivery_map.wp_aim().is_empty(), "turning off tips hides the delivery guide")
@@ -1539,6 +1576,25 @@ func _ready() -> void:
 	Save.meta.route_journal = {}
 	main.menus.show_route_journal(main.menus.show_title)
 	check(main.menus.page == "route_journal", "the route journal opens")
+	# The District Journal derives its three states from the existing profile and route journal.
+	var district_meta81: Dictionary = Save.meta.duplicate(true)
+	Save.meta = {noor = 0, lv = {}, district_progress = {}, route_journal = {}}
+	check(main.menus.district_state(1) == "unvisited", "a fresh profile marks Islamic Cairo unvisited")
+	Save.record_district_step(1, "discovered")
+	check(main.menus.district_state(1) == "progress", "a saved discovery marks Islamic Cairo in progress")
+	Save.record_district_step(1, "objective"); Save.record_district_step(1, "collected"); Save.record_district_step(1, "delivered")
+	check(main.menus.district_state(1) == "complete", "all saved district steps mark Islamic Cairo complete")
+	check(main.menus.district_state(12) == "unvisited", "a region with no route record stays unvisited")
+	Save.meta.route_journal["12"] = {gateway = 2, cards = []}
+	check(main.menus.district_state(12) == "progress", "a discovered regional route shows in progress")
+	Save.meta.route_journal["12"].cards = [["", "Ending", "نهاية", "radio"]]
+	check(main.menus.district_state(12) == "complete", "a recorded regional ending marks its district complete")
+	Save.meta.district_progress["3"] = ["discovered"]
+	Save.meta.route_journal["3"] = {gateway = 1, cards = [["", "Ending", "نهاية", "radio"]]}
+	check(main.menus.district_state(3) == "progress", "an ending does not skip the district's incomplete checklist")
+	main.menus.show_district_journal(main.menus.show_title)
+	check(main.menus.page == "district_journal", "the District Journal opens from the title")
+	Save.meta = district_meta81
 	main.new_run(7, false)
 	main.loop = 1
 	main.run.live = true
