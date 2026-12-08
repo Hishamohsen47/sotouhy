@@ -3,6 +3,7 @@ extends RefCounted
 var canvas: CanvasItem
 var pencil := false
 var _ink_left: float
+var cast_age := -1.0
 
 func _init(target: CanvasItem, sketch := false, ink := INF) -> void:
 	canvas = target
@@ -106,6 +107,8 @@ func _usher(a: Color, r: float) -> void:
 
 func _spice_seller(a: Color, r: float, breath: float) -> void:
 	var pan := sin(breath * 4) * 1.8 - 6.0 * r
+	if cast_age >= 0.0 and cast_age < 0.5:
+		pan = lerpf(-6.0, 5.0, clampf(cast_age / 0.32, 0.0, 1.0))
 	_poly([-20, 10, -13, -8, -9, -18, 1, -22, 11, -17, 13, -5, 21, 14, 9, 18, -14, 17], Color("54475d"))
 	_poly([-14, 13, -10, -4, 5, -8, 13, 15, 4, 17], Color("9b5564"))
 	_poly([-6, -16, 6, -18, 9, -8, 3, -4, -5, -9], Color("d1966d"))
@@ -119,6 +122,10 @@ func _spice_seller(a: Color, r: float, breath: float) -> void:
 	_line(24, -7 + pan, 27, pan, 1, a)
 	_poly([1, -pan, 11, -pan, 8, 4 - pan, 4, 4 - pan], a)
 	_poly([20, pan, 31, pan, 28, 4 + pan, 23, 4 + pan], a.lightened(r * 0.47))
+	var weight_y := -3.0
+	if cast_age >= 0.32 and cast_age < 0.5:
+		weight_y += (cast_age - 0.32) * 35.0
+	_bar(12, weight_y, 4, 4, Color("e3ab5c"))
 
 func _boatman(a: Color, r: float) -> void:
 	var blade := 23.0 - r * 8.0
@@ -245,13 +252,23 @@ func _tyre_fitter(a: Color, r: float, breath: float) -> void:
 
 func _fish_seller(a: Color, r: float) -> void:
 	var tray := 2.0 - r * 8.0
+	if cast_age >= 0.0 and cast_age < 0.7:
+		tray -= sin(clampf(fposmod(cast_age, 0.23) / 0.16, 0.0, 1.0) * PI) * 3.0
 	_poly([-14, -9, -6, -15, 7, -13, 13, -1, 19, 15, 5, 18, -16, 17, -19, 7], Color("506e72"))
 	_poly([-10, -3, 6, -6, 12, 12, 4, 17, -12, 13], Color("b98b68"))
+	for stripe in 4:
+		var sx := -9.0 + stripe * 4.0
+		_line(sx, -1, sx + 3, 12, 1.3, Color("e4d7b3"))
+	# The regular customer's wrapped parcel stays tucked beside her hip.
+	_poly([-18, 5, -9, 3, -5, 9, -14, 12], Color("e1d5b9"))
+	_line(-15, 5, -9, 10, 1, Color("7f6958"))
 	_poly([-9, -20, -3, -24, 7, -21, 11, -15, 5, -9, -6, -12], Color("cc916d"))
 	_line(-11, -18, 12, -18, 3, Color("3c5c70"))
 	_line(-5, 1, 5, tray + 1, 5, Color("94735d"))
 	_poly([-3, tray, 30, tray - 2, 25, tray + 4, 1, tray + 6], Color("9eaaa2"))
 	for fish in 3:
+		if cast_age >= fish * 0.23 and cast_age < 0.85:
+			continue
 		var x := 3.0 + fish * 8
 		var y := tray - 2 - fish * r * 1.5
 		_poly([x, y, x + 4, y - 3, x + 8, y - 2, x + 7, y + 1, x + 3, y + 2], a.lightened(r * 0.25))
@@ -259,13 +276,21 @@ func _fish_seller(a: Color, r: float) -> void:
 func _wadi_guide(a: Color, r: float, breath: float) -> void:
 	var tail := sin(breath * 5) * 2.5
 	var pole := -22.0 - r * 6.0
+	var released := cast_age >= 0.42 and cast_age <= 0.82
+	# The first two taps belong to Suleiman; the third moves without his hand.
+	for tap in [0.0, 0.3, 0.57]:
+		var phase: float = (cast_age - tap) / 0.14
+		if phase >= 0.0 and phase <= 1.0:
+			pole += sin(phase * PI) * 8.0
 	_poly([-20, 16, -16, 4, -13, -8, -7, -18, 3, -19, 12, -9, 10, 6, 18, 15, 2, 18, -6, 13, -14, 18], Color("755c65"))
 	_poly([-12, 13, -6, -7, 3, -12, 7, -2, 5, 9, 11, 15, 1, 15, -4, 10], Color("9e6955"))
 	_poly([-10, -16, -7, -24, 6, -26, 11, -19, 8, -11, -2, -9], Color("d2a98b"))
 	_poly([-8, -20, 9, -22, 8, -16, -3, -17, -10, -10, -22, -4 + tail, -19, -12 + tail], a)
 	_line(1, -16, 7, -17, 1.5, Color("503b46"))
 	_line(7, 16, 20, pole, 2.8, Color("e3be8d"))
-	_line(7, -2, 14, -3 - 4 * r, 4.0, Color("c0876b"))
+	_line(20, pole, 16, pole - 4, 2.8, Color("e3be8d"))
+	_line(16, pole - 4, 12, pole - 2, 2.4, Color("e3be8d"))
+	_line(7, -2, 6 if released else 14, 5 if released else -3 - 4 * r, 4.0, Color("c0876b"))
 	_arc(20, pole + 2, 4 + 2 * r, -0.85, 1.45, 1.4, a)
 
 func _sailor(a: Color, r: float) -> void:

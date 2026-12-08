@@ -48,6 +48,12 @@ const CAST := [
 
 const Art = preload("res://scripts/district_enemy_art.gd")
 
+const STORIES := {
+	1: ["Naima can weigh an order in the dark. Since the blackout, one empty brass pan keeps sinking. She still checks underneath it before opening the stall.", "نعيمة بتوزن الطلب في الضلمة. من ساعة قطع النور، كفّة الميزان الفاضية بتنزل لوحدها. لسه بتبص تحتها كل يوم قبل ما تفتح."],
+	11: ["Nabawiya wraps the first fish for the same customer every morning. His chair by the sea has been empty since the blackout. His parcel is still beside her tray.", "نبوية بتلف أول سمكة لنفس الزبون كل صباح. كرسيه ع البحر فاضي من ساعة قطع النور. ولسه طلبه ملفوف جنب الصينية."],
+	12: ["Suleiman tapped his staff twice to guide a late traveler home. The mountain answered with a third knock. ‘I knocked twice. The third wasn't mine.’", "سليمان خبط بعصايته مرتين عشان يدل مسافر اتأخر ع الطريق. الجبل رد بخبطة تالتة. «أنا خبطت مرتين. التالتة ما كانتش مني.»"],
+}
+
 const EMBLEMS := [
 	["..###..", ".#####.", "..###..", "...#...", "...#..."],
 	["..###..", "..#.#..", ".#####.", ".#...#.", "..###.."],
@@ -85,6 +91,23 @@ static func place(room: Node, district: int, night: int) -> Dictionary:
 	return {type = "district", native = {en = row[0], ar = row[1], color = row[2], wind = row[3], shots = row[4], style = district},
 		x = point.x - 15, y = point.y - 18, home_y = point.y - 18, w = 30, h = 36, hp = hp, max = hp,
 		vx = 0.0, vy = 0.0, face = 1.0, state = "idle", t = 0.0, cd = 0.85, anim = 0.0, flash = 0.0, dead = false}
+
+static func draw_projectile(canvas: CanvasItem, p: Dictionary) -> void:
+	var velocity := Vector2(p.vx, p.vy)
+	canvas.draw_set_transform(Vector2(p.x, p.y), velocity.angle())
+	match int(p.district_style):
+		1:
+			canvas.draw_colored_polygon(PackedVector2Array([Vector2(-5, 5), Vector2(-3, -3), Vector2(3, -3), Vector2(5, 5)]), Color("e3ab5c"))
+			canvas.draw_arc(Vector2(0, -4), 2, PI, TAU, 8, Color("fff1b0"), 1.5)
+		11:
+			canvas.draw_colored_polygon(PackedVector2Array([Vector2(7, 0), Vector2(1, -4), Vector2(-4, -2), Vector2(-7, -4), Vector2(-7, 4), Vector2(-4, 2), Vector2(1, 4)]), Color("8edce4"))
+			canvas.draw_line(Vector2(-3, 2), Vector2(4, 1), Color("fff1b0"), 2)
+			canvas.draw_circle(Vector2(4, -1), 1, Color("273d4e"))
+		12:
+			canvas.draw_circle(Vector2.ZERO, 4, Color("ebad80"))
+			for grain in 4:
+				canvas.draw_circle(Vector2(-5 - grain * 3, sin(p.t * 9 + grain) * 3), 1.5, Color("d2a98b"))
+	canvas.draw_set_transform(Vector2.ZERO)
 
 static func draw(canvas: CanvasItem, e: Dictionary) -> void:
 	var spec: Dictionary = e.native
@@ -163,7 +186,9 @@ static func _draw_character(canvas: CanvasItem, e: Dictionary, at: Vector2, tint
 	var bob := sin(e.anim * 4.0) * 0.85
 	canvas.draw_set_transform(at + Vector2(-e.face * (warning * 2.0 + recoil * 3.0), bob),
 		e.face * (recoil * -0.10 + warning * 0.055), Vector2(e.face, 1))
-	Art.new(canvas).figure(e.native.style, tint, warning, e.anim)
+	var art := Art.new(canvas)
+	art.cast_age = e.anim - e.get("last_cast", -100.0)
+	art.figure(e.native.style, tint, warning, e.anim)
 	if e.flash > 0.0:
 		canvas.draw_arc(Vector2.ZERO, 17.0, -0.95, 0.46, 10, Color(1, 0.88, 0.65, 0.7), 1.5, true)
 	canvas.draw_set_transform(Vector2.ZERO)
@@ -195,5 +220,7 @@ static func draw_sketch(canvas: Control, district: int, age := -1.0) -> void:
 		var lean := -0.025 - ready * 0.055 + sin(breath * 2.0) * 0.009
 		var ink := 36.0 * clampf(age / 0.9, 0.0, 1.0)
 		canvas.draw_set_transform(at + Vector2(ready * 2.25, bob) * s, lean, Vector2.ONE * s)
-		Art.new(canvas, true, ink).figure(district, accent, ready, breath)
+		var art := Art.new(canvas, true, ink)
+		art.cast_age = beat - 1.8
+		art.figure(district, accent, ready, breath)
 	canvas.draw_set_transform(Vector2.ZERO)

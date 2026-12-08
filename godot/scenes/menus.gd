@@ -328,7 +328,7 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 81
+const PATCH_ROUND := 82
 const PATCH_NOTES := [
 	["District journal", "دفتر المناطق", "Track every district as unvisited, in progress or complete, see checklist steps, and mark a known objective on your map from Pause.", "تابع كل منطقة: لسه ما اتزارتش، شغّالة، أو خلصت. شوف الأهداف وعلّم الهدف المعروف على الخريطة من الاستراحة."],
 	["District goals and Am Sayed's kiosks", "أهداف الأحياء وأكشاك عم سيد", "Discover regional landmarks, clear local trials, collect rewards and deliver. Every rooftop kiosk now shares the Downtown workshop design.", "اكتشف معالم المناطق، خلّص التحدّيات وخد الجوايز وسلّم الأوردر. كل كشك فوق السطوح بقى بتصميم ورشة وسط البلد."],
@@ -899,6 +899,9 @@ func _district_enemy_guide(box: Control) -> void:
 		var enemy: Array = DistrictCast.CAST[id]
 		var area: Dictionary = main.data.districts[id]
 		_enemy_sketch(box, id, T(enemy[0], enemy[1]) + " · " + T(area.name, area.ar), T(enemy[5], enemy[6]))
+		if DistrictCast.STORIES.has(id):
+			var story: Array = DistrictCast.STORIES[id]
+			_label(box, T(story[0], story[1]), 16, C_TEXT)
 	_label(box, T("Wildlife and special encounters", "الحيوانات والمواجهات الخاصة"), 28, C_GOLD, true)
 	_enemy_sketch(box, 14, T("Baladi dog", "كلب بلدي"), T("A bark is the wind-up. Step back or roll past the lunge.", "النبحة قبل الهجمة. ارجع خطوة أو اعمل رول من جنب الكلب."))
 	_enemy_sketch(box, 15, T("Rooftop pigeons", "حمام السطوح"), T("Perched pigeons can aim a dive. Move as they spread their wings.", "الحمام الواقف ممكن ينزل عليك. اتحرك لما يفتح جناحاته."))
