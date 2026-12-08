@@ -1227,9 +1227,11 @@ func _update_district_afreet(e: Dictionary, target: Vector2) -> void:
 	var origin := Vector2(e.x + e.w * 0.5, e.y + e.h * 0.45)
 	if e.state == "wind":
 		if e.t >= spec.wind:
+			e.last_cast = e.anim
 			for shot in spec.shots:
 				var aim := Vector2.from_angle(e.aim + float(shot[0])) * float(shot[1])
 				lv.proj.append({kind = "fire", x = origin.x, y = origin.y, vx = aim.x, vy = aim.y, t = -float(shot[2]),
+					district_style = spec.style if e.type == "district" else -1,
 					gravity = shot[3] if shot.size() > 3 else 0, col = Color(spec.color), damage = 15 if e.type == "finale" else 10, cause = T("Caught by " + spec.en, "مسكه " + spec.ar)})
 			e.state = "idle"
 			e.cd = (1.25 if e.hp <= e.max * 0.5 else 1.65) if e.type == "finale" else 2.1
@@ -3129,8 +3131,11 @@ func _draw_front() -> void:
 			"fire":
 				if p.t < 0.0:
 					continue
-				_front.draw_circle(Vector2(p.x, p.y), 6, p.get("col", Color("ffb347")))
-				_front.draw_circle(Vector2(p.x, p.y), 3, Color("fff1b0"))
+				if p.get("district_style", -1) in [1, 11, 12]:
+					preload("res://scripts/district_afareet.gd").draw_projectile(_front, p)
+				else:
+					_front.draw_circle(Vector2(p.x, p.y), 6, p.get("col", Color("ffb347")))
+					_front.draw_circle(Vector2(p.x, p.y), 3, Color("fff1b0"))
 			"rfire":
 				_front.draw_circle(Vector2(p.x, p.y), 6, Color("9fe8ff"))
 			"ring":

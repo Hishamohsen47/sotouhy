@@ -1,6 +1,7 @@
 # Changelog
 
 ## Godot 0.8.47
+- **District enemy stories and tell animations (round 82):** Naima, Nabawiya and Suleiman add bilingual sketchbook stories. Their scales, fish tray and Wadi staff animate their attack beats, and their projectiles match their tools.
 - **District journal (round 81):** Review all 14 districts as unvisited, in progress or complete, see saved objective counts and the Noor reward, and mark a known current objective on the map from Pause.
 - **Am Sayed's kiosks (round 80):** Every rooftop kiosk uses Downtown's fabric sign, glass hatch, and closed shutter.
 - **District progression (round 80):** District goals, discoveries and collectibles persist per campaign profile. The bilingual HUD shows the next goal, and completing a district banks 10 workshop Noor once. New scenery brings Cairo's arcades, Giza's lit pyramids, the Alexandria shore, 6 October's industrial yards and the GUC-inspired campus into the routes.
