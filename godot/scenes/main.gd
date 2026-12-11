@@ -220,7 +220,7 @@ func _ready() -> void:
 		"sketchbook", "sketch_afareet", "sketch_guide":   # round 28: Teta's sketchbook (people, afareet with made-up kills, the guide)
 			state = "title"
 			Save.meta.beasts = {smoke = 212, lantern = 96, shisha = 41, ghoul = 23, spark = 17, wraith = 9, tuktuk = 4, tower = 6}
-			Save.meta.met = {smoke = true, lantern = true, shisha = true, ghoul = true, spark = true, wraith = true, kite = true, tuktuk = true, tower = true}
+			Save.meta.met = {smoke = true, lantern = true, shisha = true, ghoul = true, spark = true, wraith = true, tuktuk = true, tower = true}
 			Save.meta.cats = 3
 			menus.show_sketchbook({sketchbook = "people", sketch_afareet = "afareet", sketch_guide = "guide"}[_menu_for_shot], menus.show_title)
 		"sketch_gear", "sketch_progress":
@@ -232,7 +232,7 @@ func _ready() -> void:
 		"guide":   # the afareet guide on the stats page, with made-up kills (screenshots only, never saved)
 			state = "title"
 			Save.meta.beasts = {smoke = 212, lantern = 96, shisha = 41, ghoul = 23, spark = 17, wraith = 9}
-			Save.meta.met = {smoke = true, lantern = true, shisha = true, ghoul = true, spark = true, wraith = true, kite = true}
+			Save.meta.met = {smoke = true, lantern = true, shisha = true, ghoul = true, spark = true, wraith = true}
 			menus.show_stats()
 			await get_tree().process_frame
 			await get_tree().process_frame
@@ -853,6 +853,8 @@ func start_district(play_music := true) -> void:
 		if run.get("late_shift", false) and run.stage == 1:
 			lvd.event = "power"
 	_vary_regular_population(lvd)
+	# Keep the seeded maze layout stable while retiring kite encounters from active runs.
+	lvd.enemies = lvd.enemies.filter(func(enemy): return enemy.type != "kite")
 	room.load_level(lvd)
 	var revealed: Dictionary = run.get("explored_maps", {})
 	for cell_id in revealed.get("%d:%d" % [loop, di], []):
@@ -1669,9 +1671,9 @@ func _setup_gas() -> void:
 		lv.gas.append({x = fx, y = fy, st = "idle", t = 0.0, fuse = 1.1})
 
 ## Godot round 30: something to play with in each new district (lv.props, run by combat._upd_props):
-## Helwan's factory steam vents ("vent") puff every few seconds and launch you high; Maadi's rooftop pools
-## ("pool") heal you while you stand in the water; El-Shobak's haystacks ("hay") bounce you up when you land
-## on them and spill coins the first time you hit them. Own stream, so the rest of the night stays the same.
+## Helwan's factory steam vents ("vent") puff every few seconds; Maadi's rooftop pools ("pool") heal you
+## while you stand in the water; El-Shobak's haystacks ("hay") make safe landing spots and spill coins the
+## first time you hit them. Own stream, so the rest of the night stays the same.
 const PROP_OF := {"sha3bi": "vent", "dish": "pool", "rif": "hay"}
 func _setup_props() -> void:
 	var lv: Dictionary = room.lv
@@ -2579,7 +2581,6 @@ const GODOT_CAUSES_AR := {
 	"Stomped by the watchman": "الغفير داس عليك",
 	"Hit by the watchman's lantern": "فانوس الغفير خبطك",
 	"Burned by the watchman's lantern": "فانوس الغفير حرقك",
-	"Dived on by a wild kite": "طيارة ورق ملبوسة نزلت عليك",
 	"Buried under old photographs": "الصور القديمة دفنتك",
 	"Fried by a satellite dish beam": "شعاع الدش شوّحك",
 	"Stomped by Abu Rigl Maslukha": "أبو رجل مسلوخة داس عليك",
@@ -2635,8 +2636,8 @@ const GODOT_CALLS := [
 ]
 const GODOT_ROUTES := [
 	{d = 4, g = "◒", t = "Villas and pools", tA = "فلل وحمامات سباحة", txt = "Haunted dishes watch the villa roofs. Stop in a rooftop pool to recover life.", txtA = "الدشوش الملبوسة بتراقب سطوح الفلل. اقف شوية في حمّام سباحة عالسطح عشان ترجع دم."},
-	{d = 5, g = "▥", t = "Factories and brick", tA = "مصانع وطوب أحمر", txt = "Watch for phantom tuk-tuks. Catch a burst from a steam vent to launch over the rooftops.", txtA = "خد بالك من التوكاتك المسكونة. استنى دفعة البخار عشان تطير فوق السطوح."},
-	{d = 6, g = "♣", t = "Palms and fields", tA = "نخل وغيطان", txt = "Pigeon towers watch the mud-brick roofs. Land in a haystack for a high bounce, or hit it once for coins.", txtA = "أبراج الحمام بتراقب سطوح الطين. انزل على كومة قش عشان تنط لفوق، أو اضربها مرة عشان تاخد فلوس."},
+	{d = 5, g = "▥", t = "Factories and brick", tA = "مصانع وطوب أحمر", txt = "Watch for phantom tuk-tuks. Steam vents puff on a timer, so watch your step.", txtA = "خد بالك من التوكاتك المسكونة. فتحات البخار بتنفّس كل شوية، فخلي بالك وإنت ماشي."},
+	{d = 6, g = "♣", t = "Palms and fields", tA = "نخل وغيطان", txt = "Pigeon towers watch the mud-brick roofs. Haystacks make soft landing spots; hit one for coins.", txtA = "أبراج الحمام بتراقب سطوح الطين. كومات القش بتطرّي النزلة؛ اضرب واحدة عشان تاخد فلوس."},
 	{d = 7, g = "♣", t = "Roof gardens", tA = "زرع السطوح", txt = "Moving planters carry you past pigeon lofts.", txtA = "أحواض الزرع المتحرّكة بتعدّيك من جنب غيّات الحمام."},
 	{d = 8, g = "▥", t = "Hanging scaffolds", tA = "سقالات معلّقة", txt = "Cross unfinished roofs on hanging platforms.", txtA = "عدّي السطوح اللي لسه بتتبني على سقالات معلّقة."},
 ]

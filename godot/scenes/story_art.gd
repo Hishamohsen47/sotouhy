@@ -193,7 +193,6 @@ func _build() -> void:
 		"a_lantern": _a_lantern()
 		"a_shisha": _a_shisha()
 		"a_ghoul": _a_ghoul()
-		"a_kite": _a_kite()
 		"a_spark": _a_spark()
 		"a_wraith": _a_wraith()
 		"a_dish": _a_dish()
@@ -717,16 +716,6 @@ func _a_ghoul() -> void:
 	E(166, 74, 5, 4, 1); E(194, 74, 5, 4, 1); WE(166, 74, 3, "rgba(255,90,60,.8)"); WE(194, 74, 3, "rgba(255,90,60,.8)")
 	L(150, 110, 144, 140, 1.4); L(210, 110, 216, 140, 1.4)
 	P([[146, 60], [122, 30], [110, 34]], 1.3); P([[214, 60], [238, 28], [250, 32]], 1.3)
-
-## the possessed kite: a diamond kite with a torn tail and a grin, shuddering in the wind
-func _a_kite() -> void:
-	WB(0, 0, 360, 150, "rgba(120,160,220,.16)")
-	P([[180, 18], [214, 60], [180, 104], [146, 60]], 1.5, true); W([[180, 18], [214, 60], [180, 104], [146, 60]], "rgba(230,90,70,.45)")
-	L(180, 18, 180, 104, 0.7); L(146, 60, 214, 60, 0.7)
-	E(170, 52, 3, 3, 0.9); E(190, 52, 3, 3, 0.9); P([[168, 70], [180, 76], [192, 70]], 0.9)
-	P([[180, 104], [170, 118], [186, 128], [174, 142]], 0.8)
-	for k in 3:
-		P([[150 - k * 10, 30 + k * 12], [140 - k * 10, 34 + k * 12]], 0.5); P([[216 + k * 10, 30 + k * 12], [226 + k * 10, 34 + k * 12]], 0.5)
 
 ## the spark afreet: a knot of power cables on a pole, a spark racing along the roof
 func _a_spark() -> void:

@@ -1,13 +1,13 @@
 extends RefCounted
 ## Roaming groups use a small shared pool. Every district keeps its signature enemy.
-const CLASSIC := ["smoke", "lantern", "shisha", "ghoul", "kite", "spark"]
+const CLASSIC := ["smoke", "lantern", "shisha", "ghoul", "spark"]
 const NEW := ["salawa", "abu_fanous", "jathoom", "omna_ghoula"]
 const BODY := {
 	smoke = Vector3i(24, 40, 30), lantern = Vector3i(24, 32, 24),
-	shisha = Vector3i(28, 44, 36), ghoul = Vector3i(42, 58, 66), kite = Vector3i(26, 30, 26), spark = Vector3i(24, 38, 31),
+	shisha = Vector3i(28, 44, 36), ghoul = Vector3i(42, 58, 66), spark = Vector3i(24, 38, 31),
 	salawa = Vector3i(49, 35, 35), abu_fanous = Vector3i(33, 47, 34), jathoom = Vector3i(39, 42, 34), omna_ghoula = Vector3i(45, 53, 56),
 }
-const FLYERS := ["lantern", "shisha", "kite"]
+const FLYERS := ["lantern", "shisha"]
 const CampaignSections = preload("res://scripts/campaign_sections.gd")
 const NIGHT_HAUNTS := {
 	1: "abu_fanous", 3: "jathoom", 4: "salawa", 5: "omna_ghoula", 6: "salawa",

@@ -43,17 +43,6 @@ func t(x: int, y: int) -> String:
 func sol(x: int, y: int) -> bool:
 	return t(x, y) == "#"
 
-func _kite_anchor(preferred_x: float, below: float) -> Vector2:
-	var preferred := floori(preferred_x / TS)
-	for offset in [0, -1, 1, -2, 2, -3, 3, -4, 4]:
-		var column: int = preferred + offset
-		if column < 2 or column >= TCOL - 2:
-			continue
-		for row in range(ceili(below / TS), TROW):
-			if t(column, row) in ["#", "="] and t(column, row - 1) == ".":
-				return Vector2(column * TS + TS * 0.5, row * TS)
-	return Vector2.INF
-
 func hh(x: int, y: int) -> int:
 	return ((((c.c * TCOL + x) * 73856093) & 0xFFFFFFFF) ^ (((c.r * TROW + y) * 19349663) & 0xFFFFFFFF)) & 0xFFFFFFFF
 
@@ -329,30 +318,7 @@ func _room_art() -> void:
 				R2("rgba(255,240,200,.55)", CW / 2.0 + cos(a) * 300 - 4, sin(a) * 90 + 10, 8, 8)
 			for k in 7:
 				draw_colored_polygon(ell(120 + k * 120, 380 - (k % 3) * 40, 60, 24, 0, TAU), css("rgba(230,240,255,.05)"))
-		"kites":
-			for kt in [[150, 70, "#e05a4a"], [330, 40, "#f2c14e"], [610, 90, "#4aa0e0"], [800, 50, "#5fbf7a"]]:
-				var x0: float = kt[0]
-				var y0: float = kt[1]
-				var x := CW - x0 if flip else x0
-				var anchor := _kite_anchor(x + (-60 if flip else 60), y0 + 110)
-				if not anchor.is_finite():
-					continue
-				var tie := anchor - Vector2(0, 8)
-				var kite_bottom := Vector2(SN(x), SN(y0 + 40))
-				draw_polyline(PackedVector2Array([kite_bottom, kite_bottom.lerp(tie, 0.52) + Vector2(15, 0), tie]),
-					Color(0.94, 0.90, 0.82, 0.58), 2)
-				fr(anchor.x - 2, anchor.y - 10, 4, 10, Color("85665c"))
-				draw_colored_polygon(PackedVector2Array([Vector2(SN(x), SN(y0)), Vector2(SN(x + 22), SN(y0 + 26)), Vector2(SN(x), SN(y0 + 44)), Vector2(SN(x - 22), SN(y0 + 26))]), Color(kt[2]))
-				fr(SN(x), SN(y0), SN(22), SN(44), Color(0, 0, 0, 0.2))
-				for i in 5:
-					R2("#f4efe6" if i % 2 else kt[2], x - 4 + sin(i) * 10, y0 + 50 + i * 14, 8, 6)
 		"lights":
-			for ys in [[60, 50], [120, 40]]:
-				for i in 25:
-					var x := i * CW / 24.0
-					var y: float = ys[0] + sin(PI * i / 24.0) * ys[1]
-					R2("rgba(30,24,30,.6)", x, y, CW / 24.0, 2)
-					R2(["#ffd36b", "#ff6a6a", "#6ad0ff", "#9cff8a"][i % 4], x - 3, y + 2, 6, 8)
 			for i in 6:
 				var x := 120 + i * 130
 				R2("rgba(20,16,24,.5)", x, 430, 26, 4); R2("rgba(20,16,24,.5)", x, 400, 4, 50); R2("rgba(20,16,24,.5)", x + 22, 434, 4, 46)

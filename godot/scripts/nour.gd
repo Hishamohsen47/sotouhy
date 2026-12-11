@@ -360,28 +360,17 @@ func step(dt: float) -> void:
 	var drop: bool = inp.down and not slam
 	if vy >= 0:
 		for o in room.oneway:
-			if drop and (o.get("plat", false) or o.get("springy", false)):
+			if drop and o.get("plat", false):
 				continue
 			if x + W > o.x and x < o.x + o.w and prev_bottom <= o.y + 2 and y + H >= o.y:
 				y = o.y - H
-				if o.get("springy", false):
-					vy = -560 * (1 + perks.spring * 0.12); bounced = true; o.wob = 1.0
-					_sfx("bounce", 0.7)
-				else:
-					vy = 0; ground = true; on = o
+				vy = 0; ground = true; on = o
 	if not ground and vy >= 0 and y + H >= room.bounds.y1:
 		y = room.bounds.y1 - H; vy = 0; ground = true
 		x = clampf(x, room.bounds.x0, room.bounds.x1 - W)
 	# down-slam: bounce off whatever you land on
 	if slam and combat:
 		combat.slam_step(prev_bottom)
-	# satellite dishes launch you
-	for d in room.dishes:
-		if vy >= 0 and x + W > d.x + 6 and x < d.x + d.w - 6 and y + H >= d.y and prev_bottom <= d.y + 16:
-			y = d.y - H; vy = -1120 * (1 + perks.spring * 0.12); bounced = true; ground = false; air = 1 if perks.double else 0
-			_sfx("bounce")
-			d.glint = 1.0
-			_rumble(0.5, 0.3, 140)
 	if ground:
 		can_dash = true; air_dashes = 0; slam = false; wall_j = 0; wall_all = 0; wall_s = null; wall_t = 0; sliding = false
 		if not was_ground:
@@ -504,13 +493,13 @@ func _prop_blocks(px: float, py: float) -> bool:
 	return false
 
 func _recovery_floor(at_y: float) -> int:
-	return room.cell_of(x + W * 0.5, at_y + H * 0.5) / int(room.lv.maze.cols)
+	return room.cell_of(x + W * 0.5, at_y + H * 0.5)
 
 func _pit_recovery() -> Vector2:
 	var floor_index := _recovery_floor(y)
 	if floor_safe.has(floor_index):
 		return floor_safe[floor_index]
-	if _recovery_floor(safe.y) == floor_index:
+	if room.cell_of(safe.x + W * 0.5, safe.y + H * 0.5) == floor_index:
 		return safe
 	var cell: Dictionary = room.cell_at(x + W * 0.5, y + H * 0.5)
 	var best := Vector2.INF

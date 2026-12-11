@@ -1,5 +1,8 @@
 # Changelog
 
+## Godot 0.8.48
+- **Steady rooftops and a safer return (round 84):** Fixed Last Call's signal guardian phase transition, kept fall recovery inside the room where the player fell, removed all prop and dish launch pads, and cleared roof kites and overhead fixed lights.
+
 ## Godot 0.8.47
 - **The third knock (round 83):** Choose Sinai's high ridge or the wadi path past Suleiman, with route guidance and a new harbour memory after delivery.
 - **District enemy stories and tell animations (round 82):** Naima, Nabawiya and Suleiman add bilingual sketchbook stories. Their scales, fish tray and Wadi staff animate their attack beats, and their projectiles match their tools.

@@ -644,7 +644,7 @@ func tiles_to_level() -> void:
 			lv.solids.append({x = x * TS, y = y * TS, w = w * TS, h = h * TS, wall = true})
 	_runs("=", func(x, y, w): lv.oneway.append({x = x * TS, y = y * TS, w = w * TS, h = 8, plat = true}))
 	_runs("~", func(x, y, w):
-		lv.oneway.append({x = x * TS, y = y * TS + 10, w = w * TS, h = 6, springy = true, wob = 0.0})
+		lv.oneway.append({x = x * TS, y = y * TS + 10, w = w * TS, h = 6, plat = true, clothesline = true})
 		lv.lines.append({x0 = x * TS - 6, x1 = (x + w) * TS + 6, y = y * TS - 8}))
 	_runs("p", func(x, y, w):
 		var cell: Dictionary = cells[(y / TROW) * cols + x / TCOL]

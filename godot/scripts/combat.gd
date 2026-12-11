@@ -1207,14 +1207,19 @@ func _upd_enemies(dt: float) -> void:
 				break
 
 func _update_finale_afreet(e: Dictionary, target: Vector2) -> void:
-	var phase := int(e.hp <= e.max * 0.5)
+	var phase := 1 if e.hp <= e.max * 0.5 else 0
 	if phase == 1 and not e.get("second_phase", false):
 		e.second_phase = true
 		puff(e.x + e.w * 0.5, e.y + e.h * 0.5, 24, e.native.color, 140, 50, 3, 0.5)
 		sfx("tell", 1.2)
 	if e.state != "wind":
-		var cycle: Array = e.cycles[phase]
-		e.native.shots = cycle[e.attack_index % cycle.size()]
+		var cycles: Array = e.get("cycles", [])
+		if cycles.is_empty():
+			return
+		var cycle: Array = cycles[mini(phase, cycles.size() - 1)]
+		if cycle.is_empty():
+			return
+		e.native.shots = cycle[posmod(int(e.get("attack_index", 0)), cycle.size())]
 		e.native.wind = 0.84 if phase else 1.03
 	var previous: String = e.state
 	_update_district_afreet(e, target)
@@ -2615,8 +2620,7 @@ func _upd_props(dt: float) -> void:
 				if o.on:
 					if randf() < 0.9:
 						parts.append({x = o.x + R(-8, 8), y = o.y - 6, vx = R(-20, 20), vy = R(-420, -260), g = -40.0, life = 0.7, max = 0.7, col = Color(0.92, 0.9, 0.88, 0.55), s = R(3.0, 6.0)})
-					if over and P.y + P.H > o.y - 200 and P.y + P.H <= o.y + 6 and P.vy > -700:
-						P.vy = -900.0; P.ground = false; P.air_dashes = 0
+					if over and P.y + P.H > o.y - 200 and P.y + P.H <= o.y + 6:
 						if o.has("landings"):
 							o.landings += 1
 						if not o.used:
@@ -2648,11 +2652,10 @@ func _upd_props(dt: float) -> void:
 			"hay":
 				if over and P.vy > 120 and P.y + P.H >= o.y - 30 and P.y + P.H <= o.y - 18:
 					P.y = o.y - 30 - P.H
-					P.vy = -720.0; P.ground = false; P.air_dashes = 0
+					P.vy = 0.0; P.ground = true; P.air_dashes = 0
 					if o.has("landings"):
 						o.landings += 1
-					o.wob = 1.0
-					sfx("bounce", 0.6); puff(o.x, o.y - 30, 10, "#e8c870", 120, 300, 3, 0.5)
+					o.wob = 0.0
 					if not o.on:
 						o.on = true; _prop_used("hay")
 
