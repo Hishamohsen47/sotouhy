@@ -26,10 +26,12 @@ func _initialize() -> void:
 	test_wall_slide_and_jump()
 	test_mantle()
 	test_fall_respawn()
+	test_no_launch_pads()
 	test_strips_spawn()
 	test_maze_parity()
 	test_maze_play()
 	test_combat()
+	test_finale_phase()
 	test_dual_loadout()
 	test_throwable_weapon_slots()
 	test_roaming_afareet()
@@ -273,6 +275,49 @@ func test_fall_respawn() -> void:
 	nour.step(DT)
 	check(nour.hp == 80 and nour.x < 390, "an underground cistern still costs life and returns you to a safe spot")
 	free_world(w)
+	var multi := RoomScript.new()
+	root.add_child(multi)
+	multi.build([
+		{id = "safe_left", kind = "roof", rows = flat_rows()},
+		{id = "fall_right", kind = "roof", rows = flat_rows()},
+	])
+	var courier := NourScript.new()
+	root.add_child(courier)
+	courier.room = multi
+	courier.place(Vector2(300.0, 430.0))
+	courier.floor_safe[0] = courier.safe
+	courier.x = multi.CW + 300.0
+	courier.y = 430.0
+	var nearby: Vector2 = courier._pit_recovery()
+	check(nearby.x >= multi.CW and nearby.x < multi.CW * 2.0,
+		"a lower-level fall uses a safe landing in its own room instead of the previous room")
+	multi.oneway = [{x = multi.CW + 90.0, y = 480.0, w = 150.0, h = 6.0, plat = true, clothesline = true}]
+	courier.place(Vector2(multi.CW + 110.0, 445.0))
+	courier.vy = 600.0
+	courier.step(DT)
+	check(courier.ground and is_zero_approx(courier.vy), "clotheslines remain safe platforms without launching the player")
+	multi.dishes = [{x = multi.CW + 100.0, y = 460.0, w = 46.0, h = 14.0, glint = 0.0}]
+	courier.place(Vector2(multi.CW + 110.0, 435.0))
+	courier.vy = 400.0
+	courier.step(DT)
+	check(courier.vy > 0.0, "satellite dishes no longer act as jumping pads")
+	free_world([multi, courier])
+
+func test_no_launch_pads() -> void:
+	var world := combat_world(0)
+	var P = world[1]
+	var C = world[2]
+	var floor_y: float = P.y + P.H
+	C.lv.props = [{kind = "vent", x = P.x + P.W * 0.5, y = floor_y, w = 26.0,
+		t = C.VENT_CYCLE - C.VENT_ON + 0.05, on = false, used = false, wob = 0.0}]
+	P.vy = 0.0; P.ground = true
+	C._upd_props(0.02)
+	check(is_zero_approx(P.vy), "steam vents no longer launch the player")
+	C.lv.props = [{kind = "hay", x = P.x + P.W * 0.5, y = floor_y, w = 44.0, t = 0.0, on = false, used = false, wob = 0.0}]
+	P.y = floor_y - P.H - 24.0; P.vy = 400.0; P.ground = false
+	C._upd_props(0.01)
+	check(is_zero_approx(P.vy) and P.ground, "haystacks remain soft landings without a launch bounce")
+	for n in world: n.queue_free()
 
 func test_strips_spawn() -> void:
 	print("Every room strip builds and Abu Saree can stand at the start")
@@ -458,6 +503,24 @@ func test_combat() -> void:
 		c.damage_enemy(b, 50, 0, false)
 	check(b.dead and minion.dead and c.lv.orbs.size() >= 25, "beating the boss clears its minions and drops noor orbs")
 	for n in w: n.queue_free()
+
+func test_finale_phase() -> void:
+	var combat := CombatScript.new()
+	combat.lv = {proj = [], fx = []}
+	var first_pattern := [[-0.3, 350, 0], [0.0, 370, 0.18], [0.3, 350, 0.36]]
+	var second_pattern := [[-0.5, 310, 0], [-0.15, 310, 0], [0.15, 310, 0], [0.5, 310, 0]]
+	var guard := {type = "finale", dead = false, hp = 45.0, max = 100.0, second_phase = false, native = {color = "d3a1ee", en = "Jammer", ar = "مشوش", wind = 0.84, shots = [], style = 10},
+		cycles = [[[[0.0, 350, 0]], [[-0.3, 350, 0], [0.3, 350, 0]]], [first_pattern, second_pattern]], attack_index = 0,
+		x = 100.0, y = 100.0, home_y = 100.0, w = 48.0, h = 60.0, anim = 0.0, state = "idle", t = 0.0, cd = 0.0, aim = 0.0, introduced = true}
+	combat._update_finale_afreet(guard, Vector2(140.0, 120.0))
+	var phase_ok: bool = guard.second_phase and guard.native.shots.size() == 3 and guard.state == "wind"
+	guard.t = guard.native.wind
+	combat._update_finale_afreet(guard, Vector2(140.0, 120.0))
+	guard.state = "idle"
+	combat._update_finale_afreet(guard, Vector2(140.0, 120.0))
+	check(phase_ok and combat.lv.proj.size() == 3 and guard.native.shots.size() == 4,
+		"the broadcast guardian survives phase two and cycles to its four-shot pattern")
+	combat.free()
 
 # ---------------------------------------------------------------- every player-facing string in both languages (Phase 5)
 

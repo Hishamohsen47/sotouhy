@@ -479,7 +479,7 @@ func _ready() -> void:
 	C2.lv.enemies.clear()
 	check(["Zapped by a spark afreet", "Wrapped up by a laundry wraith", "Stomped by the watchman"].all(func(k): return main.causes_ar.get(k, k) != k), "the new death causes have Masri text")
 	main.menus.show_stats()
-	check(main.menus.BEASTS.size() == 18 and main.menus.root.find_child("GuideTitle", true, false) != null,
+	check(main.menus.BEASTS.size() == 17 and main.menus.root.find_child("GuideTitle", true, false) != null,
 		"stats show the established afareet and all four roaming additions")
 	# round 13: the satellite dish afreet
 	main.new_run(79, false)
@@ -1078,7 +1078,7 @@ func _ready() -> void:
 	var sketches: Array[Node] = main.menus.root.find_children("EnemySketch*", "Control", true, false)
 	check(sketches.size() == 22, "the sketchbook includes all district enemies, hostile wildlife, special encounters and regional guardians")
 	var old_sketches: Array[Node] = main.menus.root.find_children("LegacyEnemySketch*", "Control", true, false)
-	check(old_sketches.size() == 18 and old_sketches.all(func(sketch):
+	check(old_sketches.size() == 17 and old_sketches.all(func(sketch):
 		return sketch.notebook_portrait and sketch.custom_minimum_size == sketches[0].custom_minimum_size),
 		"classic and district enemy portraits use the same notebook page size")
 	main.menus.close()
@@ -1135,8 +1135,9 @@ func _ready() -> void:
 	var fy30: float = P.y + P.H
 	Save.meta.ach = {}; Save.meta.props = {}
 	main.room.lv.props = [{kind = "vent", x = P.x + P.W / 2, y = fy30, w = 26.0, t = C30.VENT_CYCLE - C30.VENT_ON + 0.05, on = false, used = false, wob = 0.0}]
+	P.vy = 0.0; P.ground = true
 	C30._upd_props(0.02)
-	check(P.vy <= -890.0, "a blowing steam vent launches Sotouhy (vy %.0f)" % P.vy)
+	check(P.vy == 0.0, "a blowing steam vent no longer launches Sotouhy")
 	P.place(Vector2(P.x, fy30 - P.H)); P.vy = 0.0; P.ground = true
 	P.hp = 50
 	var pool30 := {kind = "pool", x = P.x + P.W / 2, y = fy30, w = 96.0, t = 0.0, on = false, used = false, wob = 0.0}
@@ -1149,7 +1150,7 @@ func _ready() -> void:
 	main.room.lv.props = [hay30]
 	P.y = fy30 - 24 - P.H; P.vy = 400.0; P.ground = false
 	C30._upd_props(0.01)
-	check(P.vy <= -700.0, "landing on a haystack bounces you up (vy %.0f)" % P.vy)
+	check(P.vy == 0.0 and P.ground, "landing on a haystack no longer launches Sotouhy")
 	check(Save.has_ach("local"), "a vent, a pool and a haystack earn Local knowledge")
 	# Round 31: every Workshop entry unlocks into the matching loot pool.
 	var gear31 := preload("res://scripts/workshop_gear.gd").GEAR
@@ -1441,6 +1442,7 @@ func _ready() -> void:
 	main.start_district()
 	var tower: Dictionary = main.room.lv
 	check(tower.D.name == "Last Call" and tower.maze.rows == 3, "the broadcast door leads to a distinct vertical finale")
+	check(not tower.enemies.any(func(enemy): return enemy.type == "kite"), "kite enemies stay out of active districts")
 	steps(main, 0.2)
 	# Exercise every transfer with the normal jump and collision code, without upgrades.
 	var jumper: Node = load("res://scripts/nour.gd").new()

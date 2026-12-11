@@ -46,7 +46,7 @@ const DISTRICT_ORBS := {
 var D: Dictionary = {}
 var rng: Rng
 var t := 0.0
-var event := ""      # tonight's district event; "ramadan" hangs lantern garlands in the foreground (Godot only)
+var event := ""      # tonight's district event; used for weather and palette changes
 var light := false   # "light" graphics: no fog, rays or motes (GFX==='light' on the web)
 var dark := Color.WHITE   # the lights module tints the backdrop the same as the world
 var stars: Array = []
@@ -372,29 +372,6 @@ func setup(district: Dictionary, seed_value: int) -> void:
 		if rng.next() < 0.4:
 			_rect(fx + R(10, w - 60), H - h - 34, 46, 34, ink)
 		fx += w + R(180, 420)
-	for i in 3:
-		var x0 := R(0, LW - 500); var x1 := x0 + R(300, 560); var sag := R(26, 60)
-		_stroke(quad(Vector2(x0, -6), Vector2((x0 + x1) / 2, sag * 2), Vector2(x1, -6), 16), ink, 2)
-		if name == "Islamic Cairo" or rng.next() < 0.4:
-			for j in range(1, 6):
-				var q := j / 6.0
-				var lc: Color = css(pick(["rgba(255,200,110,.9)", "rgba(255,120,100,.85)", "rgba(120,230,200,.85)"]))
-				_rect(x0 + (x1 - x0) * q - 3, -6 + 4 * sag * q * (1 - q), 6, 9, lc)
-	if event == "ramadan":   # Ramadan night: garlands of fawanees swinging across the top of the view (own stream, so nothing else moves)
-		var rr := RandomNumberGenerator.new()
-		rr.seed = seed_value + 77
-		for i in 4:
-			var x0 := rr.randf_range(-100, LW - 400); var x1 := x0 + rr.randf_range(320, 520); var sag := rr.randf_range(30, 70)
-			_stroke(quad(Vector2(x0, -6), Vector2((x0 + x1) / 2, sag * 2), Vector2(x1, -6), 16), ink, 2)
-			for j in range(1, 8):
-				var q := j / 8.0
-				var fx3 := x0 + (x1 - x0) * q
-				var fy3 := -6 + 4 * sag * q * (1 - q)
-				var lc: Color = [Color(1, 0.8, 0.35), Color(0.45, 0.9, 0.55), Color(1, 0.45, 0.35), Color(0.55, 0.7, 1.0)][(i + j) % 4]
-				_rect(fx3 - 1, fy3, 2, 5, ink)
-				_poly([Vector2(fx3 - 4, fy3 + 5), Vector2(fx3 + 4, fy3 + 5), Vector2(fx3 + 7, fy3 + 12), Vector2(fx3, fy3 + 21), Vector2(fx3 - 7, fy3 + 12)], ink)
-				_poly([Vector2(fx3 - 3, fy3 + 7), Vector2(fx3 + 3, fy3 + 7), Vector2(fx3 + 5, fy3 + 12), Vector2(fx3, fy3 + 18), Vector2(fx3 - 5, fy3 + 12)], lc)
-				_glow(fx3, fy3 + 12, 22, Color(lc, 0.25))
 	_lists.fore = _cur
 	# drifting fog sheet tinted to the district (240 tall)
 	_cur = []
@@ -463,10 +440,6 @@ func _draw_helwan(base: float, scenery: RandomNumberGenerator) -> void:
 			var top := roof - scenery.randf_range(46, 100)
 			_rect(x + stack, top, 12, roof - top, ink)
 			_rect(x + stack - 2, top, 16, 4, Color("3a4a57"))
-		for lamp in [23, 111, 158]:
-			if scenery.randf() < 0.75:
-				_glow(x + lamp, roof + 22, 17, Color("df9558", 0.20))
-				_rect(x + lamp - 2, roof + 20, 5, 3, Color("dba56c"))
 	# The low blue station canopy and two rails sit beneath the factory skyline.
 	for x in [126, 932]:
 		_rect(x, ground - 31, 180, 34, Color("263e54"))

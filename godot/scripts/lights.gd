@@ -79,6 +79,7 @@ func update(cam: Vector2, dt: float) -> void:
 func _place_lights(view: Rect2) -> void:
 	var holes: Array = []   # [x, y, r, a]
 	var lv: Dictionary = room.lv
+	var lit_ok: bool = lv.get("event", "") != "power"
 	if dark > 0.0:
 		var st: String = main.state if main else "play"
 		if st in ["play", "deliver", "dying"]:
@@ -86,9 +87,6 @@ func _place_lights(view: Rect2) -> void:
 			holes.append([nour.x + 10, nour.y + 10, (330.0 if lantern else 230.0) if lv.get("event", "") == "power" else (260.0 if lantern else 180.0), 0.95])
 		for ex in lv.get("exits", []):
 			holes.append([ex.x + 21, ex.y + 35, 260.0, 1.0])
-		var lit_ok: bool = lv.get("event", "") != "power"
-		for l in (lv.get("lamps", []) if lit_ok else []):
-			holes.append([l.x, l.y + 20, 150.0, 0.85])
 		for k in lv.get("kiosks", []):
 			holes.append([k.x + 30, k.y + 31.0, 93.0 if k.on else 45.0, 0.65])
 		for c in lv.get("chests", []):
@@ -161,8 +159,6 @@ func _collect_glows(view: Rect2) -> void:
 			_g(it.x, it.y, 40, "255,210,130", 0.16, view)
 	for ex in lv.get("exits", []):
 		_g(ex.x + 21, ex.y + 35, 90, "255,200,110", 0.16 + 0.06 * sin(t * 4), view)
-	for l in (lv.get("lamps", []) if lv.get("event", "") != "power" else []):
-		_g(l.x, l.y + 3, 46, "255,214,150", 0.22, view)
 	for k in lv.get("kiosks", []):
 		if k.on:
 			_g(k.x + 30, k.y + 29.0, 39, "255,216,138", 0.13, view)
@@ -177,11 +173,6 @@ func _collect_glows(view: Rect2) -> void:
 		_g(key.x, key.y, 40, "255,211,107", 0.3, view)
 	if nour.held_weapon() == "fanous":   # Teta's fanous lights the way
 		_g(nour.x + 10 + nour.face * 12, nour.y + 24, 70, "255,190,90", 0.3 + 0.04 * sin(t * 7), view)
-	if lv.get("event", "") == "ramadan":   # the lanterns strung over the roofs for Ramadan
-		var k := 0
-		for l in lv.get("lamps", []):
-			_g(l.x, l.y + 5, 50, ["255,200,90", "120,230,140", "255,120,90", "140,180,255"][k % 4], 0.3, view)
-			k += 1
 	if nour.ward > 0:
 		_g(nour.x + 10, nour.y + 16, 50, "80,160,255", 0.22, view)
 	var b = combat.boss if combat else null

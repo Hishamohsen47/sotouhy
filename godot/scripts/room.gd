@@ -3,7 +3,7 @@ extends Node2D
 ## strip of rooms for tests), answers Sotouhy's collision questions, and draws it.
 ##
 ## Tile legend (same as the web, see docs/TECHNICAL.md §3.12):
-##   # wall  . air  = platform (hold down to drop)  ~ springy clothesline  ^ rebar  p pit
+##   # wall  . air  = platform (hold down to drop)  ~ clothesline platform  ^ rebar  p pit
 ##   P pulley-plank track  w cracked wall  b dish  T water tank  h stair hut  c coin  x crate
 ## Enemies, dogs and pigeons are placed in the data already but only appear in Phase 3.
 
@@ -112,10 +112,6 @@ func update_movers(dt: float, nour) -> void:
 			nour.x += dx
 			nour.y += dy
 		moved = true
-	for o in oneway:
-		if o.get("springy", false) and o.wob > 0:
-			o.wob = maxf(0.0, o.wob - dt * 3)
-			moved = true
 	for d in dishes:
 		if d.glint > 0:
 			d.glint = maxf(0.0, d.glint - dt * 2)
@@ -153,7 +149,6 @@ const C_HUT := Color("6b5a52")
 const C_DISH := Color("e8f4ff")
 const C_LINE := Color(235 / 255.0, 230 / 255.0, 220 / 255.0, 0.8)
 const C_PLAT := Color("a0703c")
-const LANTERN_GLASS := [Color("ffd36b"), Color("7fe8a0"), Color("ff7a5a"), Color("8fb8ff")]
 const PROP_DRAW_MARGIN := 72.0   # Includes ropes, glints, and art that extends beyond collision bounds.
 var tex_win: Texture2D = preload("res://sprites/windows.png")
 var _cells_node: Node2D
@@ -295,15 +290,13 @@ func _draw_dynamic() -> void:
 			pts.append(Vector2(lerpf(l.x0, l.x1, k), l.y + 4 * l.get("sag", 8.0) * k * (1 - k)))
 		_dyn.draw_polyline(pts, C_LINE, 1.5)
 	for o in oneway:
-		if not (o.get("springy", false) or o.get("plank", false)):
+		if not (o.get("clothesline", false) or o.get("plank", false)):
 			continue
 		if not visible_area.intersects(Rect2(o.x, o.y, o.w, o.h)):
 			continue
-		if o.get("springy", false):
-			var sag: float = 4.0 + o.wob * 6.0
-			_dyn.draw_line(Vector2(o.x, o.y), Vector2(o.x + o.w * 0.5, o.y + sag), C_LINE, 2)
-			_dyn.draw_line(Vector2(o.x + o.w * 0.5, o.y + sag), Vector2(o.x + o.w, o.y), C_LINE, 2)
-		elif not PhotoLandmarks.draw_deck(_dyn, o) and not DistrictSurfaces.regional_deck(_dyn, o, lv.get("landscape", "")):
+		if o.get("clothesline", false):
+			continue
+		if not PhotoLandmarks.draw_deck(_dyn, o) and not DistrictSurfaces.regional_deck(_dyn, o, lv.get("landscape", "")):
 			_r(o.x, o.y, o.w, o.h, C_PLAT.lightened(0.15))
 			_r(o.x, o.y, o.w, 2, C_PLAT.lightened(0.4))
 			match o.get("route_platform", ""):
@@ -365,27 +358,6 @@ func _draw_dynamic() -> void:
 		if s.hp < 2:
 			_r(X + 20, Y + 2, 2, 8, k); _r(X + 4, Y + 20, 8, 2, k)
 		_r(X, Y, TS, 2, Color(1, 240 / 255.0, 200 / 255.0, 0.12))
-	var ramadan: bool = lv.get("event", "") == "ramadan"
-	var lamps: Array = lv.get("lamps", [])
-	for li in lamps.size():
-		var l: Dictionary = lamps[li]
-		if not visible_area.has_point(Vector2(l.x, l.y)):
-			continue
-		var iron := Color("534454")
-		_r(l.x, l.y - 8, 2, 8, iron)
-		if l.has("ground_y"):
-			_r(l.x - 12, l.y - 8, 13, 2, iron)
-			_r(l.x - 12, l.y - 8, 3, l.ground_y - l.y + 8, iron)
-			_r(l.x - 15, l.ground_y - 3, 9, 3, iron)
-		if ramadan:   # a fanous: a brass cap, a coloured glass belly, a point below
-			var gc: Color = LANTERN_GLASS[li % LANTERN_GLASS.size()]
-			var X: float = l.x + 1
-			var Y: float = l.y
-			_dyn.draw_colored_polygon(PackedVector2Array([Vector2(X - 3, Y), Vector2(X + 3, Y), Vector2(X + 6, Y + 6), Vector2(X + 3, Y + 12), Vector2(X - 3, Y + 12), Vector2(X - 6, Y + 6)]), Color("8a6020"))
-			_dyn.draw_colored_polygon(PackedVector2Array([Vector2(X - 2, Y + 2), Vector2(X + 2, Y + 2), Vector2(X + 4, Y + 6), Vector2(X + 2, Y + 10), Vector2(X - 2, Y + 10), Vector2(X - 4, Y + 6)]), gc)
-			_dyn.draw_line(Vector2(X, Y + 12), Vector2(X, Y + 15), Color("8a6020"), 1)
-		else:
-			_r(l.x - 3, l.y, 6, 6, "4a4038" if lv.get("event", "") == "power" else "ffe0a0")
 	# exits: a warm beam up into the sky, a glowing door and a bobbing arrow (drawDoor on the web)
 	var pulse := 0.6 + 0.4 * sin(t * 4)
 	for d in lv.get("exits", []):
