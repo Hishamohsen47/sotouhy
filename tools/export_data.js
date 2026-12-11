@@ -36,6 +36,9 @@ for (const [name, file] of Object.entries(TABLES)) {
   const val = vm.runInNewContext('(' + literal(name) + ')', {});
   // tables that later code extends with Object.assign(NAME,{...})
   if (src.includes('Object.assign(' + name + ',')) Object.assign(val, vm.runInNewContext('(' + literal(name, 'Object\\.assign\\(' + name + ',') + ')', {}));
+  // Godot retired the rooftop kites. Keep the room ID so seeded layouts still match the web.
+  if (name === 'ROOMS') val.find(room => room.id === 'r_kites').art = '';
+  if (name === 'ROOM_NAMES') val.r_kites = ['Open roof', 'سطح مفتوح'];
   let txt = JSON.stringify(val, null, 1);
   if (name === 'STORY' || name === 'WHO') txt = hero(txt);
   fs.writeFileSync(path.join(out, file + '.json'), txt + '\n');

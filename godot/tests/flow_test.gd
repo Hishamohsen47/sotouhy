@@ -1078,7 +1078,7 @@ func _ready() -> void:
 	var sketches: Array[Node] = main.menus.root.find_children("EnemySketch*", "Control", true, false)
 	check(sketches.size() == 22, "the sketchbook includes all district enemies, hostile wildlife, special encounters and regional guardians")
 	var old_sketches: Array[Node] = main.menus.root.find_children("LegacyEnemySketch*", "Control", true, false)
-	check(old_sketches.size() == 18 and old_sketches.all(func(sketch):
+	check(old_sketches.size() == 17 and old_sketches.all(func(sketch):
 		return sketch.notebook_portrait and sketch.custom_minimum_size == sketches[0].custom_minimum_size),
 		"classic and district enemy portraits use the same notebook page size")
 	main.menus.close()
