@@ -8,6 +8,10 @@
 - [Godot controls, tests and export notes](../godot/README.md)
 - [Project brief and design rules](../AI_CONTEXT.md)
 
+## Current handover
+
+Round 83 is ready for Hisham to merge in [PR #83](https://github.com/Hishamohsen47/sotouhy/pull/83). It adds the Sinai ridge-versus-wadi choice and Suleiman on the lower route, then shows Nabawiya's chair and parcel after an Alexandria delivery. Do not reimplement these changes while the PR is pending. Full Godot checks passed: 95 unit checks, 987 campaign checks and 1,009 randomized-play checks. To playtest after merging, start a Sinai run and compare both routes; deliver in Alexandria and revisit the harbour landmark.
+
 ## Working on an upgrade
 
 1. Start the round from the latest merged `main`. Use a separate checkout so the local Godot editor and any unsaved work can stay where they are.
