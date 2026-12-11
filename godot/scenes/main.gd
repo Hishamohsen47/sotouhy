@@ -893,6 +893,8 @@ func start_district(play_music := true) -> void:
 	_setup_shift_room()
 	if not run.daily and (lvd.has("landscape") or lvd.has("tower_guard")):
 		preload("res://scripts/finale_afareet.gd").place(lvd, loop)
+	if lvd.get("landscape", "") == "harbour":
+		lvd.returning_harbour = "delivered" in Save.district_progress(11)
 	if not run.daily:
 		lvd.enemies.append(preload("res://scripts/district_afareet.gd").place(room, di, loop))
 		if run.get("crossroads", false):
@@ -2065,6 +2067,12 @@ func _update_landscape() -> void:
 	var landmark: Dictionary = room.lv.get("landmark", {})
 	if landmark.is_empty():
 		return
+	if room.lv.landscape == "ridge" and not room.lv.get("ridge_fork_seen", false) and nour.x >= 170.0:
+		room.lv.ridge_fork_seen = true
+		hud.say("High ridge: coin and climbing. Low wadi: tea and Suleiman's three knocks.", "فوق الجبل: عملة وطلوع. تحت الوادي: شاي وتلات خبطات سليمان.", 5.0)
+	if room.lv.get("returning_harbour", false) and not room.lv.get("harbour_memory_seen", false) and nour.x >= 700.0:
+		room.lv.harbour_memory_seen = true
+		hud.say("Nabawiya's parcel rests on the empty chair. Someone left it by the light.", "طرد نبوية على الكرسي الفاضي. حد سابه جنب النور.", 5.0)
 	var feet: float = nour.y + nour.H
 	var sea: bool = room.lv.landscape == "harbour"
 	var river: bool = room.lv.landscape == "islands"

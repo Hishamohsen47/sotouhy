@@ -328,8 +328,9 @@ func show_title() -> void:
 	_label(side, T("Round %d" % PATCH_ROUND, "الجولة %d" % PATCH_ROUND), 15, C_DIM, false, true)
 	_focus_first()
 
-const PATCH_ROUND := 82
+const PATCH_ROUND := 83
 const PATCH_NOTES := [
+	["The third knock", "الخبطة التالتة", "Choose Sinai's high ridge for a longer climb and a coin, or take the lower wadi past Suleiman for tea and the story. After delivering in Alexandria, Nabawiya's empty chair and parcel wait by the harbour light.", "اختار سكة الجبل الأطول وفيها عملة، أو انزل الوادي عند سليمان وخد شاي واسمع حكايته. بعد تسليم الطلب في إسكندرية، الكرسي الفاضي وطرد نبوية مستنيين جنب نور المينا."],
 	["District journal", "دفتر المناطق", "Track every district as unvisited, in progress or complete, see checklist steps, and mark a known objective on your map from Pause.", "تابع كل منطقة: لسه ما اتزارتش، شغّالة، أو خلصت. شوف الأهداف وعلّم الهدف المعروف على الخريطة من الاستراحة."],
 	["District goals and Am Sayed's kiosks", "أهداف الأحياء وأكشاك عم سيد", "Discover regional landmarks, clear local trials, collect rewards and deliver. Every rooftop kiosk now shares the Downtown workshop design.", "اكتشف معالم المناطق، خلّص التحدّيات وخد الجوايز وسلّم الأوردر. كل كشك فوق السطوح بقى بتصميم ورشة وسط البلد."],
 	["Five districts from photographs", "خمس مناطق من الصور", "Explore the corner balconies, metro crossing, canal pump, Sinai oasis and Aswan temple.", "استكشف بلكونات الناصية وكوبري المترو وطلمبة الري وواحة سينا ومعبد أسوان."],

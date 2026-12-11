@@ -538,6 +538,16 @@ func _draw_landscape(time: float) -> void:
 	match lv.landscape:
 		"harbour":
 			var light := origin - Vector2(0, 66)
+			if lv.get("returning_harbour", false):
+				var chair := origin + Vector2(-57, -2)
+				_dyn.draw_line(chair + Vector2(-11, -19), chair + Vector2(-11, 0), Color("cead8c"), 3)
+				_dyn.draw_line(chair + Vector2(-12, -10), chair + Vector2(9, -10), Color("cead8c"), 3)
+				_dyn.draw_line(chair + Vector2(7, -10), chair + Vector2(7, 0), Color("cead8c"), 3)
+				_dyn.draw_rect(Rect2(chair + Vector2(-5, -15), Vector2(10, 5)), Color("eadfc1"))
+				var parcel := chair + Vector2(14, -11)
+				_dyn.draw_rect(Rect2(parcel, Vector2(17, 11)), Color("b98958"))
+				_dyn.draw_line(parcel + Vector2(8.5, 0), parcel + Vector2(8.5, 11), Color("ead6a7"), 2)
+				_dyn.draw_line(parcel + Vector2(0, 5.5), parcel + Vector2(17, 5.5), Color("ead6a7"), 2)
 			_dyn.draw_rect(Rect2(origin - Vector2(11, 55), Vector2(22, 55)), Color("624f57"))
 			var lamp := Color("ffe599") if site.visited else Color("a66355")
 			_dyn.draw_circle(light, 10.0, lamp)

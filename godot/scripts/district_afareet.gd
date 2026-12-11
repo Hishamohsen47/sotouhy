@@ -74,7 +74,10 @@ const EMBLEMS := [
 static func place(room: Node, district: int, night: int) -> Dictionary:
 	var row: Array = CAST[district]
 	var point: Vector2 = room.spawn_point() + Vector2(150, -28)
-	if room.lv.has("landscape") or room.lv.has("relays"):
+	if room.lv.get("landscape", "") == "ridge" and district == 12:
+		# The wadi guide waits on the lower route, leaving the ridge pass above.
+		point = Vector2(860.0, 426.0)
+	elif room.lv.has("landscape") or room.lv.has("relays"):
 		for deck in room.oneway:
 			if not deck.has("mover") and deck.x > 250:
 				point = Vector2(deck.x + deck.w * 0.5, deck.y - 24)
