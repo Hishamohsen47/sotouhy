@@ -25,6 +25,7 @@ var _ach_txt := ["", ""]
 var map_title: Label
 var map_guide: Label
 var door_action: Label
+var ticket_hint: Label
 var district_objective: Label
 var map_mini: Control
 var map_full: Control
@@ -33,6 +34,7 @@ var _card := {}
 var _card_t := 0.0     # seconds since the card appeared
 var _card_len := 0.0   # how long it stays
 var _msg_t := 0.0
+var _msg_optional := false
 var _msg := ["", ""]
 var font_en: Font = preload("res://fonts/ComicNeue-Bold.ttf")
 var font_ar: Font = preload("res://fonts/BalooBhaijaan2.ttf")
@@ -58,6 +60,10 @@ func _ready() -> void:
 	door_action.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	door_action.add_theme_color_override("font_color", Color("ffcf6e"))
 	door_action.hide()
+	ticket_hint = _label(18, 457, 145)
+	ticket_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ticket_hint.add_theme_color_override("font_color", Color("fff0c5"))
+	ticket_hint.hide()
 	hint = _label(15, 500, 24)
 	msg = _label(21, 398, 120)
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -146,7 +152,6 @@ func _label(size: int, y: float, margin: float) -> Label:
 
 func _process(dt: float) -> void:
 	_card_t += dt
-	_msg_t -= dt
 	var main = bars.main
 
 	var relay_near: bool = main != null and not main.near_tower_relay().is_empty()
@@ -157,6 +162,12 @@ func _process(dt: float) -> void:
 		door_action.text = Lang.t("Press %s to tune relay" % down, "دوس %s عشان تظبّط المحطة" % down) if relay_near \
 			else Lang.t("%s · Press %s" % [main.door_preview(near_door), down],
 				"%s · دوس %s" % [main.door_preview(near_door), down])
+	ticket_hint.text = _ticket_context(main) if not door_action.visible and _card_t >= _card_len else ""
+	ticket_hint.visible = not ticket_hint.text.is_empty()
+	var defer_optional := _msg_optional and (door_action.visible or ticket_hint.visible)
+	if not defer_optional:
+		_msg_t -= dt
+	msg.visible = not defer_optional
 	# fade in fast, hold, fade out (the web's clamp(min(t*1.6, len - t), 0, 1)), drifting up into place
 	var a := clampf(minf(_card_t * 1.6, _card_len - _card_t), 0.0, 1.0)
 	card_plate.visible = a > 0.0
@@ -182,11 +193,28 @@ func _process(dt: float) -> void:
 	msg.offset_bottom = dock + 44.0
 	door_action.offset_top = dock + 47.0
 	door_action.offset_bottom = dock + 77.0
+	ticket_hint.offset_top = door_action.offset_top
+	ticket_hint.offset_bottom = door_action.offset_bottom
 	ach.offset_top = door_action.offset_top
 	ach.offset_bottom = door_action.offset_bottom
 	_ach_t -= dt
-	ach.visible = not door_action.visible and not map_full.visible and _card_t >= _card_len
+	ach.visible = not door_action.visible and not ticket_hint.visible and not map_full.visible and _card_t >= _card_len
 	ach.modulate.a = clampf(minf(_ach_t * 2, (3.5 - _ach_t) * 4), 0.0, 1.0)
+
+## Only the nearby, active ticket encounter gets this contextual prompt.
+func _ticket_context(main: Node) -> String:
+	if main == null or main.state != "play" or main.map_open or main.di != 0:
+		return ""
+	for enemy in main.room.lv.get("enemies", []):
+		if not enemy.has("ticket_floor") or enemy.dead:
+			continue
+		if absf(main.nour.x + main.nour.W * 0.5 - enemy.x - enemy.w * 0.5) > 260.0 or absf(main.nour.y + main.nour.H - enemy.ticket_floor) > 160.0:
+			continue
+		if enemy.state == "wind":
+			return Lang.t("Jump clear of the ticket strip", "نط بعيد عن شريط التذكرة")
+		if enemy.state == "rewind":
+			return Lang.t("Ticket rewinding · move in", "الشريط بيرجع · قرّب واضرب")
+	return ""
 
 func _district_objective_text(district: int, required: Array) -> String:
 	var progress := Save.district_progress(district)
@@ -255,7 +283,8 @@ func toast(en: String, ar: String) -> void:
 	_ach_t = 3.5
 	ach.text = Lang.t("★ " + en, "★ " + ar)
 
-func say(en: String, ar: String, secs: float) -> void:
+func say(en: String, ar: String, secs: float, optional := false) -> void:
+	_msg_optional = optional or en.begins_with("Tip:")
 	_msg = [en, ar]
 	_msg_t = secs
 	msg.text = Lang.t(en, ar)
@@ -292,7 +321,7 @@ func close_map() -> void:
 func _refresh() -> void:
 	var ar := Lang.is_ar()
 	root.layout_direction = Control.LAYOUT_DIRECTION_RTL if ar else Control.LAYOUT_DIRECTION_LTR
-	for l in [door_action, hint, msg, ach, sub, warn, map_guide, district_objective]:
+	for l in [door_action, ticket_hint, hint, msg, ach, sub, warn, map_guide, district_objective]:
 		l.add_theme_font_override("font", font_ar if ar else font_en)
 	var down := "▼" if DisplayServer.is_touchscreen_available() or pad.force else Controls.key_name("move_down")
 	door_action.text = Lang.t("Press %s to deliver" % down, "دوس %s عشان تسلّم" % down)

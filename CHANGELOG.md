@@ -1,5 +1,9 @@
 # Changelog
 
+## Downtown route clarity (round 87)
+- The Supplies door explains that the courier must collect the cache before receiving its flask and finale assistance.
+- Nearby ticket warnings and delivery prompts take priority over optional tips and notices; paused notices retain their reading time. Critical notices remain visible.
+
 ## Downtown encounter refinement (round 86)
 - Fathy announces himself once; his ticket has a striped, time-progressive warning, a local paper snap and a visible recovery window. The smoke afreet leaves 0.85 seconds after a snap, even if Fathy is struck.
 - Fathy and the smoke afreet prefer open rooftops with room to learn the controls first. Nearby ordinary enemies are spaced away from the teaching encounter without removing elite, roaming or signature encounters.

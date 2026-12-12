@@ -48,7 +48,7 @@ func update(main: Node, dt: float) -> void:
 		seen.append(tp[0])
 		Save.meta.tips = seen
 		Save.save_meta()
-		main.hud.say(_text(tp[1]), _text(tp[2]), 6.0)
+		main.hud.say(_text(tp[1]), _text(tp[2]), 6.0, true)
 		_cool = 14.0
 		return
 
