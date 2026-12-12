@@ -145,6 +145,11 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	var guided_snapshot: Dictionary = Save.meta.get("suspend", {})
 	check(main.can_continue() and main._validate_policy_snapshot(guided_snapshot),
 		"Round 92 Task 4: the post-generation active snapshot is safe to Continue")
+	var stray_marker: Dictionary = guided_snapshot.duplicate(true)
+	stray_marker.route_doors = []
+	Save.meta.suspend = stray_marker
+	check(not main.can_continue(), "Round 92 Task 4: stray top-level policy markers cannot fall through to legacy Continue")
+	Save.meta.suspend = guided_snapshot
 	var forged_policy: Dictionary = guided_snapshot.run.route_policy.duplicate(true)
 	forged_policy.guided = false
 	forged_policy.delivered_at_start = [2]
