@@ -858,6 +858,13 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 			var title: String = district.name if language == "en" else district.ar
 			check(labels.any(func(label): return label.text.begins_with(title + " · ")),
 				"Round 92 Task 6: %s atlas shows district %d" % [language, id])
+		var downtown: Dictionary = main.data.districts[0]
+		var zamalek: Dictionary = main.data.districts[2]
+		check(labels.any(func(label): return label.text.begins_with(main.menus.T(downtown.name, downtown.ar) + " · ")
+			and main.menus.T("Delivered", "تم التسليم") in label.text)
+			and labels.any(func(label): return label.text.begins_with(main.menus.T(zamalek.name, zamalek.ar) + " · ")
+			and main.menus.T("Visited", "اتزارت") in label.text),
+			"Round 92 Task 6: %s atlas distinguishes a visit from a delivery" % language)
 		var alex: Dictionary = main.data.districts[11]
 		var locked_title: String = main.menus.T(alex.name, alex.ar)
 		check(labels.any(func(label): return label.text == locked_title + " · " + main.menus.T("Locked", "مقفولة")),
@@ -875,6 +882,12 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	check(main.run == before_pick and main.loop == before_loop and main.menus.page == "route_journal",
 		"Round 92 Task 6: locked preference and legacy fallback leave a policy run and its journal intact")
 	Save.meta.route_discovery = atlas_discovery
+	main.menus.show_route_journal(Callable(), true)
+	var full_atlas: Array[Node] = main.menus._page_scroll.find_children("*", "Label", true, false)
+	for kind in [main.menus.T("Local road", "طريق محلي"), main.menus.T("Highway shortcut", "اختصار على الطريق السريع"),
+			main.menus.T("Regional transfer", "سفر بين المحافظات")]:
+		check(full_atlas.any(func(label): return label.text.begins_with(kind + " → ")),
+			"Round 92 Task 6: atlas labels connection type %s" % kind)
 	main.next_night(false, true, 3)
 	check(main.loop == before_loop + 1 and main.run.route == [0] and main.run.route_policy.preferred_terminal == 3
 		and main.run.route_policy.requested_signal and not main.run.get("policy_terminal_delivered", false),
