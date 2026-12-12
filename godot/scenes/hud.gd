@@ -162,7 +162,11 @@ func _process(dt: float) -> void:
 		door_action.text = Lang.t("Press %s to tune relay" % down, "دوس %s عشان تظبّط المحطة" % down) if relay_near \
 			else Lang.t("%s · Press %s" % [main.door_preview(near_door), down],
 				"%s · دوس %s" % [main.door_preview(near_door), down])
-	ticket_hint.text = _ticket_context(main) if not door_action.visible and _card_t >= _card_len else ""
+	ticket_hint.text = ""
+	if not door_action.visible and _card_t >= _card_len:
+		ticket_hint.text = _ticket_context(main)
+		if ticket_hint.text.is_empty():
+			ticket_hint.text = _ticket_approach_context(main)
 	ticket_hint.visible = not ticket_hint.text.is_empty()
 	var defer_optional := _msg_optional and (door_action.visible or ticket_hint.visible)
 	if not defer_optional:
@@ -200,6 +204,21 @@ func _process(dt: float) -> void:
 	_ach_t -= dt
 	ach.visible = not door_action.visible and not ticket_hint.visible and not map_full.visible and _card_t >= _card_len
 	ach.modulate.a = clampf(minf(_ach_t * 2, (3.5 - _ach_t) * 4), 0.0, 1.0)
+
+## Environmental lead-in: only before the first attack, and on the same landing.
+## The navigation arrow remains available until the combat prompt takes over.
+func _ticket_approach_context(main: Node) -> String:
+	if main == null or main.state != "play" or main.map_open or main.di != 0 or not Save.settings.get("tips", true):
+		return ""
+	if not main.room.lv.has("ticket_booth"):
+		return ""
+	for enemy in main.room.lv.get("enemies", []):
+		if not enemy.has("ticket_floor") or enemy.dead or enemy.state != "idle" or enemy.get("introduced", false):
+			continue
+		if absf(main.nour.x + main.nour.W * 0.5 - enemy.x - enemy.w * 0.5) > 310.0 or absf(main.nour.y + main.nour.H - enemy.ticket_floor) > 90.0:
+			continue
+		return Lang.t("Last ticket booth · Watch the paper roll", "شباك آخر تذكرة · خلي عينك على بكرة الورق")
+	return ""
 
 ## Only the nearby, active ticket encounter gets this contextual prompt.
 func _ticket_context(main: Node) -> String:

@@ -1,5 +1,9 @@
 # Changelog
 
+## Downtown ticket booth (round 89)
+- Fathy's landing has a shuttered ticket booth with discarded paper and a ticket roll, drawn as non-colliding scenery.
+- A localized, optional approach clue foreshadows the first attack without interrupting navigation. It yields to the combat prompt and does not reappear after the introduction.
+
 ## Downtown combat readability (round 88)
 - Floating combat text measures the localized text and stays within the horizontal screen bounds, so Fathy's full introduction fits.
 - The nearby route arrow pauses during Fathy's warning and recovery, without clearing the map route or chosen waypoint.
