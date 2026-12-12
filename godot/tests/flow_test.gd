@@ -860,10 +860,9 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 				"Round 92 Task 6: %s atlas shows district %d" % [language, id])
 		var downtown: Dictionary = main.data.districts[0]
 		var zamalek: Dictionary = main.data.districts[2]
-		check(labels.any(func(label): return label.text.begins_with(main.menus.T(downtown.name, downtown.ar) + " · ")
-			and main.menus.T("Delivered", "تم التسليم") in label.text)
-			and labels.any(func(label): return label.text.begins_with(main.menus.T(zamalek.name, zamalek.ar) + " · ")
-			and main.menus.T("Visited", "اتزارت") in label.text),
+		var delivered_text: String = main.menus.T(downtown.name, downtown.ar) + " · " + main.menus.T("Available", "متاحة") + " · " + main.menus.T("Delivered", "تم التسليم")
+		var visited_text: String = main.menus.T(zamalek.name, zamalek.ar) + " · " + main.menus.T("Available", "متاحة") + " · " + main.menus.T("Visited", "اتزارت")
+		check(labels.any(func(label): return label.text == delivered_text) and labels.any(func(label): return label.text == visited_text),
 			"Round 92 Task 6: %s atlas distinguishes a visit from a delivery" % language)
 		var alex: Dictionary = main.data.districts[11]
 		var locked_title: String = main.menus.T(alex.name, alex.ar)
