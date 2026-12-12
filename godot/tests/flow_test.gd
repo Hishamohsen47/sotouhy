@@ -308,6 +308,9 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	check(main.can_continue() and legacy_order == legacy_after_unlock,
 		"Round 92 Task 4: legacy Continue and seeded door order survive profile unlock changes")
 	main.new_run(78, true)
+	var daily_begin: Error = main._begin_policy_night()
+	check(daily_begin == ERR_INVALID_PARAMETER and not main._policy_active(),
+		"Round 92 Task 4: Daily City cannot initialize the guided campaign")
 	main.run.live = true
 	main.start_district(false)
 	check(main.can_continue() and main.run.daily and not main._policy_active(),
