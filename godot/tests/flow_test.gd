@@ -146,6 +146,21 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	check(physical.size() == 1 and physical[0].to == 1 and physical[0].contract == "" and main.run.route_doors == guided_offers,
 		"Round 92 Task 4: the generated physical door matches the frozen descriptor")
 	var guided_snapshot: Dictionary = Save.meta.get("suspend", {})
+	var debug_run: Dictionary = guided_snapshot.get("run", {})
+	var debug_discovery: Dictionary = Save.route_discovery()
+	print("ROUND92_TASK4: snapshot diagnostics ", JSON.stringify({
+		snapshot_keys = guided_snapshot.keys(), di = guided_snapshot.get("di"), loop = guided_snapshot.get("loop"),
+		seed = guided_snapshot.get("seed"), kiosk = guided_snapshot.get("kiosk"),
+		run_keys = debug_run.keys(), run_seed = debug_run.get("seed"), stage = debug_run.get("stage"),
+		route = debug_run.get("route"), time = debug_run.get("time"), district_times = debug_run.get("district_times"),
+		final_signal = debug_run.get("final_signal"), policy = debug_run.get("route_policy"),
+		doors = debug_run.get("route_doors"), discovery = debug_discovery,
+		policy_valid = P.valid_policy(debug_run.get("route_policy")),
+		discovery_valid = P.valid_discovery(debug_discovery),
+		available = P.available_ids(debug_discovery),
+		paths = P.paths(debug_run.get("route", []), debug_run.get("route_policy", {})),
+		expected_doors = P.offer(debug_run.get("route", []), debug_run.get("route_policy", {}), 42, 0)
+	}))
 	check(main.can_continue() and main._validate_policy_snapshot(guided_snapshot),
 		"Round 92 Task 4: the post-generation active snapshot is safe to Continue")
 	var stray_marker: Dictionary = guided_snapshot.duplicate(true)
