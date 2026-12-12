@@ -1876,6 +1876,9 @@ func _ready() -> void:
 	P.y = point63.y
 	var safe63: Vector2 = P._pit_recovery()
 	check(safe63.is_finite() and safe63.y >= main.room.CH, "bottom-floor recovery never returns to a rooftop checkpoint")
+	for protected_ticket_enemy in [{type = "smoke", roaming = true}, {type = "lantern", elite = true}, {type = "smoke", arena = true}, {type = "rigl"}, {type = "tuktuk"}, {type = "tower"}]:
+		check(not main._ticket_regular_enemy(protected_ticket_enemy), "ticket spacing preserves protected %s encounters" % protected_ticket_enemy.type)
+	check(main._ticket_regular_enemy({type = "lantern"}), "ticket spacing can clear ordinary projectile enemies")
 	for ticket_seed in [3, 42, 65]:
 		main.new_run(ticket_seed, false)
 		main.start_district()
@@ -1886,6 +1889,13 @@ func _ready() -> void:
 		if ushers.size() != 1 or partners.size() != 1:
 			continue
 		var usher: Dictionary = ushers[0]
+		var ticket_center := Vector2(usher.x + usher.w * 0.5, usher.ticket_floor)
+		var ticket_cell: int = main.room.cell_of(ticket_center.x, ticket_center.y - 20.0)
+		check(main.room.cells[ticket_cell].kind == "roof", "Downtown seed %d puts Fathy on an open rooftop" % ticket_seed)
+		check(ticket_center.distance_to(main.room.spawn_point()) >= 400.0, "Downtown seed %d leaves room to learn the controls before Fathy" % ticket_seed)
+		var interference := cast.filter(func(enemy):
+			return enemy != usher and enemy != partners[0] and absf(enemy.x + enemy.w * 0.5 - ticket_center.x) < 420.0 and absf(enemy.y + enemy.h - ticket_center.y) < 250.0)
+		check(interference.is_empty(), "Downtown seed %d has a clear ticket teaching space" % ticket_seed)
 		var combat = main.combat
 		var target: float = usher.x + 58.0
 		var feet: float = usher.ticket_floor
