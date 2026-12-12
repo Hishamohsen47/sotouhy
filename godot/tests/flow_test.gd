@@ -118,6 +118,81 @@ func _test_round91_prop_guidance() -> void:
 	var achievement: Dictionary = Save.ACH.filter(func(item): return item.id == "local")[0]
 	check(achievement.d[0].contains("heal") and achievement.d[0].contains("land on") and achievement.d[1].contains("رجّع صحتك") and achievement.d[1].contains("انزل على"), "Round 91: Local knowledge teaches healing and landing instead of removed boosts (EN/AR)")
 
+func _test_round92_route_preview(main: Node, door: Dictionary, route: int) -> void:
+	var old_run: Dictionary = main.run
+	var old_loop: int = main.loop
+	var old_lang: String = Lang.lang
+	main.run = old_run.duplicate(true)
+	for language in ["en", "ar"]:
+		Lang.lang = language
+		main.loop = 0
+		main.run.delivered = 0
+		main.run.daily = false
+		main.run.far_exits = true
+		var preview: String = main.door_preview(door)
+		if route == 0:
+			check("25" in preview and ("on time" in preview if language == "en" else "المعاد" in preview), "Round 92: %s Express explains the base timed reward" % language)
+			check("+10" in preview and "70%" in preview, "Round 92: %s far-exit Express explains the extra 10 by 70%% of deadline" % language)
+			check("15" in preview and ("now" in preview if language == "en" else "دلوقتي" in preview), "Round 92: %s first-night Express separates immediate 15" % language)
+			main.run.far_exits = false
+			preview = main.door_preview(door)
+			check("25" in preview and not "+10" in preview and not "70%" in preview, "Round 92: %s non-far Express does not promise an unavailable bonus" % language)
+			main.run.far_exits = true
+			main.loop = 1
+			preview = main.door_preview(door)
+			check("25" in preview and not "15" in preview, "Round 92: %s later night omits first-night reward" % language)
+			main.loop = 0
+			main.run.delivered = 1
+			preview = main.door_preview(door)
+			check("25" in preview and not "15" in preview, "Round 92: %s repeat delivery omits first-night reward" % language)
+		else:
+			check(not "25" in preview and not "+10" in preview and not "15" in preview, "Round 92: %s Supplies does not advertise Express coins" % language)
+			check(("collect" in preview.to_lower() and "flask" in preview) if language == "en" else ("لو" in preview and "جمع" in preview and "قارورة" in preview), "Round 92: %s Supplies makes flask conditional on cache collection" % language)
+		main.run.daily = true
+		check(main.door_preview(door) == main.door_destination(door), "Round 92: %s daily route %d omits contract preview" % [language, route])
+	main.run = old_run
+	main.loop = old_loop
+	Lang.lang = old_lang
+
+func _test_round92_door_layout(main: Node, route: int) -> void:
+	var old_lang: String = Lang.lang
+	var old_touch: bool = main.hud.pad.force
+	var had_far: bool = main.run.has("far_exits")
+	var old_far: bool = main.run.get("far_exits", false)
+	main.run.far_exits = true
+	for language in ["en", "ar"]:
+		Lang.lang = language
+		main.hud._refresh()
+		for touch in [false, true]:
+			main.hud.pad.force = touch
+			main.hud.pad._process(0.0)
+			main.hud.say("Explore more rooms before delivering (1/3).", "اكتشف أوض أكتر قبل التسليم (1/3).", 4.0)
+			main.hud._process(0.0)
+			var label: Label = main.hud.door_action
+			var safe := label.visible and label.get_line_count() == label.get_visible_line_count()
+			for i in label.text.length():
+				var r: Rect2 = label.get_character_bounds(i)
+				if r.size.x <= 0 or r.size.y <= 0:
+					continue
+				r.position += label.position
+				safe = safe and not r.intersects(main.hud.msg.get_rect())
+				if main.hud.hint.visible:
+					safe = safe and not r.intersects(main.hud.hint.get_rect())
+				if touch:
+					for button in main.hud.pad._buttons:
+						if button.visible and button.texture_normal != null:
+							safe = safe and not r.intersects(Rect2(button.position, Vector2(button.texture_normal.get_size())))
+			check(safe, "Round 92: %s route %d prompt fits without notice, hint or touch overlap (touch=%s)" % [language, route, str(touch)])
+	if had_far:
+		main.run.far_exits = old_far
+	else:
+		main.run.erase("far_exits")
+	Lang.lang = old_lang
+	main.hud.pad.force = old_touch
+	main.hud._refresh()
+	main.hud.pad._process(0.0)
+	main.hud._process(0.0)
+
 func steps(main: Node, secs: float) -> void:
 	for i in int(secs * 120):
 		main._physics_process(1.0 / 120)
@@ -1205,6 +1280,11 @@ func _ready() -> void:
 	check(bi28, "every sketchbook person, guide section and afreet has both languages and a sketch")
 	main.menus.show_sketchbook("guide", main.menus.show_title)
 	check(main.menus.page == "sketchbook", "the sketchbook opens on the guide tab")
+	var delivery_guide: Array = main.menus.GUIDE.filter(func(entry): return entry[0] == "Delivering")[0]
+	check("25" in delivery_guide[2] and "+10" in delivery_guide[2] and "70%" in delivery_guide[2] and "far-exit" in delivery_guide[2], "Round 92: English guide explains the conditional Express bonus")
+	check("25" in delivery_guide[3] and "+10" in delivery_guide[3] and "70%" in delivery_guide[3] and "البعيدة" in delivery_guide[3], "Round 92: Masri guide explains the conditional Express bonus")
+	check("if the finale has relays" in delivery_guide[2] and "لو النهاية فيها محطات" in delivery_guide[3], "Round 92: guide makes the relay assistance conditional in both languages")
+	check("up to 35 HP" in delivery_guide[2] and "لحد 35 صحة" in delivery_guide[3] and "collect the cache" in delivery_guide[2] and "لو جمعت المؤن" in delivery_guide[3] and "flask" in delivery_guide[2] and "قارورة" in delivery_guide[3], "Round 92: guide explains collected-cache finale healing and flask in both languages")
 	main.menus.show_sketchbook("afareet", main.menus.show_title)
 	check(main.menus.page == "sketchbook", "and on the afareet tab")
 	var sketches: Array[Node] = main.menus.root.find_children("EnemySketch*", "Control", true, false)
@@ -2150,9 +2230,11 @@ func _ready() -> void:
 		Lang.lang = "ar"
 		var preview_ar: String = main.door_preview(door65)
 		check(preview_ar != preview_en and ("25" in preview_ar if route65 == 0 else "لو" in preview_ar or "جمع" in preview_ar), "the route condition is also explained in Masri")
+		_test_round92_route_preview(main, door65, route65)
 		Lang.lang = "en"
 		main.hud._card_t = main.hud._card_len + 1.0
 		P.place(Vector2(door65.zone.x + 2.0, door65.zone.y + 2.0))
+		_test_round92_door_layout(main, route65)
 		main.hud.say("Tip: unrelated", "اختبار", 4.0)
 		main.hud._process(0.25)
 		check(main.hud.door_action.visible and not main.hud.msg.visible and is_equal_approx(main.hud._msg_t, 4.0), "door prompts suspend optional notices without losing their reading time")

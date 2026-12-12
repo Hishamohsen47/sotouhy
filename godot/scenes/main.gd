@@ -2278,6 +2278,8 @@ func _ticket_interference(enemy: Dictionary, foot: Vector2) -> bool:
 
 func _shift_preview(express: bool) -> String:
 	if express:
+		if run.get("far_exits", false):
+			return Lang.t("Express · %s on time · +10 by 70%% of limit" % Menus.money(25), "إكسبريس · %s في المعاد · +10 في أول 70%% من الوقت" % Menus.money(25))
 		return Lang.t("Express · %s if on time" % Menus.money(25), "إكسبريس · %s لو وصلت في المعاد" % Menus.money(25))
 	return Lang.t("Supplies · collect cache: flask + finale aid", "تموين · لو جمعت المؤن: قارورة + مساعدة في الآخر")
 

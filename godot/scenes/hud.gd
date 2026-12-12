@@ -193,14 +193,22 @@ func _process(dt: float) -> void:
 	var touch: bool = DisplayServer.is_touchscreen_available() or pad.force
 	hint.visible = not touch and not map_full.visible
 	var dock := 370.0 if touch or fighting_boss else 403.0
-	msg.offset_top = dock
-	msg.offset_bottom = dock + 44.0
-	door_action.offset_top = dock + 47.0
-	door_action.offset_bottom = dock + 77.0
-	ticket_hint.offset_top = door_action.offset_top
-	ticket_hint.offset_bottom = door_action.offset_bottom
-	ach.offset_top = door_action.offset_top
-	ach.offset_bottom = door_action.offset_bottom
+	# Keep the longer Express contract clear of the keyboard hint and touch buttons.
+	# The ordinary door, relay, ticket and achievement prompts keep their original dock.
+	var long_contract: bool = door_action.visible and not relay_near and main.di == 0 and main.run.stage == 0 \
+		and not main.run.daily and main.run.get("far_exits", false) and main.room.lv.exits.find(near_door) == 0
+	var door_dock := 375.0 if long_contract and not touch else dock
+	var door_margin := 234.0 if long_contract and touch else 145.0
+	door_action.offset_left = door_margin
+	door_action.offset_right = -door_margin
+	msg.offset_top = door_dock
+	msg.offset_bottom = door_dock + 44.0
+	door_action.offset_top = door_dock + 47.0
+	door_action.offset_bottom = door_dock + 47.0 + maxf(30.0, door_action.get_minimum_size().y) if long_contract else dock + 77.0
+	ticket_hint.offset_top = dock + 47.0
+	ticket_hint.offset_bottom = dock + 77.0
+	ach.offset_top = dock + 47.0
+	ach.offset_bottom = dock + 77.0
 	_ach_t -= dt
 	ach.visible = not door_action.visible and not ticket_hint.visible and not map_full.visible and _card_t >= _card_len
 	ach.modulate.a = clampf(minf(_ach_t * 2, (3.5 - _ach_t) * 4), 0.0, 1.0)
