@@ -122,7 +122,8 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	var old_state: String = main.state
 	var old_practice: bool = main.practice
 	var folder := "user://round92_policy_test_%d" % OS.get_process_id()
-	check(DirAccess.make_dir_recursive_absolute(folder) == OK, "Round 92 Task 4: isolated lifecycle save directory")
+	var absolute_folder := ProjectSettings.globalize_path(folder)
+	check(DirAccess.make_dir_recursive_absolute(absolute_folder) == OK, "Round 92 Task 4: isolated lifecycle save directory")
 	Save.PATH = folder + "/profile.json"
 	Save.SET_PATH = folder + "/settings.cfg"
 	Save.current_slot = 0
@@ -318,7 +319,7 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	for path in [Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH, blocker]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
-	DirAccess.remove_absolute(folder)
+	DirAccess.remove_absolute(absolute_folder)
 	Save.PATH = old_path
 	Save.SET_PATH = old_settings_path
 	Save.current_slot = old_slot
