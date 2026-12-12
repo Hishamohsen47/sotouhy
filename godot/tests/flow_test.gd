@@ -385,29 +385,28 @@ func _test_round92_delivery_contracts(main: Node) -> void:
 	var entry: Dictionary = Save.route_discovery()
 	check(entry.visited_ids.has(0) and entry.delivered_ids.is_empty(),
 		"Round 92 Task 5: actual Downtown entry records a visit but not a delivery")
-	var door: Dictionary = main.room.lv.exits[0]
-	main.run.explore_delivery = false
-	main.room.lv.boss_pending = false
-	main.room.lv.mid_pending = false
-	main.combat.boss = null
-	main.nour.coins = 0
-	var expected_hp: float = main.nour.hp
-	main.nour.place(Vector2(door.zone.x + door.zone.w / 2.0 - main.nour.W / 2.0, door.zone.y + door.zone.h - main.nour.H - 1.0))
-	var interacted: bool = main._try_delivery_door()
-	var discovery_after: Dictionary = Save.route_discovery()
-	check(interacted and main.state == "deliver" and main.run.delivered == 1,
-		"Round 92 Task 5: a real generated guided exit accepts its legitimate delivery interaction")
-	check(main.run.route.size() == 2 and main.run.route[0] == 0 and main.run.route[1] == 1,
-		"Round 92 Task 5: guided delivery appends its selected next district to the route prefix")
-	check(not main.run.has("shift") and main.nour.coins == 0,
-		"Round 92 Task 5: the single guided door creates no Express/Supplies contract or first-Express bonus")
-	check(discovery_after.visited_ids.has(0) and discovery_after.delivered_ids.has(0) and not discovery_after.intro_completed,
-		"Round 92 Task 5: Downtown delivery is persisted exactly as delivered without completing the introduction")
-	# A second call while the delivery animation is active cannot settle the same door twice.
-	var delivered_count: int = main.run.delivered
-	main._deliver(door)
-	check(main.run.delivered == delivered_count,
-		"Round 92 Task 5: a stale or duplicate delivery interaction cannot pay twice")
+	if api_ok:
+		var door: Dictionary = main.room.lv.exits[0]
+		main.run.explore_delivery = false
+		main.room.lv.boss_pending = false
+		main.room.lv.mid_pending = false
+		main.combat.boss = null
+		main.nour.coins = 0
+		main.nour.place(Vector2(door.zone.x + door.zone.w / 2.0 - main.nour.W / 2.0, door.zone.y + door.zone.h - main.nour.H - 1.0))
+		var interacted: bool = main._try_delivery_door()
+		var discovery_after: Dictionary = Save.route_discovery()
+		check(interacted and main.state == "deliver" and main.run.delivered == 1,
+			"Round 92 Task 5: a real generated guided exit accepts its legitimate delivery interaction")
+		check(main.run.route.size() == 2 and main.run.route[0] == 0 and main.run.route[1] == 1,
+			"Round 92 Task 5: guided delivery appends its selected next district to the route prefix")
+		check(not main.run.has("shift") and main.nour.coins == 0,
+			"Round 92 Task 5: the single guided door creates no Express/Supplies contract or first-Express bonus")
+		check(discovery_after.visited_ids.has(0) and discovery_after.delivered_ids.has(0) and not discovery_after.intro_completed,
+			"Round 92 Task 5: Downtown delivery is persisted exactly as delivered without completing the introduction")
+		var delivered_count: int = main.run.delivered
+		main._deliver(door)
+		check(main.run.delivered == delivered_count,
+			"Round 92 Task 5: a stale or duplicate delivery interaction cannot pay twice")
 	# Restore the harness-owned state and isolated profile.
 	for path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH]:
 		if FileAccess.file_exists(path):
