@@ -14,6 +14,7 @@ extends RefCounted
 
 const Rng = preload("res://autoload/rng.gd")
 const DistrictRoutes = preload("res://scripts/district_routes.gd")
+const RoutePolicy = preload("res://scripts/route_policy.gd")
 
 const TS := 30
 const TCOL := 32
@@ -56,8 +57,52 @@ static func jclamp(v: float, a: float, b: float) -> float:
 
 # ---------------------------------------------------------------- genMaze
 
+# Exit specs describe policy choices, never geometry. Keep the old generator
+# completely unchanged when no specs are supplied.
+static func _valid_exit_specs(district: int, loop: int, specs: Array, count: int) -> bool:
+	if specs.size() < 1 or specs.size() > 2 or district < 0 or district >= count:
+		return false
+	var terminal := RoutePolicy.is_terminal(district)
+	if terminal and specs.size() != 1:
+		return false
+	var destinations := []
+	for spec in specs:
+		if not spec is Dictionary or not spec.has("to") or not spec.get("regional") is bool or not spec.get("final_signal") is bool or not spec.get("contract") is String:
+			return false
+		var dest = spec.to
+		if terminal:
+			if dest != null or spec.regional or spec.final_signal or spec.contract != "":
+				return false
+			continue
+		if not (dest is int or dest is float) or not is_finite(float(dest)) or dest != floorf(float(dest)) or dest < 0 or dest >= count:
+			return false
+		dest = int(dest)
+		var edge := [district, dest]
+		var reverse := [dest, district]
+		var regional := edge in RoutePolicy.TRANSFERS
+		if not regional and not (edge in RoutePolicy.CORE or reverse in RoutePolicy.CORE or edge in RoutePolicy.SHORTCUTS or reverse in RoutePolicy.SHORTCUTS):
+			return false
+		if spec.regional != regional or (spec.final_signal and (dest != 3 or loop <= 0)):
+			return false
+		var descriptor := [dest, spec.final_signal]
+		if descriptor in destinations or (dest != 3 and destinations.any(func(previous): return previous[0] == dest)):
+			return false
+		var expected_contract := ""
+		if district == 0 and specs.size() == 2 and specs[0].to != specs[1].to:
+			expected_contract = "express" if destinations.is_empty() else "supplies"
+		if spec.contract != expected_contract:
+			return false
+		destinations.append(descriptor)
+	return true
+
 ## data = {rooms, districts, sizes} from data/*.json; seed = run.seed (the web adds di and loop itself)
-func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false, campaign_layout := false, shift_variant := -1, far_exits := false, varied_rooms := false, crossroads := false) -> Dictionary:
+func generate(district: int, loop: int, seed_value: int, data: Dictionary, surface_drops := false, split_finale := false, regional_exit := -1, courier_shortcut := false, lantern_layout := false, campaign_layout := false, shift_variant := -1, far_exits := false, varied_rooms := false, crossroads := false, exit_specs: Array = []) -> Dictionary:
+	var explicit := not exit_specs.is_empty()
+	if explicit:
+		if not _valid_exit_specs(district, loop, exit_specs, data.districts.size()):
+			return {}
+		regional_exit = -1
+	var split := exit_specs.size() == 2 if explicit else split_finale or district == 0
 	di = district
 	grounded_props = campaign_layout
 	var D: Dictionary = data.districts[di]
@@ -79,11 +124,11 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 			N = cols * rows
 		var planner := preload("res://scripts/lantern_maze.gd")
 		if crossroads:
-			plan = DistrictRoutes.build(cols, rows, di, seed_value, split_finale or di == 0, regional_exit >= 0)
+			plan = DistrictRoutes.build(cols, rows, di, seed_value, split, regional_exit >= 0)
 		elif far_exits:
-			plan = planner.hall_route(cols, rows, split_finale or di == 0, regional_exit >= 0) if varied_rooms else planner.far_route(cols, rows, split_finale or di == 0, regional_exit >= 0, posmod(seed_value, 3))
+			plan = planner.hall_route(cols, rows, split, regional_exit >= 0) if varied_rooms else planner.far_route(cols, rows, split, regional_exit >= 0, posmod(seed_value, 3))
 		else:
-			plan = planner.build(cols, rng, split_finale or di == 0, rows, regional_exit >= 0, shift_variant)
+			plan = planner.build(cols, rng, split, rows, regional_exit >= 0, shift_variant)
 		for link in plan.links:
 			E[_ek(link[0], link[1])] = true
 	else:
@@ -136,7 +181,31 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 		return b
 	# 2. exits: Giza ends on a roof facing the pyramids; Downtown has two, one per route
 	var exits: Array = []
-	if not plan.is_empty():
+	if explicit:
+		var primary: int
+		if not plan.is_empty():
+			primary = plan.exit
+		elif D.get("storm", false):
+			primary = far.call(func(i): return i < cols and i % cols >= cols - 2)
+		else:
+			primary = far.call(func(i): return i % cols >= cols - 2)
+		if primary <= 0 or primary >= N or dist[primary] < 0:
+			return {}
+		var exit_cells := [primary]
+		if split:
+			var alternate: int = plan.alternate if not plan.is_empty() else far.call(func(i): return i != primary and i / cols != primary / cols and not adjs[primary].has(i))
+			if alternate <= 0 or alternate >= N or alternate == primary or dist[alternate] < 0:
+				alternate = far.call(func(i): return i != primary and i != plan.get("join", -1))
+			if alternate <= 0:
+				return {}
+			exit_cells.append(alternate)
+			if not plan.is_empty():
+				plan.alternate = alternate
+		for i in exit_specs.size():
+			var spec: Dictionary = exit_specs[i]
+			exits.append({cell = exit_cells[i], to = int(spec.to) if spec.to != null else null,
+				final_signal = spec.final_signal, regional = spec.regional, contract = spec.contract})
+	elif not plan.is_empty():
 		var destination = null if D.get("storm", false) or D.has("ending") else (1 if di == 0 else 3)
 		exits.append({cell = plan.exit, to = destination})
 		if plan.alternate >= 0:
@@ -283,11 +352,17 @@ func generate(district: int, loop: int, seed_value: int, data: Dictionary, surfa
 		var m = spot(c, prefs + any_col, 48)
 		if not m:
 			m = spot(c, any_col, 24)
+		if explicit and not m:
+			return {}
 		var door := {x = m.x - 21, y = m.y - 70, w = 42, h = 70, to = e.to, cell = e.cell, bld = {x = c.x, w = CW, top = m.y}}
 		if e.get("final_signal", false):
 			door.final_signal = true
 		if e.get("regional", false):
 			door.regional = true
+		if explicit:
+			door.final_signal = e.final_signal
+			door.regional = e.regional
+			door.contract = e.contract
 		door.zone = {x = door.x - 20, y = door.y - 30, w = 82, h = 100}
 		lv.exits.append(door)
 	# treasure, the vault and its key

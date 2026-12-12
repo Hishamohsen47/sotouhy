@@ -255,6 +255,7 @@ func _ready() -> void:
 	add_child(main)
 	var main_ref: WeakRef = weakref(main)
 	await get_tree().process_frame
+	_test_explicit_maze_exits(main)
 	check(main.state == "title" and main.menus.page == "title", "the game opens on the title screen")
 	main.menus.show_run_menu()
 	check(main.state == "title" and main.menus.page == "run_menu", "Play opens a separate menu before a run starts")
@@ -2629,3 +2630,109 @@ func _check_wildlife_abilities(main: Node) -> void:
 		combat._upd_proj(1.0 / 120)
 		var expected := maxf(0.0, 28.0 - combat.SECONDS[item].dmg * combat.mul())
 		check(is_equal_approx(dog.hp, expected), "LB %s deals its listed impact damage to the dog" % item)
+
+# Task 3: exercise real district data and all existing maze planners.
+func _test_explicit_maze_exits(main: Node) -> void:
+	var cases := [
+		[0,[1]], [0,[2,4]], [1,[2,4]], [2,[3,10]], [4,[5,9]],
+		[5,[6,9]], [6,[7,13]], [9,[8,12]], [10,[3,11]],
+		[7,[null]], [8,[null]], [3,[null]], [1,[3,3]]
+	]
+	# Each planner's old output is fingerprinted before the new argument exists.
+	var modes := [
+		[false,false,false,false], # original random maze
+		[true,false,false,false], # lantern forks
+		[true,true,false,false], # far route
+		[true,true,true,false], # hall route
+		[true,true,true,true] # district crossroads
+	]
+	var seeds := [3,42,65]
+	var fingerprints := []
+	for item in cases:
+		for mode in modes:
+			for seed in seeds:
+				var district: int = item[0]
+				var regional: int = {5:13,6:13,9:12,10:11}.get(district,-1)
+				var lv: Dictionary = main.MazeGen.new().generate(district,1,seed,main.data,true,true,regional,false,mode[0],mode[0],-1,mode[1],mode[2],mode[3])
+				fingerprints.append(JSON.stringify([lv.maze.adj,lv.maze.cells,lv.maze.tiles,lv.maze.exits,lv.exits,lv.maze.kiosk_cells,lv.maze.vault,lv.maze.key_cell,lv.spawn]).sha256_text())
+	var fingerprint := JSON.stringify(fingerprints).sha256_text()
+	print("Explicit maze legacy fingerprint: ",fingerprint," cases=",fingerprints.size())
+	check(fingerprint == "c229fa1bd333c702a8a47741ceb4ae5e304a9f7daf9884623b37b67b0f05b7bf", "Explicit maze: 195 legacy layouts preserve exact topology and door fingerprints")
+	# Baseline hash is captured from the RED run and fixed as a literal before implementation.
+	var gen = main.MazeGen.new()
+	var argument_count := 0
+	for method in gen.get_method_list():
+		if method.name == "generate":
+			argument_count = method.args.size()
+	check(argument_count == 15, "Explicit maze: generator accepts exit specifications")
+	if argument_count != 15:
+		return
+	var passed_cases := 0
+	var total := 0
+	for item in cases:
+		for mode in modes:
+			for seed in seeds:
+				var district: int = item[0]
+				var specs: Array = []
+				for destination in item[1]:
+					specs.append({to=destination,final_signal=destination == 3 and specs.size() > 0 and item[1][0] == 3,regional=[district,destination] in [[5,13],[6,13],[9,12],[10,11]],contract="express" if district == 0 and item[1].size() == 2 and specs.is_empty() else ("supplies" if district == 0 and item[1].size() == 2 else "")})
+				# Deliberately pass old split/region hints to ensure explicit policy wins.
+				var lv: Dictionary = gen.callv("generate",[district,1,seed,main.data,true,true,13,false,mode[0],mode[0],-1,mode[1],mode[2],mode[3],specs])
+				total += 1
+				var ok := _check_explicit_level(lv,specs)
+				if not ok:
+					print("Explicit maze failed case: district=",district," seed=",seed," mode=",mode," specs=",specs)
+				else:
+					passed_cases += 1
+	check(passed_cases == total, "Explicit maze: %d/%d generated layouts have exact reachable physical/metadata exits and non-conflicting vaults/kiosks" % [passed_cases,total])
+	var giza_variants := [{to=3,final_signal=false,regional=false,contract=""},{to=3,final_signal=true,regional=false,contract=""}]
+	var giza_variant_level: Dictionary = gen.callv("generate",[0,1,42,main.data,true,true,13,false,true,true,-1,true,true,true,giza_variants])
+	check(_check_explicit_level(giza_variant_level,giza_variants),"Explicit maze: two Giza variant doors do not receive Downtown Express/Supplies contracts")
+	var invalid_ok := true
+	for specs in [[{to=1}], [{to=1,final_signal=false,regional=false,contract=""},{to=1,final_signal=false,regional=false,contract=""}], [{to=99,final_signal=false,regional=false,contract=""}], [{to=null,final_signal=false,regional=false,contract=""}], [{to=1,final_signal=false,regional=true,contract=""}], [{to=1,final_signal=false,regional=false,contract=""},{to=2,final_signal=false,regional=false,contract=""},{to=4,final_signal=false,regional=false,contract=""}]]:
+		var lv: Dictionary = gen.callv("generate",[0,0,42,main.data,true,false,-1,false,true,true,-1,true,true,true,specs])
+		invalid_ok = invalid_ok and lv.is_empty()
+	check(invalid_ok,"Explicit maze: invalid or conflicting descriptors rejected")
+	var giza_terminal_specs := [{to=null,final_signal=false,regional=false,contract=""}]
+	var giza_terminal: Dictionary = gen.callv("generate",[3,0,42,main.data,true,false,-1,false,true,true,-1,false,false,false,giza_terminal_specs])
+	check(not giza_terminal.is_empty() and giza_terminal.boss_pending == main.data.districts[3].get("storm",false) and giza_terminal.maze.exits.size() == 1 and giza_terminal.door.to == null,"Explicit maze: Giza terminal preserves its original boss flag and single landscape-facing exit")
+	var regional_ok := true
+	for district in [11,12,13]:
+		var lv: Dictionary = main.MazeGen.new().landscape_finale(main.data.districts[district],district,1,42)
+		regional_ok = regional_ok and lv.exits.size() == 1 and lv.door.to == null and lv.has("landscape")
+	var tower: Dictionary = main.MazeGen.new().broadcast_tower(main.data.districts[3])
+	check(regional_ok and tower.exits.size() == 1 and tower.door.to == null and tower.relays.size() == 3,"Explicit maze: existing regional landscape and relay tower remain terminal")
+
+func _check_explicit_level(lv: Dictionary,specs: Array) -> bool:
+	if lv.is_empty() or lv.exits.size() != specs.size() or lv.maze.exits.size() != specs.size() or lv.door != lv.exits[0]:
+		return false
+	var maze: Dictionary = lv.maze
+	var ids := []
+	for i in specs.size():
+		var door: Dictionary = lv.exits[i]
+		var cell: int = door.cell
+		var meta: Dictionary = maze.exits[i]
+		if cell <= 0 or cell >= maze.cells.size() or maze.dist[cell] < 0 or maze.cells[cell].kind == "closed" or cell in ids or meta.cell != cell or cell in maze.kiosk_cells or cell == maze.vault or cell == maze.key_cell:
+			return false
+		for field in ["to","regional","final_signal","contract"]:
+			if not door.has(field) or not meta.has(field) or door[field] != specs[i][field] or meta[field] != specs[i][field]:
+				return false
+		if door.w <= 0 or door.h <= 0 or door.zone.w <= 0 or door.zone.h <= 0:
+			return false
+		if floori((door.x + door.w/2.0)/960.0) != maze.cells[cell].c or floori((door.y + door.h - 1.0)/540.0) != maze.cells[cell].r:
+			return false
+		ids.append(cell)
+	# Every map marker and its physical kiosk share one reachable, non-exit cell.
+	for cell in maze.kiosk_cells:
+		if cell < 0 or cell >= maze.cells.size() or maze.dist[cell] < 0 or cell in ids or not lv.kiosks.any(func(kiosk): return kiosk.cell == cell):
+			return false
+	for kiosk in lv.kiosks:
+		if kiosk.cell not in maze.kiosk_cells or kiosk.cell in ids or maze.dist[kiosk.cell] < 0:
+			return false
+	# Vault, key, lock and map data must agree, and remain outside exit cells.
+	if maze.vault >= 0:
+		if maze.vault >= maze.cells.size() or maze.dist[maze.vault] < 0 or maze.vault in ids or maze.key_cell < 0 or maze.key_cell >= maze.cells.size() or maze.key_cell == maze.vault or maze.key_cell in ids or maze.dist[maze.key_cell] < 0 or lv.key == null or lv.key.cell != maze.key_cell or not lv.locks.any(func(lock): return lock.cell == maze.vault):
+			return false
+	elif maze.key_cell != -1 or not lv.locks.is_empty() or lv.key != null:
+		return false
+	return true
