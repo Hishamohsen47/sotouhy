@@ -351,6 +351,82 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	main.state = old_state
 	main.practice = old_practice
 
+func _test_round92_delivery_contracts(main: Node) -> void:
+	var required := ["_policy_accept_delivery", "_policy_record_entry", "_policy_record_delivery"]
+	var api_ok := true
+	for method in required:
+		api_ok = api_ok and main.has_method(method)
+	check(api_ok, "Round 92 Task 5: delivery acceptance and discovery transaction helpers exist")
+	var old_path: String = Save.PATH
+	var old_settings_path: String = Save.SET_PATH
+	var old_meta: Dictionary = Save.meta.duplicate(true)
+	var old_slot: int = Save.current_slot
+	var old_run: Dictionary = main.run.duplicate(true)
+	var old_di: int = main.di
+	var old_loop: int = main.loop
+	var old_seed: int = main.seed_value
+	var old_state: String = main.state
+	var old_practice: bool = main.practice
+	var old_hp: float = main.nour.hp
+	var old_flasks: int = main.nour.flasks
+	var old_coins: int = main.nour.coins
+	var folder := "user://round92_delivery_test_%d" % OS.get_process_id()
+	var absolute_folder := ProjectSettings.globalize_path(folder)
+	check(DirAccess.make_dir_recursive_absolute(absolute_folder) == OK, "Round 92 Task 5: isolated delivery save directory")
+	Save.PATH = folder + "/profile.json"
+	Save.SET_PATH = folder + "/settings.cfg"
+	Save.current_slot = 0
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1}
+	main.practice = false
+	main.new_run(42, false)
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: fresh guided night initializes")
+	main.run.live = true
+	main.start_district(false)
+	var entry: Dictionary = Save.route_discovery()
+	check(entry.visited_ids.has(0) and entry.delivered_ids.is_empty(),
+		"Round 92 Task 5: actual Downtown entry records a visit but not a delivery")
+	var door: Dictionary = main.room.lv.exits[0]
+	main.run.explore_delivery = false
+	main.room.lv.boss_pending = false
+	main.room.lv.mid_pending = false
+	main.combat.boss = null
+	main.nour.coins = 0
+	var expected_hp: float = main.nour.hp
+	main.nour.place(Vector2(door.zone.x + door.zone.w / 2.0 - main.nour.W / 2.0, door.zone.y + door.zone.h - main.nour.H - 1.0))
+	var interacted := main._try_delivery_door()
+	var discovery_after: Dictionary = Save.route_discovery()
+	check(interacted and main.state == "deliver" and main.run.delivered == 1,
+		"Round 92 Task 5: a real generated guided exit accepts its legitimate delivery interaction")
+	check(main.run.route.size() == 2 and main.run.route[0] == 0 and main.run.route[1] == 1,
+		"Round 92 Task 5: guided delivery appends its selected next district to the route prefix")
+	check(not main.run.has("shift") and main.nour.coins == 0,
+		"Round 92 Task 5: the single guided door creates no Express/Supplies contract or first-Express bonus")
+	check(discovery_after.visited_ids.has(0) and discovery_after.delivered_ids.has(0) and not discovery_after.intro_completed,
+		"Round 92 Task 5: Downtown delivery is persisted exactly as delivered without completing the introduction")
+	# A second call while the delivery animation is active cannot settle the same door twice.
+	var delivered_count: int = main.run.delivered
+	main._deliver(door)
+	check(main.run.delivered == delivered_count,
+		"Round 92 Task 5: a stale or duplicate delivery interaction cannot pay twice")
+	# Restore the harness-owned state and isolated profile.
+	for path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(absolute_folder)
+	Save.PATH = old_path
+	Save.SET_PATH = old_settings_path
+	Save.current_slot = old_slot
+	Save.meta = old_meta
+	main.run = old_run
+	main.di = old_di
+	main.loop = old_loop
+	main.seed_value = old_seed
+	main.state = old_state
+	main.practice = old_practice
+	main.nour.hp = old_hp
+	main.nour.flasks = old_flasks
+	main.nour.coins = old_coins
+
 func _test_round91_prop_guidance() -> void:
 	var sections := preload("res://scripts/campaign_sections.gd")
 	var trials := preload("res://scripts/district_trials.gd")
@@ -2720,6 +2796,7 @@ func _ready() -> void:
 		"old unlocks are refunded once and previous bestiary discoveries follow the folklore replacements")
 	main.to_title()
 	_test_round92_policy_lifecycle(main)
+	_test_round92_delivery_contracts(main)
 	_test_save_slots(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
