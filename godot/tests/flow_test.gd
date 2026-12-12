@@ -393,7 +393,7 @@ func _test_round92_delivery_contracts(main: Node) -> void:
 	main.nour.coins = 0
 	var expected_hp: float = main.nour.hp
 	main.nour.place(Vector2(door.zone.x + door.zone.w / 2.0 - main.nour.W / 2.0, door.zone.y + door.zone.h - main.nour.H - 1.0))
-	var interacted := main._try_delivery_door()
+	var interacted: bool = main._try_delivery_door()
 	var discovery_after: Dictionary = Save.route_discovery()
 	check(interacted and main.state == "deliver" and main.run.delivered == 1,
 		"Round 92 Task 5: a real generated guided exit accepts its legitimate delivery interaction")
