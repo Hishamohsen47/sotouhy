@@ -2921,14 +2921,37 @@ func _after_deliver() -> void:
 
 ## showKiosk: heal, refill mana, open Am Sayed's stall
 func _show_kiosk() -> void:
-	if run.get("live", false):
-		_suspend(true)   # quitting at the kiosk continues at the kiosk, not by playing the district again
-	state = "kiosk"
-	Audio.song("kiosk")
-	if not run.get("heat", []).has("notea"):   # "No tea breaks": the challenge skips the heal
-		nour.hp = nour.max_hp if nour.perks.second else mini(nour.max_hp, nour.hp + 25)
-	nour.trail = nour.hp
-	nour.mana = nour.mana_max
+	var policy_mode := _policy_active()
+	if policy_mode:
+		state = "kiosk"
+		Audio.song("kiosk")
+		if not run.get("policy_kiosk_settled", false):
+			var previous_hp: float = nour.hp
+			var previous_trail: float = nour.trail
+			var previous_mana: float = nour.mana
+			if not run.get("heat", []).has("notea"):
+				nour.hp = nour.max_hp if nour.perks.second else mini(nour.max_hp, nour.hp + 25)
+			nour.trail = nour.hp
+			nour.mana = nour.mana_max
+			run.policy_kiosk_settled = true
+			var checkpoint_error: Error = _policy_checkpoint(true)
+			if checkpoint_error != OK:
+				nour.hp = previous_hp
+				nour.trail = previous_trail
+				nour.mana = previous_mana
+				run.policy_kiosk_settled = false
+				hud.say("Kiosk recovery could not be saved. No healing was committed; retry Continue after saving is available.", "استراحة الكشك ما اتحفظتش. العلاج ما اتسجلش؛ جرّب تكمل تاني لما الحفظ يشتغل.", 4.0)
+		else:
+			nour.trail = nour.hp
+	else:
+		if run.get("live", false):
+			_suspend(true)   # legacy checkpoint timing is preserved
+		state = "kiosk"
+		Audio.song("kiosk")
+		if not run.get("heat", []).has("notea"):
+			nour.hp = nour.max_hp if nour.perks.second else mini(nour.max_hp, nour.hp + 25)
+		nour.trail = nour.hp
+		nour.mana = nour.mana_max
 	if run.delivered >= 1 and not Save.meta.get("nickSeen", 0) and _shot == "":   # Am Sayed tells how Sotouhy got his name (once)
 		Save.meta.nickSeen = 1
 		state = "cut"
@@ -3211,6 +3234,9 @@ func _advance() -> void:
 	menus.close()
 	run.stage += 1
 	di = run.route[run.stage]
+	if _policy_active():
+		run.policy_kiosk_settled = false
+		run.policy_entry_saved = false
 	var cards: Array = []
 	if EgyptRoutes.TRANSFERS.has(di):
 		var trip: Array = EgyptRoutes.TRANSFERS[di]
