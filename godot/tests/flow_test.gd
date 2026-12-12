@@ -207,7 +207,7 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 		for _i in range(stage):
 			times.append(20.0)
 		var active_run := {daily = false, seed = 42, time = 90.0, delivered = stage, district_times = times,
-			route = prefix, stage = stage, route_policy = all_policy.duplicate(true), route_doors = doors.duplicate(true), final_final_signal = false}
+			route = prefix, stage = stage, route_policy = all_policy.duplicate(true), route_doors = doors.duplicate(true), final_signal = false}
 		var active := {v = 1, run = active_run, di = prefix[-1], loop = 1, seed = 42, nour = {}, combat = {}, kiosk = false}
 		if stage == 0:
 			stage_zero_active = active.duplicate(true)
@@ -238,7 +238,7 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	var signal_offered := incoming.any(func(descriptor): return descriptor.to == 3 and descriptor.final_signal)
 	var giza_run := {daily = false, seed = 42, time = 60.0, delivered = 2, district_times = [20.0, 20.0],
 		route = [0, 1, 3], stage = 2, route_policy = signal_policy, route_doors = P.offer([0, 1, 3], signal_policy, 42, 1),
-		final_final_signal = true}
+		final_signal = true}
 	var giza_snapshot := {v = 1, run = giza_run, di = 3, loop = 1, seed = 42, nour = {}, combat = {}, kiosk = false}
 	check(signal_offered and main._validate_policy_snapshot(giza_snapshot),
 		"Round 92 Task 4: Last Call validates only when the frozen selector offered its Giza variant")
@@ -261,7 +261,7 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	bad.loop = INF
 	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: non-finite loop is rejected")
 	bad = stage_zero_active.duplicate(true)
-	bad.run.final_final_signal = true
+	bad.run.final_signal = true
 	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: a non-Giza snapshot cannot carry the Last Call flag")
 	bad = stage_zero_active.duplicate(true)
 	bad.run.route = [0, -1]
@@ -1906,7 +1906,7 @@ func _ready() -> void:
 		check(main.state == "deliver" and main.run.final_signal, "using the alternate door selects the broadcast epilogue")
 	main.di = 3
 	main.run.stage = 2
-	main.run.final_final_signal = true
+	main.run.final_signal = true
 	main.start_district()
 	var tower: Dictionary = main.room.lv
 	check(tower.D.name == "Last Call" and tower.maze.rows == 3, "the broadcast door leads to a distinct vertical finale")
@@ -1956,7 +1956,7 @@ func _ready() -> void:
 	if main.state == "deliver":
 		main._after_deliver()
 	check(main.state == "cut", "the tower delivery opens the ending")
-	main.run.final_final_signal = false
+	main.run.final_signal = false
 	main.start_district()
 	check(not main.room.lv.has("relays") and main.room.lv.boss_pending, "the regular Giza door keeps its own finale")
 	var egypt = main.EgyptRoutes
@@ -2338,7 +2338,7 @@ func _ready() -> void:
 		main.new_run(seed63, false)
 		main.di = 3
 		main.run.stage = 2
-		main.run.final_final_signal = true
+		main.run.final_signal = true
 		main.start_district()
 		var decks63: Array = main.room.lv.oneway.map(func(deck): return [deck.x, deck.y])
 		tower_variants63[str(decks63)] = true
@@ -2553,7 +2553,7 @@ func _ready() -> void:
 	main._settle_shift()
 	check(P.coins == 25 and main.run.shift.outcome == "on_time", "express pays only once")
 	main.run.stage = 2
-	main.run.final_final_signal = true
+	main.run.final_signal = true
 	main.start_district(false)
 	check(main.room.lv.relays_lit == 1 and main.room.lv.relays[0].lit, "on-time express pre-tunes the first Last Call relay")
 	main.run.stage = 1
