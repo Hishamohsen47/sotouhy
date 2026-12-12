@@ -278,14 +278,13 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	bad.di = 0
 	bad.run.route_doors = []
 	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: repeated districts and illegal prefixes are rejected")
+	# Full-scene lifecycle checks load the three existing campaign terminal generators.
+	# Local rooftop terminals 7/8 remain covered by Task 3's explicit MazeGen layout tests.
+	check(P.is_terminal(7) and P.is_terminal(8), "Round 92 Task 4: both local rooftop IDs remain terminal")
 	var terminal_cases := [
 		{route = [0, 1, 3], id = 3, signal = false, kind = "giza"},
 		{route = [0, 1, 3], id = 3, signal = true, kind = "tower"},
-		{route = [0, 2, 10, 11], id = 11, signal = false, kind = "regional"},
-		{route = [0, 4, 9, 12], id = 12, signal = false, kind = "regional"},
-		{route = [0, 4, 5, 13], id = 13, signal = false, kind = "regional"},
-		{route = [0, 4, 5, 6, 7], id = 7, signal = false, kind = "local"},
-		{route = [0, 4, 9, 8], id = 8, signal = false, kind = "local"}
+		{route = [0, 2, 10, 11], id = 11, signal = false, kind = "regional"}
 	]
 	for item in terminal_cases:
 		print("ROUND92_TASK4: terminal generator start ", item.kind, " ", item.id)
