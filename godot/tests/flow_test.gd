@@ -811,6 +811,15 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	main.lights._collect_glows(guard_glow)
 	check(main.lights._glows.any(func(glow): return glow[0] == guard_glow),
 		"Round 92 Task 7: the Last Call guardian has a glow without a boss phase")
+	main.hud._card_t = main.hud._card_len
+	main.hud._process(0.0)
+	var terminal_prompt: Label = main.hud.door_action
+	var before_boss_name := terminal_prompt.visible
+	for glyph in terminal_prompt.text.length():
+		var bounds: Rect2 = terminal_prompt.get_character_bounds(glyph)
+		if bounds.has_area():
+			before_boss_name = before_boss_name and terminal_prompt.position.y + bounds.end.y < 430.0
+	check(before_boss_name, "Round 92 Task 7: terminal prompt stays clear of the boss name and health bar")
 	var signal_before: int = main.run.delivered
 	main._try_delivery_door()
 	check(main.run.delivered == signal_before, "Round 92 Task 5: Last Call refuses delivery while relays remain untuned")
