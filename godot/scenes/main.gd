@@ -405,6 +405,123 @@ func _policy_offers() -> Array:
 		return []
 	return RoutePolicy.offer(prefix, run.route_policy, int(saved_seed), loop)
 
+func _policy_snapshot(kiosk: bool) -> Dictionary:
+	var saved_nour := {}
+	for key in NOUR_KEEP:
+		saved_nour[key] = nour.get(key)
+	var saved_combat := {}
+	for key in COMBAT_KEEP:
+		saved_combat[key] = combat.get(key)
+	return {v = 1, run = run, di = di, loop = loop, seed = seed_value, nour = saved_nour, combat = saved_combat,
+		pigeon = combat.pigeon.on, kiosk = kiosk, date = Time.get_datetime_string_from_system(false, true)}
+
+func _policy_commit_snapshot(discovery: Dictionary, kiosk: bool) -> Error:
+	if not RoutePolicy.valid_discovery(discovery):
+		return ERR_INVALID_DATA
+	var backup: Dictionary = Save.meta.duplicate(true)
+	Save.meta.route_discovery = discovery
+	Save.meta.suspend = JSON.parse_string(JSON.stringify(_policy_snapshot(kiosk)))
+	var error: Error = Save._write_meta()
+	if error != OK:
+		Save.meta = backup
+	return error
+
+func _policy_checkpoint(kiosk: bool) -> Error:
+	var backup: Dictionary = Save.meta.duplicate(true)
+	Save.meta.suspend = JSON.parse_string(JSON.stringify(_policy_snapshot(kiosk)))
+	var error: Error = Save._write_meta()
+	if error != OK:
+		Save.meta = backup
+	return error
+
+func _policy_record_entry() -> Error:
+	if not _policy_active() or practice or not run.get("live", false) or run.get("daily", false):
+		return ERR_INVALID_PARAMETER
+	var prefix := _policy_prefix()
+	if prefix.is_empty() or int(prefix[-1]) != di:
+		return ERR_INVALID_DATA
+	var discovery: Dictionary = Save.route_discovery()
+	if discovery.is_empty():
+		return ERR_INVALID_DATA
+	if di not in discovery.visited_ids:
+		discovery.visited_ids.append(di)
+	discovery.visited_ids.sort()
+	var had_entry_flag: bool = run.has("policy_entry_saved")
+	var previous_entry_flag = run.get("policy_entry_saved", false)
+	run.policy_entry_saved = true
+	var error := _policy_commit_snapshot(discovery, false)
+	if error != OK:
+		if had_entry_flag:
+			run.policy_entry_saved = previous_entry_flag
+		else:
+			run.erase("policy_entry_saved")
+	return error
+
+func _policy_record_delivery() -> Error:
+	if not _policy_active() or practice or not run.get("live", false) or run.get("daily", false):
+		return ERR_INVALID_PARAMETER
+	var prefix := _policy_prefix()
+	if prefix.is_empty() or int(prefix[-1]) != di:
+		return ERR_INVALID_DATA
+	var terminal := _policy_terminal()
+	var stage: int = int(run.get("stage", -1))
+	if terminal:
+		if run.route.size() != stage + 1:
+			return ERR_INVALID_DATA
+	else:
+		if run.route.size() != stage + 2 or RoutePolicy.paths(prefix + [int(run.route[-1])], run.route_policy).is_empty():
+			return ERR_INVALID_DATA
+	var discovery: Dictionary = Save.route_discovery()
+	if discovery.is_empty():
+		return ERR_INVALID_DATA
+	if di not in discovery.visited_ids:
+		discovery.visited_ids.append(di)
+	if di not in discovery.delivered_ids:
+		discovery.delivered_ids.append(di)
+	discovery.visited_ids.sort()
+	discovery.delivered_ids.sort()
+	var guided_complete: bool = bool(run.route_policy.get("guided", false)) and terminal and di == 3
+	if guided_complete:
+		discovery.intro_completed = true
+	if not RoutePolicy.valid_discovery(discovery):
+		return ERR_INVALID_DATA
+	run.policy_entry_saved = false
+	run.policy_terminal_delivered = terminal
+	run.policy_terminal_story_started = false
+	run.policy_kiosk_settled = false
+	return _policy_commit_snapshot(discovery, not terminal)
+
+func _policy_descriptor_matches(left: Dictionary, right: Dictionary) -> bool:
+	return left.get("to", null) == right.get("to", null) and left.get("final_signal", false) == right.get("final_signal", false) and left.get("regional", false) == right.get("regional", false) and left.get("contract", "") == right.get("contract", "")
+
+func _policy_accept_delivery(ex: Dictionary) -> bool:
+	if not _policy_active() or practice or state != "play" or not run.get("live", false) or run.get("daily", false):
+		return false
+	if not run.get("policy_entry_saved", false) or run.get("policy_terminal_delivered", false):
+		return false
+	var prefix := _policy_prefix()
+	if prefix.is_empty() or int(prefix[-1]) != di or run.route.size() != prefix.size():
+		return false
+	if not room.lv.get("exits", []).has(ex):
+		return false
+	var expected := _policy_offers()
+	var stored = run.get("route_doors", [])
+	if not stored is Array or stored.size() != expected.size():
+		return false
+	for i in expected.size():
+		if not stored[i] is Dictionary or not _policy_descriptor_matches(stored[i], expected[i]):
+			return false
+	if not RoutePolicy.can_select(prefix, run.route_policy, seed_value, loop, ex):
+		return false
+	if not expected.any(func(descriptor): return _policy_descriptor_matches(descriptor, ex)):
+		return false
+	if ex.get("to", null) == null:
+		return _policy_terminal()
+	if _policy_terminal():
+		return false
+	var next_id: int = int(ex.to)
+	return next_id not in prefix and not RoutePolicy.paths(prefix + [next_id], run.route_policy).is_empty()
+
 func first_delivery_door() -> Dictionary:
 	if practice or di != 0 or run.get("daily", false) or run.get("delivered", 0) != 0:
 		return {}
@@ -1145,7 +1262,9 @@ func start_district(play_music := true) -> void:
 	hud.map_full.wp = -1
 	hud.close_map()
 	if policy_mode and run.get("live", false):
-		_suspend()
+		var entry_error: Error = _policy_record_entry()
+		if entry_error != OK:
+			hud.say("Campaign entry could not be saved. Delivery is locked until the save succeeds.", "دخول المنطقة ما اتحفظش. التسليم هيفضل مقفول لحد ما الحفظ ينجح.", 4.0)
 
 ## Godot round 29: Downtown's two delivery doors lead to two of the five middle districts, drawn from the
 ## seed (own stream), so each night offers a different fork, like the branching paths between biomes in
@@ -2674,22 +2793,48 @@ func _on_died(cause: String) -> void:
 
 ## deliver(ex) on the web: bank the noor, add the speed bonus, then the kiosk (or the end of the night)
 func _deliver(ex: Dictionary) -> void:
-	state = "deliver"
-	_door = ex
-	delivering = 2.5
-	Audio.sfx("deliver")
-	Audio.set_combat(0)
-	shake = 3.0
-	if run.stage == 0 and ex.get("to", null) != null:
-		run.route[1] = int(ex.to)
-		if not run.daily and room.lv.exits.has(ex):
-			run.shift = {kind = "express" if room.lv.exits.find(ex) == 0 else "supplies"}
-		match first_route_reward(ex):
-			0: nour.coins += ROOFTOP_ROUTE_COINS
-	elif run.stage == 1 and room.lv.exits.size() > 1:
-		run.final_signal = ex.get("final_signal", false)
-		if ex.get("regional", false):
-			run.route[2] = ex.to
+	var policy_mode := _policy_active()
+	var previous_run: Dictionary = {}
+	var previous_meta: Dictionary = {}
+	var previous_coins: int = nour.coins
+	var previous_flasks: int = nour.flasks
+	var previous_noor: int = nour.noor
+	if policy_mode:
+		if not _policy_accept_delivery(ex):
+			hud.say("This door is not part of the saved route, or the district entry has not been saved.", "الباب ده مش جزء من المسار المحفوظ، أو دخول المنطقة لسه متحفظش.", 4.0)
+			return
+		previous_run = run.duplicate(true)
+		previous_meta = Save.meta.duplicate(true)
+		var prefix := _policy_prefix()
+		if ex.get("to", null) != null:
+			run.route = prefix + [int(ex.to)]
+			run.final_signal = int(ex.to) == 3 and bool(ex.get("final_signal", false))
+			if run.stage == 0:
+				if ex.get("contract", "") in ["express", "supplies"]:
+					run.shift = {kind = ex.contract}
+				else:
+					run.erase("shift")
+				if ex.get("contract", "") == "express" and first_route_reward(ex) == 0:
+					nour.coins += ROOFTOP_ROUTE_COINS
+		else:
+			run.route = prefix.duplicate()
+	else:
+		state = "deliver"
+		_door = ex
+		delivering = 2.5
+		Audio.sfx("deliver")
+		Audio.set_combat(0)
+		shake = 3.0
+		if run.stage == 0 and ex.get("to", null) != null:
+			run.route[1] = int(ex.to)
+			if not run.daily and room.lv.exits.has(ex):
+				run.shift = {kind = "express" if room.lv.exits.find(ex) == 0 else "supplies"}
+			match first_route_reward(ex):
+				0: nour.coins += ROOFTOP_ROUTE_COINS
+		elif run.stage == 1 and room.lv.exits.size() > 1:
+			run.final_signal = ex.get("final_signal", false)
+			if ex.get("regional", false):
+				run.route[2] = ex.to
 	_settle_shift()
 	nour.flasks = mini(nour.MAX_FLASKS, nour.flasks + 1)
 	run.delivered += 1
@@ -2706,7 +2851,26 @@ func _deliver(ex: Dictionary) -> void:
 	Save.meta.noorAll = int(Save.meta.get("noorAll", 0)) + nb
 	run.banked += nb
 	nour.noor = 0
-	Save.save_meta()
+	if policy_mode:
+		var delivery_error: Error = _policy_record_delivery()
+		if delivery_error != OK:
+			run = previous_run
+			Save.meta = previous_meta
+			nour.coins = previous_coins
+			nour.flasks = previous_flasks
+			nour.noor = previous_noor
+			state = "play"
+			delivering = 0.0
+			hud.say("Delivery progress could not be saved. No rewards or unlocks were committed; retry the door.", "تقدم التسليم ما اتحفظش. مفيش مكافآت أو فتح طرق اتسجلت؛ جرّب الباب تاني.", 4.0)
+			return
+	else:
+		Save.save_meta()
+	state = "deliver"
+	_door = ex
+	delivering = 2.5
+	Audio.sfx("deliver")
+	Audio.set_combat(0)
+	shake = 3.0
 	var district_bonus := _district_step("delivered")
 	_ach("first_delivery")
 	if d_time < 60: _ach("fast")
