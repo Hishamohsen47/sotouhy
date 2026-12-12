@@ -3382,7 +3382,8 @@ func _show_over(won: bool) -> void:
 	run.lost = nour.noor
 	nour.noor = 0
 	var sc := score()
-	var key := "daily" if run.daily else "best"
+	var policy_mode := _policy_active()
+	var best_key := "best_route_v1" if policy_mode else "best"
 	var best: int
 	if run.daily:
 		var dd: Dictionary = Save.meta.get("daily", {})
@@ -3391,9 +3392,9 @@ func _show_over(won: bool) -> void:
 			dd[_today()] = sc
 			Save.meta.daily = dd
 	else:
-		best = int(Save.meta.get("best", 0))
+		best = int(Save.meta.get(best_key, 0))
 		if sc > best:
-			Save.meta.best = sc
+			Save.meta[best_key] = sc
 	var is_best := sc > best
 	var D := func(i):
 		if i == 3 and run.get("final_signal", false):
@@ -3405,17 +3406,25 @@ func _show_over(won: bool) -> void:
 	# Older saves carried times from previous nights. The route only describes this night.
 	var completed := clampi(int(run.stage) + int(won), 0, run.route.size())
 	completed = mini(completed, run.district_times.size())
+	if policy_mode:
+		# Policy times contain only confirmed deliveries from this night.
+		completed = mini(run.route.size(), run.district_times.size())
+		receipt.append([Lang.t("Campaign route", "مسار الحملة"), Lang.t("%d deliveries" % completed, "%d توصيلات" % completed)])
+	var current_pending := not won and (not policy_mode or completed <= int(run.stage))
 	var first_time: int = run.district_times.size() - completed
 	for i in completed:
 		receipt.append([D.call(run.route[i]), "%.1f%s" % [run.district_times[first_time + i], Lang.t(" s", " ث")]])
-	if not won:
+	if current_pending:
 		receipt.append([D.call(di), Lang.t("not delivered", "موصلش")])
 	var shift: Dictionary = run.get("shift", {})
 	if not shift.is_empty():
 		receipt.append([_shift_name(shift.kind), shift_outcome(shift.get("outcome", ""))])
 	receipt.append([])
 	receipt.append([Lang.t("Money earned × 10", "الفلوس اللي جمعتها × 10"), str((nour.coins + run.spent) * 10)])
-	receipt.append([Lang.t("Deliveries × 500", "التوصيلات × 500"), str(run.delivered * 500)])
+	var delivery_score_label := Lang.t("Deliveries × 500", "التوصيلات × 500")
+	if policy_mode and run.delivered != completed:
+		delivery_score_label = Lang.t("Deliveries across nights × 500", "التوصيلات في كل الليالي × 500")
+	receipt.append([delivery_score_label, str(run.delivered * 500)])
 	receipt.append([Lang.t("Speed bonus", "بونص السرعة"), str(run.time_bonus)])
 	receipt.append([Lang.t("Afareet × 30", "العفاريت × 30"), str(combat.kills * 30)])
 	if combat.boss_kills:
@@ -3452,18 +3461,25 @@ func _show_over(won: bool) -> void:
 	receipt.append([])
 	receipt.append([Lang.t("TOTAL", "الإجمالي"), str(sc)])
 	var names := []
-	for i in run.route.slice(0, maxi(1, run.delivered + (0 if won else 1))):
+	var night_length := completed + int(current_pending) if policy_mode else run.route.size()
+	var log_count := night_length if policy_mode else maxi(1, run.delivered + (0 if won else 1))
+	for i in run.route.slice(0, log_count):
 		if i >= 0:
 			names.append("Last Call" if i == 3 and run.get("final_signal", false) else data.districts[i].name)
 	var t := Time.get_datetime_dict_from_system()
-	Save.log_run({date = "%04d-%02d-%02d %02d:%02d" % [t.year, t.month, t.day, t.hour, t.minute], seed = run.seed, daily = 1 if run.daily else 0,
+	var history := {date = "%04d-%02d-%02d %02d:%02d" % [t.year, t.month, t.day, t.hour, t.minute], seed = run.seed, daily = 1 if run.daily else 0,
 		night = loop + 1, route = " > ".join(names), delivered = run.delivered, kills = combat.kills, banked = run.banked, coins = nour.coins,
 		score = sc, heat = run.get("heat", []).size(), sides = int(run.get("sides", 0)), time = roundi(run.time), rooms = run.rooms, chests = run.chests, secrets = run.secrets, elites = combat.elites,
-		result = "won" if won else (run.cause if run.cause != "" else "quit"), diedIn = "" if won else room.lv.D.name})
+		result = "won" if won else (run.cause if run.cause != "" else "quit"), diedIn = "" if won else room.lv.D.name}
+	if policy_mode:
+		history.route_policy_version = int(run.route_policy.v)
+		history.night_length = night_length
+		history.delivered = completed
+	Save.log_run(history)
 	Save.meta.boops = int(Save.meta.get("boops", 0)) + combat.boops
 	_bank_beasts()
 	_check_totals(won)
-	menus.show_over({won = won, cause = run.cause, lost = run.lost, score = sc, delivered = run.delivered, route_len = run.route.size(),
+	menus.show_over({won = won, cause = run.cause, lost = run.lost, score = sc, delivered = completed if policy_mode else run.delivered, route_len = night_length, policy_route = policy_mode,
 		kills = combat.kills, banked = run.banked, best = maxi(best, sc), is_best = is_best, daily = run.daily, receipt = receipt,
 		radio = [] if won else STORY.death.pick_random(),
 		pages = run.new_pages.map(func(id):
