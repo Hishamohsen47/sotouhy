@@ -738,7 +738,7 @@ func _validate_policy_snapshot(snapshot: Dictionary) -> bool:
 		return false
 	var currently_allowed: Array = RoutePolicy.available_ids(discovery)
 	for district in policy.allowed_ids:
-		if district not in currently_allowed:
+		if int(district) not in currently_allowed:
 			return false
 	for district in policy.delivered_at_start:
 		if district not in discovery.delivered_ids:
