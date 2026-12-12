@@ -443,6 +443,140 @@ func _test_round92_delivery_contracts(main: Node) -> void:
 	main.nour.flasks = old_flasks
 	main.nour.coins = old_coins
 
+func _test_round92_contracts_and_local_terminals(main: Node) -> void:
+	var P = preload("res://scripts/route_policy.gd")
+	var old_path: String = Save.PATH
+	var old_settings_path: String = Save.SET_PATH
+	var old_meta: Dictionary = Save.meta.duplicate(true)
+	var old_slot: int = Save.current_slot
+	var old_run: Dictionary = main.run.duplicate(true)
+	var old_di: int = main.di
+	var old_loop: int = main.loop
+	var old_seed: int = main.seed_value
+	var old_state: String = main.state
+	var old_practice: bool = main.practice
+	var old_hp: float = main.nour.hp
+	var old_trail: float = main.nour.trail
+	var old_flasks: int = main.nour.flasks
+	var old_coins: int = main.nour.coins
+	var folder := "user://round92_contract_test_%d" % OS.get_process_id()
+	var absolute_folder := ProjectSettings.globalize_path(folder)
+	check(DirAccess.make_dir_recursive_absolute(absolute_folder) == OK, "Round 92 Task 5: isolated contract and terminal save directory")
+	Save.PATH = folder + "/profile.json"
+	Save.SET_PATH = folder + "/settings.cfg"
+	Save.current_slot = 0
+	var discovery := {v = 1, intro_completed = true, legacy_open = true, visited_ids = [0], delivered_ids = [0]}
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1, wins = 4, story = [], route_discovery = discovery.duplicate(true)}
+	main.practice = false
+	main.new_run(42, false)
+	main.run.far_exits = true
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: an established profile freezes branching eligibility")
+	var offers: Array = main._policy_offers()
+	check(offers.size() == 2 and offers[0].contract == "express" and offers[1].contract == "supplies" and offers[0].to != offers[1].to,
+		"Round 92 Task 5: two distinct Downtown destinations receive explicit Express and Supplies contracts")
+	main.run.live = true
+	main.start_district(false)
+	var express_door: Dictionary = main.room.lv.exits.filter(func(door): return door.contract == "express")[0]
+	main.run.explore_delivery = false
+	main.room.lv.boss_pending = false
+	main.room.lv.mid_pending = false
+	main.combat.boss = null
+	main.nour.coins = 0
+	main.nour.place(Vector2(express_door.zone.x + express_door.zone.w / 2.0 - main.nour.W / 2.0, express_door.zone.y + express_door.zone.h - main.nour.H - 1.0))
+	var express_interacted: bool = main._try_delivery_door()
+	check(express_interacted and main.run.shift.kind == "express" and main.nour.coins == 15,
+		"Round 92 Task 5: choosing the Express descriptor starts that contract and awards its loop-zero +15 once")
+	main._after_deliver()
+	main._advance()
+	main.start_district(false)
+	var started: float = main.run.shift.started
+	var deadline: float = main._express_deadline()
+	main.run.time = started + deadline * 0.7
+	main.nour.coins = 15
+	main._settle_shift()
+	main._settle_shift()
+	check(main.run.shift.outcome == "on_time" and main.nour.coins == 50,
+		"Round 92 Task 5: Express settles +25 and the eligible far-exit +10 once at the first post-Downtown delivery")
+	# Aid is based on the actual terminal, not the old fixed third slot.
+	var all_policy: Dictionary = P.freeze(discovery)
+	var route_cases := [
+		{route = [0, 1, 3], stage = 2, id = 3},
+		{route = [0, 4, 5, 13], stage = 3, id = 13},
+		{route = [0, 1, 2, 10, 11], stage = 4, id = 11}
+	]
+	for item in route_cases:
+		main.run = {seed = 42, daily = false, live = false, stage = item.stage, route = item.route.duplicate(),
+			route_policy = all_policy.duplicate(true), route_doors = [], shift = {kind = "supplies", outcome = "stocked", picked_up = true}}
+		main.seed_value = 42
+		main.loop = 1
+		main.di = item.id
+		main.nour.hp = 20.0
+		main.nour.trail = 20.0
+		main.nour.flasks = 0
+		main._prepare_shift_entry()
+		check(main.nour.hp == 55.0 and main.nour.flasks == 1 and main.run.shift.aid_delivered,
+			"Round 92 Task 5: Supplies aid is delivered once on the actual terminal at stage %d" % item.stage)
+		main._prepare_shift_entry()
+		check(main.nour.hp == 55.0 and main.nour.flasks == 1,
+			"Round 92 Task 5: terminal re-entry does not repeat Supplies aid at stage %d" % item.stage)
+	# A nonterminal stage two in a five-stop route must not receive the old finale aid.
+	main.run = {seed = 42, daily = false, live = false, stage = 2, route = [0, 1, 2, 10, 11],
+		route_policy = all_policy.duplicate(true), route_doors = [], shift = {kind = "supplies", outcome = "stocked", picked_up = true}}
+	main.seed_value = 42
+	main.loop = 1
+	main.di = 2
+	main.nour.hp = 20.0
+	main.nour.trail = 20.0
+	main.nour.flasks = 0
+	main._prepare_shift_entry()
+	check(main.nour.hp == 20.0 and main.nour.flasks == 0 and not main.run.shift.get("aid_delivered", false),
+		"Round 92 Task 5: a nonterminal middle stop receives no premature Supplies aid")
+	# Local rooftop terminals complete the night without borrowing Giza's story.
+	for item in [
+		{route = [0, 4, 5, 6, 7], id = 7},
+		{route = [0, 4, 9, 8], id = 8}
+	]:
+		main.new_run(42, false)
+		main.run.live = true
+		main.run.route_policy = all_policy.duplicate(true)
+		main.run.route = item.route.duplicate()
+		main.run.stage = item.route.size() - 1
+		main.di = item.id
+		main.run.route_doors = main._policy_offers()
+		main.start_district(false)
+		var local_door: Dictionary = main.room.lv.exits[0]
+		main.run.explore_delivery = false
+		main.room.lv.boss_pending = false
+		main.room.lv.mid_pending = false
+		main.combat.boss = null
+		main.nour.place(Vector2(local_door.zone.x + local_door.zone.w / 2.0 - main.nour.W / 2.0, local_door.zone.y + local_door.zone.h - main.nour.H - 1.0))
+		var local_interacted: bool = main._try_delivery_door()
+		var wins_before: int = int(Save.meta.get("wins", 0))
+		main._after_deliver()
+		check(local_interacted and main.state == "over" and main.menus.page == "over",
+			"Round 92 Task 5: local rooftop terminal %d opens the existing result screen" % item.id)
+		check(int(Save.meta.get("wins", 0)) == wins_before and not Save.meta.get("leila_rescued", false) and not Save.meta.get("route_journal", {}).has(str(item.id)),
+			"Round 92 Task 5: local rooftop terminal %d grants no Giza rescue, ending win or journal ending" % item.id)
+	# Restore the harness-owned state and isolated profile.
+	for file_path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH]:
+		if FileAccess.file_exists(file_path):
+			DirAccess.remove_absolute(file_path)
+	DirAccess.remove_absolute(absolute_folder)
+	Save.PATH = old_path
+	Save.SET_PATH = old_settings_path
+	Save.current_slot = old_slot
+	Save.meta = old_meta
+	main.run = old_run
+	main.di = old_di
+	main.loop = old_loop
+	main.seed_value = old_seed
+	main.state = old_state
+	main.practice = old_practice
+	main.nour.hp = old_hp
+	main.nour.trail = old_trail
+	main.nour.flasks = old_flasks
+	main.nour.coins = old_coins
+
 func _test_round91_prop_guidance() -> void:
 	var sections := preload("res://scripts/campaign_sections.gd")
 	var trials := preload("res://scripts/district_trials.gd")
@@ -2813,6 +2947,7 @@ func _ready() -> void:
 	main.to_title()
 	_test_round92_policy_lifecycle(main)
 	_test_round92_delivery_contracts(main)
+	_test_round92_contracts_and_local_terminals(main)
 	_test_save_slots(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
