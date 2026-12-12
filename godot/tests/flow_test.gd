@@ -14,6 +14,17 @@ func check(ok: bool, what: String) -> void:
 		fails += 1
 		print("  FAIL ", what)
 
+func _stop_test_audio() -> void:
+	for player in [Audio._a, Audio._b, Audio._old, Audio._old_b]:
+		player.stop()
+		player.stream = null
+	for player in Audio._pool:
+		player.stop()
+		player.stream = null
+	Audio._cache.clear()
+	# AudioServer releases stopped playback references on its mix thread.
+	OS.delay_msec(200)
+
 func steps(main: Node, secs: float) -> void:
 	for i in int(secs * 120):
 		main._physics_process(1.0 / 120)
@@ -74,6 +85,7 @@ func _ready() -> void:
 	print("Run loop")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
+	var main_ref: WeakRef = weakref(main)
 	await get_tree().process_frame
 	check(main.state == "title" and main.menus.page == "title", "the game opens on the title screen")
 	main.menus.show_run_menu()
@@ -2280,6 +2292,10 @@ func _ready() -> void:
 	_test_save_slots(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
+	_stop_test_audio()
+	main.free()
+	await get_tree().process_frame
+	check(main_ref.get_ref() == null, "the flow test releases its main scene before exit")
 	print("\n%d passed, %d failed" % [passes, fails])
 	get_tree().quit(1 if fails else 0)
 

@@ -19,6 +19,7 @@ var passes := 0
 func _initialize() -> void:
 	test_rng_parity()
 	test_rooms_data()
+	test_free_world_immediate()
 	test_jump_height()
 	test_variable_jump()
 	test_run_speed()
@@ -96,7 +97,15 @@ func make_world(rows: Array, kind := "in") -> Array:
 	return [room, nour]
 
 func free_world(w: Array) -> void:
-	w[0].queue_free(); w[1].queue_free()
+	w[0].free(); w[1].free()
+
+func test_free_world_immediate() -> void:
+	var first := Node.new()
+	var second := Node.new()
+	root.add_child(first)
+	root.add_child(second)
+	free_world([first, second])
+	check(not is_instance_valid(first) and not is_instance_valid(second), "free_world immediately releases both temporary nodes")
 
 func run(nour, secs: float) -> void:
 	for i in int(round(secs / DT)):
