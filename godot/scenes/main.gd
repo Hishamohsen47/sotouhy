@@ -873,6 +873,12 @@ func _validate_policy_snapshot(snapshot: Dictionary) -> bool:
 	var kiosk = snapshot.get("kiosk", null)
 	if not kiosk is bool:
 		return false
+	var terminal_delivered = saved_run.get("policy_terminal_delivered", false)
+	var terminal_story_started = saved_run.get("policy_terminal_story_started", false)
+	if not terminal_delivered is bool or not terminal_story_started is bool or (terminal_story_started and not terminal_delivered) or (terminal_delivered and kiosk):
+		return false
+	if kiosk and saved_run.has("policy_kiosk_settled") and not saved_run.policy_kiosk_settled is bool:
+		return false
 	var route = saved_run.get("route")
 	var expected_route_size: int = stage + 1 + (1 if kiosk else 0)
 	if not route is Array or route.size() != expected_route_size or route.size() > RoutePolicy.MAX:
@@ -890,7 +896,9 @@ func _validate_policy_snapshot(snapshot: Dictionary) -> bool:
 	if not _policy_time(saved_run.get("time")):
 		return false
 	var times = saved_run.get("district_times")
-	if not times is Array or times.size() != stage + (1 if kiosk else 0):
+	if not times is Array or times.size() != stage + (1 if (kiosk or terminal_delivered) else 0):
+		return false
+	if terminal_delivered and not RoutePolicy.is_terminal(int(snapshot.di)):
 		return false
 	for seconds in times:
 		if not _policy_time(seconds):
@@ -991,7 +999,12 @@ func continue_run() -> void:
 	p0.cdMul = float(p0.cdMul)
 	nour.perks = p0
 	combat.pigeon.on = bool(s.get("pigeon", false))
-	if s.get("kiosk", false):
+	if s.run.has("route_policy") and s.run.get("policy_terminal_delivered", false):
+		if s.run.get("policy_terminal_story_started", false):
+			_show_over(true)
+		else:
+			_after_deliver()
+	elif s.get("kiosk", false):
 		_show_kiosk()
 	else:
 		start_district()
@@ -2475,7 +2488,10 @@ func _prepare_shift_entry() -> void:
 		return
 	if run.stage == 1 and not shift.has("started"):
 		shift.started = run.time
-	if run.stage == 2 and not shift.get("aid_delivered", false):
+	var aid_entry := run.stage == 2
+	if _policy_active():
+		aid_entry = _policy_terminal()
+	if aid_entry and not shift.get("aid_delivered", false):
 		shift.aid_delivered = true
 		if shift.get("outcome") == "stocked":
 			nour.hp = mini(nour.max_hp, nour.hp + 35)
@@ -2486,7 +2502,10 @@ func _setup_shift_room() -> void:
 	var shift: Dictionary = run.get("shift", {})
 	if shift.is_empty():
 		return
-	if run.stage == 2 and shift.get("outcome") == "on_time" and room.lv.has("relays"):
+	var relay_entry := run.stage == 2
+	if _policy_active():
+		relay_entry = _policy_terminal() and di == 3 and run.get("final_signal", false)
+	if relay_entry and shift.get("outcome") == "on_time" and room.lv.has("relays"):
 		room.lv.relays[0].lit = true
 		room.lv.relays_lit = 1
 	if run.stage != 1:
@@ -2884,6 +2903,17 @@ func _deliver(ex: Dictionary) -> void:
 	hud.deliver_card(d_time, bonus, nb, district_bonus)
 
 func _after_deliver() -> void:
+	if _policy_active() and run.get("policy_terminal_delivered", false):
+		if not run.get("policy_terminal_story_started", false):
+			run.policy_terminal_story_started = true
+			var story_checkpoint_error: Error = _policy_checkpoint(false)
+			if story_checkpoint_error != OK:
+				run.policy_terminal_story_started = false
+				hud.say("The terminal result could not be saved. Continue remains available; no ending was committed.", "نتيجة النهاية ما اتحفظتش. تقدر تكمل تاني؛ مفيش نهاية اتسجلت.", 4.0)
+				return
+		if di in [7, 8]:
+			_show_over(true)
+			return
 	if run.stage < run.route.size() - 1:
 		_show_kiosk()
 	else:
