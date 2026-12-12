@@ -14,6 +14,7 @@ func _ready() -> void:
 		return
 	var main := MainScene.instantiate()
 	add_child(main)
+	await get_tree().process_frame
 	main.menus.close()
 	main.hud.show()
 	var ready := false
@@ -30,12 +31,29 @@ func _ready() -> void:
 			ready = not main.room.lv.maze.lantern_plan.is_empty()
 	if not ready:
 		push_error("Could not start preset: " + args[0])
+		_stop_test_audio()
+		main.free()
+		await get_tree().process_frame
 		get_tree().quit(1)
 		return
 	main.hud._card_t = main.hud._card_len
 	print("Playtest ready: ", args[0])
 	if "--smoke" in args:
+		_stop_test_audio()
+		main.free()
+		await get_tree().process_frame
 		get_tree().quit()
+
+func _stop_test_audio() -> void:
+	for player in [Audio._a, Audio._b, Audio._old, Audio._old_b]:
+		player.stop()
+		player.stream = null
+	for player in Audio._pool:
+		player.stop()
+		player.stream = null
+	Audio._cache.clear()
+	# AudioServer releases stopped playback references on its mix thread.
+	OS.delay_msec(200)
 
 func _start(main: Node, seed_value: int, district: int, stage: int, night := 1) -> void:
 	main.new_run(seed_value, false)

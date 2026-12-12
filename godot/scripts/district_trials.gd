@@ -19,11 +19,11 @@ const TRIALS := {
 	4: {kind = "pool", title = ["Poolside ambush", "كمين حمّام السباحة"], tag = ["Heal and counter", "عالج نفسك وصدّ الهجوم"],
 		task = ["Step into the pool, then clear both waves.", "انزل حمّام السباحة وغلّب الموجتين."],
 		color = "77e6f2", width = 96.0, waves = [["lantern", "dish"], ["dish", "lantern", "smoke"]], mark = "thirsty"},
-	5: {kind = "vent", title = ["Boiler roof", "سطح الغلاية"], tag = ["Ride the steam", "اطلع مع البخار"],
-		task = ["Ride a steam burst and clear both waves.", "اطلع مع دفعة بخار وغلّب الموجتين."],
+	5: {kind = "vent", title = ["Boiler roof", "سطح الغلاية"], tag = ["Stand over active steam", "اقف فوق البخار"],
+		task = ["Stand over the vent while it blows and clear both waves.", "اقف فوق فتحة البخار وهي بتنفّس وغلّب الموجتين."],
 		color = "ffc27e", width = 26.0, waves = [["spark", "spark"], ["spark", "ghoul", "smoke"]], mark = "heavy"},
-	6: {kind = "hay", title = ["Haystack lookout", "مرصد القش"], tag = ["Bounce over dives", "نط فوق هجمات الحمام"],
-		task = ["Bounce off the haystack and clear both waves.", "انط من كومة القش وغلّب الموجتين."],
+	6: {kind = "hay", title = ["Haystack lookout", "مرصد القش"], tag = ["Land on the haystack", "انزل على كومة القش"],
+		task = ["Land on the haystack and clear both waves.", "انزل على كومة القش وغلّب الموجتين."],
 		color = "f4dc83", width = 44.0, waves = [["tower", "smoke"], ["tower", "rigl", "smoke"]], mark = "lucky"},
 }
 

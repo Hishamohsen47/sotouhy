@@ -15,13 +15,42 @@ func check(ok: bool, what: String) -> void:
 		fails += 1
 		print("  FAIL ", what)
 
+func _stop_test_audio() -> void:
+	for player in [Audio._a, Audio._b, Audio._old, Audio._old_b]:
+		player.stop()
+		player.stream = null
+	for player in Audio._pool:
+		player.stop()
+		player.stream = null
+	Audio._cache.clear()
+	# AudioServer releases stopped playback references on its mix thread.
+	OS.delay_msec(200)
+
+func _log_memory_snapshot(label: String) -> void:
+	print("MEMORY %s static=%d objects=%d resources=%d nodes=%d orphan_nodes=%d" % [
+		label,
+		int(Performance.get_monitor(Performance.MEMORY_STATIC)),
+		int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	])
+
 func _ready() -> void:
 	Save.PATH = "user://test_save.json"
 	Save.SET_PATH = "user://test_settings.cfg"
 	Save.meta = {noor = 0, lv = {}, bossSeen = 1, ghaffirSeen = 1, story = ["city"]}
+	# The fuzz workload checks gameplay state, not audio playback; keep the asynchronous audio server out of its memory profile.
+	Save.settings.music = 0
+	Save.settings.sfx = 0
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
+	var main_ref: WeakRef = weakref(main)
 	await get_tree().process_frame
+	main.menus.close()
+	await get_tree().process_frame
+	_stop_test_audio()
+	check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) == 0, "fuzz fixture releases the title menu before memory profiling")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
 	var P = main.nour
@@ -40,7 +69,7 @@ func _ready() -> void:
 				main.di = d
 				main.loop = 1 if (d == 3 and sd % 2 == 1) else 0   # some Giza runs on night 2, to meet En-Nadaha
 				main.run.stage = 0 if d == 0 else (2 if d == 3 else 1)
-				main.start_district()
+				main.start_district(false)
 				main.room.lv.event = "ramadan" if ev == "wedding" and sd % 2 == 0 else ("rain" if ev == "match" and sd % 2 == 0 else ev)   # even seeds play Ramadan night and rain instead of the wedding and the match
 				main._iftar_t = 4.0   # and the iftar cannon booms early
 				main._goal_t = 3.0   # on match night, a goal (and its freeze and fireworks) early in the 12 s
@@ -81,9 +110,17 @@ func _ready() -> void:
 				check(STATES.has(main.state), where + ": a known state")
 				var bad: Array = main.combat.lv.enemies.filter(func(e): return not e.dead and (is_nan(e.x) or is_nan(e.y)))
 				check(bad.is_empty(), where + ": no afreet with a broken position")
+				# Flush queued menu/control deletions from this simulation before measuring the next cycle.
+				await get_tree().process_frame
+				check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) == 0, where + ": queued menu/control nodes are released before the next cycle")
+				_log_memory_snapshot("seed %d district %d event %s" % [sd, d, ev])
 	print("Ran into: ", ", ".join(seen.keys()))
 	check(seen.has("watch"), "El-Ghaffir showed up during random play")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
+	_stop_test_audio()
+	main.free()
+	await get_tree().process_frame
+	check(main_ref.get_ref() == null, "the fuzz test releases its main scene before exit")
 	print("\n%d passed, %d failed" % [passes, fails])
 	get_tree().quit(1 if fails else 0)

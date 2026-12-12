@@ -14,6 +14,110 @@ func check(ok: bool, what: String) -> void:
 		fails += 1
 		print("  FAIL ", what)
 
+func _stop_test_audio() -> void:
+	for player in [Audio._a, Audio._b, Audio._old, Audio._old_b]:
+		player.stop()
+		player.stream = null
+	for player in Audio._pool:
+		player.stop()
+		player.stream = null
+	Audio._cache.clear()
+	# AudioServer releases stopped playback references on its mix thread.
+	OS.delay_msec(200)
+
+func _test_round91_ticket_recovery_boundaries(main: Node, usher: Dictionary, partner: Dictionary) -> void:
+	var previous := usher.duplicate()
+	var recovery: float = preload("res://scripts/district_afareet.gd").TICKET_RECOVERY
+	# Use a zero-origin clock to isolate the exact threshold from floating-point subtraction.
+	usher.last_cast = 0.0
+	usher.cd = 2.1
+	usher.state = "rewind"
+	usher.t = recovery - 0.001
+	usher.anim = usher.t
+	main.combat._update_ticket_usher(usher, usher.x + 58.0, usher.ticket_floor - 30.0)
+	check(usher.state == "rewind" and not main.combat._ticket_partner_can_attack(partner), "Round 91: ticket recovery protects the player just before the boundary")
+	usher.t = recovery
+	usher.anim = recovery
+	main.combat._update_ticket_usher(usher, usher.x + 58.0, usher.ticket_floor - 30.0)
+	check(usher.state == "idle" and main.combat._ticket_partner_can_attack(partner), "Round 91: ticket recovery releases the partner exactly at the boundary")
+	usher.clear()
+	usher.merge(previous)
+
+func _test_round91_express_boundaries(main: Node) -> void:
+	var previous_run: Dictionary = main.run
+	var previous_coins: int = main.nour.coins
+	main.run = previous_run.duplicate(true)
+	main.run.stage = 1
+	for c in [
+		{far = false, factor = 1.0, extra = 0.0, outcome = "on_time", coins = 25, label = "at the deadline"},
+		{far = false, factor = 1.0, extra = 0.001, outcome = "late", coins = 0, label = "just after the deadline"},
+		{far = true, factor = 0.7, extra = 0.0, outcome = "on_time", coins = 35, label = "at the far-exit 70% threshold"},
+		{far = true, factor = 0.7, extra = 0.001, outcome = "on_time", coins = 25, label = "just after the far-exit 70% threshold"}
+	]:
+		main.run.far_exits = c.far
+		main.run.shift = {kind = "express", started = 0.0}
+		main.run.time = main._express_deadline() * c.factor + c.extra
+		main.nour.coins = 0
+		main._settle_shift()
+		check(main.run.shift.outcome == c.outcome and main.nour.coins == c.coins, "Round 91: Express %s awards %d coins and records %s" % [c.label, c.coins, c.outcome])
+	main.run = previous_run
+	main.nour.coins = previous_coins
+
+func _test_round91_supply_skip(main: Node) -> void:
+	var previous_run: Dictionary = main.run
+	var previous_hp = main.nour.hp
+	var previous_trail = main.nour.trail
+	var previous_flasks = main.nour.flasks
+	main.run = previous_run.duplicate(true)
+	main.run.stage = 1
+	main.run.shift = {kind = "supplies", picked_up = false}
+	main._settle_shift()
+	check(main.run.shift.outcome == "skipped", "Round 91: an uncollected Supplies cache records skipped")
+	main.run.stage = 2
+	main.nour.hp = 20
+	main.nour.trail = 20
+	main.nour.flasks = 0
+	main._prepare_shift_entry()
+	check(main.nour.hp == 20 and main.nour.flasks == 0 and main.nour.trail == 20, "Round 91: skipped Supplies grants no finale aid")
+	main._prepare_shift_entry()
+	check(main.nour.hp == 20 and main.nour.flasks == 0 and main.nour.trail == 20, "Round 91: re-entering the finale still grants no skipped Supplies aid")
+	main.run = previous_run
+	main.nour.hp = previous_hp
+	main.nour.trail = previous_trail
+	main.nour.flasks = previous_flasks
+
+func _test_round91_invalid_suspend_numbers(main: Node) -> void:
+	var valid: Dictionary = Save.meta.suspend
+	check(main.can_continue(), "Round 91: baseline Continue snapshot is valid")
+	Save.meta.suspend = valid.duplicate(true)
+	Save.meta.suspend.di = NAN
+	check(not main.can_continue(), "Round 91: Continue rejects a NaN district ID")
+	Save.meta.suspend = valid.duplicate(true)
+	Save.meta.suspend.loop = INF
+	check(not main.can_continue(), "Round 91: Continue rejects an infinite night")
+	for invalid_time in [NAN, INF, -INF]:
+		Save.meta.suspend = valid.duplicate(true)
+		Save.meta.suspend.run.district_times = [invalid_time]
+		check(not main.can_continue(), "Round 91: Continue rejects non-finite district time %s" % str(invalid_time))
+	Save.meta.suspend = valid
+	check(main.can_continue(), "Round 91: valid Continue snapshot is restored")
+
+func _test_round91_prop_guidance() -> void:
+	var sections := preload("res://scripts/campaign_sections.gd")
+	var trials := preload("res://scripts/district_trials.gd")
+	var steam: Array = sections.STOPS[5]
+	var hay: Array = sections.STOPS[6]
+	var pump: Array = sections.PHOTO_STOPS[6]
+	check(steam[2].contains("walk") and steam[3].contains("امشي"), "Round 91: Helwan stop directs a walking route instead of a steam launch (EN/AR)")
+	check(hay[2].contains("landing") and hay[3].contains("النزلة"), "Round 91: El-Shobak stop describes a soft landing instead of a bounce (EN/AR)")
+	check(pump[2].contains("Jump onto the loft deck") and pump[3].contains("نطّ على منصة الغيّة"), "Round 91: pump stop directs an ordinary jump onto the deck (EN/AR)")
+	var vent_trial: Dictionary = trials.TRIALS[5]
+	var hay_trial: Dictionary = trials.TRIALS[6]
+	check(vent_trial.task[0].contains("while it blows") and vent_trial.task[1].contains("وهي بتنفّس"), "Round 91: Boiler roof teaches the actual active-vent objective (EN/AR)")
+	check(hay_trial.task[0].contains("Land on the haystack") and hay_trial.task[1].contains("انزل على كومة القش"), "Round 91: Haystack lookout teaches the actual landing objective (EN/AR)")
+	var achievement: Dictionary = Save.ACH.filter(func(item): return item.id == "local")[0]
+	check(achievement.d[0].contains("heal") and achievement.d[0].contains("land on") and achievement.d[1].contains("رجّع صحتك") and achievement.d[1].contains("انزل على"), "Round 91: Local knowledge teaches healing and landing instead of removed boosts (EN/AR)")
+
 func steps(main: Node, secs: float) -> void:
 	for i in int(secs * 120):
 		main._physics_process(1.0 / 120)
@@ -74,6 +178,7 @@ func _ready() -> void:
 	print("Run loop")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
+	var main_ref: WeakRef = weakref(main)
 	await get_tree().process_frame
 	check(main.state == "title" and main.menus.page == "title", "the game opens on the title screen")
 	main.menus.show_run_menu()
@@ -634,6 +739,7 @@ func _ready() -> void:
 	Save.meta.suspend.run.route = [0, 1, 999]
 	check(not main.can_continue(), "a save with an impossible destination is rejected safely")
 	Save.meta.suspend = valid_suspend60
+	_test_round91_invalid_suspend_numbers(main)
 	main._show_kiosk()
 	main.state = "title"
 	main.continue_run()
@@ -1178,6 +1284,7 @@ func _ready() -> void:
 	C30._upd_props(0.01)
 	check(P.vy == 0.0 and P.ground, "landing on a haystack no longer launches Sotouhy")
 	check(Save.has_ach("local"), "a vent, a pool and a haystack earn Local knowledge")
+	_test_round91_prop_guidance()
 	# Round 31: every Workshop entry unlocks into the matching loot pool.
 	var gear31 := preload("res://scripts/workshop_gear.gd").GEAR
 	for id in gear31:
@@ -2012,6 +2119,7 @@ func _ready() -> void:
 			usher.anim = usher.last_cast + 0.90
 			combat._update_ticket_usher(usher, target, feet - 30.0)
 			check(usher.state == "idle" and combat._ticket_partner_can_attack(partners[0]), "the recovery ends before the partner resumes")
+			_test_round91_ticket_recovery_boundaries(main, usher, partners[0])
 			cine88._process(0.0)
 			check(not cine88._arrow.is_empty() and main.hud.map_full.wp == ticket_cell, "the route arrow returns without losing the selected waypoint")
 			P.place(Vector2(ticket_center.x - 230.0 - P.W * 0.5, ticket_center.y - P.H))
@@ -2091,6 +2199,8 @@ func _ready() -> void:
 			check(P.flasks == 1 and main.run.shift.picked_up, "the cache pays once")
 			main._settle_shift()
 			check(main.run.shift.outcome == "stocked", "a collected cache records a stocked delivery")
+	_test_round91_express_boundaries(main)
+	_test_round91_supply_skip(main)
 	main.run.stage = 2
 	main.di = 3
 	P.flasks = 0
@@ -2280,6 +2390,10 @@ func _ready() -> void:
 	_test_save_slots(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
+	_stop_test_audio()
+	main.free()
+	await get_tree().process_frame
+	check(main_ref.get_ref() == null, "the flow test releases its main scene before exit")
 	print("\n%d passed, %d failed" % [passes, fails])
 	get_tree().quit(1 if fails else 0)
 
