@@ -447,6 +447,162 @@ func _test_round92_delivery_contracts(main: Node) -> void:
 	main.nour.flasks = old_flasks
 	main.nour.coins = old_coins
 
+func _round92_make_save_blocker(path: String) -> bool:
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string("not a directory")
+	file.close()
+	return true
+
+func _test_round92_save_retry(main: Node) -> void:
+	var old_path: String = Save.PATH
+	var old_settings_path: String = Save.SET_PATH
+	var old_meta: Dictionary = Save.meta.duplicate(true)
+	var old_slot: int = Save.current_slot
+	var old_run: Dictionary = main.run.duplicate(true)
+	var old_di: int = main.di
+	var old_loop: int = main.loop
+	var old_seed: int = main.seed_value
+	var old_state: String = main.state
+	var old_practice: bool = main.practice
+	var old_hp: float = main.nour.hp
+	var old_trail: float = main.nour.trail
+	var old_mana: float = main.nour.mana
+	var old_flasks: int = main.nour.flasks
+	var old_coins: int = main.nour.coins
+	var folder := "user://round92_retry_test_%d" % OS.get_process_id()
+	var absolute_folder := ProjectSettings.globalize_path(folder)
+	check(DirAccess.make_dir_recursive_absolute(absolute_folder) == OK, "Round 92 Task 5: isolated retry save directory")
+	Save.PATH = folder + "/profile.json"
+	Save.SET_PATH = folder + "/settings.cfg"
+	Save.current_slot = 0
+	var blocker := folder + "/not_directory"
+	check(_round92_make_save_blocker(blocker), "Round 92 Task 5: deterministic save-failure fixture")
+	main.practice = false
+
+	# A failed entry checkpoint must be retryable at the real delivery door.
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1}
+	main.new_run(42, false)
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: entry-retry guided night initializes")
+	main.run.live = true
+	Save.PATH = blocker + "/profile.json"
+	main.start_district(false)
+	check(not main.run.get("policy_entry_saved", false) and Save.route_discovery().visited_ids.is_empty(),
+		"Round 92 Task 5: failed entry persistence does not claim the district visit")
+	var entry_door: Dictionary = main.room.lv.exits[0]
+	main.run.explore_delivery = false
+	main.room.lv.boss_pending = false
+	main.room.lv.mid_pending = false
+	main.combat.boss = null
+	main.nour.place(Vector2(entry_door.zone.x + entry_door.zone.w / 2.0 - main.nour.W / 2.0,
+		entry_door.zone.y + entry_door.zone.h - main.nour.H - 1.0))
+	main._try_delivery_door()
+	check(main.run.delivered == 0 and Save.route_discovery().delivered_ids.is_empty(),
+		"Round 92 Task 5: delivery remains blocked while the entry checkpoint cannot be saved")
+	Save.PATH = folder + "/profile.json"
+	main._try_delivery_door()
+	check(main.run.delivered == 1 and Save.route_discovery().visited_ids.has(0) and Save.route_discovery().delivered_ids.has(0),
+		"Round 92 Task 5: the same door retries entry persistence and then commits the delivery")
+
+	# A failed delivery transaction restores route, rewards and discovery before a safe retry.
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1}
+	main.new_run(43, false)
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: delivery-retry guided night initializes")
+	main.run.live = true
+	Save.PATH = folder + "/profile.json"
+	main.start_district(false)
+	var delivery_door: Dictionary = main.room.lv.exits[0]
+	var flasks_before: int = main.nour.flasks
+	var coins_before: int = main.nour.coins
+	var route_before: Array = main.run.route.duplicate(true)
+	Save.PATH = blocker + "/profile.json"
+	main._deliver(delivery_door)
+	check(main.run.delivered == 0 and main.run.route == route_before and
+		main.nour.flasks == flasks_before and main.nour.coins == coins_before and
+		Save.route_discovery().delivered_ids.is_empty() and Save.meta.suspend.run.delivered == 0,
+		"Round 92 Task 5: failed delivery persistence rolls back route, rewards, discovery and suspend")
+	Save.PATH = folder + "/profile.json"
+	main._deliver(delivery_door)
+	check(main.run.delivered == 1 and main.run.route.size() == 2 and
+		main.nour.flasks == flasks_before + 1 and Save.route_discovery().delivered_ids.has(0),
+		"Round 92 Task 5: retry commits the delivery and its normal flask exactly once")
+
+	# A failed kiosk checkpoint cannot grant unsaved healing; a retry commits it once.
+	main.nour.hp = 40.0
+	main.nour.trail = 40.0
+	main.nour.mana = 0.0
+	Save.PATH = blocker + "/profile.json"
+	main._after_deliver()
+	check(main.nour.hp == 40.0 and main.nour.mana == 0.0 and not main.run.get("policy_kiosk_settled", false),
+		"Round 92 Task 5: failed kiosk persistence rolls back healing and its settled flag")
+	Save.PATH = folder + "/profile.json"
+	main._show_kiosk()
+	var healed_hp: float = main.nour.hp
+	check(healed_hp == 65.0 and main.nour.mana == main.nour.mana_max and main.run.get("policy_kiosk_settled", false),
+		"Round 92 Task 5: kiosk retry commits the ordinary heal and mana refill")
+	main._show_kiosk()
+	check(main.nour.hp == healed_hp, "Round 92 Task 5: a repeated paid kiosk cannot heal twice")
+
+	# A Supplies pickup must remain available if its policy checkpoint cannot be written.
+	var discovery := {v = 1, intro_completed = true, legacy_open = true, visited_ids = [0], delivered_ids = [0]}
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1, route_discovery = discovery.duplicate(true)}
+	main.new_run(44, false)
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: Supplies persistence night initializes")
+	main.run.live = true
+	main.start_district(false)
+	var supplies_door: Dictionary = main.room.lv.exits.filter(func(door): return door.contract == "supplies")[0]
+	main._deliver(supplies_door)
+	main._after_deliver()
+	main.run.stage = 1
+	main.di = int(main.run.route[1])
+	main.run.policy_kiosk_settled = false
+	main.run.policy_entry_saved = false
+	main.start_district(false)
+	var pickup: Dictionary = main.room.lv.get("shift_pickup", {})
+	check(not pickup.is_empty(), "Round 92 Task 5: Supplies persistence fixture contains a physical cache")
+	if not pickup.is_empty():
+		main.nour.flasks = 0
+		main.nour.place(Vector2(pickup.x + pickup.w / 2.0 - main.nour.W / 2.0,
+			pickup.y + pickup.h / 2.0 - main.nour.H / 2.0))
+		Save.PATH = blocker + "/profile.json"
+		main._update_shift_pickup()
+		check(not main.run.shift.get("picked_up", false) and main.nour.flasks == 0 and main.room.lv.has("shift_pickup"),
+			"Round 92 Task 5: failed cache persistence restores pickup, flag and flask")
+		Save.PATH = folder + "/profile.json"
+		main._update_shift_pickup()
+		check(main.run.shift.get("picked_up", false) and main.nour.flasks == 1 and not main.room.lv.has("shift_pickup"),
+			"Round 92 Task 5: retry commits the Supplies cache and one flask")
+		check(main.can_continue(), "Round 92 Task 5: a saved Supplies pickup has a valid Continue snapshot")
+		main.continue_run()
+		check(main.run.shift.get("picked_up", false) and main.nour.flasks == 1 and not main.room.lv.has("shift_pickup"),
+			"Round 92 Task 5: Continue restores the cache without respawning or paying twice")
+
+	main.new_run(45, false)
+	main.run.shift = {kind = "express", outcome = "on_time", started = 12.0}
+	check(main._begin_policy_night() == OK and not main.run.has("shift"),
+		"Round 92 Task 5: a new night clears stale Express/Supplies contract state")
+	# Restore the harness-owned state and isolated profile.
+	for file_path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH, blocker]:
+		if FileAccess.file_exists(file_path):
+			DirAccess.remove_absolute(file_path)
+	DirAccess.remove_absolute(absolute_folder)
+	Save.PATH = old_path
+	Save.SET_PATH = old_settings_path
+	Save.current_slot = old_slot
+	Save.meta = old_meta
+	main.run = old_run
+	main.di = old_di
+	main.loop = old_loop
+	main.seed_value = old_seed
+	main.state = old_state
+	main.practice = old_practice
+	main.nour.hp = old_hp
+	main.nour.trail = old_trail
+	main.nour.mana = old_mana
+	main.nour.flasks = old_flasks
+	main.nour.coins = old_coins
+
 func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	var P = preload("res://scripts/route_policy.gd")
 	var old_path: String = Save.PATH
@@ -3007,6 +3163,7 @@ func _ready() -> void:
 	_test_round92_policy_lifecycle(main)
 	_test_round92_delivery_contracts(main)
 	_test_round92_contracts_and_local_terminals(main)
+	_test_round92_save_retry(main)
 	_test_save_slots(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
