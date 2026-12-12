@@ -430,7 +430,7 @@ func log_run(row: Dictionary) -> void:
 
 ## the run log as CSV (exportCSV on the web), saved next to the save file; returns the path
 func export_csv() -> String:
-	var cols := ["date", "seed", "daily", "night", "route", "delivered", "kills", "banked", "coins", "score", "heat", "sides", "time", "rooms", "chests", "secrets", "elites", "result", "diedIn"]
+	var cols := ["date", "seed", "daily", "night", "route", "delivered", "kills", "banked", "coins", "score", "heat", "sides", "time", "rooms", "chests", "secrets", "elites", "result", "diedIn", "route_policy_version", "night_length"]
 	var lines := [",".join(cols)]
 	for r in meta.get("log", []):
 		var vals := []
