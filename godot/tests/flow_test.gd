@@ -844,6 +844,41 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 			"Round 92 Task 5: local rooftop terminal %d opens the existing result screen" % item.id)
 		check(int(Save.meta.get("wins", 0)) == wins_before and not Save.meta.get("leila_rescued", false) and not Save.meta.get("route_journal", {}).has(str(item.id)),
 			"Round 92 Task 5: local rooftop terminal %d grants no Giza rescue, ending win or journal ending" % item.id)
+	var atlas_lang: String = Lang.lang
+	var atlas_discovery: Dictionary = Save.route_discovery()
+	Save.meta.route_discovery = {v = 1, intro_completed = true, legacy_open = false,
+		visited_ids = [0, 2], delivered_ids = [0]}
+	for language in ["en", "ar"]:
+		Lang.lang = language
+		main.menus.show_route_journal(Callable(), true)
+		var labels: Array[Node] = main.menus._page_scroll.find_children("*", "Label", true, false)
+		var buttons: Array[Node] = main.menus._page_scroll.find_children("*", "Button", true, false)
+		for id in P.DISTRICT_COUNT:
+			var district: Dictionary = main.data.districts[id]
+			var title: String = district.name if language == "en" else district.ar
+			check(labels.any(func(label): return label.text.begins_with(title + " · ")),
+				"Round 92 Task 6: %s atlas shows district %d" % [language, id])
+		var alex: Dictionary = main.data.districts[11]
+		var locked_title: String = main.menus.T(alex.name, alex.ar)
+		check(labels.any(func(label): return label.text == locked_title + " · " + main.menus.T("Locked", "مقفولة")),
+			"Round 92 Task 6: %s atlas marks Alexandria locked" % language)
+		check(not buttons.any(func(button): return button.text == main.menus.T("Choose " + locked_title, "اختار " + locked_title)),
+			"Round 92 Task 6: %s atlas offers no button for locked Alexandria" % language)
+		check(buttons.any(func(button): return button.text == main.menus.T("Choose Last Call", "اختار اخر ندا")),
+			"Round 92 Task 6: %s atlas offers reachable Last Call separately" % language)
+	Lang.lang = atlas_lang
+	var before_pick: Dictionary = main.run.duplicate(true)
+	var before_loop: int = main.loop
+	main.next_night(false, false, 11)
+	main.pick_route(11)
+	main.menus.show_routes()
+	check(main.run == before_pick and main.loop == before_loop and main.menus.page == "route_journal",
+		"Round 92 Task 6: locked preference and legacy fallback leave a policy run and its journal intact")
+	Save.meta.route_discovery = atlas_discovery
+	main.next_night(false, true, 3)
+	check(main.loop == before_loop + 1 and main.run.route == [0] and main.run.route_policy.preferred_terminal == 3
+		and main.run.route_policy.requested_signal and not main.run.get("policy_terminal_delivered", false),
+		"Round 92 Task 6: a reachable Last Call preference starts a new policy night with the variant frozen")
 	# Restore the harness-owned state and isolated profile.
 	for file_path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH]:
 		if FileAccess.file_exists(file_path):
