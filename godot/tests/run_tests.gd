@@ -41,6 +41,7 @@ func _initialize() -> void:
 	test_backdrop()
 	test_pigeons()
 	test_district_progress()
+	test_route_policy()
 	print("\n%d passed, %d failed" % [passes, fails])
 	quit(1 if fails else 0)
 
@@ -740,3 +741,194 @@ func test_pigeons() -> void:
 	c.lv.perch = [{x = nour.x + 50, y = nour.y, t = 0.0}]
 	run(nour, 0.5)
 	check(c.lv.perch.is_empty() or c.lv.perch[0].get("st", 0) == 1, "a pigeon on a hut takes off when Abu Saree comes close")
+
+# Route-policy tests use literal expectations and independent edge fixtures.
+func test_route_policy() -> void:
+	var path := "res://scripts/route_policy.gd"
+	check(ResourceLoader.exists(path), "Route policy: pure helper exists")
+	if not ResourceLoader.exists(path):
+		return
+	var P = load(path)
+	if P == null:
+		return
+	var fresh := {v = 1, intro_completed = false, legacy_open = false, visited_ids = [], delivered_ids = []}
+	var intro = P.freeze(fresh)
+	check(P.valid_discovery(fresh) and P.valid_policy(intro) and intro.guided, "Route policy: fresh profile guided")
+	check(P.available_ids(fresh) == [0, 1, 3] and P.paths([0], intro) == [[0, 1, 3]], "Route policy: exact guided graph")
+	var guided_ok := true
+	for prefix in [[0], [0, 1], [0, 1, 3]]:
+		var expected = 1 if prefix.size() == 1 else (3 if prefix.size() == 2 else null)
+		var doors: Array = P.offer(prefix, intro, 42, 0)
+		guided_ok = guided_ok and doors.size() == 1 and doors[0].to == expected and doors[0].contract == "" and not doors[0].final_signal
+	check(guided_ok, "Route policy: guided one door and no contract at every stop")
+	var base := {v = 1, intro_completed = true, legacy_open = false, visited_ids = [0, 1, 3], delivered_ids = [0, 1, 3]}
+	var gates := [
+		[[], [0, 1, 2, 3, 4]],
+		[[2], [0, 1, 2, 3, 4, 10, 11]],
+		[[4], [0, 1, 2, 3, 4, 5, 9, 12, 13]],
+		[[4, 5], [0, 1, 2, 3, 4, 5, 6, 9, 12, 13]],
+		[[4, 5, 6], [0, 1, 2, 3, 4, 5, 6, 7, 9, 12, 13]],
+		[[4, 9], [0, 1, 2, 3, 4, 5, 8, 9, 12, 13]]]
+	for gate in gates:
+		var d := base.duplicate(true)
+		d.delivered_ids.append_array(gate[0])
+		d.visited_ids = d.delivered_ids.duplicate()
+		check(P.available_ids(d) == gate[1], "Route policy: delivery gates %s" % str(gate[0]))
+	var visited := base.duplicate(true)
+	visited.visited_ids.append(4)
+	check(P.available_ids(visited) == [0, 1, 2, 3, 4], "Route policy: visits alone never unlock")
+	var legacy := base.duplicate(true)
+	legacy.legacy_open = true
+	var all_ids := range(14)
+	check(P.available_ids(legacy) == all_ids and P.freeze(legacy).delivered_at_start == [0, 1, 3], "Route policy: legacy access without fabricated delivery")
+	var bad := false
+	for value in [NAN, INF, -INF, 1.5, "4", 14, -1, true, null, 0]:
+		var d := base.duplicate(true)
+		d.delivered_ids.append(value)
+		bad = bad or P.valid_discovery(d) or not P.freeze(d).is_empty()
+	check(not bad, "Route policy: invalid or duplicate discovery IDs rejected")
+	var incomplete := base.duplicate(true)
+	incomplete.erase("visited_ids")
+	check(not P.valid_discovery(incomplete) and P.freeze(incomplete).is_empty(), "Route policy: missing discovery fields fail closed")
+	var mismatch := base.duplicate(true)
+	mismatch.delivered_ids.append(2)
+	check(not P.valid_discovery(mismatch), "Route policy: delivered implies visited")
+	var json_base := base.duplicate(true)
+	json_base.v = 1.0
+	json_base.visited_ids = [0.0, 1.0, 3.0]
+	json_base.delivered_ids = [0.0, 1.0, 3.0]
+	check(P.valid_discovery(json_base) and P.freeze(json_base) == P.freeze(base), "Route policy: integral JSON numeric IDs normalize")
+	var full := base.duplicate(true)
+	full.visited_ids = all_ids.duplicate()
+	full.delivered_ids = all_ids.duplicate()
+	var policy: Dictionary = P.freeze(full)
+	var restored = JSON.parse_string(JSON.stringify(policy))
+	check(P.valid_policy(restored) and P.paths([0.0],restored) == P.paths([0],policy) and P.offer([0.0],restored,42,1) == P.offer([0],policy,42,1), "Route policy: saved JSON snapshot preserves paths and exact offers")
+	var initial_frozen: Dictionary = P.freeze(base)
+	var later := base.duplicate(true)
+	later.delivered_ids.append(4)
+	later.visited_ids.append(4)
+	check(initial_frozen.allowed_ids == [0,1,2,3,4] and 9 in P.freeze(later).allowed_ids, "Route policy: later deliveries do not mutate frozen availability")
+	var unknown_version := policy.duplicate(true)
+	unknown_version.v = 2
+	check(not P.valid_policy(unknown_version) and P.offer([0],unknown_version,42,0).is_empty(), "Route policy: unknown policy version fails closed")
+	var paths: Array = P.paths([0], policy)
+	check(paths.size() == 54, "Route policy: 54 fully unlocked journeys")
+	var core := [[0,1],[0,2],[0,3],[0,4],[1,2],[1,3],[1,4],[2,3],[2,10],[3,10],[3,4],[3,6],[4,5],[4,9],[5,9],[5,6],[6,7],[9,8]]
+	var shortcuts := [[5,10],[9,10],[6,10],[0,9]]
+	var transfers := [[10,11],[9,12],[5,13],[6,13]]
+	var ends := [3,7,8,11,12,13]
+	var seen := {}
+	var edges := {}
+	var valid := true
+	var prefixes := {}
+	for p in paths:
+		valid = valid and p.size() >= 3 and p.size() <= 5 and p[0] == 0 and p[-1] in ends
+		var unique := {}
+		for i in p.size():
+			seen[p[i]] = true
+			valid = valid and not unique.has(p[i]) and (i == p.size() - 1 or p[i] not in ends)
+			unique[p[i]] = true
+			prefixes[str(p.slice(0, i+1))] = p.slice(0, i+1)
+			if i > 0:
+				var e := [p[i-1], p[i]]
+				var rev := [p[i], p[i-1]]
+				valid = valid and (e in core or rev in core or e in shortcuts or rev in shortcuts or e in transfers)
+				e.sort()
+				edges[str(e)] = true
+	check(valid and seen.size() == 14, "Route policy: all paths legal, simple, bounded, all 14 districts represented")
+	check(not edges.has(str([0,3])) and P.paths([0,3], policy).is_empty(), "Route policy: direct two-stop Giza path excluded")
+	var all_short := true
+	for e in shortcuts:
+		e.sort()
+		all_short = all_short and edges.has(str(e))
+		for endpoint in e:
+			var d := full.duplicate(true)
+			d.delivered_ids.erase(endpoint)
+			var partial = P.freeze(d)
+			var partial_paths: Array = P.paths([0], partial)
+			all_short = all_short and P.valid_policy(partial) and not partial_paths.is_empty()
+			for p in partial_paths:
+				for i in range(1,p.size()):
+					all_short = all_short and [p[i-1],p[i]] != e and [p[i],p[i-1]] != e
+	check(all_short, "Route policy: all four shortcuts require both endpoint deliveries")
+	check(P.paths([0,1,3,4], policy).is_empty() and P.paths([0,1,0], policy).is_empty() and P.paths([0,2,10,11,13], policy).is_empty(), "Route policy: no repeats, post-terminal or reverse regional edges")
+	var tampered: Dictionary = P.freeze(base)
+	tampered.allowed_ids.append(13)
+	check(not P.valid_policy(tampered) and P.offer([0],tampered,42,0).is_empty(), "Route policy: tampered availability cannot bypass gates")
+	check(P.freeze(base, 13).preferred_terminal == -1 and not P.freeze(base, 13, true).requested_signal, "Route policy: locked preference cleared")
+	var offers_ok := true
+	var cases := 0
+	for prefix in prefixes.values():
+		for seed in [3,7,11,42,65,99,1234]:
+			for loop in [0,1,2]:
+				cases += 1
+				var offers: Array = P.offer(prefix,policy,seed,loop)
+				offers_ok = offers_ok and offers.size() >= 1 and offers.size() <= 2 and offers == P.offer(prefix,policy,seed,loop)
+				var next_ids := []
+				for door in offers:
+					offers_ok = offers_ok and P.can_select(prefix,policy,seed,loop,door)
+					if door.to == null:
+						offers_ok = offers_ok and prefix[-1] in ends
+					else:
+						var nxt: Array = prefix + [door.to]
+						offers_ok = offers_ok and not P.paths(nxt,policy).is_empty() and (door.to not in next_ids or door.to == 3)
+						offers_ok = offers_ok and (not door.final_signal or (door.to == 3 and loop > 0))
+						offers_ok = offers_ok and (door.regional == ([prefix[-1],door.to] in transfers))
+						next_ids.append(door.to)
+					offers_ok = offers_ok and ((door.contract in ["express","supplies"]) == (prefix.size() == 1 and offers.size() == 2))
+				if offers.size() == 2 and prefix.size() == 1:
+					offers_ok = offers_ok and offers[0].contract == "express" and offers[1].contract == "supplies"
+	check(offers_ok, "Route policy: %d prefix/seed/night offers deterministic and viable" % cases)
+	var variants := {}
+	var actual_paths := {}
+	for seed in range(1,257):
+		for loop in [0,1]:
+			_route_policy_walk(P,policy,seed,loop,[0],false,actual_paths,variants)
+	check(actual_paths.size() == 54 and variants.has("signal") and variants.has("3") and variants.has("7") and variants.has("8") and variants.has("11") and variants.has("12") and variants.has("13"), "Route policy: actual selector reaches all 54 paths and 7 ending variants across seeds 1..256")
+	var preference_ok := true
+	for target in [3,7,8,11,12,13]:
+		var prefer: Dictionary = P.freeze(full,target,target == 3)
+		var found_paths := {}
+		var found_variants := {}
+		_route_policy_walk(P,prefer,42,1,[0],false,found_paths,found_variants)
+		preference_ok = preference_ok and found_variants.has("signal" if target == 3 else str(target))
+	check(preference_ok, "Route policy: requested terminal reserved through actual offers")
+	var progressive := base.duplicate(true)
+	var witnesses := []
+	for night in range(2,14):
+		var frozen: Dictionary = P.freeze(progressive)
+		var actual := {}
+		var ignored := {}
+		for seed in range(1,257):
+			_route_policy_walk(P,frozen,seed,0,[0],false,actual,ignored)
+		var best: Array = []
+		var count := 0
+		for p in actual.values():
+			var new_count: int = p.filter(func(id): return id not in progressive.delivered_ids).size()
+			if new_count > count:
+				count = new_count
+				best = p
+		if best.is_empty():
+			break
+		witnesses.append(best)
+		for id in best:
+			if id not in progressive.delivered_ids:
+				progressive.delivered_ids.append(id)
+				progressive.visited_ids.append(id)
+		if progressive.delivered_ids.size() == 14:
+			break
+	check(progressive.delivered_ids.size() == 14, "Route policy: actual offered paths progressively reach 14/14")
+	print("Route policy coverage: ", cases, " offer cases; ", actual_paths.size(), " journeys; ", variants.size(), " ending variants; progression=", witnesses)
+	var first: Dictionary = P.offer([0],policy,42,0)[0]
+	var wrong := first.duplicate()
+	wrong.contract = "invalid"
+	check(not P.can_select([0],policy,42,0,wrong) and not P.can_select([0],policy,42,0,{to=13,final_signal=false,regional=true,contract="express"}), "Route policy: reject forged or stale descriptor")
+
+func _route_policy_walk(P, policy: Dictionary, seed: int, loop: int, prefix: Array, signal_variant: bool, paths: Dictionary, variants: Dictionary) -> void:
+	for door in P.offer(prefix,policy,seed,loop):
+		if door.to == null:
+			paths[str(prefix)] = prefix
+			variants["signal" if signal_variant else str(prefix[-1])] = true
+		elif prefix.size() < 5:
+			_route_policy_walk(P,policy,seed,loop,prefix + [door.to],door.final_signal,paths,variants)
