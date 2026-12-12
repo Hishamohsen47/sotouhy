@@ -806,6 +806,7 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	var signal_door: Dictionary = main.room.lv.exits[0]
 	main.nour.place(Vector2(signal_door.zone.x + signal_door.zone.w / 2.0 - main.nour.W / 2.0, signal_door.zone.y + signal_door.zone.h - main.nour.H - 1.0))
 	var guard: Dictionary = main.room.lv.tower_guard
+	main.combat.boss = guard  # Match the rendered encounter after the guardian wakes.
 	var guard_glow := Rect2(guard.x + 32 - 140, guard.y + 30 - 140, 280, 280)
 	main.lights._glows.clear()
 	main.lights._collect_glows(guard_glow)
