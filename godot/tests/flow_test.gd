@@ -407,6 +407,23 @@ func _test_round92_delivery_contracts(main: Node) -> void:
 		main._deliver(door)
 		check(main.run.delivered == delivered_count,
 			"Round 92 Task 5: a stale or duplicate delivery interaction cannot pay twice")
+		main.nour.hp = 50.0
+		main.nour.trail = 50.0
+		main.nour.mana = 0.0
+		main._after_deliver()
+		var kiosk_hp: float = main.nour.hp
+		var kiosk_flasks: int = main.nour.flasks
+		var kiosk_snapshot: Dictionary = Save.meta.suspend
+		check(kiosk_hp == 75.0 and kiosk_snapshot.kiosk and kiosk_snapshot.nour.hp == kiosk_hp and kiosk_snapshot.run.get("policy_kiosk_settled", false),
+			"Round 92 Task 5: kiosk healing and mana refill are checkpointed after settlement")
+		main.continue_run()
+		check(main.nour.hp == kiosk_hp and main.nour.flasks == kiosk_flasks and main.nour.mana == main.nour.mana_max,
+			"Round 92 Task 5: Continue at a paid kiosk does not heal or refill twice")
+		main._advance()
+		main.start_district(false)
+		var next_entry: Dictionary = Save.route_discovery()
+		check(main.di == 1 and main.run.stage == 1 and main.run.route == [0, 1] and main.run.get("policy_entry_saved", false) and next_entry.visited_ids.has(1),
+			"Round 92 Task 5: kiosk selection advances the prefix and records the next actual district entry")
 	# Restore the harness-owned state and isolated profile.
 	for path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH]:
 		if FileAccess.file_exists(path):
