@@ -497,6 +497,21 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	main._settle_shift()
 	check(main.run.shift.outcome == "on_time" and main.nour.coins == 50,
 		"Round 92 Task 5: Express settles +25 and the eligible far-exit +10 once at the first post-Downtown delivery")
+	main.new_run(42, false)
+	main.run.far_exits = true
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: a separate Supplies branch initializes")
+	main.run.live = true
+	main.start_district(false)
+	var supplies_door: Dictionary = main.room.lv.exits.filter(func(door): return door.contract == "supplies")[0]
+	main.run.explore_delivery = false
+	main.room.lv.boss_pending = false
+	main.room.lv.mid_pending = false
+	main.combat.boss = null
+	main.nour.coins = 0
+	main.nour.place(Vector2(supplies_door.zone.x + supplies_door.zone.w / 2.0 - main.nour.W / 2.0, supplies_door.zone.y + supplies_door.zone.h - main.nour.H - 1.0))
+	var supplies_interacted: bool = main._try_delivery_door()
+	check(supplies_interacted and main.run.shift.kind == "supplies" and main.nour.coins == 0,
+		"Round 92 Task 5: choosing Supplies starts the cache contract without Express coins")
 	# Aid is based on the actual terminal, not the old fixed third slot.
 	var all_policy: Dictionary = P.freeze(discovery)
 	var route_cases := [
@@ -531,6 +546,36 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	main._prepare_shift_entry()
 	check(main.nour.hp == 20.0 and main.nour.flasks == 0 and not main.run.shift.get("aid_delivered", false),
 		"Round 92 Task 5: a nonterminal middle stop receives no premature Supplies aid")
+	var signal_policy: Dictionary = P.freeze(discovery, 3, true)
+	main.new_run(42, false)
+	main.run.route_policy = signal_policy
+	main.run.route = [0, 1, 3]
+	main.run.stage = 2
+	main.run.live = false
+	main.run.final_signal = true
+	main.run.shift = {kind = "express", outcome = "on_time"}
+	main.di = 3
+	main.loop = 1
+	main.run.route_doors = main._policy_offers()
+	main.start_district(false)
+	check(main.room.lv.has("relays") and main.room.lv.relays_lit == 1 and main.room.lv.relays[0].lit,
+		"Round 92 Task 5: only the on-time Last Call terminal pre-lights its first relay")
+	main.room.lv.relays[0].lit = false
+	main.room.lv.relays_lit = 0
+	main.room.lv.tower_guard.dead = false
+	main.run.explore_delivery = false
+	var signal_door: Dictionary = main.room.lv.exits[0]
+	main.nour.place(Vector2(signal_door.zone.x + signal_door.zone.w / 2.0 - main.nour.W / 2.0, signal_door.zone.y + signal_door.zone.h - main.nour.H - 1.0))
+	var signal_before: int = main.run.delivered
+	main._try_delivery_door()
+	check(main.run.delivered == signal_before, "Round 92 Task 5: Last Call refuses delivery while relays remain untuned")
+	main.room.lv.relays_lit = main.room.lv.relays.size()
+	main.room.lv.tower_guard.dead = false
+	main._try_delivery_door()
+	check(main.run.delivered == signal_before, "Round 92 Task 5: Last Call still requires the antenna guardian")
+	main.room.lv.tower_guard.dead = true
+	main._try_delivery_door()
+	check(main.run.delivered == signal_before + 1, "Round 92 Task 5: Last Call accepts delivery after its relays and guardian gates")
 	# Local rooftop terminals complete the night without borrowing Giza's story.
 	for item in [
 		{route = [0, 4, 5, 6, 7], id = 7},
@@ -552,8 +597,10 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 		main.nour.place(Vector2(local_door.zone.x + local_door.zone.w / 2.0 - main.nour.W / 2.0, local_door.zone.y + local_door.zone.h - main.nour.H - 1.0))
 		var local_interacted: bool = main._try_delivery_door()
 		var wins_before: int = int(Save.meta.get("wins", 0))
-		main._after_deliver()
-		check(local_interacted and main.state == "over" and main.menus.page == "over",
+		check(local_interacted and main.can_continue(),
+			"Round 92 Task 5: local terminal %d persists a valid delivered result checkpoint" % item.id)
+		main.continue_run()
+		check(main.state == "over" and main.menus.page == "over",
 			"Round 92 Task 5: local rooftop terminal %d opens the existing result screen" % item.id)
 		check(int(Save.meta.get("wins", 0)) == wins_before and not Save.meta.get("leila_rescued", false) and not Save.meta.get("route_journal", {}).has(str(item.id)),
 			"Round 92 Task 5: local rooftop terminal %d grants no Giza rescue, ending win or journal ending" % item.id)
