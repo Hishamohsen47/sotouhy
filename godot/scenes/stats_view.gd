@@ -5,7 +5,10 @@ extends Control
 ## - where you fell: deaths per district
 ## Everything is drawn in _draw so it needs no chart library. Set `rows`, `causes_ar` and `districts`, then add it.
 
+enum ScoreMode { ALL, CAMPAIGN, LEGACY, DAILY }
+
 var rows: Array = []
+var score_mode: int = ScoreMode.ALL
 var causes_ar: Dictionary = {}
 var districts: Array = []   # [[en, ar], ...] in route order
 
@@ -57,14 +60,30 @@ static func top_causes(log: Array, n := 5) -> Array:
 	out.sort_custom(func(a, b): return a[1] > b[1])
 	return out.slice(0, n)
 
+static func score_series(log: Array, mode: int) -> Array:
+	if mode == ScoreMode.ALL:
+		return log
+	var series := []
+	for row in log:
+		var row_mode := ScoreMode.LEGACY
+		if bool(row.get("daily", false)):
+			row_mode = ScoreMode.DAILY
+		elif int(row.get("route_policy_version", 0)) > 0:
+			row_mode = ScoreMode.CAMPAIGN
+		if row_mode == mode:
+			series.append(row)
+	return series
+
 func _draw() -> void:
 	var W := size.x
 	var s := summary(rows)
+	var score_rows := score_series(rows, score_mode)
+	var score_best := int(summary(score_rows).best)
 	# tiles
 	var tiles := [
 		[_t("Runs", "جولات"), str(s.runs)], [_t("Nights finished", "ليالي خلّصتها"), str(s.wins)],
 		[_t("Deliveries", "توصيلات"), str(s.delivered)], [_t("Afareet", "عفاريت"), str(s.kills)],
-		[_t("Rooms explored", "أوض اكتشفتها"), str(s.rooms)], [_t("Best score", "أحسن سكور"), str(s.best)]]
+		[_t("Rooms explored", "أوض اكتشفتها"), str(s.rooms)], [_t("Best score", "أحسن سكور"), str(score_best)]]
 	var tw := (W - 5 * 10) / 6.0
 	for i in tiles.size():
 		var r := Rect2(i * (tw + 10), 0, tw, 64)
@@ -87,7 +106,7 @@ func _draw() -> void:
 	lx += 14 + _tw(l1, 14) + 16
 	draw_rect(Rect2(lx, top + 12, 10, 10), C_RED)
 	_text(Vector2(lx + 14, top + 22), l2, 14, C_DIM)
-	var last := rows.slice(maxi(0, rows.size() - 30))
+	var last := score_rows.slice(maxi(0, score_rows.size() - 30))
 	var mx := 100
 	for r in last:
 		mx = maxi(mx, int(r.get("score", 0)))
