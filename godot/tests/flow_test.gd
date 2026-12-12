@@ -1515,6 +1515,10 @@ func _ready() -> void:
 			for e in lvx.enemies:
 				types[e.type] = true
 	check(types.has("spark") and types.has("wraith") and types.has("smoke") and types.has("lantern"), "spark afareet and laundry wraiths join the old afareet")
+	# The encounter tests below jump between districts. Use an explicit legacy fixture.
+	main.new_run(42, false)
+	main.run.live = true
+	main.run.route = [0, 2, 3]
 	main.di = 2   # Zamalek: El-Ghaffir waits in the middle stop of either route
 	main.run.stage = 1
 	main.start_district()
