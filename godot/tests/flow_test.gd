@@ -292,6 +292,10 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 		main.run.route_policy = signal_policy if item.final_signal else all_policy
 		main.run.route = item.route.duplicate()
 		main.run.stage = item.route.size() - 1
+		main.run.delivered = item.route.size() - 1
+		main.run.district_times = []
+		for _time_index in range(item.route.size() - 1):
+			main.run.district_times.append(20.0)
 		main.di = item.id
 		main.run.final_signal = item.final_signal
 		main.run.route_doors = main._policy_offers()
@@ -551,7 +555,7 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	main.run.route_policy = signal_policy
 	main.run.route = [0, 1, 3]
 	main.run.stage = 2
-	main.run.live = false
+	main.run.live = true
 	main.run.final_signal = true
 	main.run.shift = {kind = "express", outcome = "on_time"}
 	main.di = 3
