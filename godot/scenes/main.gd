@@ -2679,9 +2679,11 @@ func door_preview(door: Dictionary) -> String:
 	if di == 0 and not run.daily and run.stage == 0 and door.get("to") != null:
 		var index: int = room.lv.exits.find(door)
 		if index >= 0:
-			label += " · " + _shift_preview(index == 0)
-			if first_route_reward(door) == 0:
-				label += Lang.t(" · +%s now" % Menus.money(ROOFTOP_ROUTE_COINS), " · +%s دلوقتي" % Menus.money(ROOFTOP_ROUTE_COINS))
+			var contract: String = door.get("contract", "") if _policy_active() else ("express" if index == 0 else "supplies")
+			if contract in ["express", "supplies"]:
+				label += " · " + _shift_preview(contract == "express")
+				if contract == "express" and first_route_reward(door) == 0:
+					label += Lang.t(" · +%s now" % Menus.money(ROOFTOP_ROUTE_COINS), " · +%s دلوقتي" % Menus.money(ROOFTOP_ROUTE_COINS))
 	if door.get("to") == null:
 		return label
 	var destination: int = EgyptRoutes.GATEWAYS.get(int(door.to), -1)
@@ -3946,3 +3948,4 @@ var _boss_for_shot := false
 var _menu_for_shot := ""
 var _room_for_shot := ""   # --room=in|under|roof: start in the first room of that kind
 var _shot_at := 90
+
