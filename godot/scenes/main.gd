@@ -357,7 +357,7 @@ func new_run(seed: int, daily: bool) -> void:
 	combat.heat = run.heat
 
 func _begin_policy_night(preferred_terminal := -1, requested_signal := false) -> Error:
-	if practice or bool(run.get("daily", false)) or not _save_integer(run.get("seed"), -2147483648, 2147483648) or not _save_integer(loop, 0, 1000000):
+	if practice or bool(run.get("daily", false)) or not _save_integer(run.get("seed"), -2147483648, 2147483648) or int(run.get("seed")) != seed_value or not _save_integer(loop, 0, 1000000):
 		return ERR_INVALID_PARAMETER
 	var error: Error = Save.init_route_discovery()
 	if error != OK:
@@ -398,7 +398,7 @@ func _policy_terminal() -> bool:
 
 func _policy_offers() -> Array:
 	var prefix := _policy_prefix()
-	if prefix.is_empty() or not _save_integer(loop, 0, 1000000):
+	if prefix.is_empty() or int(prefix[-1]) != di or not _save_integer(loop, 0, 1000000):
 		return []
 	var saved_seed = run.get("seed", seed_value)
 	if not _save_integer(saved_seed, -2147483648, 2147483648) or int(saved_seed) != seed_value:
@@ -731,6 +731,18 @@ func _validate_policy_snapshot(snapshot: Dictionary) -> bool:
 	var policy = saved_run.get("route_policy")
 	if not RoutePolicy.valid_policy(policy):
 		return false
+	var discovery: Dictionary = Save.route_discovery()
+	if not RoutePolicy.valid_discovery(discovery):
+		return false
+	if not policy.guided and not discovery.intro_completed and not discovery.legacy_open:
+		return false
+	var currently_allowed: Array = RoutePolicy.available_ids(discovery)
+	for district in policy.allowed_ids:
+		if district not in currently_allowed:
+			return false
+	for district in policy.delivered_at_start:
+		if district not in discovery.delivered_ids:
+			return false
 	var daily = saved_run.get("daily", false)
 	if not daily is bool or daily:
 		return false

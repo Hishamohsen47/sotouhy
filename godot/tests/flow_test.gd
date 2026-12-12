@@ -144,6 +144,15 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	var guided_snapshot: Dictionary = Save.meta.get("suspend", {})
 	check(main.can_continue() and main._validate_policy_snapshot(guided_snapshot),
 		"Round 92 Task 4: the post-generation active snapshot is safe to Continue")
+	var forged_policy: Dictionary = guided_snapshot.run.route_policy.duplicate(true)
+	forged_policy.guided = false
+	forged_policy.delivered_at_start = [2]
+	forged_policy.allowed_ids = [0, 1, 2, 3, 4, 10, 11]
+	var forged_snapshot: Dictionary = guided_snapshot.duplicate(true)
+	forged_snapshot.run.route_policy = forged_policy
+	forged_snapshot.run.route_doors = P.offer([0], forged_policy, 42, 0)
+	check(P.valid_policy(forged_policy) and not main._validate_policy_snapshot(forged_snapshot),
+		"Round 92 Task 4: internally consistent forged unlocks still fail against the saved profile")
 	var frozen: Dictionary = main.run.route_policy.duplicate(true)
 	var frozen_offers: Array = main.run.route_doors.duplicate(true)
 	check(Save.record_route_discovery(3, true, true) == OK and Save.record_route_discovery(2, true) == OK,
@@ -164,7 +173,9 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	var fresh_error: Error = main._begin_policy_night()
 	check(fresh_error == OK and not main.run.route_policy.guided and 10 in main.run.route_policy.allowed_ids and 11 in main.run.route_policy.allowed_ids,
 		"Round 92 Task 4: a subsequent new night freezes newly earned profile eligibility")
+	var progressed_discovery: Dictionary = Save.route_discovery().duplicate(true)
 	var all_discovery := {v = 1, intro_completed = false, legacy_open = true, visited_ids = [], delivered_ids = []}
+	Save.meta.route_discovery = all_discovery.duplicate(true)
 	var all_policy: Dictionary = P.freeze(all_discovery)
 	var route := [0, 1, 2, 10, 11]
 	check(P.valid_policy(all_policy) and not P.paths(route, all_policy).is_empty(),
@@ -237,6 +248,17 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	bad.run.route = [0, -1]
 	bad.kiosk = true
 	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: a placeholder or unoffered kiosk route is rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.route_doors = {}
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: malformed door arrays are rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.route = [0, 1, 0]
+	bad.run.stage = 2
+	bad.run.district_times = [20.0, 20.0]
+	bad.run.delivered = 2
+	bad.di = 0
+	bad.run.route_doors = []
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: repeated districts and illegal prefixes are rejected")
 	var terminal_cases := [
 		{route = [0, 1, 3], id = 3, signal = false, kind = "giza"},
 		{route = [0, 1, 3], id = 3, signal = true, kind = "tower"},
@@ -263,6 +285,7 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 		elif item.kind == "regional":
 			terminal_ok = terminal_ok and main.room.lv.has("landscape")
 		check(terminal_ok, "Round 92 Task 4: %s district %d uses its actual terminal generator" % [item.kind, item.id])
+	Save.meta.route_discovery = progressed_discovery
 	main.new_run(77, false)
 	main.run.live = true
 	main.start_district(false)
