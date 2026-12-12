@@ -16,9 +16,13 @@ const INK := Color("f3e6c8")
 const STICK_CENTER := Vector2(106, 444)
 const STICK_RADIUS := 57.0
 const STICK_DEADZONE := 0.17
+const PLAYER_RADIUS := 36.0
+const FADE_MARGIN := 30.0
+const FADED_ALPHA := 0.22
 var _finger := -1
 var _stick := Vector2.ZERO
 var _stick_visible := false
+var _stick_alpha := 1.0
 
 func _ready() -> void:
 	_tex.n = _circle(64, Color(14 / 255.0, 11 / 255.0, 22 / 255.0, 0.45), Color(1, 1, 1, 0.3))
@@ -81,6 +85,7 @@ func _process(_dt: float) -> void:
 		_stick_visible = enabled
 		queue_redraw()
 	if not visible:
+		_update_player_overlap(Vector2.ZERO, false)
 		return
 	var map_open: bool = main != null and main.map_open
 	var travel: bool = map_open and main.hud.map_full.travel
@@ -90,6 +95,28 @@ func _process(_dt: float) -> void:
 			"move_up": button.visible = map_open and not travel
 			"move_down", "weapon_alt": button.visible = not travel
 			"attack", "skill", "skill_alt", "dash", "pause", "flask": button.visible = not map_open
+	var player_local := to_local(main.hud.cine.nour_screen()) if main != null and not map_open else Vector2.ZERO
+	_update_player_overlap(player_local, main != null and not map_open)
+
+func _overlap_alpha(player_local: Vector2, control_center: Vector2, control_radius: float) -> float:
+	var distance := player_local.distance_to(control_center)
+	var fade_start := PLAYER_RADIUS + control_radius
+	var fade_t := clampf(inverse_lerp(fade_start, fade_start + FADE_MARGIN, distance), 0.0, 1.0)
+	fade_t = fade_t * fade_t * (3.0 - 2.0 * fade_t)
+	return lerpf(FADED_ALPHA, 1.0, fade_t)
+
+func _update_player_overlap(player_local: Vector2, active: bool) -> void:
+	var stick_alpha := _overlap_alpha(player_local, STICK_CENTER, STICK_RADIUS) if active else 1.0
+	if not is_equal_approx(stick_alpha, _stick_alpha):
+		_stick_alpha = stick_alpha
+		queue_redraw()
+	for button in _buttons:
+		if active and button.visible:
+			var button_size: Vector2 = button.texture_normal.get_size()
+			var button_center: Vector2 = button.position + button_size * 0.5
+			button.modulate.a = _overlap_alpha(player_local, button_center, button_size.x * 0.5)
+		else:
+			button.modulate.a = 1.0
 
 func _tri(g: Node2D, pts: Array) -> void:
 	g.draw_colored_polygon(PackedVector2Array(pts), INK)
@@ -172,9 +199,19 @@ func _input(event: InputEvent) -> void:
 func _draw() -> void:
 	if not _stick_enabled():
 		return
-	draw_circle(STICK_CENTER, STICK_RADIUS, Color("150e22a0"))
-	draw_arc(STICK_CENTER, STICK_RADIUS, 0, TAU, 48, Color("c5a8c985"), 2, true)
-	draw_line(STICK_CENTER - Vector2(39, 0), STICK_CENTER + Vector2(39, 0), Color("c5a8c94b"), 2)
+	var background := Color("150e22a0")
+	background.a *= _stick_alpha
+	draw_circle(STICK_CENTER, STICK_RADIUS, background)
+	var ring := Color("c5a8c985")
+	ring.a *= _stick_alpha
+	draw_arc(STICK_CENTER, STICK_RADIUS, 0, TAU, 48, ring, 2, true)
+	var axis := Color("c5a8c94b")
+	axis.a *= _stick_alpha
+	draw_line(STICK_CENTER - Vector2(39, 0), STICK_CENTER + Vector2(39, 0), axis, 2)
 	var thumb := STICK_CENTER + _stick * 39.0
-	draw_circle(thumb, 23, Color("cc9965c4") if _finger >= 0 else Color("413049dd"))
-	draw_arc(thumb, 22, 0, TAU, 36, Color("f0cf9a98"), 1.5, true)
+	var thumb_color := Color("cc9965c4") if _finger >= 0 else Color("413049dd")
+	thumb_color.a *= _stick_alpha
+	draw_circle(thumb, 23, thumb_color)
+	var thumb_ring := Color("f0cf9a98")
+	thumb_ring.a *= _stick_alpha
+	draw_arc(thumb, 22, 0, TAU, 36, thumb_ring, 1.5, true)

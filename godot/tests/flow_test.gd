@@ -18,6 +18,11 @@ func steps(main: Node, secs: float) -> void:
 	for i in int(secs * 120):
 		main._physics_process(1.0 / 120)
 
+func place_nour_at_hud_screen(main: Node, screen: Vector2) -> void:
+	var hud_scale: Vector2 = main.cam.zoom * Vector2(960.0, 540.0) / Vector2(main.cam.get_viewport_rect().size)
+	var world_point: Vector2 = main.cam.get_screen_center_position() + (screen - Vector2(480.0, 270.0)) / hud_scale
+	main.nour.place(world_point - Vector2(10.0, 12.0))
+
 func climb_lantern_shaft(room: Node, upper: Dictionary) -> bool:
 	var courier: Node = load("res://scripts/nour.gd").new()
 	courier.room = room
@@ -170,6 +175,22 @@ func _ready() -> void:
 	for b in pad._buttons:
 		acts.append(b.action)
 	var jb: TouchScreenButton = pad._buttons[acts.find("jump")]
+	var old_nour_pos := Vector2(P.x, P.y)
+	var jump_center: Vector2 = pad.to_global(jb.position + jb.texture_normal.get_size() * 0.5)
+	place_nour_at_hud_screen(main, jump_center)
+	check(main.hud.cine.nour_screen().distance_to(jump_center) < 1.0, "the overlap test places Abu Saree at the touch button")
+	pad._process(0.0)
+	check(jb.modulate.a < 0.3 and jb.visible and jb.action == "jump", "the overlapped jump button fades without changing its visibility or action")
+	var down_button: TouchScreenButton = pad._buttons[acts.find("move_down")]
+	var down_center: Vector2 = pad.to_global(down_button.position + down_button.texture_normal.get_size() * 0.5)
+	place_nour_at_hud_screen(main, down_center)
+	pad._process(0.0)
+	check(down_button.modulate.a < 0.3 and down_button.visible and down_button.action == "move_down", "the smaller Down button fades using its own size")
+	place_nour_at_hud_screen(main, down_center + Vector2(73.0, 0.0))
+	pad._process(0.0)
+	check(down_button.modulate.a > 0.3 and down_button.modulate.a < 1.0, "touch-control opacity eases smoothly back to full")
+	place_nour_at_hud_screen(main, jump_center)
+	pad._process(0.0)
 	var at: Vector2 = get_viewport().get_final_transform() * (jb.get_global_transform_with_canvas() * Vector2(32, 32))
 	var tch := InputEventScreenTouch.new()
 	tch.index = 0; tch.position = at; tch.pressed = true
@@ -181,6 +202,11 @@ func _ready() -> void:
 	await get_tree().process_frame
 	check(acts.size() == 13 and ["move_left", "move_right", "jump", "attack", "weapon_alt", "dash", "skill", "skill_alt", "pause", "flask"].all(func(a): return acts.has(a)) and held and not Input.is_action_pressed("jump"),
 		"touch buttons cover every action, and tapping ▲ presses jump")
+	place_nour_at_hud_screen(main, Vector2(480.0, 270.0))
+	pad._process(0.0)
+	check(is_equal_approx(jb.modulate.a, 1.0), "a distant touch button returns to full opacity")
+	P.place(old_nour_pos)
+	pad._process(0.0)
 	var map_up: TouchScreenButton = pad._buttons[acts.find("move_up")]
 	check(not map_up.visible, "the map up control stays hidden while running")
 	main._open_map(false)
@@ -1692,6 +1718,12 @@ func _ready() -> void:
 	var pad58: Node2D = main.hud.pad
 	pad58.force = true
 	pad58._process(0.0)
+	var old_nour_pos58 := Vector2(P.x, P.y)
+	place_nour_at_hud_screen(main, pad58.to_global(pad58.STICK_CENTER))
+	pad58._process(0.0)
+	var has_stick_alpha58: bool = pad58.get_property_list().any(func(prop): return prop.name == "_stick_alpha")
+	var stick_alpha58: float = float(pad58.get("_stick_alpha")) if has_stick_alpha58 else 1.0
+	check(has_stick_alpha58 and stick_alpha58 < 0.3, "the overlapped analog stick artwork fades")
 	var touch58 := InputEventScreenTouch.new()
 	touch58.index = 0
 	touch58.pressed = true
@@ -1702,13 +1734,16 @@ func _ready() -> void:
 	drag58.index = 0
 	drag58.position = pad58.STICK_CENTER + Vector2(33, 0)
 	pad58._input(drag58)
-	check(pad58.movement_axis() > 0.2 and pad58.movement_axis() < 0.85, "a partial drag gives proportional movement")
+	check(pad58.movement_axis() > 0.2 and pad58.movement_axis() < 0.85 and stick_alpha58 < 0.3, "a faded stick still gives proportional movement")
 	drag58.index = 1
 	drag58.position = pad58.STICK_CENTER - Vector2(55, 0)
 	pad58._input(drag58)
 	check(pad58.movement_axis() > 0.0, "a second finger does not take over the movement stick")
 	main.map_open = true
 	pad58._process(0.0)
+	var map_stick_alpha58: float = float(pad58.get("_stick_alpha")) if has_stick_alpha58 else 0.0
+	check(is_equal_approx(map_stick_alpha58, 1.0) and is_equal_approx(jb.modulate.a, 1.0) and map_up.visible and is_equal_approx(map_up.modulate.a, 1.0),
+		"opening the map restores control opacity without changing map-button visibility")
 	main.map_open = false
 	check(is_zero_approx(pad58.movement_axis()), "opening the map clears touch movement")
 	pad58._input(touch58)
@@ -1718,7 +1753,9 @@ func _ready() -> void:
 	touch58.pressed = false
 	pad58._input(touch58)
 	check(is_zero_approx(pad58.movement_axis()), "lifting the movement thumb stops motion")
+	P.place(old_nour_pos58)
 	pad58.force = false
+	pad58._process(0.0)
 	for action59 in ["jump", "attack", "weapon_alt", "dash"]:
 		main._open_map(false)
 		var confirm59 := InputEventAction.new()
