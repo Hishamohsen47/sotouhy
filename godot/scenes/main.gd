@@ -2684,6 +2684,12 @@ func door_preview(door: Dictionary) -> String:
 				label += " · " + _shift_preview(contract == "express")
 				if contract == "express" and first_route_reward(door) == 0:
 					label += Lang.t(" · +%s now" % Menus.money(ROOFTOP_ROUTE_COINS), " · +%s دلوقتي" % Menus.money(ROOFTOP_ROUTE_COINS))
+	if _policy_active():
+		var target = door.get("to")
+		var terminal := _policy_terminal() if target == null else RoutePolicy.is_terminal(int(target))
+		if terminal:
+			label += " · " + Lang.t("Final delivery", "آخر تسليم")
+		return label
 	if door.get("to") == null:
 		return label
 	var destination: int = EgyptRoutes.GATEWAYS.get(int(door.to), -1)
