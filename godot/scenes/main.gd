@@ -2243,6 +2243,9 @@ func _setup_ticket_encounter() -> void:
 		usher.y = foot.y - usher.h
 		usher.home_y = usher.y
 		usher.ticket_floor = foot.y
+		# The shuttered booth is scenery, not a collider or an interactable kiosk.
+		room.lv.ticket_booth = {x = foot.x - 62.0, y = foot.y}
+		room.refresh()
 		var position := Vector2(foot.x + 115.0, foot.y - 40.0)
 		var partner: Dictionary = {}
 		for enemy in enemies:

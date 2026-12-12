@@ -266,6 +266,9 @@ func _draw_dynamic() -> void:
 		var center := Vector2(ardi.x, ardi.y - 1.0)
 		_dyn.draw_polyline(PackedVector2Array([center + Vector2(-31, 0), center + Vector2(-9, -5),
 			center + Vector2(5, -1), center + Vector2(24, -6), center + Vector2(41, -2)]), Color("9a8264"), 2)
+	var booth: Dictionary = lv.get("ticket_booth", {})
+	if not booth.is_empty() and visible_area.has_point(Vector2(booth.x, booth.y)):
+		_draw_ticket_booth(Vector2(booth.x, booth.y))
 	if lv.has("campaign_stop"):
 		var stop: Dictionary = lv.campaign_stop
 		if stop.has("deck"):
@@ -420,6 +423,28 @@ func _draw_landmark_marker(stop: Dictionary) -> void:
 	_dyn.draw_rect(Rect2(post - Vector2(2, 36), Vector2(4, 36)), Color("594852"))
 	_dyn.draw_rect(Rect2(post - Vector2(7, 38), Vector2(14, 9)), Color("3a313d"))
 	_dyn.draw_rect(Rect2(post - Vector2(4, 36), Vector2(8, 4)), light.darkened(0.44) if claimed else light)
+
+## An old ticket seller's booth, closed for the night. Purely visual.
+func _draw_ticket_booth(at: Vector2) -> void:
+	_dyn.draw_set_transform(at.round())
+	_r(-28, -58, 56, 58, "43353a")
+	_r(-25, -55, 50, 53, "695247")
+	_r(-21, -43, 42, 35, "3e3437")
+	for y in range(-41, -9, 5):
+		_r(-20, y, 40, 2, "574548")
+	_r(-30, -8, 60, 5, "98705a")
+	_r(-31, -62, 62, 5, "997657")
+	_r(-27, -79, 54, 18, "493637")
+	_r(-25, -77, 50, 14, "d5b58a")
+	_dyn.draw_string(KIOSK_FONT_EN, Vector2(-24, -65), "TICKETS", HORIZONTAL_ALIGNMENT_CENTER, 48, 11, Color("654148"))
+	# Torn paper and a roll of tickets left on the counter.
+	_r(-16, -35, 12, 9, "bda17e")
+	_r(-13, -33, 6, 1, "746051")
+	_r(6, -13, 16, 5, "ddbb91")
+	_dyn.draw_circle(Vector2(6, -11), 4.0, Color("a38a6c"))
+	_r(9, -12, 1, 3, "765b52")
+	_r(15, -12, 1, 3, "765b52")
+	_dyn.draw_set_transform(Vector2.ZERO)
 
 func _draw_kiosk(at: Vector2, open: bool) -> void:
 	_dyn.draw_set_transform(at)

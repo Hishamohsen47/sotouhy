@@ -1896,6 +1896,35 @@ func _ready() -> void:
 		var interference := cast.filter(func(enemy):
 			return enemy != usher and enemy != partners[0] and absf(enemy.x + enemy.w * 0.5 - ticket_center.x) < 420.0 and absf(enemy.y + enemy.h - ticket_center.y) < 250.0)
 		check(interference.is_empty(), "Downtown seed %d has a clear ticket teaching space" % ticket_seed)
+		var booth89: Dictionary = main.room.lv.get("ticket_booth", {})
+		check(not booth89.is_empty(), "Downtown generates Fathy's old ticket booth")
+		if not booth89.is_empty():
+			check(absf(booth89.x - ticket_center.x) < 100.0 and is_equal_approx(booth89.y, ticket_center.y), "ticket booth belongs to the same encounter landing")
+			check(main.room.tile_at(booth89.x, booth89.y + 4.0) == "#" and main.room.tile_at(booth89.x, booth89.y - 30.0) == ".", "ticket booth sits on the roof without blocking the approach")
+		var lang89: String = Lang.lang
+		var tips89: bool = Save.settings.get("tips", true)
+		Save.settings.tips = true
+		Lang.lang = "en"
+		main.hud._card_t = main.hud._card_len + 1.0
+		main.hud.map_full.wp = ticket_cell
+		P.place(Vector2(ticket_center.x - 230.0 - P.W * 0.5, ticket_center.y - P.H))
+		main.hud._process(0.0)
+		var clue89: String = main.hud.ticket_hint.text
+		check(main.hud.ticket_hint.visible and "paper roll" in clue89, "approaching Fathy gives a diegetic clue before he attacks")
+		main.hud.cine._process(0.0)
+		check(not main.hud.cine._arrow.is_empty(), "the approach clue does not suppress navigation")
+		Lang.lang = "ar"
+		main.hud._process(0.0)
+		check(main.hud.ticket_hint.visible and not main.hud.ticket_hint.text.is_empty() and main.hud.ticket_hint.text != clue89, "the booth approach clue is localized")
+		Save.settings.tips = false
+		main.hud._process(0.0)
+		check(not main.hud.ticket_hint.visible, "the approach clue respects disabled tips")
+		Save.settings.tips = tips89
+		Lang.lang = lang89
+		P.place(Vector2(ticket_center.x - 230.0 - P.W * 0.5, ticket_center.y + 540.0 - P.H))
+		main.hud._process(0.0)
+		check(not main.hud.ticket_hint.visible, "the approach clue does not leak through floors")
+		main.hud.map_full.wp = -1
 		var combat = main.combat
 		var target: float = usher.x + 58.0
 		var feet: float = usher.ticket_floor
@@ -1948,6 +1977,10 @@ func _ready() -> void:
 			check(usher.state == "idle" and combat._ticket_partner_can_attack(partners[0]), "the recovery ends before the partner resumes")
 			cine88._process(0.0)
 			check(not cine88._arrow.is_empty() and main.hud.map_full.wp == ticket_cell, "the route arrow returns without losing the selected waypoint")
+			P.place(Vector2(ticket_center.x - 230.0 - P.W * 0.5, ticket_center.y - P.H))
+			main.hud._process(0.0)
+			check(not main.hud.ticket_hint.visible, "the introduction clue ends after the first ticket attack")
+			P.x = target - 10.0
 		usher.cd = 0.0
 		P.y = feet - P.H
 		P.inv = 0.0
