@@ -1226,6 +1226,46 @@ func _update_finale_afreet(e: Dictionary, target: Vector2) -> void:
 	if previous == "wind" and e.state == "idle":
 		e.attack_index += 1
 
+func _update_ticket_usher(e: Dictionary, player_x: float, player_feet: float) -> void:
+	if e.state == "hurt" and e.t < 0.28:
+		return
+	if e.state == "wind":
+		if e.t >= e.native.wind:
+			e.state = "rewind"
+			e.t = 0.0
+			e.cd = 2.1
+			e.last_cast = e.anim
+			sfx("land", 0.85)
+			var strip: Rect2 = e.ticket_strip
+			var player := Rect2(nour.x + 3.0, player_feet - 21.0, nour.W - 6.0, 21.0)
+			if strip.intersects(player):
+				hurt(strip.get_center().x, T("Caught by the last ticket", "شريط آخر تذكرة خبطك"), 10)
+		return
+	if e.cd > 0.0 or absf(player_feet - e.ticket_floor) >= 55.0:
+		return
+	var center: float = e.x + e.w * 0.5
+	if absf(player_x - center) > 165.0:
+		return
+	for enemy in lv.enemies:
+		if enemy.get("ticket_partner", false) and not enemy.dead and enemy.state in ["wind", "lunge"]:
+			return
+	var left := 0.0
+	var right := 0.0
+	for distance in [15.0, 30.0, 45.0, 60.0]:
+		if room.tile_at(player_x - distance, e.ticket_floor + 2.0) != "#":
+			break
+		left = distance
+	for distance in [15.0, 30.0, 45.0, 60.0]:
+		if room.tile_at(player_x + distance, e.ticket_floor + 2.0) != "#":
+			break
+		right = distance
+	if left + right < 45.0:
+		return
+	e.face = -1.0 if player_x < center else 1.0
+	e.ticket_strip = Rect2(player_x - left, e.ticket_floor - 20.0, left + right, 20.0)
+	e.state = "wind"
+	e.t = 0.0
+
 func _update_district_afreet(e: Dictionary, target: Vector2) -> void:
 	var spec: Dictionary = e.native
 	e.y = e.home_y + sin(e.anim * 3.0) * 4.0
@@ -1299,7 +1339,10 @@ func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
 		"finale":
 			_update_finale_afreet(e, Vector2(pcx, pf - 16.0))
 		"district":
-			_update_district_afreet(e, Vector2(pcx, pf - 16.0))
+			if e.has("ticket_floor"):
+				_update_ticket_usher(e, pcx, pf)
+			else:
+				_update_district_afreet(e, Vector2(pcx, pf - 16.0))
 		"boss":
 			_upd_boss(e, dt, pcx)
 		"watch":
@@ -1377,6 +1420,14 @@ func _upd_enemy(e: Dictionary, dt: float, P, pf: float, pcx: float) -> void:
 		_:
 			_upd_walker(e, dt, pf, pcx, ecx, adx, dir)
 
+func _ticket_partner_can_attack(e: Dictionary) -> bool:
+	if not e.get("ticket_partner", false):
+		return true
+	for usher in lv.enemies:
+		if usher.has("ticket_floor") and not usher.dead:
+			return usher.has("last_cast") and usher.state != "wind" and not (usher.state == "rewind" and usher.t < 0.42)
+	return true
+
 func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, adx: float, dir: float) -> void:
 	var P := nour
 	e.vy += 1900 * dt
@@ -1406,7 +1457,9 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 	if RoamingAfareet.SPEC.has(e.type):
 		RoamingAfareet.step(self, e, dt, adx, dir, same)
 	elif e.type == "smoke":
-		if e.state == "hurt":
+		if e.state == "chase" and not _ticket_partner_can_attack(e):
+			e.vx = 0.0
+		elif e.state == "hurt":
 			e.vx *= 0.88
 			if e.t > 0.3: e.state = "chase"; e.t = 0.0
 		elif e.state == "wind":
@@ -1421,7 +1474,9 @@ func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, a
 		else:
 			if same and adx < 380:
 				e.face = dir; e.vx = lerpf(e.vx, dir * 75, dt * 4)
-				if adx < 85 and e.cd <= 0: e.state = "wind"; e.t = 0.0
+				if adx < 85 and e.cd <= 0 and _ticket_partner_can_attack(e):
+					e.state = "wind"
+					e.t = 0.0
 			else:
 				e.vx = lerpf(e.vx, (e.face if e.face != 0 else -1) * 28.0, dt * 2)
 				if e.x <= e.min_x: e.face = 1

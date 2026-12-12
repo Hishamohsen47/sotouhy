@@ -1876,6 +1876,39 @@ func _ready() -> void:
 	P.y = point63.y
 	var safe63: Vector2 = P._pit_recovery()
 	check(safe63.is_finite() and safe63.y >= main.room.CH, "bottom-floor recovery never returns to a rooftop checkpoint")
+	for ticket_seed in [3, 42, 65]:
+		main.new_run(ticket_seed, false)
+		main.start_district()
+		var cast: Array = main.room.lv.enemies
+		var ushers := cast.filter(func(enemy): return enemy.has("ticket_floor"))
+		var partners := cast.filter(func(enemy): return enemy.get("ticket_partner", false))
+		check(ushers.size() == 1 and partners.size() == 1, "Downtown seed %d pairs the usher with one smoke afreet" % ticket_seed)
+		if ushers.size() != 1 or partners.size() != 1:
+			continue
+		var usher: Dictionary = ushers[0]
+		var combat = main.combat
+		var target: float = usher.x + 58.0
+		var feet: float = usher.ticket_floor
+		usher.cd = 0.0
+		P.x = target - 10.0
+		P.y = feet - P.H
+		P.hp = 100
+		combat._update_ticket_usher(usher, target, feet)
+		check(usher.state == "wind" and P.hp == 100 and not combat._ticket_partner_can_attack(partners[0]),
+			"the ticket warning is safe and the smoke partner waits")
+		if usher.state == "wind":
+			usher.t = usher.native.wind
+			P.y -= 30.0
+			combat._update_ticket_usher(usher, target, feet - 30.0)
+			check(usher.state == "rewind" and P.hp == 100, "a jump clears the ticket strip and leaves a recovery window")
+		usher.cd = 0.0
+		P.y = feet - P.H
+		P.inv = 0.0
+		combat._update_ticket_usher(usher, target, feet)
+		if usher.state == "wind":
+			usher.t = usher.native.wind
+			combat._update_ticket_usher(usher, target, feet)
+		check(P.hp < 100, "standing in the marked ticket strip until the snap deals damage")
 	for route65 in [0, 1]:
 		main.new_run(65, false)
 		main.start_district()

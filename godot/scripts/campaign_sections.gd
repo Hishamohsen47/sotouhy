@@ -109,7 +109,7 @@ static func space_encounters(room: Node, district: int, night: int) -> void:
 	var kept: Array = []
 	for enemy in level.enemies:
 		var position := Vector2(enemy.x, enemy.y)
-		if district == 0 and night == 0 and position.distance_to(start) < 205.0:
+		if district == 0 and night == 0 and position.distance_to(start) < 205.0 and not enemy.has("ticket_floor"):
 			continue
 		if enemy.type == "smoke" and not enemy.get("elite", false):
 			if stop.has("deck") and absf(position.x - stop.x) < stop.deck.w * 0.5 and absf(enemy.y + enemy.h - stop.y) < 34.0:

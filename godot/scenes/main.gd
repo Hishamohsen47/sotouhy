@@ -898,13 +898,18 @@ func start_district(play_music := true) -> void:
 	if lvd.get("landscape", "") == "harbour":
 		lvd.returning_harbour = "delivered" in Save.district_progress(11)
 	if not run.daily:
-		lvd.enemies.append(preload("res://scripts/district_afareet.gd").place(room, di, loop))
+		var native := preload("res://scripts/district_afareet.gd").place(room, di, loop)
+		lvd.enemies.append(native)
+		if di == 0:
+			native.ticket_floor = native.y + native.h
 		if run.get("crossroads", false):
 			preload("res://scripts/roaming_cast.gd").place(room, seed_value, di, loop)
 	_setup_ardi()
 	_setup_arena()
 	if not run.daily:
 		CampaignSections.space_encounters(room, di, loop)
+		if di == 0:
+			_setup_ticket_encounter()
 	if play_music and room.lv.get("event", "") == "ramadan":
 		Audio.song("ramadan")   # Ramadan night has its own tune (and a drum, like the mesaharati's)
 		unlock_page("ramadan")
@@ -2206,13 +2211,51 @@ func first_route_reward(door: Dictionary) -> int:
 		return -1
 	return room.lv.exits.find(door) if door.get("to") != null else -1
 
+func _setup_ticket_encounter() -> void:
+	var enemies: Array = room.lv.enemies
+	for usher in enemies:
+		if not usher.has("ticket_floor"):
+			continue
+		var foot := Vector2.ZERO
+		for cell in room.cells:
+			if cell.kind == "closed" or room.lv.maze.dist[cell.i] < 2 or room.lv.exits.any(func(door): return door.cell == cell.i):
+				continue
+			foot = CampaignSections._find_floor(room, cell, 5)
+			if foot != Vector2.ZERO:
+				break
+		if foot == Vector2.ZERO:
+			return
+		usher.x = foot.x - usher.w * 0.5
+		usher.y = foot.y - usher.h
+		usher.home_y = usher.y
+		usher.ticket_floor = foot.y
+		var position := Vector2(foot.x + 115.0, foot.y - 40.0)
+		var partner: Dictionary = {}
+		for enemy in enemies:
+			if enemy.type == "smoke" and not enemy.get("elite", false) and Vector2(enemy.x, enemy.y).distance_to(position) < 185.0:
+				partner = enemy
+				break
+		if partner.is_empty():
+			partner = {type = "smoke", w = 24, h = 40, hp = 30.0, max = 30.0, state = "chase",
+				t = 0.0, cd = 0.0, face = -1, flash = 0.0, anim = 0.0, dead = false}
+			enemies.append(partner)
+		partner.merge({x = position.x, y = position.y, min_x = foot.x - 75.0,
+			max_x = foot.x + 123.0, vx = 0.0, vy = 0.0, ticket_partner = true}, true)
+		return
+
+func _shift_preview(express: bool) -> String:
+	if express:
+		return Lang.t("Express · %s if on time" % Menus.money(25), "إكسبريس · %s لو وصلت في المعاد" % Menus.money(25))
+	return Lang.t("Supplies · flask refill + finale cache", "تموين · تعبئة القارورة + مؤن في الآخر")
+
 func door_preview(door: Dictionary) -> String:
 	var label := door_destination(door)
-	if di == 0 and not run.daily and run.stage == 0 and loop > 0:
-		label += " · " + _shift_name("express" if room.lv.exits.find(door) == 0 else "supplies")
-	match first_route_reward(door):
-		0: return label + " · " + _shift_name("express") + " · +" + Menus.money(ROOFTOP_ROUTE_COINS)
-		1: return label + " · " + _shift_name("supplies")
+	if di == 0 and not run.daily and run.stage == 0 and door.get("to") != null:
+		var index: int = room.lv.exits.find(door)
+		if index >= 0:
+			label += " · " + _shift_preview(index == 0)
+			if first_route_reward(door) == 0:
+				label += Lang.t(" · +%s now" % Menus.money(ROOFTOP_ROUTE_COINS), " · +%s دلوقتي" % Menus.money(ROOFTOP_ROUTE_COINS))
 	if door.get("to") == null:
 		return label
 	var destination: int = EgyptRoutes.GATEWAYS.get(int(door.to), -1)
