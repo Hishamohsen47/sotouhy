@@ -512,6 +512,7 @@ func _test_round92_save_retry(main: Node) -> void:
 	main.run.live = true
 	Save.PATH = folder + "/profile.json"
 	main.start_district(false)
+	main.nour.flasks = 2
 	var delivery_door: Dictionary = main.room.lv.exits[0]
 	var flasks_before: int = main.nour.flasks
 	var coins_before: int = main.nour.coins
@@ -523,16 +524,7 @@ func _test_round92_save_retry(main: Node) -> void:
 		Save.route_discovery().delivered_ids.is_empty() and Save.meta.suspend.run.delivered == 0,
 		"Round 92 Task 5: failed delivery persistence rolls back route, rewards, discovery and suspend")
 	Save.PATH = folder + "/profile.json"
-	print("ROUND92_RETRY delivery before retry ", JSON.stringify({
-		state = main.state, live = main.run.get("live", false), entry_saved = main.run.get("policy_entry_saved", false),
-		accept = main._policy_accept_delivery(delivery_door), route = main.run.route, doors = main.run.route_doors,
-		physical = main.room.lv.exits, discovery = Save.route_discovery(), save_path = Save.PATH
-	}))
 	main._deliver(delivery_door)
-	print("ROUND92_RETRY delivery after retry ", JSON.stringify({
-		state = main.state, delivered = main.run.delivered, route = main.run.route,
-		flasks = main.nour.flasks, discovery = Save.route_discovery()
-	}))
 	check(main.run.delivered == 1 and main.run.route.size() == 2 and
 		main.nour.flasks == flasks_before + 1 and Save.route_discovery().delivered_ids.has(0),
 		"Round 92 Task 5: retry commits the delivery and its normal flask exactly once")
@@ -800,6 +792,110 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	main.nour.trail = old_trail
 	main.nour.flasks = old_flasks
 	main.nour.coins = old_coins
+
+func _test_round92_finale_gates(main: Node) -> void:
+	var P = preload("res://scripts/route_policy.gd")
+	var old_path: String = Save.PATH
+	var old_settings_path: String = Save.SET_PATH
+	var old_meta: Dictionary = Save.meta.duplicate(true)
+	var old_slot: int = Save.current_slot
+	var old_run: Dictionary = main.run.duplicate(true)
+	var old_di: int = main.di
+	var old_loop: int = main.loop
+	var old_seed: int = main.seed_value
+	var old_state: String = main.state
+	var old_practice: bool = main.practice
+	var folder := "user://round92_finale_gate_test_%d" % OS.get_process_id()
+	var absolute_folder := ProjectSettings.globalize_path(folder)
+	check(DirAccess.make_dir_recursive_absolute(absolute_folder) == OK, "Round 92 Task 5: isolated finale gate directory")
+	Save.PATH = folder + "/profile.json"
+	Save.SET_PATH = folder + "/settings.cfg"
+	Save.current_slot = 0
+	var discovery := {v = 1, intro_completed = true, legacy_open = true, visited_ids = [0], delivered_ids = [0]}
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1, wins = 0, story = [], route_discovery = discovery.duplicate(true), leila_rescued = false}
+	var all_policy: Dictionary = P.freeze(discovery)
+	main.practice = false
+	# Regular Giza remains gated by its boss and keeps the first rescue.
+	main.new_run(42, false)
+	main.run.route_policy = all_policy.duplicate(true)
+	main.run.route = [0, 1, 3]
+	main.run.stage = 2
+	main.run.delivered = 2
+	main.run.district_times = [20.0, 20.0]
+	main.run.time = 40.0
+	main.run.live = true
+	main.di = 3
+	main.run.route_doors = main._policy_offers()
+	main.start_district(false)
+	var giza_door: Dictionary = main.room.lv.exits[0]
+	main.run.explore_delivery = false
+	main.room.lv.boss_pending = true
+	main.room.lv.mid_pending = false
+	main.combat.boss = null
+	main.nour.place(Vector2(giza_door.zone.x + giza_door.zone.w / 2.0 - main.nour.W / 2.0,
+		giza_door.zone.y + giza_door.zone.h - main.nour.H - 1.0))
+	main._try_delivery_door()
+	check(main.run.delivered == 2, "Round 92 Task 5: regular Giza cannot be delivered while its boss remains pending")
+	main.room.lv.boss_pending = false
+	main._try_delivery_door()
+	check(main.run.delivered == 3 and main.can_continue(), "Round 92 Task 5: regular Giza accepts the saved terminal after its boss gate clears")
+	main._after_deliver()
+	check(main.state in ["cut", "over"] and Save.meta.wins == 1 and Save.meta.leila_rescued,
+		"Round 92 Task 5: Giza retains its existing ending and first Leila rescue semantics")
+	var giza_wins: int = int(Save.meta.wins)
+	if main.can_continue():
+		main.continue_run()
+	check(int(Save.meta.wins) == giza_wins and main.state == "over",
+		"Round 92 Task 5: Continue after a committed Giza story cannot count the same win twice")
+	# Harbour's existing landmark requirement remains in force for a regional terminal.
+	main.new_run(42, false)
+	main.run.route_policy = all_policy.duplicate(true)
+	main.run.route = [0, 2, 10, 11]
+	main.run.stage = 3
+	main.run.delivered = 3
+	main.run.district_times = [20.0, 20.0, 20.0]
+	main.run.time = 60.0
+	main.run.live = true
+	main.di = 11
+	main.run.route_doors = main._policy_offers()
+	main.start_district(false)
+	var harbour_door: Dictionary = main.room.lv.exits[0]
+	main.run.explore_delivery = false
+	main.room.lv.boss_pending = false
+	main.room.lv.mid_pending = false
+	main.combat.boss = null
+	main.room.lv.landmark.visited = false
+	main.nour.place(Vector2(harbour_door.zone.x + harbour_door.zone.w / 2.0 - main.nour.W / 2.0,
+		harbour_door.zone.y + harbour_door.zone.h - main.nour.H - 1.0))
+	main._try_delivery_door()
+	check(main.run.delivered == 3, "Round 92 Task 5: Harbour regional transfer still requires its landmark visit")
+	main.room.lv.landmark.visited = true
+	main._try_delivery_door()
+	check(main.run.delivered == 4 and main.can_continue(),
+		"Round 92 Task 5: Harbour regional transfer accepts its terminal after the landmark gate")
+	var regional_wins: int = int(Save.meta.wins)
+	main._after_deliver()
+	check(main.state in ["cut", "over"] and int(Save.meta.wins) == regional_wins + 1 and Save.meta.leila_rescued,
+		"Round 92 Task 5: regional transfer retains its own ending without repeating the first rescue")
+	var committed_wins: int = int(Save.meta.wins)
+	if main.can_continue():
+		main.continue_run()
+	check(int(Save.meta.wins) == committed_wins and main.state == "over",
+		"Round 92 Task 5: Continue after a committed regional story cannot count the same win twice")
+	for file_path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH]:
+		if FileAccess.file_exists(file_path):
+			DirAccess.remove_absolute(file_path)
+	DirAccess.remove_absolute(absolute_folder)
+	Save.PATH = old_path
+	Save.SET_PATH = old_settings_path
+	Save.current_slot = old_slot
+	Save.meta = old_meta
+	main.run = old_run
+	main.di = old_di
+	main.loop = old_loop
+	main.seed_value = old_seed
+	main.state = old_state
+	main.practice = old_practice
 
 func _test_round91_prop_guidance() -> void:
 	var sections := preload("res://scripts/campaign_sections.gd")
@@ -3172,6 +3268,7 @@ func _ready() -> void:
 	_test_round92_policy_lifecycle(main)
 	_test_round92_delivery_contracts(main)
 	_test_round92_contracts_and_local_terminals(main)
+	_test_round92_finale_gates(main)
 	_test_round92_save_retry(main)
 	_test_save_slots(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
