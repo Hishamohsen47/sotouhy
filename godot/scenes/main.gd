@@ -741,7 +741,7 @@ func _validate_policy_snapshot(snapshot: Dictionary) -> bool:
 		if int(district) not in currently_allowed:
 			return false
 	for district in policy.delivered_at_start:
-		if district not in discovery.delivered_ids:
+		if int(district) not in discovery.delivered_ids:
 			return false
 	var daily = saved_run.get("daily", false)
 	if not daily is bool or daily:
