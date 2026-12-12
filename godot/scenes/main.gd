@@ -497,7 +497,12 @@ func _policy_descriptor_matches(left: Dictionary, right: Dictionary) -> bool:
 func _policy_accept_delivery(ex: Dictionary) -> bool:
 	if not _policy_active() or practice or state != "play" or not run.get("live", false) or run.get("daily", false):
 		return false
-	if not run.get("policy_entry_saved", false) or run.get("policy_terminal_delivered", false):
+	if not run.get("policy_entry_saved", false):
+		var entry_error: Error = _policy_record_entry()
+		if entry_error != OK:
+			hud.say("Campaign entry could not be saved. Delivery remains locked until the save succeeds.", "دخول المنطقة ما اتحفظش. التسليم هيفضل مقفول لحد ما الحفظ ينجح.", 4.0)
+			return false
+	if run.get("policy_terminal_delivered", false):
 		return false
 	var prefix := _policy_prefix()
 	if prefix.is_empty() or int(prefix[-1]) != di or run.route.size() != prefix.size():
@@ -2546,14 +2551,31 @@ func _update_shift_pickup() -> void:
 	var pickup: Dictionary = room.lv.get("shift_pickup", {})
 	if pickup.is_empty() or not nour._overlap(pickup):
 		return
-	run.shift.picked_up = true
-	room.lv.erase("shift_pickup")
-	nour.flasks = mini(nour.MAX_FLASKS, nour.flasks + 1)
+	if _policy_active():
+		var previous_run: Dictionary = run.duplicate(true)
+		var previous_meta: Dictionary = Save.meta.duplicate(true)
+		var previous_flasks: int = nour.flasks
+		run.shift.picked_up = true
+		room.lv.erase("shift_pickup")
+		nour.flasks = mini(nour.MAX_FLASKS, nour.flasks + 1)
+		var checkpoint_error: Error = _policy_checkpoint(false)
+		if checkpoint_error != OK:
+			run = previous_run
+			Save.meta = previous_meta
+			nour.flasks = previous_flasks
+			room.lv.shift_pickup = pickup
+			room.refresh()
+			hud.say("Supplies could not be saved. The cache and flask are restored; retry the pickup.", "التموين ما اتحفظش. الكاش والجرعة رجعوا؛ جرّب تلمّهم تاني.", 4.0)
+			return
+	else:
+		run.shift.picked_up = true
+		room.lv.erase("shift_pickup")
+		nour.flasks = mini(nour.MAX_FLASKS, nour.flasks + 1)
+		if run.get("live", false):
+			_suspend()
 	hud.say("Supplies collected. A cache will be waiting at the finale.", "التموين اتلمّ. فيه مؤن مستنياك في آخر المشوار.", 4.0)
 	Audio.sfx("pick")
 	room.refresh()
-	if run.get("live", false):
-		_suspend()
 
 func _settle_shift() -> void:
 	var shift: Dictionary = run.get("shift", {})
