@@ -805,6 +805,12 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	main.run.explore_delivery = false
 	var signal_door: Dictionary = main.room.lv.exits[0]
 	main.nour.place(Vector2(signal_door.zone.x + signal_door.zone.w / 2.0 - main.nour.W / 2.0, signal_door.zone.y + signal_door.zone.h - main.nour.H - 1.0))
+	var guard: Dictionary = main.room.lv.tower_guard
+	var guard_glow := Rect2(guard.x + 32 - 140, guard.y + 30 - 140, 280, 280)
+	main.lights._glows.clear()
+	main.lights._collect_glows(guard_glow)
+	check(main.lights._glows.any(func(glow): return glow[0] == guard_glow),
+		"Round 92 Task 7: the Last Call guardian has a glow without a boss phase")
 	var signal_before: int = main.run.delivered
 	main._try_delivery_door()
 	check(main.run.delivered == signal_before, "Round 92 Task 5: Last Call refuses delivery while relays remain untuned")
