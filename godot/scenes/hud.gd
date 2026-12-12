@@ -197,14 +197,15 @@ func _process(dt: float) -> void:
 	# The ordinary door, relay, ticket and achievement prompts keep their original dock.
 	var long_contract: bool = door_action.visible and not relay_near and main.di == 0 and main.run.stage == 0 \
 		and not main.run.daily and main.run.get("far_exits", false) and main.room.lv.exits.find(near_door) == 0
-	var door_dock := 375.0 if long_contract and not touch else dock
-	var door_margin := 234.0 if long_contract and touch else 145.0
+	# The boss name and health bar occupy the bottom center while combat is active.
+	var door_dock := 340.0 if fighting_boss else (375.0 if long_contract and not touch else dock)
+	var door_margin := 234.0 if touch and (long_contract or fighting_boss) else 145.0
 	door_action.offset_left = door_margin
 	door_action.offset_right = -door_margin
 	msg.offset_top = door_dock
 	msg.offset_bottom = door_dock + 44.0
 	door_action.offset_top = door_dock + 47.0
-	door_action.offset_bottom = door_dock + 47.0 + maxf(30.0, door_action.get_minimum_size().y) if long_contract else dock + 77.0
+	door_action.offset_bottom = door_dock + 47.0 + maxf(30.0, door_action.get_minimum_size().y) if long_contract or fighting_boss else dock + 77.0
 	ticket_hint.offset_top = dock + 47.0
 	ticket_hint.offset_bottom = dock + 77.0
 	ach.offset_top = dock + 47.0
