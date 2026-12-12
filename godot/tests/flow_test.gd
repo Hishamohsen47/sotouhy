@@ -102,6 +102,22 @@ func _test_round91_invalid_suspend_numbers(main: Node) -> void:
 	Save.meta.suspend = valid
 	check(main.can_continue(), "Round 91: valid Continue snapshot is restored")
 
+func _test_round91_prop_guidance() -> void:
+	var sections := preload("res://scripts/campaign_sections.gd")
+	var trials := preload("res://scripts/district_trials.gd")
+	var steam: Array = sections.STOPS[5]
+	var hay: Array = sections.STOPS[6]
+	var pump: Array = sections.PHOTO_STOPS[6]
+	check(steam[2].contains("walk") and steam[3].contains("امشي"), "Round 91: Helwan stop directs a walking route instead of a steam launch (EN/AR)")
+	check(hay[2].contains("landing") and hay[3].contains("النزلة"), "Round 91: El-Shobak stop describes a soft landing instead of a bounce (EN/AR)")
+	check(pump[2].contains("Jump onto the loft deck") and pump[3].contains("نطّ على منصة الغيّة"), "Round 91: pump stop directs an ordinary jump onto the deck (EN/AR)")
+	var vent_trial: Dictionary = trials.TRIALS[5]
+	var hay_trial: Dictionary = trials.TRIALS[6]
+	check(vent_trial.task[0].contains("while it blows") and vent_trial.task[1].contains("وهي بتنفّس"), "Round 91: Boiler roof teaches the actual active-vent objective (EN/AR)")
+	check(hay_trial.task[0].contains("Land on the haystack") and hay_trial.task[1].contains("انزل على كومة القش"), "Round 91: Haystack lookout teaches the actual landing objective (EN/AR)")
+	var achievement: Dictionary = Save.ACH.filter(func(item): return item.id == "local")[0]
+	check(achievement.d[0].contains("heal") and achievement.d[0].contains("land on") and achievement.d[1].contains("رجّع صحتك") and achievement.d[1].contains("انزل على"), "Round 91: Local knowledge teaches healing and landing instead of removed boosts (EN/AR)")
+
 func steps(main: Node, secs: float) -> void:
 	for i in int(secs * 120):
 		main._physics_process(1.0 / 120)
@@ -1268,6 +1284,7 @@ func _ready() -> void:
 	C30._upd_props(0.01)
 	check(P.vy == 0.0 and P.ground, "landing on a haystack no longer launches Sotouhy")
 	check(Save.has_ach("local"), "a vent, a pool and a haystack earn Local knowledge")
+	_test_round91_prop_guidance()
 	# Round 31: every Workshop entry unlocks into the matching loot pool.
 	var gear31 := preload("res://scripts/workshop_gear.gd").GEAR
 	for id in gear31:

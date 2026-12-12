@@ -2659,8 +2659,8 @@ func _draw_express(t: float) -> void:
 		draw_string(f, Vector2(cc.x - tw / 2, Y - 18), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 ## round 30: the new districts' props (main._setup_props). A steam vent puffs for 0.9 s every 3.2 s and
-## launches whoever is over it (afareet get knocked up too); a pool heals 4 a second (up to 15 per pool)
-## (a slow, safe heal); a haystack bounces you higher than a spring and softens a slam.
+## damages and knocks up eligible afareet but does not launch the player; a pool heals 4 a second (up to 15 per pool)
+## (a slow, safe heal); a haystack softens a landing without launching the player.
 const VENT_CYCLE := 3.2
 const VENT_ON := 0.9
 func _upd_props(dt: float) -> void:

@@ -7,8 +7,8 @@ const STOPS := {
 	2: ["Nile pulleys", "بكر النيل", "Wait for the first plank, then step across to the second.", "استنى اللوح الأول وبعدين عدّي على التاني.", "8edddd"],
 	3: ["Before the pyramids", "قدّام الأهرامات", "Take a breath. Watch the Afreet’s wind-up and move before it lands.", "خد نفسك. راقب العفريت وهو بيحضّر الضربة واتحرّك قبل ما تنزل.", "ffb16b"],
 	4: ["Villa garden", "جنينة الفيلا", "The raised planter gives you a higher route past the villa garden.", "حوض الزرع العالي بيدّيك سكة فوق جنينة الفيلا.", "9ad995"],
-	5: ["Steam roofs", "سطوح البخار", "The vents fire in sequence. Catch the first burst and land past the second.", "فتحات البخار بتشتغل ورا بعض. اركب أول دفعة وانزل بعد التانية.", "b7e0de"],
-	6: ["Canal and lofts", "الترعة والغيّات", "Stay low by the canal or bounce up to the pigeon loft.", "امشي واطي جنب الترعة أو نطّ من القش لحد الغيّة.", "e3ce83"],
+	5: ["Steam roofs", "سطوح البخار", "Watch the steam puffs and walk across the roof.", "خلي عينك على فتحات البخار وامشي على السطح.", "b7e0de"],
+	6: ["Canal and lofts", "الترعة والغيّات", "Follow the canal. Haystacks soften your landing.", "امشي جنب الترعة. كومات القش بتطرّي النزلة.", "e3ce83"],
 	7: ["Mint garden", "جنينة النعناع", "The planters move slowly. Use the middle deck to change lifts.", "الأحواض بتمشي بالراحة. بدّل المنصّة من اللوح اللي في النص.", "91d5a6"],
 	8: ["Scaffold crossing", "معدّية السقالات", "The hanging decks move quickly. Stop on the fixed landing to time the next jump.", "السقالات بتتحرّك بسرعة. اقف على البسطة الثابتة وظبّط النطّة.", "f7b381"],
 	9: ["Teseen service roofs", "سطوح خدمات التسعين", "Take the service cradles above the avenue before heading east.", "اركب منصات الصيانة فوق الشارع قبل ما تروح شرق.", "8edddd"],
@@ -18,7 +18,7 @@ const STOPS := {
 const PHOTO_STOPS := {
 	0: ["Corner balconies", "بلكونات الناصية", "The balconies climb over the shopfront. You can also pass at street level.", "اطلع من بلكونات الناصية فوق المحلات، أو كمّل من الشارع.", "ffd085", "corner_balcony"],
 	5: ["Metro footbridge", "كوبري المترو", "Climb to the blue walkway or pass under the canopy.", "اطلع للمعدّية الزرقا، أو كمّل من تحت المظلة.", "9ed3f2", "metro_walkway"],
-	6: ["Irrigation pump", "طلمبة الري", "Follow the canal below the pump or use the haystack to reach the loft.", "امشي جنب الترعة تحت الطلمبة، أو نط من القش للغيّة.", "c9dfa0", "canal_loft"],
+	6: ["Irrigation pump", "طلمبة الري", "Jump onto the loft deck, or follow the canal below the pump.", "نطّ على منصة الغيّة، أو امشي جنب الترعة تحت الطلمبة.", "c9dfa0", "canal_loft"],
 }
 
 static func stop_at(room: Node, district: int, night: int, references := false) -> Dictionary:
