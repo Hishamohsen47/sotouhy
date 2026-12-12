@@ -3461,8 +3461,8 @@ func _show_over(won: bool) -> void:
 	receipt.append([])
 	receipt.append([Lang.t("TOTAL", "الإجمالي"), str(sc)])
 	var names := []
-	var night_length := completed + int(current_pending) if policy_mode else run.route.size()
-	var log_count := night_length if policy_mode else maxi(1, run.delivered + (0 if won else 1))
+	var night_length: int = completed + int(current_pending) if policy_mode else run.route.size()
+	var log_count: int = night_length if policy_mode else maxi(1, run.delivered + (0 if won else 1))
 	for i in run.route.slice(0, log_count):
 		if i >= 0:
 			names.append("Last Call" if i == 3 and run.get("final_signal", false) else data.districts[i].name)
