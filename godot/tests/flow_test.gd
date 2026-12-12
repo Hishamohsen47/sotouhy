@@ -103,7 +103,6 @@ func _test_round91_invalid_suspend_numbers(main: Node) -> void:
 	check(main.can_continue(), "Round 91: valid Continue snapshot is restored")
 
 func _test_round92_policy_lifecycle(main: Node) -> void:
-	print("ROUND92_TASK4: lifecycle begin")
 	var required := ["_begin_policy_night", "_policy_active", "_policy_prefix", "_policy_terminal", "_validate_policy_snapshot", "_policy_offers"]
 	var api_ok := true
 	for method in required:
@@ -132,7 +131,6 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	main.practice = false
 	main.new_run(42, false)
 	var begin_error: Error = main._begin_policy_night()
-	print("ROUND92_TASK4: policy frozen: ", begin_error)
 	check(begin_error == OK and main._policy_active(), "Round 92 Task 4: a fresh normal night explicitly freezes guided policy")
 	check(main._policy_prefix() == [0] and main.run.route == [0] and main.run.stage == 0 and main.di == 0,
 		"Round 92 Task 4: the guided prefix starts at Downtown without legacy placeholders")
@@ -141,29 +139,10 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 		"Round 92 Task 4: guided Downtown exposes one Islamic Cairo door without a contract")
 	main.run.live = true
 	main.start_district(false)
-	print("ROUND92_TASK4: guided district generated")
 	var physical: Array = main.room.lv.exits
 	check(physical.size() == 1 and physical[0].to == 1 and physical[0].contract == "" and main.run.route_doors == guided_offers,
 		"Round 92 Task 4: the generated physical door matches the frozen descriptor")
 	var guided_snapshot: Dictionary = Save.meta.get("suspend", {})
-	var debug_run: Dictionary = guided_snapshot.get("run", {})
-	var debug_discovery: Dictionary = Save.route_discovery()
-	print("ROUND92_TASK4: snapshot diagnostics ", JSON.stringify({
-		snapshot_keys = guided_snapshot.keys(), di = guided_snapshot.get("di"), loop = guided_snapshot.get("loop"),
-		seed = guided_snapshot.get("seed"), kiosk = guided_snapshot.get("kiosk"),
-		run_keys = debug_run.keys(), run_seed = debug_run.get("seed"), stage = debug_run.get("stage"),
-		route = debug_run.get("route"), time = debug_run.get("time"), district_times = debug_run.get("district_times"),
-		final_signal = debug_run.get("final_signal"), policy = debug_run.get("route_policy"),
-		doors = debug_run.get("route_doors"), discovery = debug_discovery,
-		policy_valid = P.valid_policy(debug_run.get("route_policy")),
-		discovery_valid = P.valid_discovery(debug_discovery),
-		available = P.available_ids(debug_discovery),
-		paths = P.paths(debug_run.get("route", []), debug_run.get("route_policy", {})),
-		expected_doors = P.offer(debug_run.get("route", []), debug_run.get("route_policy", {}), 42, 0),
-		float_int_equal = 1.0 == 1, float_int_membership = 1.0 in [0, 1, 3],
-		allowed_membership = debug_run.get("route_policy", {}).get("allowed_ids", []).all(func(id): return id in P.available_ids(debug_discovery)),
-		door_to_equal = debug_run.get("route_doors", [{}])[0].get("to") == P.offer(debug_run.get("route", []), debug_run.get("route_policy", {}), 42, 0)[0].get("to")
-	}))
 	check(main.can_continue() and main._validate_policy_snapshot(guided_snapshot),
 		"Round 92 Task 4: the post-generation active snapshot is safe to Continue")
 	var stray_marker: Dictionary = guided_snapshot.duplicate(true)
@@ -192,7 +171,6 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 		"Round 92 Task 4: repeated entry and delivery events are idempotent")
 	check(main.can_continue(), "Round 92 Task 4: a frozen Continue snapshot survives later profile unlocks")
 	main.continue_run()
-	print("ROUND92_TASK4: active Continue restored")
 	check(main._policy_active() and main.run.route_policy == frozen and main.run.route == [0] and main.run.route_doors == frozen_offers,
 		"Round 92 Task 4: Continue restores the frozen policy, prefix and offers")
 	main.loop = 2
@@ -203,13 +181,17 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	check(main._policy_active() and Save.route_discovery() == delivered_profile and not Save.meta.has("suspend"),
 		"Round 92 Task 4: death clears the suspended run without rolling back persistent discovery")
 	main.replay()
-	print("ROUND92_TASK4: death and Replay complete")
 	check(main.loop == 2 and main.seed_value == 42 and main.run.route_policy == replay_policy and main.run.route == [0] and main.run.route_doors == replay_offers,
 		"Round 92 Task 4: Replay retains this night's frozen policy, seed and loop")
 	main.new_run(42, false)
 	var fresh_error: Error = main._begin_policy_night()
 	check(fresh_error == OK and not main.run.route_policy.guided and 10 in main.run.route_policy.allowed_ids and 11 in main.run.route_policy.allowed_ids,
 		"Round 92 Task 4: a subsequent new night freezes newly earned profile eligibility")
+	main.run.live = true
+	main.start_district(false)
+	var later_snapshot: Dictionary = Save.meta.get("suspend", {})
+	check(main.can_continue() and main._validate_policy_snapshot(later_snapshot),
+		"Round 92 Task 4: a later-night snapshot validates JSON-normalized delivered eligibility")
 	var progressed_discovery: Dictionary = Save.route_discovery().duplicate(true)
 	var all_discovery := {v = 1, intro_completed = false, legacy_open = true, visited_ids = [], delivered_ids = []}
 	Save.meta.route_discovery = all_discovery.duplicate(true)
@@ -305,7 +287,6 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 		{route = [0, 2, 10, 11], id = 11, final_signal = false, kind = "regional"}
 	]
 	for item in terminal_cases:
-		print("ROUND92_TASK4: terminal generator start ", item.kind, " ", item.id)
 		main.new_run(42, false)
 		main.loop = 1 if item.final_signal else 0
 		main.run.route_policy = signal_policy if item.final_signal else all_policy
@@ -315,7 +296,6 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 		main.run.final_signal = item.final_signal
 		main.run.route_doors = main._policy_offers()
 		main.start_district(false)
-		print("ROUND92_TASK4: terminal generator complete ", item.kind, " ", item.id)
 		var exits: Array = main.room.lv.get("exits", [])
 		var terminal_ok: bool = main._policy_terminal() and exits.size() == 1 and exits[0].get("to") == null
 		if item.kind == "tower":
@@ -324,7 +304,6 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 			terminal_ok = terminal_ok and main.room.lv.has("landscape")
 		check(terminal_ok, "Round 92 Task 4: %s district %d uses its actual terminal generator" % [item.kind, item.id])
 	Save.meta.route_discovery = progressed_discovery
-	print("ROUND92_TASK4: terminal generators complete")
 	main.new_run(77, false)
 	main.run.live = true
 	main.start_district(false)
@@ -345,7 +324,6 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	main.start_district(false)
 	check(main.can_continue() and main.run.daily and not main._policy_active(),
 		"Round 92 Task 4: Daily City remains isolated on the legacy snapshot path")
-	print("ROUND92_TASK4: legacy and Daily isolation complete")
 	var blocker := folder + "/not_directory"
 	var blocker_file := FileAccess.open(blocker, FileAccess.WRITE)
 	if blocker_file:
@@ -365,7 +343,6 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	Save.PATH = old_path
 	Save.SET_PATH = old_settings_path
 	Save.current_slot = old_slot
-	print("ROUND92_TASK4: lifecycle complete")
 	Save.meta = old_meta
 	main.run = old_run
 	main.di = old_di
