@@ -328,6 +328,13 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	main.start_district(false)
 	check(main.can_continue() and main.run.daily and not main._policy_active(),
 		"Round 92 Task 4: Daily City remains isolated on the legacy snapshot path")
+	var before_practice_discovery: Dictionary = Save.route_discovery().duplicate(true)
+	main.practice = true
+	main.new_run(89, false)
+	var practice_begin: Error = main._begin_policy_night()
+	check(practice_begin == ERR_INVALID_PARAMETER and not main._policy_active() and Save.route_discovery() == before_practice_discovery,
+		"Round 92 Task 5: practice runs cannot initialize or unlock the geography policy")
+	main.practice = false
 	var blocker := folder + "/not_directory"
 	var blocker_file := FileAccess.open(blocker, FileAccess.WRITE)
 	if blocker_file:
@@ -391,6 +398,18 @@ func _test_round92_delivery_contracts(main: Node) -> void:
 		"Round 92 Task 5: actual Downtown entry records a visit but not a delivery")
 	if api_ok:
 		var door: Dictionary = main.room.lv.exits[0]
+		var flasks_at_entry: int = main.nour.flasks
+		var forged_door: Dictionary = door.duplicate(true)
+		forged_door.to = 3
+		main._deliver(forged_door)
+		check(main.run.delivered == 0 and main.run.route == [0] and main.nour.flasks == flasks_at_entry,
+			"Round 92 Task 5: a forged unavailable destination cannot consume the physical door or award a delivery")
+		var frozen_descriptors: Array = main.run.route_doors.duplicate(true)
+		main.run.route_doors[0].to = 3
+		main._deliver(door)
+		check(main.run.delivered == 0 and main.run.route == [0] and main.nour.flasks == flasks_at_entry,
+			"Round 92 Task 5: a stale frozen door descriptor is rejected without changing run state")
+		main.run.route_doors = frozen_descriptors
 		main.run.explore_delivery = false
 		main.room.lv.boss_pending = false
 		main.room.lv.mid_pending = false
@@ -428,6 +447,28 @@ func _test_round92_delivery_contracts(main: Node) -> void:
 		var next_entry: Dictionary = Save.route_discovery()
 		check(main.di == 1 and main.run.stage == 1 and main.run.route == [0, 1] and main.run.get("policy_entry_saved", false) and next_entry.visited_ids.has(1),
 			"Round 92 Task 5: kiosk selection advances the prefix and records the next actual district entry")
+		var guided_second_door: Dictionary = main.room.lv.exits[0]
+		main.run.explore_delivery = false
+		main.room.lv.boss_pending = false
+		main.room.lv.mid_pending = false
+		main.combat.boss = null
+		main.nour.place(Vector2(guided_second_door.zone.x + guided_second_door.zone.w / 2.0 - main.nour.W / 2.0,
+			guided_second_door.zone.y + guided_second_door.zone.h - main.nour.H - 1.0))
+		var second_interacted: bool = main._try_delivery_door()
+		var before_guided_terminal: Dictionary = Save.route_discovery()
+		check(second_interacted and main.run.delivered == 2 and main.run.route == [0, 1, 3] and
+			before_guided_terminal.delivered_ids.has(0) and before_guided_terminal.delivered_ids.has(1) and not before_guided_terminal.intro_completed,
+			"Round 92 Task 5: guided Islamic Cairo delivery advances to Giza without completing the introduction early")
+		main._after_deliver()
+		main._advance()
+		main.start_district(false)
+		var guided_terminal: Dictionary = main.room.lv.exits[0]
+		check(main._policy_terminal() and guided_terminal.get("to", null) == null,
+			"Round 92 Task 5: the guided three-stop journey generates a real terminal Giza exit")
+		main._deliver(guided_terminal)
+		var guided_completion: Dictionary = Save.route_discovery()
+		check(main.run.delivered == 3 and guided_completion.intro_completed and guided_completion.delivered_ids.has(3),
+			"Round 92 Task 5: only the guided Giza terminal delivery completes the introduction")
 	# Restore the harness-owned state and isolated profile.
 	for path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH]:
 		if FileAccess.file_exists(path):
@@ -504,6 +545,12 @@ func _test_round92_save_retry(main: Node) -> void:
 	main._try_delivery_door()
 	check(main.run.delivered == 1 and Save.route_discovery().visited_ids.has(0) and Save.route_discovery().delivered_ids.has(0),
 		"Round 92 Task 5: the same door retries entry persistence and then commits the delivery")
+	main._after_deliver()
+	main._advance()
+	main.start_district(false)
+	main._on_died("afareet")
+	check(Save.route_discovery().delivered_ids.has(0) and not Save.meta.has("suspend"),
+		"Round 92 Task 5: death after a real delivery clears Continue but preserves the earned profile discovery")
 
 	# A failed delivery transaction restores route, rewards and discovery before a safe retry.
 	Save.meta = {noor = 0, lv = {}, nickSeen = 1}
