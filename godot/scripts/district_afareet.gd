@@ -1,6 +1,7 @@
 extends RefCounted
 ## Each district owns a silhouette, a warning duration and a shot pattern.
 ## Shot columns are angle offset, speed, delay, and optional vertical acceleration.
+const TICKET_RECOVERY := 0.85
 const CAST := [
 	["Fathy and the Last Ticket", "فتحي وآخر تذكرة", "f3ae73", 0.85, [],
 		"His ticket roll marks the roof. Hop over the strip when it snaps, then close in while it rewinds.",
@@ -122,16 +123,15 @@ static func draw(canvas: CanvasItem, e: Dictionary) -> void:
 		tint = tint.lightened(0.32)
 	var id: int = spec.style
 	if e.has("ticket_strip") and (e.state == "wind" or e.state == "rewind"):
-		var strip: Rect2 = e.ticket_strip
-		var floor_line := strip.end.y - 2.0
-		if e.state == "wind":
-			canvas.draw_rect(strip, Color(0.95, 0.54, 0.24, 0.2))
-			canvas.draw_rect(strip, tint, false, 1.5)
-		var width: float = strip.size.x if e.state == "wind" else strip.size.x * maxf(0.0, 1.0 - e.t / 0.7)
-		if width > 0.0:
-			canvas.draw_rect(Rect2(strip.position.x, floor_line - 3.0, width, 5.0), tint)
-			for x in range(6, int(width), 10):
-				canvas.draw_line(Vector2(strip.position.x + x, floor_line - 3.0), Vector2(strip.position.x + x, floor_line + 1.0), Color("513541"), 1.0)
+		_draw_ticket_strip(canvas, e)
+	if e.has("ticket_floor") and e.has("last_cast") and e.anim - e.last_cast < TICKET_RECOVERY and e.state != "wind":
+		var foot := Vector2(e.x + e.w * 0.5, e.ticket_floor - 3.0)
+		for side in [-1, 1]:
+			var edge := foot + Vector2(side * 22.0, 0.0)
+			canvas.draw_line(edge, edge - Vector2(side * 8.0, 0.0), Color("101b24"), 4.0)
+			canvas.draw_line(edge, edge - Vector2(0.0, 8.0), Color("101b24"), 4.0)
+			canvas.draw_line(edge, edge - Vector2(side * 8.0, 0.0), Color("d7f5e8"), 2.0)
+			canvas.draw_line(edge, edge - Vector2(0.0, 8.0), Color("d7f5e8"), 2.0)
 	if e.type == "district":
 		_draw_character(canvas, e, at, tint)
 		return
@@ -160,6 +160,41 @@ static func draw(canvas: CanvasItem, e: Dictionary) -> void:
 		var charge := at + ray * (12 + fraction * 15)
 		canvas.draw_line(charge, at + ray * 64, Color(tint, 0.48), 1.5)
 		canvas.draw_circle(charge, 2.0 + fraction * 3.0, tint)
+
+## The marked rectangle is the actual hit area; the shrinking rail shows time, not a shrinking hitbox.
+static func _draw_ticket_strip(canvas: CanvasItem, e: Dictionary) -> void:
+	var strip: Rect2 = e.ticket_strip
+	var ink := Color("241c2b")
+	var paper := Color("fff0c5")
+	var floor_y := strip.end.y - 4.0
+	if e.state == "wind":
+		var tension := clampf(e.t / e.native.wind, 0.0, 1.0)
+		canvas.draw_rect(strip, Color(0.12, 0.08, 0.12, 0.56))
+		canvas.draw_rect(strip, ink, false, 4.0)
+		canvas.draw_rect(strip, paper, false, 2.0)
+		# A fixed, striped boundary and inward chevrons remain visible in monochrome.
+		for x in range(5, int(strip.size.x) - 3, 11):
+			var start := Vector2(strip.position.x + x, floor_y)
+			canvas.draw_line(start, start + Vector2(4.0, -6.0), paper, 2.0)
+		for side in [-1, 1]:
+			var x: float = strip.get_center().x + side * lerpf(strip.size.x * 0.5 - 6.0, 5.0, tension)
+			var tip := Vector2(x - side * 5.0, strip.position.y + 8.0)
+			canvas.draw_polyline(PackedVector2Array([tip + Vector2(side * 5.0, -4.0), tip, tip + Vector2(side * 5.0, 4.0)]), paper, 2.0)
+		canvas.draw_rect(Rect2(strip.position.x, strip.end.y - 2.0, strip.size.x * tension, 3.0), Color("f3ae73"))
+	else:
+		var age: float = e.t
+		var fraction := clampf(age / TICKET_RECOVERY, 0.0, 1.0)
+		var width := strip.size.x * (1.0 - fraction)
+		if age < 0.12:
+			# Local snap, not a screen flash.
+			var alpha := 1.0 - age / 0.12
+			canvas.draw_line(Vector2(strip.position.x, floor_y), Vector2(strip.end.x, floor_y), Color(paper, alpha), 3.0)
+		if width > 0.0:
+			var x: float = strip.position.x if e.x + e.w * 0.5 <= strip.get_center().x else strip.end.x - width
+			canvas.draw_rect(Rect2(x, floor_y, width, 5.0), ink)
+			canvas.draw_rect(Rect2(x, floor_y, width, 3.0), Color("d5c3a0"))
+			for tick in range(5, int(width), 10):
+				canvas.draw_line(Vector2(x + tick, floor_y), Vector2(x + tick, floor_y + 3.0), ink, 1.0)
 
 static func _draw_trim(canvas: CanvasItem, at: Vector2, id: int, tint: Color, anim: float, scale_factor: float) -> void:
 	var W := 20.0 * scale_factor

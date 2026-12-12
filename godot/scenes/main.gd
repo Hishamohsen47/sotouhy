@@ -2217,12 +2217,26 @@ func _setup_ticket_encounter() -> void:
 		if not usher.has("ticket_floor"):
 			continue
 		var foot := Vector2.ZERO
+		var best_score := INF
+		var spawn: Vector2 = room.spawn_point()
 		for cell in room.cells:
-			if cell.kind == "closed" or room.lv.maze.dist[cell.i] < 2 or room.lv.exits.any(func(door): return door.cell == cell.i):
+			var distance: int = room.lv.maze.dist[cell.i]
+			if cell.kind == "closed" or distance < 0 or room.lv.exits.any(func(door): return door.cell == cell.i):
 				continue
-			foot = CampaignSections._find_floor(room, cell, 5)
-			if foot != Vector2.ZERO:
-				break
+			# Earlier roof rooms are valid fallbacks if the opening still has breathing space.
+			if cell.kind != "roof" and distance < 2:
+				continue
+			var candidate: Vector2 = CampaignSections._find_floor(room, cell, 5)
+			if candidate == Vector2.ZERO or candidate.distance_to(spawn) < 400.0:
+				continue
+			var score: float = (0.0 if cell.kind == "roof" else 1000.0) + (30.0 if distance < 2 else 0.0)
+			for enemy in enemies:
+				if enemy == usher or not _ticket_interference(enemy, candidate):
+					continue
+				score += 100.0 if _ticket_regular_enemy(enemy) else 10000.0
+			if score < best_score:
+				best_score = score
+				foot = candidate
 		if foot == Vector2.ZERO:
 			return
 		usher.x = foot.x - usher.w * 0.5
@@ -2232,7 +2246,7 @@ func _setup_ticket_encounter() -> void:
 		var position := Vector2(foot.x + 115.0, foot.y - 40.0)
 		var partner: Dictionary = {}
 		for enemy in enemies:
-			if enemy.type == "smoke" and not enemy.get("elite", false) and Vector2(enemy.x, enemy.y).distance_to(position) < 185.0:
+			if enemy.type == "smoke" and _ticket_regular_enemy(enemy) and Vector2(enemy.x, enemy.y).distance_to(position) < 185.0:
 				partner = enemy
 				break
 		if partner.is_empty():
@@ -2241,7 +2255,23 @@ func _setup_ticket_encounter() -> void:
 			enemies.append(partner)
 		partner.merge({x = position.x, y = position.y, min_x = foot.x - 75.0,
 			max_x = foot.x + 123.0, vx = 0.0, vy = 0.0, ticket_partner = true}, true)
+		# Keep named, elite and scripted encounters intact; space only ordinary enemies.
+		var kept: Array = []
+		for enemy in enemies:
+			if enemy == usher or enemy == partner or not _ticket_regular_enemy(enemy) or not _ticket_interference(enemy, foot):
+				kept.append(enemy)
+		enemies.assign(kept)
 		return
+
+func _ticket_regular_enemy(enemy: Dictionary) -> bool:
+	return enemy.type in ["smoke", "lantern", "shisha", "ghoul", "spark", "wraith", "dish"] \
+		and not enemy.get("elite", false) and not enemy.get("arena", false) and not enemy.get("trial", false) \
+		and not enemy.get("roaming", false) and not enemy.get("ticket_partner", false)
+
+func _ticket_interference(enemy: Dictionary, foot: Vector2) -> bool:
+	var delta := Vector2(enemy.x + enemy.w * 0.5, enemy.y + enemy.h) - foot
+	# Lanterns and other ranged attackers can reach from beyond the immediate fighting space.
+	return absf(delta.x) < 650.0 and absf(delta.y) < 330.0
 
 func _shift_preview(express: bool) -> String:
 	if express:

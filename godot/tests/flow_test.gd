@@ -1876,6 +1876,9 @@ func _ready() -> void:
 	P.y = point63.y
 	var safe63: Vector2 = P._pit_recovery()
 	check(safe63.is_finite() and safe63.y >= main.room.CH, "bottom-floor recovery never returns to a rooftop checkpoint")
+	for protected_ticket_enemy in [{type = "smoke", roaming = true}, {type = "lantern", elite = true}, {type = "smoke", arena = true}, {type = "rigl"}, {type = "tuktuk"}, {type = "tower"}]:
+		check(not main._ticket_regular_enemy(protected_ticket_enemy), "ticket spacing preserves protected %s encounters" % protected_ticket_enemy.type)
+	check(main._ticket_regular_enemy({type = "lantern"}), "ticket spacing can clear ordinary projectile enemies")
 	for ticket_seed in [3, 42, 65]:
 		main.new_run(ticket_seed, false)
 		main.start_district()
@@ -1886,6 +1889,13 @@ func _ready() -> void:
 		if ushers.size() != 1 or partners.size() != 1:
 			continue
 		var usher: Dictionary = ushers[0]
+		var ticket_center := Vector2(usher.x + usher.w * 0.5, usher.ticket_floor)
+		var ticket_cell: int = main.room.cell_of(ticket_center.x, ticket_center.y - 20.0)
+		check(main.room.cells[ticket_cell].kind == "roof", "Downtown seed %d puts Fathy on an open rooftop" % ticket_seed)
+		check(ticket_center.distance_to(main.room.spawn_point()) >= 400.0, "Downtown seed %d leaves room to learn the controls before Fathy" % ticket_seed)
+		var interference := cast.filter(func(enemy):
+			return enemy != usher and enemy != partners[0] and absf(enemy.x + enemy.w * 0.5 - ticket_center.x) < 420.0 and absf(enemy.y + enemy.h - ticket_center.y) < 250.0)
+		check(interference.is_empty(), "Downtown seed %d has a clear ticket teaching space" % ticket_seed)
 		var combat = main.combat
 		var target: float = usher.x + 58.0
 		var feet: float = usher.ticket_floor
@@ -1896,11 +1906,25 @@ func _ready() -> void:
 		combat._update_ticket_usher(usher, target, feet)
 		check(usher.state == "wind" and P.hp == 100 and not combat._ticket_partner_can_attack(partners[0]),
 			"the ticket warning is safe and the smoke partner waits")
+		var intro: String = Lang.t(usher.native.en, usher.native.ar)
+		check(combat.floaters.filter(func(f): return f.txt == intro).size() == 1, "Fathy announces his name on the first warning")
 		if usher.state == "wind":
 			usher.t = usher.native.wind
 			P.y -= 30.0
+			var particles_before: int = combat.parts.size()
 			combat._update_ticket_usher(usher, target, feet - 30.0)
 			check(usher.state == "rewind" and P.hp == 100, "a jump clears the ticket strip and leaves a recovery window")
+			check(combat.parts.size() > particles_before, "a missed ticket snap still scatters paper fragments")
+			usher.t = 0.60
+			usher.anim = usher.last_cast + 0.60
+			check(not combat._ticket_partner_can_attack(partners[0]), "the partner leaves a full landing and counterattack opportunity")
+			usher.state = "hurt"
+			check(not combat._ticket_partner_can_attack(partners[0]), "a counterattack does not prematurely release the smoke partner")
+			usher.state = "rewind"
+			usher.t = 0.90
+			usher.anim = usher.last_cast + 0.90
+			combat._update_ticket_usher(usher, target, feet - 30.0)
+			check(usher.state == "idle" and combat._ticket_partner_can_attack(partners[0]), "the recovery ends before the partner resumes")
 		usher.cd = 0.0
 		P.y = feet - P.H
 		P.inv = 0.0
@@ -1909,6 +1933,7 @@ func _ready() -> void:
 			usher.t = usher.native.wind
 			combat._update_ticket_usher(usher, target, feet)
 		check(P.hp < 100, "standing in the marked ticket strip until the snap deals damage")
+		check(combat.floaters.filter(func(f): return f.txt == intro).size() == 1, "Fathy does not repeat his introduction on subsequent attacks")
 	for route65 in [0, 1]:
 		main.new_run(65, false)
 		main.start_district()

@@ -93,6 +93,10 @@ func figure(id: int, accent: Color, ready: float, breath: float) -> void:
 
 func _usher(a: Color, r: float) -> void:
 	var wrist := 3.0 - 6.0 * r
+	var rewind := 0.0
+	if not pencil and cast_age >= 0.0 and cast_age < 0.85:
+		rewind = 1.0 - cast_age / 0.85
+		wrist += 8.0 * rewind
 	_poly([-11, 5, -2, 3, -1, 16, -7, 18, -12, 16], Color("513140"))
 	_poly([-1, 5, 7, 3, 11, 16, 3, 18, -1, 15], Color("754050"))
 	_poly([-13, -9, 4, -10, 10, 5, 13, 12, 2, 14, -2, 8, -6, 14, -16, 10], Color("a74f55"))
@@ -104,6 +108,13 @@ func _usher(a: Color, r: float) -> void:
 	_line(5, -4, 12, wrist + 2, 5, Color("ad655b"))
 	_poly([10, wrist - 2, 21, wrist - 5, 24, wrist, 19, wrist + 1, 14, wrist + 3], Color("8f9082"))
 	_bar(19, wrist - 2, 7, 3, a.lerp(Color("fff5b5"), r))
+	if r > 0.0 or rewind > 0.0:
+		var length := 5.0 + 13.0 * maxf(r, rewind)
+		var end := Vector2(24.0 + length, wrist + 2.0 + 5.0 * rewind)
+		_line(23, wrist, end.x, end.y, 4.0, Color("fff0c5"))
+		for tick in range(3, int(length), 5):
+			var x := 24.0 + tick
+			_line(x, wrist, x, wrist + 3.0, 0.9, Color("513140"))
 
 func _spice_seller(a: Color, r: float, breath: float) -> void:
 	var pan := sin(breath * 4) * 1.8 - 6.0 * r

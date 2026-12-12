@@ -19,6 +19,7 @@ const THROW_RECOVERY := 0.23
 var WEAPONS: Dictionary = {}
 const WorkshopGear = preload("res://scripts/workshop_gear.gd")
 const RoamingAfareet = preload("res://scripts/roaming_afareet.gd")
+const DistrictAfareet = preload("res://scripts/district_afareet.gd")
 var SECONDS: Dictionary = {}
 var SKILLS: Dictionary = {}
 var SHOUTS: Array = []
@@ -1235,12 +1236,17 @@ func _update_ticket_usher(e: Dictionary, player_x: float, player_feet: float) ->
 			e.t = 0.0
 			e.cd = 2.1
 			e.last_cast = e.anim
-			sfx("land", 0.85)
+			sfx("ticket_snap", 0.9)
 			var strip: Rect2 = e.ticket_strip
+			for i in 5:
+				puff(lerpf(strip.position.x, strip.end.x, (i + 0.5) / 5.0), strip.end.y - 4.0, 2, "#fff0c5", 65.0, 220.0, 3.0, 0.35)
 			var player := Rect2(nour.x + 3.0, player_feet - 21.0, nour.W - 6.0, 21.0)
 			if strip.intersects(player):
 				hurt(strip.get_center().x, T("Caught by the last ticket", "شريط آخر تذكرة خبطك"), 10)
 		return
+	if e.state == "rewind" and e.t >= DistrictAfareet.TICKET_RECOVERY:
+		e.state = "idle"
+		e.t = 0.0
 	if e.cd > 0.0 or absf(player_feet - e.ticket_floor) >= 55.0:
 		return
 	var center: float = e.x + e.w * 0.5
@@ -1265,6 +1271,9 @@ func _update_ticket_usher(e: Dictionary, player_x: float, player_feet: float) ->
 	e.ticket_strip = Rect2(player_x - left, e.ticket_floor - 20.0, left + right, 20.0)
 	e.state = "wind"
 	e.t = 0.0
+	if not e.get("introduced", false):
+		e.introduced = true
+		float_text(center, e.y - 24.0, T(e.native.en, e.native.ar), e.native.color, true, 1.8)
 
 func _update_district_afreet(e: Dictionary, target: Vector2) -> void:
 	var spec: Dictionary = e.native
@@ -1425,7 +1434,7 @@ func _ticket_partner_can_attack(e: Dictionary) -> bool:
 		return true
 	for usher in lv.enemies:
 		if usher.has("ticket_floor") and not usher.dead:
-			return usher.has("last_cast") and usher.state != "wind" and not (usher.state == "rewind" and usher.t < 0.42)
+			return usher.has("last_cast") and usher.state != "wind" and usher.anim - usher.last_cast >= DistrictAfareet.TICKET_RECOVERY
 	return true
 
 func _upd_walker(e: Dictionary, dt: float, pf: float, _pcx: float, ecx: float, adx: float, dir: float) -> void:
