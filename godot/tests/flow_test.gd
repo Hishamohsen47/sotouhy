@@ -1229,6 +1229,11 @@ func _ready() -> void:
 	var slip: Dictionary = main.META_DEF.filter(func(m): return m.id == "slipper")[0]
 	check(Save.buy(soles) and Save.buy(slip) and Save.meta.noor == 40 and Save.ml("soles") == 1, "the workshop spends banked noor (40 + 20)")
 	check(not Save.buy(main.META_DEF.filter(func(m): return m.id == "network")[0]), "you can't buy what you can't afford")
+	Save.meta.route_discovery = {v = -1}
+	main.start_run(false)
+	check(main.state == "title" and main.menus.page == "run_menu" and not main.run.get("live", false),
+		"Round 92 Task 6: invalid discovery blocks a normal start and leaves a usable menu")
+	Save.meta.erase("route_discovery")
 	# a run: the very first one starts with the prologue cards
 	main.start_run(false)
 	check(main.menus.page == "story" and main.state == "cut", "the first run starts with the story")
@@ -1253,6 +1258,9 @@ func _ready() -> void:
 	check(Save.meta.get("dispatch_intro", false) and not main.practice, "Mona starts the run after the rescue briefing")
 	check(Save.meta.story.has("city"), "and unlocks the first notebook page")
 	check(main.state == "play" and main.menus.page == "" and P.max_hp == 125 and P.weapon_alt == "slipper", "a run starts with workshop health and shibshib in the second weapon slot")
+	check(main.run.route == [0] and main.run.route_policy.guided and main.can_continue()
+		and main.room.lv.exits.size() == 1 and main.room.lv.exits[0].to == 1,
+		"Round 92 Task 6: the New run entry starts and saves a guided Downtown night")
 	var delivery_map = main.hud.map_full
 	var delivery_door: Dictionary = main.first_delivery_door()
 	check(not delivery_door.is_empty() and delivery_map.wp_aim().get("delivery", false), "the first courier has a route to the delivery door")
@@ -1416,21 +1424,39 @@ func _ready() -> void:
 	check(main.score() >= 500 + (68 + 12) * 10, "the score counts the delivery and the money")
 	# finishing the night: the ending cards, then the receipt with "Next night"
 	main.start_run(false)
-	main.run.stage = 2; main.run.route = [0, 1, 3]; main.di = 3
-	main.start_district()
-	main._deliver(main.room.lv.exits[0])
-	steps(main, 2.6)
+	for district in [0, 1, 3]:
+		check(main.di == district and main.room.lv.exits.size() == 1,
+			"Round 92 Task 6: the guided campaign physically reaches district %d" % district)
+		main._deliver(main.room.lv.exits[0])
+		steps(main, 2.6)
+		if district != 3:
+			main._advance()
+			if main.menus.page == "story":
+				main.menus._story_end()
 	check(main.menus.page == "story" and main.menus._story.cards.size() == main.STORY.ending.size() + 2 and Save.meta.leila_rescued, "the first finished night includes the rescue resolution")
 	main.menus._story_end()
 	check(main.state == "over" and int(Save.meta.wins) == 1, "then the receipt, and the win is saved")
-	main.next_night()
-	check(main.loop == 1 and main.di == 0 and main.state == "play" and Save.meta.story.has("repeat"), "Next night starts night 2 in Downtown")
 	main.next_night(true)
-	check(main.run.get("late_shift", false) and main.di == 0, "a winning courier can opt into a blackout shift")
-	main.run.stage = 1
-	main.di = 2
-	main.start_district()
+	check(main.loop == 1 and main.di == 0 and main.state == "play" and Save.meta.story.has("repeat"),
+		"Next night starts night 2 in Downtown")
+	check(main.run.get("late_shift", false) and not main.run.route_policy.guided
+		and main.room.lv.exits.size() == 2 and main.run.route == [0] and main.run.district_times.is_empty(),
+		"Round 92 Task 6: the first guided win opens branching routes for the blackout next night")
+	main._deliver(main.room.lv.exits[0])
+	steps(main, 2.6)
+	main._advance()
+	if main.menus.page == "story":
+		main.menus._story_end()
 	check(main.room.lv.event == "power", "the blackout shift changes the middle district")
+	var blackout_seed: int = main.seed_value
+	var blackout_policy: Dictionary = main.run.route_policy.duplicate(true)
+	main.replay()
+	check(main.seed_value == blackout_seed and main.loop == 1 and main.run.route_policy == blackout_policy
+		and main.run.route == [0] and main.run.late_shift,
+		"Round 92 Task 6: Replay keeps the same seed, night, frozen route rules and blackout")
+	main.start_run(true)
+	check(main.run.daily and not main.run.has("route_policy") and main.run.route.size() == 3,
+		"Round 92 Task 6: Daily City still starts through its fixed rules")
 	# charm
 	main.start_run(false)
 	P.perks.charm = true; P.inv = 0; P.hp = 3
