@@ -692,6 +692,16 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	main.run.live = true
 	main.start_district(false)
 	var express_door: Dictionary = main.room.lv.exits.filter(func(door): return door.contract == "express")[0]
+	var preview_lang: String = Lang.lang
+	for door in main.room.lv.exits:
+		_test_round92_route_preview(main, door, 0 if door.contract == "express" else 1)
+		for language in ["en", "ar"]:
+			Lang.lang = language
+			var district: Dictionary = main.data.districts[door.to]
+			var destination: String = district.name if language == "en" else district.ar
+			check(main.door_preview(door).begins_with(destination + " · "),
+				"Round 92 Task 6: %s branch preview names the offered destination" % language)
+	Lang.lang = preview_lang
 	main.run.explore_delivery = false
 	main.room.lv.boss_pending = false
 	main.room.lv.mid_pending = false
@@ -740,6 +750,13 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 		main.seed_value = 42
 		main.loop = 1
 		main.di = item.id
+		var terminal_door := {to = null}
+		for language in ["en", "ar"]:
+			Lang.lang = language
+			var marker := "Final delivery" if language == "en" else "آخر تسليم"
+			check(main.door_preview(terminal_door) == main.door_destination(terminal_door) + " · " + marker,
+				"Round 92 Task 6: %s district %d labels its terminal delivery" % [language, item.id])
+		Lang.lang = preview_lang
 		main.nour.hp = 20.0
 		main.nour.trail = 20.0
 		main.nour.flasks = 0
