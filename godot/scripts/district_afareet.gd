@@ -2,9 +2,9 @@ extends RefCounted
 ## Each district owns a silhouette, a warning duration and a shot pattern.
 ## Shot columns are angle offset, speed, delay, and optional vertical acceleration.
 const CAST := [
-	["Fathy the Usher", "فتحي بتاع التذاكر", "f3ae73", 0.73, [[0,300,0], [0,350,0.3]],
-		"His ticket punch flashes twice along the same line. Change lanes before the second flash.",
-		"خرّامة التذاكر بتلمع مرتين في نفس الخط. اطلع من الخط قبل التانية."],
+	["Fathy and the Last Ticket", "فتحي وآخر تذكرة", "f3ae73", 0.85, [],
+		"His ticket roll marks the roof. Hop over the strip when it snaps, then close in while it rewinds.",
+		"رول التذاكر بيعلّم على السطح. انط فوق الشريط لما يشدّ، وبعدين قرّب وهو بيلفّه."],
 	["Hagga Naima the Spice Seller", "الحاجة نعيمة العطّارة", "e3ab5c", 0.92, [[-0.44,240,0], [0.44,240,0], [0,325,0.32]],
 		"Her brass scales tilt before two side shots. The middle shot comes a beat later.",
 		"كفّتين الميزان بيميلوا قبل ضربتين ع الجنب. اللي في النص بتيجي بعدهم بلحظة."],
@@ -49,6 +49,7 @@ const CAST := [
 const Art = preload("res://scripts/district_enemy_art.gd")
 
 const STORIES := {
+	0: ["Fathy punched the last ticket when the cinema closed. In the blackout, the roll started printing the same seat again.", "فتحي خرم آخر تذكرة لما السينما قفلت. لمّا النور قطع، الرول رجع يطبع نفس رقم الكرسي."],
 	1: ["Naima can weigh an order in the dark. Since the blackout, one empty brass pan keeps sinking. She still checks underneath it before opening the stall.", "نعيمة بتوزن الطلب في الضلمة. من ساعة قطع النور، كفّة الميزان الفاضية بتنزل لوحدها. لسه بتبص تحتها كل يوم قبل ما تفتح."],
 	11: ["Nabawiya wraps the first fish for the same customer every morning. His chair by the sea has been empty since the blackout. His parcel is still beside her tray.", "نبوية بتلف أول سمكة لنفس الزبون كل صباح. كرسيه ع البحر فاضي من ساعة قطع النور. ولسه طلبه ملفوف جنب الصينية."],
 	12: ["Suleiman tapped his staff twice to guide a late traveler home. The mountain answered with a third knock. ‘I knocked twice. The third wasn't mine.’", "سليمان خبط بعصايته مرتين عشان يدل مسافر اتأخر ع الطريق. الجبل رد بخبطة تالتة. «أنا خبطت مرتين. التالتة ما كانتش مني.»"],
@@ -120,6 +121,17 @@ static func draw(canvas: CanvasItem, e: Dictionary) -> void:
 	if e.flash > 0.0:
 		tint = tint.lightened(0.32)
 	var id: int = spec.style
+	if e.has("ticket_strip") and (e.state == "wind" or e.state == "rewind"):
+		var strip: Rect2 = e.ticket_strip
+		var floor_line := strip.end.y - 2.0
+		if e.state == "wind":
+			canvas.draw_rect(strip, Color(0.95, 0.54, 0.24, 0.2))
+			canvas.draw_rect(strip, tint, false, 1.5)
+		var width: float = strip.size.x if e.state == "wind" else strip.size.x * maxf(0.0, 1.0 - e.t / 0.7)
+		if width > 0.0:
+			canvas.draw_rect(Rect2(strip.position.x, floor_line - 3.0, width, 5.0), tint)
+			for x in range(6, int(width), 10):
+				canvas.draw_line(Vector2(strip.position.x + x, floor_line - 3.0), Vector2(strip.position.x + x, floor_line + 1.0), Color("513541"), 1.0)
 	if e.type == "district":
 		_draw_character(canvas, e, at, tint)
 		return

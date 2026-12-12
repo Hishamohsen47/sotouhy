@@ -1,5 +1,9 @@
 # Changelog
 
+## Downtown rebuild prototype
+- Fathy's last ticket marks a strip of rooftop before it snaps. Jump clear and close in during recovery. A nearby smoke afreet can join the encounter with staggered attacks.
+- Downtown delivery doors preview the existing Express and Supplies benefits.
+
 ## Godot 0.8.48
 - **Steady rooftops and a safer return (round 84):** Fixed Last Call's signal guardian phase transition, kept fall recovery inside the room where the player fell, removed all prop and dish launch pads, and cleared roof kites and overhead fixed lights.
 
