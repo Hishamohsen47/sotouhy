@@ -357,7 +357,7 @@ func new_run(seed: int, daily: bool) -> void:
 	combat.heat = run.heat
 
 func _begin_policy_night(preferred_terminal := -1, requested_signal := false) -> Error:
-	if practice or bool(run.get("daily", false)) or not _save_integer(run.get("seed"), -2147483648, 2147483648) or int(run.get("seed")) != seed_value or not _save_integer(loop, 0, 1000000):
+	if practice or bool(run.get("daily", false)) or bool(run.get("live", false)) or run.has("route_policy") or run.has("route_doors") or not _save_integer(run.get("seed"), -2147483648, 2147483648) or int(run.get("seed")) != seed_value or not _save_integer(loop, 0, 1000000):
 		return ERR_INVALID_PARAMETER
 	var error: Error = Save.init_route_discovery()
 	if error != OK:

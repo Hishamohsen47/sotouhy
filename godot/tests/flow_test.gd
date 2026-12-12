@@ -130,7 +130,6 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	Save.meta = {noor = 0, lv = {}}
 	main.practice = false
 	main.new_run(42, false)
-	main.run.live = true
 	var begin_error: Error = main._begin_policy_night()
 	check(begin_error == OK and main._policy_active(), "Round 92 Task 4: a fresh normal night explicitly freezes guided policy")
 	check(main._policy_prefix() == [0] and main.run.route == [0] and main.run.stage == 0 and main.di == 0,
@@ -138,6 +137,7 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	var guided_offers: Array = main._policy_offers()
 	check(guided_offers.size() == 1 and guided_offers[0].to == 1 and guided_offers[0].contract == "",
 		"Round 92 Task 4: guided Downtown exposes one Islamic Cairo door without a contract")
+	main.run.live = true
 	main.start_district(false)
 	var physical: Array = main.room.lv.exits
 	check(physical.size() == 1 and physical[0].to == 1 and physical[0].contract == "" and main.run.route_doors == guided_offers,
@@ -156,6 +156,9 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 		"Round 92 Task 4: internally consistent forged unlocks still fail against the saved profile")
 	var frozen: Dictionary = main.run.route_policy.duplicate(true)
 	var frozen_offers: Array = main.run.route_doors.duplicate(true)
+	var duplicate_begin: Error = main._begin_policy_night()
+	check(duplicate_begin == ERR_INVALID_PARAMETER and main.run.route_policy == frozen and main.run.route == [0],
+		"Round 92 Task 4: an active policy cannot be reinitialized to erase its route")
 	check(Save.record_route_discovery(3, true, true) == OK and Save.record_route_discovery(2, true) == OK,
 		"Round 92 Task 4: isolated profile receives later discovery without changing this night's policy")
 	check(main.can_continue(), "Round 92 Task 4: a frozen Continue snapshot survives later profile unlocks")
@@ -170,7 +173,6 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	check(main.loop == 2 and main.seed_value == 42 and main.run.route_policy == replay_policy and main.run.route == [0] and main.run.route_doors == replay_offers,
 		"Round 92 Task 4: Replay retains this night's frozen policy, seed and loop")
 	main.new_run(42, false)
-	main.run.live = true
 	var fresh_error: Error = main._begin_policy_night()
 	check(fresh_error == OK and not main.run.route_policy.guided and 10 in main.run.route_policy.allowed_ids and 11 in main.run.route_policy.allowed_ids,
 		"Round 92 Task 4: a subsequent new night freezes newly earned profile eligibility")
