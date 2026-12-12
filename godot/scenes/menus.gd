@@ -286,7 +286,10 @@ func show_title() -> void:
 	var version := "v" + str(ProjectSettings.get_setting("application/config/version", ""))
 	_label(box, T("Deliver across Cairo's rooftops", "وصّل الأوردرات على سطوح القاهرة") + "  ·  " + version, 18, C_DIM, false, true)
 	var best := int(Save.meta.get("best", 0))
-	if best:
+	var campaign_best := int(Save.meta.get("best_route_v1", 0))
+	if campaign_best:
+		_label(box, T("Campaign best · %d" % campaign_best, "أحسن سكور في الحملة · %d" % campaign_best), 18, C_TEXT, false, true)
+	elif best:
 		_label(box, T("Your best score: %d" % best, "أحسن سكور ليك: %d" % best), 18, C_TEXT, false, true)
 	var home := _row(box)
 	home.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -651,6 +654,20 @@ func show_stats() -> void:
 		_label(box, T("Saved to %s. Open it in Excel, Power BI or Tableau." % p, "اتحفظ في %s. افتحه في Excel أو Power BI أو Tableau." % p), 15, C_DIM, false, true))
 	var sv := StatsView.new()
 	sv.rows = Save.meta.get("log", [])
+	if Save.meta.has("best_route_v1") or sv.rows.any(func(entry): return int(entry.get("route_policy_version", 0)) > 0):
+		_label(box, T("Campaign best · %d" % int(Save.meta.get("best_route_v1", 0)),
+			"أحسن سكور في الحملة · %d" % int(Save.meta.get("best_route_v1", 0))), 18, C_TEXT)
+		_label(box, T("Legacy best · %d" % int(Save.meta.get("best", 0)),
+			"أحسن سكور في النظام القديم · %d" % int(Save.meta.get("best", 0))), 18, C_TEXT)
+		var score_filter := OptionButton.new()
+		score_filter.add_item(T("Campaign scores", "سكور الحملة"), StatsView.ScoreMode.CAMPAIGN)
+		score_filter.add_item(T("Legacy scores", "سكور النظام القديم"), StatsView.ScoreMode.LEGACY)
+		score_filter.add_item(T("Daily City scores", "سكور مدينة النهارده"), StatsView.ScoreMode.DAILY)
+		sv.score_mode = StatsView.ScoreMode.CAMPAIGN
+		score_filter.item_selected.connect(func(index: int):
+			sv.score_mode = score_filter.get_item_id(index)
+			sv.queue_redraw())
+		box.add_child(score_filter)
 	sv.causes_ar = main.causes_ar
 	sv.districts = main.data.districts.map(func(d): return [d.name, d.ar])
 	box.add_child(sv)
@@ -1073,8 +1090,9 @@ func show_kiosk(fresh := false) -> void:
 		radio = []
 		if main.run.stage == 0:
 			radio.append(S.kiosk.pick_random() if Save.meta.get("kioskSeen", 0) else S.kioskFirst)
-			radio.append(S.monaRoute)
-		else:
+			if not main._policy_active():
+				radio.append(S.monaRoute)
+		elif not main._policy_active():
 			radio.append(S.monaGiza)
 			radio.append(S.sayedGiza)
 		if not Save.meta.get("kioskSeen", 0):
@@ -1082,8 +1100,12 @@ func show_kiosk(fresh := false) -> void:
 			Save.save_meta()
 	var box := _open("kiosk", show_kiosk, Callable())
 	var run: Dictionary = main.run
-	_label(box, T("Delivery %d of %d" % [run.stage + 1, run.route.size()],
-		"توصيلة %d من %d" % [run.stage + 1, run.route.size()]), 17, C_DIM, false, true)
+	var delivery_status := T("Delivery %d of %d" % [run.stage + 1, run.route.size()],
+		"توصيلة %d من %d" % [run.stage + 1, run.route.size()])
+	if main._policy_active():
+		var delivered: int = run.district_times.size()
+		delivery_status = T("%d delivered this night" % delivered, "%d توصيلات اتسلّمت الليلة" % delivered)
+	_label(box, delivery_status, 17, C_DIM, false, true)
 	_label(box, T("Choose one ability", "اختار قدرة واحدة"), 46, C_GOLD, true, true)
 	var next_id: int = run.route[run.stage + 1]
 	var destination: String = T("Choose a route", "اختار المشوار") if next_id < 0 		else main.door_destination({to = next_id, final_signal = next_id == 3 and run.get("final_signal", false)})
@@ -1189,8 +1211,13 @@ func show_over(o: Dictionary) -> void:
 	var g := _grid(box, 5)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var lost := T(" · %d lost" % o.lost, " · %d ضاع" % o.lost) if o.lost else ""
-	for st in [[str(o.score), T("Score", "السكور")], ["%d/%d" % [o.delivered, o.route_len], T("Delivered", "اتوصّل")], [str(o.kills), T("Afareet beaten", "عفاريت اتضربت")],
-			[str(o.banked), T("Noor banked", "نور اتشال") + lost], [str(o.best), (T("Daily ", "النهارده · ") if o.daily else "") + (T("new best", "رقم جديد يا معلّم!") if o.is_best else T("best", "أحسن سكور"))]]:
+	var policy_route: bool = o.get("policy_route", false)
+	var delivered_text := str(o.delivered) if policy_route else "%d/%d" % [o.delivered, o.route_len]
+	var best_context := T("Daily ", "النهارده · ") if o.daily else ""
+	if policy_route:
+		best_context = T("Campaign ", "الحملة · ")
+	for st in [[str(o.score), T("Score", "السكور")], [delivered_text, T("Delivered", "اتوصّل")], [str(o.kills), T("Afareet beaten", "عفاريت اتضربت")],
+			[str(o.banked), T("Noor banked", "نور اتشال") + lost], [str(o.best), best_context + (T("new best", "رقم جديد يا معلّم!") if o.is_best else T("best", "أحسن سكور"))]]:
 		var v := VBoxContainer.new()
 		v.custom_minimum_size.x = 160
 		g.add_child(v)
