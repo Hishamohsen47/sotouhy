@@ -73,7 +73,9 @@ func _process(dt: float) -> void:
 			_lines.append([Vector2(x, y), Vector2(x - nour.face * randf_range(40, 140), y)])
 	# the guide arrow by Abu Saree that points at the next doorway on the waypoint route (drawWpArrow)
 	_arrow = {}
-	if map and st == "play" and not main.map_open and nour and not map.room.lv.is_empty():
+	# During the ticket's warning and recovery, leave the combat silhouettes clear.
+	# The waypoint and map route themselves are unchanged.
+	if map and st == "play" and not main.map_open and nour and not map.room.lv.is_empty() and main.hud._ticket_context(main).is_empty():
 		var a: Dictionary = map.wp_aim()
 		if not a.is_empty():
 			var p := scr(nour.x + 10, nour.y + 8)
