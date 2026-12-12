@@ -161,6 +161,9 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 		"Round 92 Task 4: an active policy cannot be reinitialized to erase its route")
 	check(Save.record_route_discovery(3, true, true) == OK and Save.record_route_discovery(2, true) == OK,
 		"Round 92 Task 4: isolated profile receives later discovery without changing this night's policy")
+	var delivered_profile: Dictionary = Save.route_discovery().duplicate(true)
+	check(Save.record_route_discovery(3, true, true) == OK and Save.record_route_discovery(2, true) == OK and Save.route_discovery() == delivered_profile,
+		"Round 92 Task 4: repeated entry and delivery events are idempotent")
 	check(main.can_continue(), "Round 92 Task 4: a frozen Continue snapshot survives later profile unlocks")
 	main.continue_run()
 	check(main._policy_active() and main.run.route_policy == frozen and main.run.route == [0] and main.run.route_doors == frozen_offers,
@@ -169,6 +172,9 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 	main.start_district(false)
 	var replay_policy: Dictionary = main.run.route_policy.duplicate(true)
 	var replay_offers: Array = main.run.route_doors.duplicate(true)
+	main._on_died("afareet")
+	check(main._policy_active() and Save.route_discovery() == delivered_profile and not Save.meta.has("suspend"),
+		"Round 92 Task 4: death clears the suspended run without rolling back persistent discovery")
 	main.replay()
 	check(main.loop == 2 and main.seed_value == 42 and main.run.route_policy == replay_policy and main.run.route == [0] and main.run.route_doors == replay_offers,
 		"Round 92 Task 4: Replay retains this night's frozen policy, seed and loop")
