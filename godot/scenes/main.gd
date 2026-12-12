@@ -3024,7 +3024,8 @@ func _after_deliver() -> void:
 			cards.append(["teta", "Come home, both of you. I have the tea on.", "ارجعوا البيت إنتوا الاتنين. الشاي على النار.", "teta"])
 		if run.get("live", false):
 			var key := "signal" if di == 3 and run.get("final_signal", false) else str(di)
-			_mark_journal(key, run.route[1], cards)
+			var gateway: int = run.route[run.stage - 1] if _policy_active() else run.route[1]
+			_mark_journal(key, gateway, cards)
 		Save.save_meta()
 		state = "cut"
 		menus.play_story(cards, func(): _show_over(true))
@@ -3665,6 +3666,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_B and room.lv.get("boss_pending", false):
 		combat.spawn_boss()   # testing shortcut: B wakes the Giza boss right away
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_7:
+		if _policy_active():
+			return  # jumping districts would invalidate the frozen route prefix
 		di = e.physical_keycode - KEY_1   # testing shortcut: 1–7 jump straight to a district
 		run.stage = 0 if di == 0 else (2 if di == 3 else 1)
 		if di != 0:
