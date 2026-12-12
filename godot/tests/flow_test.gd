@@ -870,17 +870,17 @@ func _test_round92_finale_gates(main: Node) -> void:
 	main._try_delivery_door()
 	check(main.run.delivered == 3, "Round 92 Task 5: Harbour regional transfer still requires its landmark visit")
 	main.room.lv.landmark.visited = true
-	print("ROUND92_REGIONAL diagnostic ", JSON.stringify({
-		state = main.state, live = main.run.get("live", false), entry_saved = main.run.get("policy_entry_saved", false),
-		accept = main._policy_accept_delivery(regional_door), delivered = main.run.delivered,
-		route = main.run.route, stage = main.run.stage, di = main.di, doors = main.run.route_doors,
-		offers = main._policy_offers(), physical = main.room.lv.exits, landmark = main.room.lv.landmark,
-		landscape = main.room.lv.get("landscape", ""), boss_pending = main.room.lv.boss_pending,
-		mid_pending = main.room.lv.get("mid_pending", false)
-	}))
+	var harbour_guard: Dictionary = main.room.lv.get("finale_guard", {})
+	check(not harbour_guard.is_empty() and not harbour_guard.dead,
+		"Round 92 Task 5: Harbour retains its existing regional finale guardian")
+	main._try_delivery_door()
+	check(main.run.delivered == 3,
+		"Round 92 Task 5: the Harbour guardian still blocks delivery after the landmark")
+	if not harbour_guard.is_empty():
+		harbour_guard.dead = true
 	main._try_delivery_door()
 	check(main.run.delivered == 4 and main.can_continue(),
-		"Round 92 Task 5: Harbour regional transfer accepts its terminal after the landmark gate")
+		"Round 92 Task 5: Harbour regional transfer accepts its terminal after landmark and guardian gates")
 	var regional_wins: int = int(Save.meta.wins)
 	if main.run.get("policy_terminal_delivered", false):
 		main._after_deliver()
