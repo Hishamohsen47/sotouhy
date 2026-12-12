@@ -137,6 +137,128 @@ func record_district_step(district: int, step: String) -> int:
 		return 0
 	return reward
 
+# Campaign discovery is independent of checklist rewards and ending cards.
+const RoutePolicy = preload("res://scripts/route_policy.gd")
+
+func route_discovery() -> Dictionary:
+	if meta.has("route_discovery"):
+		var stored = meta.route_discovery
+		if not RoutePolicy.valid_discovery(stored):
+			return {}
+		# JSON integral IDs become floats. Return a detached, canonical copy.
+		var result: Dictionary = ints(stored)
+		result.visited_ids.sort()
+		result.delivered_ids.sort()
+		return result
+	return _legacy_route_discovery()
+
+func _legacy_route_discovery() -> Dictionary:
+	var result := {v = 1, intro_completed = false, legacy_open = false, visited_ids = [], delivered_ids = []}
+	var wins = meta.get("wins", 0)
+	result.legacy_open = _route_integer(wins, 1, 2147483648)
+	var seen = meta.get("seenD", [])
+	if seen is Array:
+		for id in seen:
+			if _route_integer(id, 0, RoutePolicy.DISTRICT_COUNT):
+				_add_route_id(result.visited_ids, int(id))
+	var steps = meta.get("district_progress", {})
+	if steps is Dictionary:
+		for id in DISTRICT_STEPS:
+			var records = steps.get(str(id), [])
+			if not records is Array:
+				continue
+			if DISTRICT_STEPS[id].any(func(step): return step in records):
+				_add_route_id(result.visited_ids, id)
+			if "delivered" in records:
+				_add_route_id(result.delivered_ids, id)
+	var journal = meta.get("route_journal", {})
+	if journal is Dictionary:
+		for key in ENDING_KEYS:
+			var entry = journal.get(key)
+			if not entry is Dictionary or not _route_integer(entry.get("gateway"), 0, RoutePolicy.DISTRICT_COUNT) or not entry.get("cards") is Array:
+				continue
+			# Empty cards mean only that the exit was discovered.
+			result.legacy_open = true
+			if not entry.cards.is_empty() and entry.cards.all(func(card): return card is Array and card.size() >= 4):
+				var id := 3 if key == "signal" else int(key)
+				_add_route_id(result.visited_ids, id)
+				_add_route_id(result.delivered_ids, id)
+	if result.visited_ids.any(func(id): return id != 0) or _legacy_normal_suspend(meta.get("suspend")):
+		result.legacy_open = true
+	result.visited_ids.sort()
+	result.delivered_ids.sort()
+	return result
+
+static func _add_route_id(ids: Array, id: int) -> void:
+	if id not in ids:
+		ids.append(id)
+
+static func _route_integer(value: Variant, low: int, high: int) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and value == floorf(float(value)) and value >= low and value < high
+
+## Match the existing three-slot Continue envelope without instantiating Main.
+## This is evidence of established access, not a claim of completed deliveries.
+static func _legacy_normal_suspend(snapshot: Variant) -> bool:
+	if not snapshot is Dictionary or not _route_integer(snapshot.get("v"), 1, 2):
+		return false
+	var run = snapshot.get("run")
+	if not run is Dictionary or run.has("route_policy") or run.get("daily", false) != false:
+		return false
+	if not snapshot.get("nour") is Dictionary or not snapshot.get("combat") is Dictionary:
+		return false
+	if not _route_integer(snapshot.get("di"), 0, RoutePolicy.DISTRICT_COUNT) or not _route_integer(snapshot.get("loop"), 0, 1000000) or not _route_integer(snapshot.get("seed"), -2147483648, 2147483648):
+		return false
+	var route = run.get("route")
+	if not route is Array or route.size() != 3 or not _route_integer(run.get("stage"), 0, 3):
+		return false
+	for id in route:
+		if not _route_integer(id, -1, RoutePolicy.DISTRICT_COUNT):
+			return false
+	if route[0] < 0 or route[2] < 0 or (run.stage > 0 and route[1] < 0):
+		return false
+	var times = run.get("district_times", [])
+	return times is Array and times.all(func(seconds): return (seconds is int or seconds is float) and is_finite(float(seconds)))
+
+func init_route_discovery() -> Error:
+	var discovery := route_discovery()
+	if discovery.is_empty():
+		return ERR_INVALID_DATA
+	if meta.has("route_discovery"):
+		return OK
+	return _write_route_discovery(discovery)
+
+## Called only by the new normal campaign at actual entry or settlement.
+## No reward or checklist side effect; repeated calls are idempotent.
+func record_route_discovery(district: int, delivered: bool, guided_complete := false) -> Error:
+	if district < 0 or district >= RoutePolicy.DISTRICT_COUNT or (guided_complete and (district != 3 or not delivered)):
+		return ERR_INVALID_PARAMETER
+	var discovery := route_discovery()
+	if discovery.is_empty():
+		return ERR_INVALID_DATA
+	if guided_complete and discovery.legacy_open:
+		return ERR_INVALID_PARAMETER
+	var before := discovery.duplicate(true)
+	_add_route_id(discovery.visited_ids, district)
+	if delivered:
+		_add_route_id(discovery.delivered_ids, district)
+	if guided_complete:
+		discovery.intro_completed = true
+	discovery.visited_ids.sort()
+	discovery.delivered_ids.sort()
+	if meta.has("route_discovery") and discovery == before:
+		return OK
+	return _write_route_discovery(discovery)
+
+func _write_route_discovery(discovery: Dictionary) -> Error:
+	if not RoutePolicy.valid_discovery(discovery):
+		return ERR_INVALID_DATA
+	var backup := meta.duplicate(true)
+	meta.route_discovery = discovery
+	var error := _write_meta()
+	if error != OK:
+		meta = backup
+	return error
+
 func _write_meta() -> Error:
 	var path := _slot_path(current_slot)
 	var temporary := "%s.%d.tmp" % [path, OS.get_process_id()]

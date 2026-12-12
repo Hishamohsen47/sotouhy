@@ -42,6 +42,7 @@ func _initialize() -> void:
 	test_pigeons()
 	test_district_progress()
 	test_route_policy()
+	test_route_discovery_save()
 	print("\n%d passed, %d failed" % [passes, fails])
 	quit(1 if fails else 0)
 
@@ -932,3 +933,124 @@ func _route_policy_walk(P, policy: Dictionary, seed: int, loop: int, prefix: Arr
 			variants["signal" if signal_variant else str(prefix[-1])] = true
 		elif prefix.size() < 5:
 			_route_policy_walk(P,policy,seed,loop,prefix + [door.to],door.final_signal,paths,variants)
+
+func test_route_discovery_save() -> void:
+	var save := root.get_node_or_null("Save")
+	var api := save != null and save.has_method("route_discovery") and save.has_method("init_route_discovery") and save.has_method("record_route_discovery")
+	check(api, "Route discovery: profile persistence API exists")
+	if not api:
+		return
+	var P = load("res://scripts/route_policy.gd")
+	var original: Dictionary = save.meta
+	var original_path: String = save.PATH
+	var original_settings_path: String = save.SET_PATH
+	var original_slot: int = save.current_slot
+	var original_revision: int = save.slot_revision
+	var folder := "user://route_discovery_test_%d" % OS.get_process_id()
+	check(DirAccess.make_dir_recursive_absolute(folder) == OK, "Route discovery: isolated fixture directory")
+	save.PATH = folder + "/profile.json"
+	save.SET_PATH = folder + "/settings.cfg"
+	save.current_slot = 0
+	var path: String = save.PATH
+	var clean := {noor=7,noorAll=12,lv={stick=1},district_progress={"0":["discovered"]},route_journal={}}
+	save.meta = clean.duplicate(true)
+	var derived: Dictionary = save.route_discovery()
+	check(P.valid_discovery(derived) and P.freeze(derived).guided and not derived.legacy_open and not save.meta.has("route_discovery") and not FileAccess.file_exists(path), "Route discovery: fresh read is guided and does not write")
+	check(save.init_route_discovery() == OK and FileAccess.file_exists(path) and save.meta.has("route_discovery"), "Route discovery: explicit initialization persists")
+	check(save.record_route_discovery(0,true) == OK and save.record_route_discovery(1,true) == OK, "Route discovery: delivery records visited and delivered")
+	check(save.record_route_discovery(3,true,true) == OK and save.route_discovery().intro_completed, "Route discovery: completed guided Giza unlocks branching")
+	var intro: Dictionary = save.route_discovery()
+	check(intro.visited_ids == [0,1,3] and intro.delivered_ids == [0,1,3] and P.available_ids(intro) == [0,1,2,3,4], "Route discovery: introduction retains exact IDs and initial branch pool")
+	check(save.record_route_discovery(4,false) == OK and 4 in save.route_discovery().visited_ids and not 4 in save.route_discovery().delivered_ids and not 9 in P.available_ids(save.route_discovery()), "Route discovery: visit alone does not unlock Fifth Settlement")
+	var before: Dictionary = save.meta.duplicate(true)
+	var bytes := FileAccess.get_file_as_string(path)
+	var invalid_ok := true
+	for args in [[-1,true,false],[14,true,false],[4,true,true],[3,false,true]]:
+		invalid_ok = invalid_ok and save.record_route_discovery(args[0],args[1],args[2]) != OK
+	check(invalid_ok and save.meta == before and FileAccess.get_file_as_string(path) == bytes, "Route discovery: invalid IDs and completion flags leave save unchanged")
+	check(save.record_route_discovery(4,true) == OK and 9 in P.available_ids(save.route_discovery()) and 5 in P.available_ids(save.route_discovery()), "Route discovery: delivered Maadi opens east and south")
+	var saved: Dictionary = save.route_discovery()
+	save.meta = save._read_slot(0)
+	check(save.route_discovery() == saved and P.valid_discovery(save.route_discovery()), "Route discovery: persisted JSON round-trip retains canonical IDs")
+	var stable := FileAccess.get_file_as_string(path)
+	var record_copy: Dictionary = save.route_discovery()
+	record_copy.visited_ids.clear()
+	check(save.route_discovery() == saved, "Route discovery: read result cannot mutate stored profile")
+	check(int(save.meta.noor) == 7 and int(save.meta.noorAll) == 12 and save.district_progress(0) == ["discovered"] and save.meta.route_journal.is_empty() and int(save.meta.lv.stick) == 1, "Route discovery: no Noor, checklist, journal or workshop change")
+	# A file in place of the directory deterministically forces a real write failure.
+	var blocker := folder + "/not_directory"
+	var f := FileAccess.open(blocker,FileAccess.WRITE)
+	if f:
+		f.store_string("block")
+		f.close()
+		save.PATH = blocker + "/profile.json"
+		before = save.meta.duplicate(true)
+		check(save.init_route_discovery() == OK and save.record_route_discovery(4,true) == OK and save.meta == before, "Route discovery: repeated init and delivery are no-op even with unavailable storage")
+		check(save.record_route_discovery(5,true) != OK and save.meta == before and save.route_discovery() == saved, "Route discovery: failed delivery write rolls back whole profile")
+		save.meta = clean.duplicate(true)
+		before = save.meta.duplicate(true)
+		check(save.init_route_discovery() != OK and save.meta == before and not save.meta.has("route_discovery"), "Route discovery: failed init rolls back")
+		save.PATH = path
+		save.meta = save._read_slot(0)
+		check(FileAccess.get_file_as_string(path) == stable and save.route_discovery() == saved, "Route discovery: failed writes cannot alter last good disk save")
+	else:
+		check(false, "Route discovery: write-failure fixture created")
+	# Real slot switch uses isolated settings and distinct slot files.
+	check(save.select_slot(1) == OK and P.freeze(save.route_discovery()).guided and not save.meta.has("route_discovery"), "Route discovery: second profile starts fresh")
+	check(save.init_route_discovery() == OK and save.record_route_discovery(0,false) == OK, "Route discovery: second profile independently records visit")
+	check(save.select_slot(2) == OK and P.freeze(save.route_discovery()).guided and save.route_discovery().visited_ids.is_empty(), "Route discovery: third profile remains independent")
+	check(save.select_slot(0) == OK and save.route_discovery() == saved, "Route discovery: returning to first profile restores its unlocks")
+	check(save.select_slot(1) == OK and save.route_discovery().visited_ids == [0] and save.route_discovery().delivered_ids.is_empty(), "Route discovery: second slot retains only its own progress")
+	save.current_slot = 0
+	# Legacy evidence is not necessarily completion. A journal with no cards
+	# proves a door was seen, not that the destination was visited.
+	var old_snapshot := {v=1,run={daily=false,route=[0,2,3],stage=1,district_times=[30.0]},di=2,loop=0,seed=42,nour={},combat={},kiosk=false}
+	var cases := [
+		[{wins=1},[],[]],
+		[{seenD=[0.0,2.0,99,"5",2]},[0,2],[]],
+		[{district_progress={"4":["delivered"],"1":["delivered"],"2":["discovered"]}},[1,2],[1]],
+		[{route_journal={"11":{gateway=10,cards=[]}}},[],[]],
+		[{route_journal={"signal":{gateway=2,cards=[["teta","en","ar","radio"]]}}},[3],[3]],
+		[{suspend=old_snapshot},[],[]],
+	]
+	for item in cases:
+		save.meta = {noor=19,lv={}}
+		save.meta.merge(item[0],true)
+		before = save.meta.duplicate(true)
+		var d: Dictionary = save.route_discovery()
+		check(P.valid_discovery(d) and d.legacy_open and P.available_ids(d) == range(14) and d.visited_ids == item[1] and d.delivered_ids == item[2] and save.meta == before, "Route discovery: conservative legacy migration %s" % str(item[0].keys()))
+	var old_profile := {noor=19,noorAll=50,lv={stick=2},wins=3,seenD=[2],route_journal={"12":{gateway=9,cards=[]}},suspend=old_snapshot,log=[{score=1200}]}
+	save.meta = old_profile.duplicate(true)
+	check(save.init_route_discovery() == OK, "Route discovery: established profile migration persists")
+	var untouched: Dictionary = save.meta.duplicate(true)
+	untouched.erase("route_discovery")
+	check(untouched == old_profile and save.route_discovery().legacy_open, "Route discovery: migration preserves legacy suspend, records and economy")
+	save.meta = save._read_slot(0)
+	check(save.route_discovery().legacy_open and save.route_discovery().visited_ids == [2] and save.route_discovery().delivered_ids.is_empty(), "Route discovery: grandfathered access survives reload without false deliveries")
+	var daily := old_snapshot.duplicate(true)
+	daily.run.daily = true
+	var broken := old_snapshot.duplicate(true)
+	broken.run.route = [0,2]
+	var invalid_times := old_snapshot.duplicate(true)
+	invalid_times.run.district_times = [INF]
+	var invalid_policy := old_snapshot.duplicate(true)
+	invalid_policy.run.route_policy = {v=99}
+	for item in [{seenD=[0,99,"2"]},{suspend=daily},{suspend=broken},{suspend=invalid_times},{suspend=invalid_policy},{wins=-1},{route_journal={"11":{gateway=99,cards=[]}}}]:
+		save.meta = {noor=0,lv={}}
+		save.meta.merge(item,true)
+		var d: Dictionary = save.route_discovery()
+		check(P.valid_discovery(d) and not d.legacy_open and P.freeze(d).guided, "Route discovery: insufficient or malformed legacy evidence stays guided %s" % str(item.keys()))
+	for malformed in [null,[],{v=2,intro_completed=true,legacy_open=true,visited_ids=[],delivered_ids=[]},{v=1,intro_completed=true,legacy_open=true,visited_ids=[0],delivered_ids=[2]}]:
+		save.meta = {noor=19,lv={},wins=5,route_discovery=malformed}
+		before = save.meta.duplicate(true)
+		check(save.route_discovery().is_empty() and save.init_route_discovery() != OK and save.record_route_discovery(0,true) != OK and save.meta == before, "Route discovery: malformed explicit metadata never falls back to legacy")
+	var fixture_paths := [save._slot_path(0),save._slot_path(1),save._slot_path(2),save.SET_PATH,blocker]
+	for filename in fixture_paths:
+		if FileAccess.file_exists(filename):
+			DirAccess.remove_absolute(filename)
+	DirAccess.remove_absolute(folder)
+	save.PATH = original_path
+	save.SET_PATH = original_settings_path
+	save.current_slot = original_slot
+	save.slot_revision = original_revision
+	save.meta = original
