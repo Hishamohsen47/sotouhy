@@ -2488,7 +2488,7 @@ func _prepare_shift_entry() -> void:
 		return
 	if run.stage == 1 and not shift.has("started"):
 		shift.started = run.time
-	var aid_entry := run.stage == 2
+	var aid_entry: bool = run.stage == 2
 	if _policy_active():
 		aid_entry = _policy_terminal()
 	if aid_entry and not shift.get("aid_delivered", false):
@@ -2502,7 +2502,7 @@ func _setup_shift_room() -> void:
 	var shift: Dictionary = run.get("shift", {})
 	if shift.is_empty():
 		return
-	var relay_entry := run.stage == 2
+	var relay_entry: bool = run.stage == 2
 	if _policy_active():
 		relay_entry = _policy_terminal() and di == 3 and run.get("final_signal", false)
 	if relay_entry and shift.get("outcome") == "on_time" and room.lv.has("relays"):
