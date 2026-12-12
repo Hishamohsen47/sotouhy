@@ -578,6 +578,12 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	main._try_delivery_door()
 	check(main.run.delivered == signal_before, "Round 92 Task 5: Last Call still requires the antenna guardian")
 	main.room.lv.tower_guard.dead = true
+	print("ROUND92_TASK5 Last Call diagnostic ", JSON.stringify({
+		state = main.state, live = main.run.get("live", false), entry_saved = main.run.get("policy_entry_saved", false),
+		accept = main._policy_accept_delivery(signal_door), delivered = main.run.delivered, route = main.run.route,
+		doors = main.run.route_doors, physical = main.room.lv.exits, offers = main._policy_offers(),
+		relays_lit = main.room.lv.relays_lit, relay_count = main.room.lv.relays.size(), guard_dead = main.room.lv.tower_guard.dead
+	}))
 	main._try_delivery_door()
 	check(main.run.delivered == signal_before + 1, "Round 92 Task 5: Last Call accepts delivery after its relays and guardian gates")
 	# Local rooftop terminals complete the night without borrowing Giza's story.
@@ -601,6 +607,12 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 		main.nour.place(Vector2(local_door.zone.x + local_door.zone.w / 2.0 - main.nour.W / 2.0, local_door.zone.y + local_door.zone.h - main.nour.H - 1.0))
 		var local_interacted: bool = main._try_delivery_door()
 		var wins_before: int = int(Save.meta.get("wins", 0))
+		var local_snapshot: Dictionary = Save.meta.get("suspend", {})
+		print("ROUND92_TASK5 local snapshot diagnostic ", JSON.stringify({
+			id = item.id, interacted = local_interacted, can_continue = main.can_continue(),
+			valid = main._validate_policy_snapshot(local_snapshot), snapshot = local_snapshot,
+			discovery = Save.route_discovery()
+		}))
 		check(local_interacted and main.can_continue(),
 			"Round 92 Task 5: local terminal %d persists a valid delivered result checkpoint" % item.id)
 		main.continue_run()
