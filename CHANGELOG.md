@@ -1,6 +1,7 @@
 # Changelog
 
 ## Downtown encounter refinement (round 86)
+- Fathy announces himself once; his ticket has a striped, time-progressive warning, a local paper snap and a visible recovery window. The smoke afreet leaves 0.85 seconds after a snap, even if Fathy is struck.
 - Fathy and the smoke afreet prefer open rooftops with room to learn the controls first. Nearby ordinary enemies are spaced away from the teaching encounter without removing elite, roaming or signature encounters.
 
 ## Downtown rebuild prototype

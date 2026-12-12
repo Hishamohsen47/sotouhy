@@ -1906,11 +1906,25 @@ func _ready() -> void:
 		combat._update_ticket_usher(usher, target, feet)
 		check(usher.state == "wind" and P.hp == 100 and not combat._ticket_partner_can_attack(partners[0]),
 			"the ticket warning is safe and the smoke partner waits")
+		var intro: String = Lang.t(usher.native.en, usher.native.ar)
+		check(combat.floaters.filter(func(f): return f.txt == intro).size() == 1, "Fathy announces his name on the first warning")
 		if usher.state == "wind":
 			usher.t = usher.native.wind
 			P.y -= 30.0
+			var particles_before: int = combat.parts.size()
 			combat._update_ticket_usher(usher, target, feet - 30.0)
 			check(usher.state == "rewind" and P.hp == 100, "a jump clears the ticket strip and leaves a recovery window")
+			check(combat.parts.size() > particles_before, "a missed ticket snap still scatters paper fragments")
+			usher.t = 0.60
+			usher.anim = usher.last_cast + 0.60
+			check(not combat._ticket_partner_can_attack(partners[0]), "the partner leaves a full landing and counterattack opportunity")
+			usher.state = "hurt"
+			check(not combat._ticket_partner_can_attack(partners[0]), "a counterattack does not prematurely release the smoke partner")
+			usher.state = "rewind"
+			usher.t = 0.90
+			usher.anim = usher.last_cast + 0.90
+			combat._update_ticket_usher(usher, target, feet - 30.0)
+			check(usher.state == "idle" and combat._ticket_partner_can_attack(partners[0]), "the recovery ends before the partner resumes")
 		usher.cd = 0.0
 		P.y = feet - P.H
 		P.inv = 0.0
@@ -1919,6 +1933,7 @@ func _ready() -> void:
 			usher.t = usher.native.wind
 			combat._update_ticket_usher(usher, target, feet)
 		check(P.hp < 100, "standing in the marked ticket strip until the snap deals damage")
+		check(combat.floaters.filter(func(f): return f.txt == intro).size() == 1, "Fathy does not repeat his introduction on subsequent attacks")
 	for route65 in [0, 1]:
 		main.new_run(65, false)
 		main.start_district()
