@@ -25,6 +25,83 @@ func _stop_test_audio() -> void:
 	# AudioServer releases stopped playback references on its mix thread.
 	OS.delay_msec(200)
 
+func _test_round91_ticket_recovery_boundaries(main: Node, usher: Dictionary, partner: Dictionary) -> void:
+	var previous := usher.duplicate()
+	var recovery: float = preload("res://scripts/district_afareet.gd").TICKET_RECOVERY
+	# Use a zero-origin clock to isolate the exact threshold from floating-point subtraction.
+	usher.last_cast = 0.0
+	usher.cd = 2.1
+	usher.state = "rewind"
+	usher.t = recovery - 0.001
+	usher.anim = usher.t
+	main.combat._update_ticket_usher(usher, usher.x + 58.0, usher.ticket_floor - 30.0)
+	check(usher.state == "rewind" and not main.combat._ticket_partner_can_attack(partner), "Round 91: ticket recovery protects the player just before the boundary")
+	usher.t = recovery
+	usher.anim = recovery
+	main.combat._update_ticket_usher(usher, usher.x + 58.0, usher.ticket_floor - 30.0)
+	check(usher.state == "idle" and main.combat._ticket_partner_can_attack(partner), "Round 91: ticket recovery releases the partner exactly at the boundary")
+	usher.clear()
+	usher.merge(previous)
+
+func _test_round91_express_boundaries(main: Node) -> void:
+	var previous_run: Dictionary = main.run
+	var previous_coins: int = main.nour.coins
+	main.run = previous_run.duplicate(true)
+	main.run.stage = 1
+	for c in [
+		{far = false, factor = 1.0, extra = 0.0, outcome = "on_time", coins = 25, label = "at the deadline"},
+		{far = false, factor = 1.0, extra = 0.001, outcome = "late", coins = 0, label = "just after the deadline"},
+		{far = true, factor = 0.7, extra = 0.0, outcome = "on_time", coins = 35, label = "at the far-exit 70% threshold"},
+		{far = true, factor = 0.7, extra = 0.001, outcome = "on_time", coins = 25, label = "just after the far-exit 70% threshold"}
+	]:
+		main.run.far_exits = c.far
+		main.run.shift = {kind = "express", started = 0.0}
+		main.run.time = main._express_deadline() * c.factor + c.extra
+		main.nour.coins = 0
+		main._settle_shift()
+		check(main.run.shift.outcome == c.outcome and main.nour.coins == c.coins, "Round 91: Express %s awards %d coins and records %s" % [c.label, c.coins, c.outcome])
+	main.run = previous_run
+	main.nour.coins = previous_coins
+
+func _test_round91_supply_skip(main: Node) -> void:
+	var previous_run: Dictionary = main.run
+	var previous_hp = main.nour.hp
+	var previous_trail = main.nour.trail
+	var previous_flasks = main.nour.flasks
+	main.run = previous_run.duplicate(true)
+	main.run.stage = 1
+	main.run.shift = {kind = "supplies", picked_up = false}
+	main._settle_shift()
+	check(main.run.shift.outcome == "skipped", "Round 91: an uncollected Supplies cache records skipped")
+	main.run.stage = 2
+	main.nour.hp = 20
+	main.nour.trail = 20
+	main.nour.flasks = 0
+	main._prepare_shift_entry()
+	check(main.nour.hp == 20 and main.nour.flasks == 0 and main.nour.trail == 20, "Round 91: skipped Supplies grants no finale aid")
+	main._prepare_shift_entry()
+	check(main.nour.hp == 20 and main.nour.flasks == 0 and main.nour.trail == 20, "Round 91: re-entering the finale still grants no skipped Supplies aid")
+	main.run = previous_run
+	main.nour.hp = previous_hp
+	main.nour.trail = previous_trail
+	main.nour.flasks = previous_flasks
+
+func _test_round91_invalid_suspend_numbers(main: Node) -> void:
+	var valid: Dictionary = Save.meta.suspend
+	check(main.can_continue(), "Round 91: baseline Continue snapshot is valid")
+	Save.meta.suspend = valid.duplicate(true)
+	Save.meta.suspend.di = NAN
+	check(not main.can_continue(), "Round 91: Continue rejects a NaN district ID")
+	Save.meta.suspend = valid.duplicate(true)
+	Save.meta.suspend.loop = INF
+	check(not main.can_continue(), "Round 91: Continue rejects an infinite night")
+	for invalid_time in [NAN, INF, -INF]:
+		Save.meta.suspend = valid.duplicate(true)
+		Save.meta.suspend.run.district_times = [invalid_time]
+		check(not main.can_continue(), "Round 91: Continue rejects non-finite district time %s" % str(invalid_time))
+	Save.meta.suspend = valid
+	check(main.can_continue(), "Round 91: valid Continue snapshot is restored")
+
 func steps(main: Node, secs: float) -> void:
 	for i in int(secs * 120):
 		main._physics_process(1.0 / 120)
@@ -646,6 +723,7 @@ func _ready() -> void:
 	Save.meta.suspend.run.route = [0, 1, 999]
 	check(not main.can_continue(), "a save with an impossible destination is rejected safely")
 	Save.meta.suspend = valid_suspend60
+	_test_round91_invalid_suspend_numbers(main)
 	main._show_kiosk()
 	main.state = "title"
 	main.continue_run()
@@ -2024,6 +2102,7 @@ func _ready() -> void:
 			usher.anim = usher.last_cast + 0.90
 			combat._update_ticket_usher(usher, target, feet - 30.0)
 			check(usher.state == "idle" and combat._ticket_partner_can_attack(partners[0]), "the recovery ends before the partner resumes")
+			_test_round91_ticket_recovery_boundaries(main, usher, partners[0])
 			cine88._process(0.0)
 			check(not cine88._arrow.is_empty() and main.hud.map_full.wp == ticket_cell, "the route arrow returns without losing the selected waypoint")
 			P.place(Vector2(ticket_center.x - 230.0 - P.W * 0.5, ticket_center.y - P.H))
@@ -2103,6 +2182,8 @@ func _ready() -> void:
 			check(P.flasks == 1 and main.run.shift.picked_up, "the cache pays once")
 			main._settle_shift()
 			check(main.run.shift.outcome == "stocked", "a collected cache records a stocked delivery")
+	_test_round91_express_boundaries(main)
+	_test_round91_supply_skip(main)
 	main.run.stage = 2
 	main.di = 3
 	P.flasks = 0
