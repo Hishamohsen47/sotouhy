@@ -3948,4 +3948,3 @@ var _boss_for_shot := false
 var _menu_for_shot := ""
 var _room_for_shot := ""   # --room=in|under|roof: start in the first room of that kind
 var _shot_at := 90
-
