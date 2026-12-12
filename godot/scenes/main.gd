@@ -10,6 +10,7 @@ extends Node
 ## buffer); the HUD sits on a CanvasLayer at full 960×540 so text, and Arabic above all, stays sharp.
 
 const MazeGen = preload("res://scripts/maze.gd")
+const RoutePolicy = preload("res://scripts/route_policy.gd")
 const Extras = preload("res://scripts/extras.gd")
 const Tips = preload("res://scenes/tips.gd")
 var tips = Tips.new()
@@ -355,6 +356,55 @@ func new_run(seed: int, daily: bool) -> void:
 	run.heat = [] if daily else heat_on()   # Teta's challenges: normal runs only, so the daily city stays fair (Godot only)
 	combat.heat = run.heat
 
+func _begin_policy_night(preferred_terminal := -1, requested_signal := false) -> Error:
+	if practice or bool(run.get("daily", false)) or not _save_integer(run.get("seed"), -2147483648, 2147483648) or not _save_integer(loop, 0, 1000000):
+		return ERR_INVALID_PARAMETER
+	var error: Error = Save.init_route_discovery()
+	if error != OK:
+		if hud != null:
+			hud.say("Campaign progress could not be saved. The new route was not started.", "تقدم الحملة ما اتحفظش. المسار الجديد ما بدأش.", 4.0)
+		return error
+	var policy: Dictionary = RoutePolicy.freeze(Save.route_discovery(), preferred_terminal, requested_signal)
+	if not RoutePolicy.valid_policy(policy):
+		if hud != null:
+			hud.say("The saved route data is invalid. The new route was not started.", "بيانات المسار المحفوظة مش سليمة. المسار الجديد ما بدأش.", 4.0)
+		return ERR_INVALID_DATA
+	run.route_policy = policy
+	run.route = [0]
+	run.stage = 0
+	run.route_doors = []
+	run.final_signal = false
+	run.erase("shift")
+	run.district_times = []
+	di = 0
+	return OK
+
+## Presence is intentional: malformed new-policy state must never fall through to legacy behavior.
+func _policy_active() -> bool:
+	return run.has("route_policy")
+
+func _policy_prefix() -> Array:
+	if not _policy_active() or not RoutePolicy.valid_policy(run.get("route_policy")):
+		return []
+	var stage = run.get("stage", -1)
+	var route = run.get("route", [])
+	if not _save_integer(stage, 0, RoutePolicy.MAX) or not route is Array or route.size() < int(stage) + 1:
+		return []
+	return route.slice(0, int(stage) + 1)
+
+func _policy_terminal() -> bool:
+	var prefix := _policy_prefix()
+	return not prefix.is_empty() and int(prefix[-1]) == di and RoutePolicy.is_terminal(di)
+
+func _policy_offers() -> Array:
+	var prefix := _policy_prefix()
+	if prefix.is_empty() or not _save_integer(loop, 0, 1000000):
+		return []
+	var saved_seed = run.get("seed", seed_value)
+	if not _save_integer(saved_seed, -2147483648, 2147483648) or int(saved_seed) != seed_value:
+		return []
+	return RoutePolicy.offer(prefix, run.route_policy, int(saved_seed), loop)
+
 func first_delivery_door() -> Dictionary:
 	if practice or di != 0 or run.get("daily", false) or run.get("delivered", 0) != 0:
 		return {}
@@ -581,6 +631,28 @@ func unlock_page(id: String) -> void:
 
 func replay() -> void:
 	menus.close()
+	if _policy_active():
+		if bool(run.get("daily", false)) or not RoutePolicy.valid_policy(run.get("route_policy")):
+			hud.say("This route snapshot is invalid and cannot be replayed.", "بيانات المسار دي مش سليمة ومينفعش نعيدها.", 4.0)
+			return
+		var frozen_policy: Dictionary = run.route_policy.duplicate(true)
+		var replay_seed: int = seed_value
+		var replay_loop: int = loop
+		var replay_flags := {}
+		for key in ["far_exits", "varied_rooms", "crossroads", "explore_delivery", "lantern_layout"]:
+			if run.has(key):
+				replay_flags[key] = run[key]
+		new_run(replay_seed, false)
+		loop = replay_loop
+		run.merge(replay_flags, true)
+		run.route_policy = frozen_policy
+		run.route = [0]
+		run.stage = 0
+		run.route_doors = []
+		run.final_signal = false
+		run.live = true
+		start_district()
+		return
 	var crossroads: bool = run.get("crossroads", false)
 	new_run(run.seed, run.daily)
 	run.live = true
@@ -634,6 +706,8 @@ func can_continue() -> bool:
 	var saved_run = snapshot.get("run")
 	if not saved_run is Dictionary or not snapshot.get("nour") is Dictionary or not snapshot.get("combat") is Dictionary:
 		return false
+	if saved_run.has("route_policy") or saved_run.has("route_doors") or snapshot.has("route_policy"):
+		return saved_run.has("route_policy") and not snapshot.has("route_policy") and _validate_policy_snapshot(snapshot)
 	if not _save_integer(snapshot.get("di"), 0, data.districts.size()) 			or not _save_integer(snapshot.get("loop"), 0, 1000000) or not _save_integer(snapshot.get("seed"), -2147483648, 2147483648):
 		return false
 	var route = saved_run.get("route")
@@ -647,6 +721,104 @@ func can_continue() -> bool:
 		return false
 	var times = saved_run.get("district_times", [])
 	return times is Array and times.all(func(seconds): return (seconds is int or seconds is float) and is_finite(float(seconds)))
+
+func _validate_policy_snapshot(snapshot: Dictionary) -> bool:
+	if snapshot.get("v") != 1 or not snapshot.get("run") is Dictionary or not snapshot.get("nour") is Dictionary or not snapshot.get("combat") is Dictionary:
+		return false
+	var saved_run: Dictionary = snapshot.run
+	if not saved_run.has("route_policy") or not saved_run.has("route_doors"):
+		return false
+	var policy = saved_run.get("route_policy")
+	if not RoutePolicy.valid_policy(policy):
+		return false
+	var daily = saved_run.get("daily", false)
+	if not daily is bool or daily:
+		return false
+	if not _save_integer(snapshot.get("di"), 0, data.districts.size()) or not _save_integer(snapshot.get("loop"), 0, 1000000) or not _save_integer(snapshot.get("seed"), -2147483648, 2147483648):
+		return false
+	if not _save_integer(saved_run.get("seed"), -2147483648, 2147483648) or int(saved_run.seed) != int(snapshot.seed):
+		return false
+	if not _save_integer(saved_run.get("stage"), 0, RoutePolicy.MAX):
+		return false
+	var stage: int = int(saved_run.stage)
+	var kiosk = snapshot.get("kiosk", null)
+	if not kiosk is bool:
+		return false
+	var route = saved_run.get("route")
+	var expected_route_size: int = stage + 1 + (1 if kiosk else 0)
+	if not route is Array or route.size() != expected_route_size or route.size() > RoutePolicy.MAX:
+		return false
+	for district in route:
+		if not _save_integer(district, 0, RoutePolicy.DISTRICT_COUNT):
+			return false
+	var prefix: Array = route.slice(0, stage + 1)
+	if prefix.is_empty() or int(prefix[0]) != 0 or int(prefix[-1]) != int(snapshot.di):
+		return false
+	if RoutePolicy.paths(prefix, policy).is_empty():
+		return false
+	if kiosk and RoutePolicy.is_terminal(int(snapshot.di)):
+		return false
+	if not _policy_time(saved_run.get("time")):
+		return false
+	var times = saved_run.get("district_times")
+	if not times is Array or times.size() != stage + (1 if kiosk else 0):
+		return false
+	for seconds in times:
+		if not _policy_time(seconds):
+			return false
+	if saved_run.has("delivered") and not _save_integer(saved_run.get("delivered"), 0, 1000000):
+		return false
+	var doors = saved_run.get("route_doors")
+	if not doors is Array:
+		return false
+	var expected_doors: Array = RoutePolicy.offer(prefix, policy, int(snapshot.seed), int(snapshot.loop))
+	if doors.size() != expected_doors.size():
+		return false
+	for i in doors.size():
+		var actual = doors[i]
+		var expected: Dictionary = expected_doors[i]
+		if not actual is Dictionary or actual.size() != 4 or not actual.has("to"):
+			return false
+		if not actual.get("final_signal") is bool or not actual.get("regional") is bool or not actual.get("contract") is String:
+			return false
+		var actual_to = actual.get("to")
+		if actual_to != null and not _save_integer(actual_to, 0, RoutePolicy.DISTRICT_COUNT):
+			return false
+		if actual_to != expected.get("to") or actual.final_signal != expected.final_signal or actual.regional != expected.regional or actual.contract != expected.contract:
+			return false
+	var final_signal = saved_run.get("final_signal", false)
+	if not final_signal is bool:
+		return false
+	if kiosk:
+		var selected: int = int(route[stage + 1])
+		var selected_offered := false
+		for descriptor in doors:
+			if descriptor.get("to") != null and int(descriptor.to) == selected and descriptor.final_signal == final_signal:
+				selected_offered = true
+				break
+		if not selected_offered or (final_signal and selected != 3):
+			return false
+		if final_signal and (int(snapshot.loop) <= 0 or policy.guided):
+			return false
+		if RoutePolicy.paths(prefix + [selected], policy).is_empty():
+			return false
+	else:
+		if final_signal:
+			if int(snapshot.di) != 3 or int(snapshot.loop) <= 0 or policy.guided or stage <= 0:
+				return false
+			var previous_prefix: Array = prefix.slice(0, stage)
+			var incoming: Array = RoutePolicy.offer(previous_prefix, policy, int(snapshot.seed), int(snapshot.loop))
+			if not incoming.any(func(descriptor): return descriptor.to == 3 and descriptor.final_signal):
+				return false
+		elif int(snapshot.di) == 3 and stage > 0:
+			var previous_prefix: Array = prefix.slice(0, stage)
+			var incoming: Array = RoutePolicy.offer(previous_prefix, policy, int(snapshot.seed), int(snapshot.loop))
+			if not incoming.any(func(descriptor): return descriptor.to == 3 and not descriptor.final_signal):
+				return false
+	return true
+
+static func _policy_time(value) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value) >= 0.0
 
 static func _save_integer(value, low: int, high: int) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and value == floorf(value) and value >= low and value < high
@@ -667,6 +839,9 @@ func continue_run() -> void:
 	var s: Dictionary = Save.ints(Save.meta.suspend)
 	new_run(int(s.seed), bool(s.run.get("daily", false)))
 	run.merge(s.run, true)
+	if s.run.has("route_policy"):
+		run.route_policy = s.run.route_policy.duplicate(true)
+		run.route_doors = s.run.route_doors.duplicate(true)
 	run.lantern_layout = s.run.get("lantern_layout", 0)
 	run.live = true
 	di = int(s.di); loop = int(s.loop)
@@ -806,10 +981,21 @@ func _vary_regular_population(level: Dictionary) -> void:
 		bird.phase = draw.randf_range(0.0, TAU)
 
 func start_district(play_music := true) -> void:
+	var policy_mode := _policy_active()
+	if policy_mode and not RoutePolicy.valid_policy(run.get("route_policy")):
+		hud.say("This route snapshot is invalid and cannot be entered.", "بيانات المسار دي مش سليمة ومينفعش ندخلها.", 4.0)
+		return
 	_prepare_shift_entry()
 	hud.show()
-	if run.get("live", false):
+	if run.get("live", false) and not policy_mode:
 		_suspend()
+	var policy_offers: Array = []
+	if policy_mode:
+		policy_offers = _policy_offers()
+		if policy_offers.is_empty():
+			hud.say("No valid exits could be prepared for this route.", "مقدرناش نجهّز أبواب سليمة للمسار ده.", 4.0)
+			return
+		run.route_doors = policy_offers.duplicate(true)
 	has_key = false
 	map_open = false
 	dying = 0.0
@@ -838,20 +1024,43 @@ func start_district(play_music := true) -> void:
 	else:
 		if play_music:
 			Audio.district_song(di)
-		var split_finale: bool = run.stage == 1 and loop > 0 and not run.daily
+		var split_finale: bool = not policy_mode and run.stage == 1 and loop > 0 and not run.daily
 		var regional_exit: int = EgyptRoutes.GATEWAYS.get(di, -1) if split_finale else -1
 		if EgyptRoutes.TRANSFERS.has(di):
 			lvd = MazeGen.new().landscape_finale(district, di, loop, layout_seed, variant)
 		else:
-			lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout, variant if run.stage == 1 and not run.get("shift", {}).is_empty() else -1, run.get("far_exits", false), run.get("varied_rooms", false), run.get("crossroads", false))
+			if policy_mode:
+				lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, false, -1, false, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout, variant if run.stage == 1 and not run.get("shift", {}).is_empty() else -1, run.get("far_exits", false), run.get("varied_rooms", false), run.get("crossroads", false), policy_offers)
+			else:
+				lvd = MazeGen.new().generate(di, loop, layout_seed, data, true, split_finale, regional_exit, loop > 0 and not run.daily, not run.daily and run.get("lantern_layout", 0) >= 1, campaign_layout, variant if run.stage == 1 and not run.get("shift", {}).is_empty() else -1, run.get("far_exits", false), run.get("varied_rooms", false), run.get("crossroads", false))
+			if policy_mode and lvd.is_empty():
+				hud.say("The selected route could not be generated safely.", "المسار المختار مقدرناش نولّده بأمان.", 4.0)
+				return
 			Extras.apply(lvd, di, loop, seed_value, district, run.get("stage", -1))
-		_pick_doors(lvd)
+			if not policy_mode:
+				_pick_doors(lvd)
 		if run.get("rule", "") in ["wedding", "power"]:
 			lvd.event = run.rule
 		if run.get("heat", []).has("dark") and not district.get("storm", false):
 			lvd.event = "power"
 		if run.get("late_shift", false) and run.stage == 1:
 			lvd.event = "power"
+	if policy_mode:
+		var generated_exits: Array = lvd.get("exits", [])
+		if lvd.is_empty() or generated_exits.size() != policy_offers.size():
+			hud.say("The selected route did not produce its promised exit.", "المسار المختار ماطلعش ببابه الموعود.", 4.0)
+			return
+		for i in policy_offers.size():
+			var generated: Dictionary = generated_exits[i]
+			var offered: Dictionary = policy_offers[i]
+			if generated.get("to") != offered.get("to"):
+				hud.say("The generated exit no longer matches the route.", "الباب المتولد مبقاش مطابق للمسار.", 4.0)
+				return
+			if not tower and not EgyptRoutes.TRANSFERS.has(di):
+				for field in ["final_signal", "regional", "contract"]:
+					if generated.get(field) != offered.get(field):
+						hud.say("The generated exit metadata is inconsistent.", "بيانات الباب المتولد مش متطابقة.", 4.0)
+						return
 	_vary_regular_population(lvd)
 	# Keep the seeded maze layout stable while retiring kite encounters from active runs.
 	lvd.enemies = lvd.enemies.filter(func(enemy): return enemy.type != "kite")
@@ -923,6 +1132,8 @@ func start_district(play_music := true) -> void:
 	hud.district_card(district, loop, seed_value)
 	hud.map_full.wp = -1
 	hud.close_map()
+	if policy_mode and run.get("live", false):
+		_suspend()
 
 ## Godot round 29: Downtown's two delivery doors lead to two of the five middle districts, drawn from the
 ## seed (own stream), so each night offers a different fork, like the branching paths between biomes in
