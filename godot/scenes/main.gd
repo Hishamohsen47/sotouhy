@@ -713,11 +713,22 @@ func _complete_dispatch() -> void:
 	_dispatch_done = Callable()
 	finish.call()
 
+func _show_campaign_start_error() -> void:
+	to_title()
+	menus.show_run_menu(Lang.t("Campaign progress could not be loaded or saved. Try again or check your save slot.",
+		"تقدّم الحملة ما اتحمّلش أو ما اتحفظش. جرّب تاني أو راجع ملف الحفظ."))
+
 func start_run(daily: bool) -> void:
+	if not daily and Save.init_route_discovery() != OK:
+		_show_campaign_start_error()
+		return
 	practice = false
 	menus.close()
 	var go := func():
 		new_run(_daily_seed() if daily else randi_range(1, 999999999), daily)
+		if not daily and _begin_policy_night() != OK:
+			_show_campaign_start_error()
+			return
 		run.live = true   # a real run: start_district saves it, so it can be continued (Godot only)
 		run.far_exits = not daily
 		run.varied_rooms = not daily
@@ -762,16 +773,16 @@ func unlock_page(id: String) -> void:
 				unlock_page("name"))
 
 func replay() -> void:
-	menus.close()
 	if _policy_active():
 		if bool(run.get("daily", false)) or not RoutePolicy.valid_policy(run.get("route_policy")):
 			hud.say("This route snapshot is invalid and cannot be replayed.", "بيانات المسار دي مش سليمة ومينفعش نعيدها.", 4.0)
 			return
+		menus.close()
 		var frozen_policy: Dictionary = run.route_policy.duplicate(true)
 		var replay_seed: int = seed_value
 		var replay_loop: int = loop
 		var replay_flags := {}
-		for key in ["far_exits", "varied_rooms", "crossroads", "explore_delivery", "lantern_layout"]:
+		for key in ["far_exits", "varied_rooms", "crossroads", "explore_delivery", "lantern_layout", "late_shift"]:
 			if run.has(key):
 				replay_flags[key] = run[key]
 		new_run(replay_seed, false)
@@ -785,6 +796,7 @@ func replay() -> void:
 		run.live = true
 		start_district()
 		return
+	menus.close()
 	var crossroads: bool = run.get("crossroads", false)
 	new_run(run.seed, run.daily)
 	run.live = true
