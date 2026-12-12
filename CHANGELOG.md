@@ -1,5 +1,8 @@
 # Changelog
 
+## Adaptive touch controls (round 90)
+- Touch buttons and the left analog stick smoothly fade when Abu Saree overlaps them. Their positions, hit areas and input actions remain unchanged; opacity returns when he moves clear or opens the map.
+
 ## Downtown ticket booth (round 89)
 - Fathy's landing has a shuttered ticket booth with discarded paper and a ticket roll, drawn as non-colliding scenery.
 - A localized, optional approach clue foreshadows the first attack without interrupting navigation. It yields to the combat prompt and does not reappear after the introduction.

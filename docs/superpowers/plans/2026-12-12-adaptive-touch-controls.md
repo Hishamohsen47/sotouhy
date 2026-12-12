@@ -64,7 +64,7 @@ Expected: import, unit tests, all four smoke presets, campaign flow and random-p
 
 Add a Round 90 changelog entry and a dated Godot port-log row. Include manual checks at 960x540 and 1280x720, in English and Egyptian Arabic, including a player position over the left stick and a right-side action button.
 
-- [ ] **Step 7: Commit the implementation.**
+- [x] **Step 7: Commit the implementation.**
 
 Run: `git add -- godot/scenes/touch_pad.gd godot/tests/flow_test.gd CHANGELOG.md docs/GODOT_PORT.md && git commit -m "Godot round 90: fade touch controls under player"`
 Expected: one focused implementation commit; the design and plan documents remain in their own earlier commit.
