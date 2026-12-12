@@ -102,6 +102,211 @@ func _test_round91_invalid_suspend_numbers(main: Node) -> void:
 	Save.meta.suspend = valid
 	check(main.can_continue(), "Round 91: valid Continue snapshot is restored")
 
+func _test_round92_policy_lifecycle(main: Node) -> void:
+	var required := ["_begin_policy_night", "_policy_active", "_policy_prefix", "_policy_terminal", "_validate_policy_snapshot", "_policy_offers"]
+	var api_ok := true
+	for method in required:
+		api_ok = api_ok and main.has_method(method)
+	check(api_ok, "Round 92 Task 4: the policy lifecycle API exists")
+	if not api_ok:
+		return
+	var P = preload("res://scripts/route_policy.gd")
+	var old_path: String = Save.PATH
+	var old_settings_path: String = Save.SET_PATH
+	var old_meta: Dictionary = Save.meta.duplicate(true)
+	var old_slot: int = Save.current_slot
+	var old_run: Dictionary = main.run.duplicate(true)
+	var old_di: int = main.di
+	var old_loop: int = main.loop
+	var old_seed: int = main.seed_value
+	var old_state: String = main.state
+	var old_practice: bool = main.practice
+	var folder := "user://round92_policy_test_%d" % OS.get_process_id()
+	check(DirAccess.make_dir_recursive_absolute(folder) == OK, "Round 92 Task 4: isolated lifecycle save directory")
+	Save.PATH = folder + "/profile.json"
+	Save.SET_PATH = folder + "/settings.cfg"
+	Save.current_slot = 0
+	Save.meta = {noor = 0, lv = {}}
+	main.practice = false
+	main.new_run(42, false)
+	main.run.live = true
+	var begin_error: Error = main._begin_policy_night()
+	check(begin_error == OK and main._policy_active(), "Round 92 Task 4: a fresh normal night explicitly freezes guided policy")
+	check(main._policy_prefix() == [0] and main.run.route == [0] and main.run.stage == 0 and main.di == 0,
+		"Round 92 Task 4: the guided prefix starts at Downtown without legacy placeholders")
+	var guided_offers: Array = main._policy_offers()
+	check(guided_offers.size() == 1 and guided_offers[0].to == 1 and guided_offers[0].contract == "",
+		"Round 92 Task 4: guided Downtown exposes one Islamic Cairo door without a contract")
+	main.start_district(false)
+	var physical: Array = main.room.lv.exits
+	check(physical.size() == 1 and physical[0].to == 1 and physical[0].contract == "" and main.run.route_doors == guided_offers,
+		"Round 92 Task 4: the generated physical door matches the frozen descriptor")
+	var guided_snapshot: Dictionary = Save.meta.get("suspend", {})
+	check(main.can_continue() and main._validate_policy_snapshot(guided_snapshot),
+		"Round 92 Task 4: the post-generation active snapshot is safe to Continue")
+	var frozen: Dictionary = main.run.route_policy.duplicate(true)
+	var frozen_offers: Array = main.run.route_doors.duplicate(true)
+	check(Save.record_route_discovery(3, true, true) == OK and Save.record_route_discovery(2, true) == OK,
+		"Round 92 Task 4: isolated profile receives later discovery without changing this night's policy")
+	check(main.can_continue(), "Round 92 Task 4: a frozen Continue snapshot survives later profile unlocks")
+	main.continue_run()
+	check(main._policy_active() and main.run.route_policy == frozen and main.run.route == [0] and main.run.route_doors == frozen_offers,
+		"Round 92 Task 4: Continue restores the frozen policy, prefix and offers")
+	main.loop = 2
+	main.start_district(false)
+	var replay_policy: Dictionary = main.run.route_policy.duplicate(true)
+	var replay_offers: Array = main.run.route_doors.duplicate(true)
+	main.replay()
+	check(main.loop == 2 and main.seed_value == 42 and main.run.route_policy == replay_policy and main.run.route == [0] and main.run.route_doors == replay_offers,
+		"Round 92 Task 4: Replay retains this night's frozen policy, seed and loop")
+	main.new_run(42, false)
+	main.run.live = true
+	var fresh_error: Error = main._begin_policy_night()
+	check(fresh_error == OK and not main.run.route_policy.guided and 10 in main.run.route_policy.allowed_ids and 11 in main.run.route_policy.allowed_ids,
+		"Round 92 Task 4: a subsequent new night freezes newly earned profile eligibility")
+	var all_discovery := {v = 1, intro_completed = false, legacy_open = true, visited_ids = [], delivered_ids = []}
+	var all_policy: Dictionary = P.freeze(all_discovery)
+	var route := [0, 1, 2, 10, 11]
+	check(P.valid_policy(all_policy) and not P.paths(route, all_policy).is_empty(),
+		"Round 92 Task 4: the five-stop fixture is a valid terminal journey")
+	var stage_zero_active: Dictionary = {}
+	for stage in range(5):
+		var prefix: Array = route.slice(0, stage + 1)
+		var doors: Array = P.offer(prefix, all_policy, 42, 1)
+		var times := []
+		for _i in range(stage):
+			times.append(20.0)
+		var active_run := {daily = false, seed = 42, time = 90.0, delivered = stage, district_times = times,
+			route = prefix, stage = stage, route_policy = all_policy.duplicate(true), route_doors = doors.duplicate(true), final_signal = false}
+		var active := {v = 1, run = active_run, di = prefix[-1], loop = 1, seed = 42, nour = {}, combat = {}, kiosk = false}
+		if stage == 0:
+			stage_zero_active = active.duplicate(true)
+		check(main._validate_policy_snapshot(active), "Round 92 Task 4: active snapshot validates at stage %d" % stage)
+		if stage < 4:
+			var selected: Dictionary = {}
+			for descriptor in doors:
+				if descriptor.get("to") != null:
+					selected = descriptor
+					break
+			if not selected.is_empty():
+				var kiosk_run: Dictionary = active_run.duplicate(true)
+				kiosk_run.route = prefix + [int(selected.to)]
+				kiosk_run.district_times.append(20.0)
+				kiosk_run.delivered = stage + 1
+				kiosk_run.final_signal = selected.final_signal
+				var kiosk_snapshot: Dictionary = active.duplicate(true)
+				kiosk_snapshot.run = kiosk_run
+				kiosk_snapshot.kiosk = true
+				check(main._validate_policy_snapshot(kiosk_snapshot), "Round 92 Task 4: kiosk snapshot validates after stage %d" % stage)
+			else:
+				check(false, "Round 92 Task 4: stage %d has a selectable kiosk destination" % stage)
+		else:
+			check(P.is_terminal(prefix[-1]) and doors.size() == 1 and doors[0].to == null,
+				"Round 92 Task 4: stage four is a terminal with one null destination")
+	var signal_policy: Dictionary = P.freeze(all_discovery, 3, true)
+	var incoming: Array = P.offer([0, 1], signal_policy, 42, 1)
+	var signal_offered := incoming.any(func(descriptor): return descriptor.to == 3 and descriptor.final_signal)
+	var giza_run := {daily = false, seed = 42, time = 60.0, delivered = 2, district_times = [20.0, 20.0],
+		route = [0, 1, 3], stage = 2, route_policy = signal_policy, route_doors = P.offer([0, 1, 3], signal_policy, 42, 1),
+		final_signal = true}
+	var giza_snapshot := {v = 1, run = giza_run, di = 3, loop = 1, seed = 42, nour = {}, combat = {}, kiosk = false}
+	check(signal_offered and main._validate_policy_snapshot(giza_snapshot),
+		"Round 92 Task 4: Last Call validates only when the frozen selector offered its Giza variant")
+	var bad := stage_zero_active.duplicate(true)
+	bad.run.route_policy.v = 99
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: an unknown policy version fails closed")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.route_policy.allowed_ids.append(13)
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: forged unlocks cannot bypass the frozen policy")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.route_doors[0].to = 13
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: mutated or stale door descriptors are rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.time = NAN
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: non-finite run time is rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.seed = INF
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: non-finite snapshot seed is rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.loop = INF
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: non-finite loop is rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.final_signal = true
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: a non-Giza snapshot cannot carry the Last Call flag")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.route = [0, -1]
+	bad.kiosk = true
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: a placeholder or unoffered kiosk route is rejected")
+	var terminal_cases := [
+		{route = [0, 1, 3], id = 3, signal = false, kind = "giza"},
+		{route = [0, 1, 3], id = 3, signal = true, kind = "tower"},
+		{route = [0, 2, 10, 11], id = 11, signal = false, kind = "regional"},
+		{route = [0, 4, 9, 12], id = 12, signal = false, kind = "regional"},
+		{route = [0, 4, 5, 13], id = 13, signal = false, kind = "regional"},
+		{route = [0, 4, 5, 6, 7], id = 7, signal = false, kind = "local"},
+		{route = [0, 4, 9, 8], id = 8, signal = false, kind = "local"}
+	]
+	for item in terminal_cases:
+		main.new_run(42, false)
+		main.loop = 1 if item.signal else 0
+		main.run.route_policy = signal_policy if item.signal else all_policy
+		main.run.route = item.route.duplicate()
+		main.run.stage = item.route.size() - 1
+		main.di = item.id
+		main.run.final_signal = item.signal
+		main.run.route_doors = main._policy_offers()
+		main.start_district(false)
+		var exits: Array = main.room.lv.get("exits", [])
+		var terminal_ok := main._policy_terminal() and exits.size() == 1 and exits[0].get("to") == null
+		if item.kind == "tower":
+			terminal_ok = terminal_ok and main.room.lv.get("relays", []).size() == 3
+		elif item.kind == "regional":
+			terminal_ok = terminal_ok and main.room.lv.has("landscape")
+		check(terminal_ok, "Round 92 Task 4: %s district %d uses its actual terminal generator" % [item.kind, item.id])
+	main.new_run(77, false)
+	main.run.live = true
+	main.start_district(false)
+	var legacy_order: Array = main.room.lv.exits.map(func(door): return door.to)
+	check(main.can_continue() and not main._policy_active(), "Round 92 Task 4: a legacy normal snapshot remains on the legacy validator")
+	check(Save.record_route_discovery(4, true) == OK, "Round 92 Task 4: later profile unlock persists beside a legacy suspend")
+	main.new_run(77, false)
+	main.run.live = true
+	main.start_district(false)
+	var legacy_after_unlock: Array = main.room.lv.exits.map(func(door): return door.to)
+	check(main.can_continue() and legacy_order == legacy_after_unlock,
+		"Round 92 Task 4: legacy Continue and seeded door order survive profile unlock changes")
+	main.new_run(78, true)
+	main.run.live = true
+	main.start_district(false)
+	check(main.can_continue() and main.run.daily and not main._policy_active(),
+		"Round 92 Task 4: Daily City remains isolated on the legacy snapshot path")
+	var blocker := folder + "/not_directory"
+	var blocker_file := FileAccess.open(blocker, FileAccess.WRITE)
+	if blocker_file:
+		blocker_file.store_string("block")
+		blocker_file.close()
+	Save.PATH = blocker + "/profile.json"
+	Save.meta = {noor = 0, lv = {}}
+	main.new_run(88, false)
+	var route_before: Array = main.run.route.duplicate(true)
+	var failed_begin: Error = main._begin_policy_night()
+	check(failed_begin != OK and not main.run.has("route_policy") and main.run.route == route_before and not Save.meta.has("route_discovery"),
+		"Round 92 Task 4: failed profile initialization blocks activation without mutating the run")
+	for path in [Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH, blocker]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(folder)
+	Save.PATH = old_path
+	Save.SET_PATH = old_settings_path
+	Save.current_slot = old_slot
+	Save.meta = old_meta
+	main.run = old_run
+	main.di = old_di
+	main.loop = old_loop
+	main.seed_value = old_seed
+	main.state = old_state
+	main.practice = old_practice
+
 func _test_round91_prop_guidance() -> void:
 	var sections := preload("res://scripts/campaign_sections.gd")
 	var trials := preload("res://scripts/district_trials.gd")
@@ -2470,6 +2675,7 @@ func _ready() -> void:
 	check(retired78.noor == 47 and not retired78.lv.has("tanaya") and retired78.beasts == {salawa = 3} and retired78.met == {jathoom = 1},
 		"old unlocks are refunded once and previous bestiary discoveries follow the folklore replacements")
 	main.to_title()
+	_test_round92_policy_lifecycle(main)
 	_test_save_slots(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
