@@ -359,6 +359,8 @@ func new_run(seed: int, daily: bool) -> void:
 func _begin_policy_night(preferred_terminal := -1, requested_signal := false) -> Error:
 	if practice or bool(run.get("daily", false)) or bool(run.get("live", false)) or run.has("route_policy") or run.has("route_doors") or not _save_integer(run.get("seed"), -2147483648, 2147483648) or int(run.get("seed")) != seed_value or not _save_integer(loop, 0, 1000000):
 		return ERR_INVALID_PARAMETER
+	if (preferred_terminal != -1 or requested_signal) and not can_prefer_route(preferred_terminal, requested_signal, loop):
+		return ERR_INVALID_PARAMETER
 	var error: Error = Save.init_route_discovery()
 	if error != OK:
 		if hud != null:
@@ -792,20 +794,48 @@ func replay() -> void:
 		run.crossroads = true
 	start_district()
 
+func can_prefer_route(destination: int, final_signal: bool, night_loop: int) -> bool:
+	if destination < 0 or (final_signal and (destination != 3 or night_loop <= 0)):
+		return false
+	var policy := RoutePolicy.freeze(Save.route_discovery(), destination, final_signal)
+	return policy.get("preferred_terminal", -1) == destination
+
+func _prepare_policy_next_night(destination: int, final_signal: bool) -> Error:
+	if state != "over" or not run.get("policy_terminal_delivered", false):
+		return ERR_INVALID_PARAMETER
+	var previous_run := run
+	run = run.duplicate(true)
+	run.live = false
+	for key in ["route_policy", "route_doors", "policy_entry_saved", "policy_kiosk_settled",
+			"policy_terminal_delivered", "policy_terminal_story_started"]:
+		run.erase(key)
+	loop += 1
+	var error := _begin_policy_night(destination, final_signal)
+	loop -= 1
+	if error != OK:
+		run = previous_run
+		return error
+	run.live = true
+	return OK
+
 func next_night(blackout := false, final_signal := false, destination := -1) -> void:
+	var policy_mode := _policy_active()
+	if policy_mode and _prepare_policy_next_night(destination, final_signal) != OK:
+		return
 	menus.close()
 	loop += 1
 	nour.flasks = nour.MAX_FLASKS
 	run.preferred_gateway = -1 if run.daily else EgyptRoutes.gateway_for(destination, int(journal_entry(str(destination)).get("gateway", -1)))
 	run.late_shift = blackout and not run.daily
-	run.final_signal = final_signal and not run.daily
+	run.final_signal = final_signal and not run.daily and not policy_mode
 	run.new_pages = []
 	run.district_times = []
 	run.erase("shift")
 	unlock_page("repeat")
 	di = 0
 	run.stage = 0
-	run.route = [0, -1, 3]
+	if not policy_mode:
+		run.route = [0, -1, 3]
 	nour.hp = mini(nour.max_hp, nour.hp + 25); nour.trail = nour.hp
 	start_district()
 
@@ -3078,12 +3108,17 @@ func apply_perk(p: Dictionary) -> void:
 func pick_perk(p: Dictionary) -> void:
 	apply_perk(p)
 	Audio.sfx("pick")
-	if run.stage == 0 and run.route[1] < 0:
+	if not _policy_active() and run.stage == 0 and run.route[1] < 0:
 		menus.show_routes()
 	else:
 		_advance()
 
+func can_pick_legacy_route(d: int) -> bool:
+	return not _policy_active() and (d in MIDDLE or (loop > 0 and not run.daily and EgyptRoutes.GATEWAYS.has(d)))
+
 func pick_route(d: int) -> void:
+	if not can_pick_legacy_route(d) or state != "kiosk" or run.stage != 0 or run.route.size() < 2 or run.route[1] != -1:
+		return
 	run.route[1] = d
 	_advance()
 
