@@ -523,7 +523,16 @@ func _test_round92_save_retry(main: Node) -> void:
 		Save.route_discovery().delivered_ids.is_empty() and Save.meta.suspend.run.delivered == 0,
 		"Round 92 Task 5: failed delivery persistence rolls back route, rewards, discovery and suspend")
 	Save.PATH = folder + "/profile.json"
+	print("ROUND92_RETRY delivery before retry ", JSON.stringify({
+		state = main.state, live = main.run.get("live", false), entry_saved = main.run.get("policy_entry_saved", false),
+		accept = main._policy_accept_delivery(delivery_door), route = main.run.route, doors = main.run.route_doors,
+		physical = main.room.lv.exits, discovery = Save.route_discovery(), save_path = Save.PATH
+	}))
 	main._deliver(delivery_door)
+	print("ROUND92_RETRY delivery after retry ", JSON.stringify({
+		state = main.state, delivered = main.run.delivered, route = main.run.route,
+		flasks = main.nour.flasks, discovery = Save.route_discovery()
+	}))
 	check(main.run.delivered == 1 and main.run.route.size() == 2 and
 		main.nour.flasks == flasks_before + 1 and Save.route_discovery().delivered_ids.has(0),
 		"Round 92 Task 5: retry commits the delivery and its normal flask exactly once")
