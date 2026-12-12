@@ -707,7 +707,7 @@ func can_continue() -> bool:
 	if not saved_run is Dictionary or not snapshot.get("nour") is Dictionary or not snapshot.get("combat") is Dictionary:
 		return false
 	if saved_run.has("route_policy") or saved_run.has("route_doors") or snapshot.has("route_policy") or snapshot.has("route_doors"):
-		return saved_run.has("route_policy") and not snapshot.has("route_policy") and _validate_policy_snapshot(snapshot)
+		return saved_run.has("route_policy") and not snapshot.has("route_policy") and not snapshot.has("route_doors") and _validate_policy_snapshot(snapshot)
 	if not _save_integer(snapshot.get("di"), 0, data.districts.size()) 			or not _save_integer(snapshot.get("loop"), 0, 1000000) or not _save_integer(snapshot.get("seed"), -2147483648, 2147483648):
 		return false
 	var route = saved_run.get("route")
