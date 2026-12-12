@@ -511,9 +511,17 @@ func _policy_accept_delivery(ex: Dictionary) -> bool:
 	for i in expected.size():
 		if not stored[i] is Dictionary or not _policy_descriptor_matches(stored[i], expected[i]):
 			return false
-	if not RoutePolicy.can_select(prefix, run.route_policy, seed_value, loop, ex):
+	# Some existing terminal generators (Last Call and regional landscapes) expose only the
+	# physical null exit, not the policy metadata. Resolve that physical exit to its frozen
+	# descriptor first, then validate the descriptor with the pure selector.
+	var selected_descriptor: Dictionary = {}
+	for descriptor in expected:
+		if _policy_descriptor_matches(descriptor, ex):
+			selected_descriptor = descriptor
+			break
+	if selected_descriptor.is_empty():
 		return false
-	if not expected.any(func(descriptor): return _policy_descriptor_matches(descriptor, ex)):
+	if not RoutePolicy.can_select(prefix, run.route_policy, seed_value, loop, selected_descriptor):
 		return false
 	if ex.get("to", null) == null:
 		return _policy_terminal()
