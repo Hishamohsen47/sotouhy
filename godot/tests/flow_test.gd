@@ -1908,6 +1908,10 @@ func _ready() -> void:
 			"the ticket warning is safe and the smoke partner waits")
 		var intro: String = Lang.t(usher.native.en, usher.native.ar)
 		check(combat.floaters.filter(func(f): return f.txt == intro).size() == 1, "Fathy announces his name on the first warning")
+		main.hud._card_t = main.hud._card_len + 1.0
+		main.hud.say("Tip: unrelated", "اختبار", 4.0)
+		main.hud._process(0.25)
+		check(not main.hud.msg.visible and is_equal_approx(main.hud._msg_t, 4.0), "the ticket warning suspends optional notifications")
 		if usher.state == "wind":
 			usher.t = usher.native.wind
 			P.y -= 30.0
@@ -1939,6 +1943,30 @@ func _ready() -> void:
 		main.start_district()
 		var door65: Dictionary = main.room.lv.exits[route65]
 		check(main.door_preview(door65) != main.door_destination(door65), "the door previews its route reward")
+		var prev_lang: String = Lang.lang
+		Lang.lang = "en"
+		var preview_en: String = main.door_preview(door65)
+		if route65 == 0:
+			check("on time" in preview_en and "now" in preview_en and "25" in preview_en and "15" in preview_en, "Express separates immediate money from the timed reward")
+		else:
+			check("collect" in preview_en.to_lower() and "flask" in preview_en and "finale" in preview_en, "Supplies explains that collecting the cache unlocks the rewards")
+		Lang.lang = "ar"
+		var preview_ar: String = main.door_preview(door65)
+		check(preview_ar != preview_en and ("25" in preview_ar if route65 == 0 else "لو" in preview_ar or "جمع" in preview_ar), "the route condition is also explained in Masri")
+		Lang.lang = "en"
+		main.hud._card_t = main.hud._card_len + 1.0
+		P.place(Vector2(door65.zone.x + 2.0, door65.zone.y + 2.0))
+		main.hud.say("Tip: unrelated", "اختبار", 4.0)
+		main.hud._process(0.25)
+		check(main.hud.door_action.visible and not main.hud.msg.visible and is_equal_approx(main.hud._msg_t, 4.0), "door prompts suspend optional notices without losing their reading time")
+		main.hud.say("Delivery blocked", "اختبار", 4.0)
+		main.hud._process(0.25)
+		check(main.hud.msg.visible and main.hud._msg_t < 4.0, "important delivery notices remain visible at a door")
+		P.place(main.room.spawn_point())
+		main.hud.say("Tip: resume", "اختبار", 4.0)
+		main.hud._process(0.25)
+		check(main.hud.msg.visible and main.hud._msg_t < 4.0 and not main.hud.door_action.visible, "optional notices show normally away from a door")
+		Lang.lang = prev_lang
 		P.coins = 0
 		P.flasks = 1
 		main._deliver(door65)

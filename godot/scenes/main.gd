@@ -1374,12 +1374,12 @@ func _upd_express(dt: float) -> void:
 			continue
 		if d_time > 1.5 and not Save.meta.get("expressHint", 0):
 			Save.meta.expressHint = 1
-			hud.say("Express chest! Am Sayed's shutter comes down when the timer runs out. It's marked on your map.", "صندوق إكسبريس! رولّا عم سيد هتنزل لما الوقت يخلص. متعلّم على الخريطة.", 4.5)
+			hud.say("Express chest! Am Sayed's shutter comes down when the timer runs out. It's marked on your map.", "صندوق إكسبريس! رولّا عم سيد هتنزل لما الوقت يخلص. متعلّم على الخريطة.", 4.5, true)
 		c.left -= dt
 		if c.left <= 0:
 			c.left = 0.0; c.shut = true
 			Audio.sfx("crate", 0.6)
-			hud.say("The express shutter came down.", "رولّا الإكسبريس نزلت.", 2.5)
+			hud.say("The express shutter came down.", "رولّا الإكسبريس نزلت.", 2.5, true)
 
 ## Godot round 26: the rooftop arena (حلبة السطح). About half the districts have a rug laid out on a
 ## flat roof between two lamp posts. Press ↓ on the rug and 3 waves of afareet (2, 3, then 4) come out of
@@ -1858,7 +1858,7 @@ func _upd_maze() -> void:
 				var jump := Controls.key_name("jump")
 				var dash := Controls.key_name("dash")
 				hud.say("Jump with %s. Roll past an attack with %s." % [jump, dash],
-					"نط بـ %s. اتدحرج من الضربة بـ %s." % [jump, dash], 4.5)
+					"نط بـ %s. اتدحرج من الضربة بـ %s." % [jump, dash], 4.5, true)
 				run.courier_guides = 1
 		m.seen[ci] = 1
 		run.rooms += 1
@@ -2276,7 +2276,7 @@ func _ticket_interference(enemy: Dictionary, foot: Vector2) -> bool:
 func _shift_preview(express: bool) -> String:
 	if express:
 		return Lang.t("Express · %s if on time" % Menus.money(25), "إكسبريس · %s لو وصلت في المعاد" % Menus.money(25))
-	return Lang.t("Supplies · flask refill + finale cache", "تموين · تعبئة القارورة + مؤن في الآخر")
+	return Lang.t("Supplies · collect cache: flask + finale aid", "تموين · لو جمعت المؤن: قارورة + مساعدة في الآخر")
 
 func door_preview(door: Dictionary) -> String:
 	var label := door_destination(door)
