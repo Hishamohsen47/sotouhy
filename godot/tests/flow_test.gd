@@ -854,9 +854,11 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 		visited_ids = [0, 2], delivered_ids = [0]}
 	for language in ["en", "ar"]:
 		Lang.lang = language
-		main.menus.show_route_journal(Callable(), true)
+		main.menus.show_route_journal(main.menus.show_title, true)
 		var labels: Array[Node] = main.menus._page_scroll.find_children("*", "Label", true, false)
 		var buttons: Array[Node] = main.menus._page_scroll.find_children("*", "Button", true, false)
+		check(not buttons.is_empty() and buttons[0].text == main.menus.T("Back", "رجوع"),
+			"Round 92 Task 7: %s atlas first focus target is at the top" % language)
 		for id in P.DISTRICT_COUNT:
 			var district: Dictionary = main.data.districts[id]
 			var title: String = district.name if language == "en" else district.ar
@@ -885,7 +887,7 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	check(main.run == before_pick and main.loop == before_loop and main.menus.page == "route_journal",
 		"Round 92 Task 6: locked preference and legacy fallback leave a policy run and its journal intact")
 	Save.meta.route_discovery = atlas_discovery
-	main.menus.show_route_journal(Callable(), true)
+	main.menus.show_route_journal(main.menus.show_title, true)
 	var full_atlas: Array[Node] = main.menus._page_scroll.find_children("*", "Label", true, false)
 	for kind in [main.menus.T("Local road", "طريق محلي"), main.menus.T("Highway shortcut", "اختصار على الطريق السريع"),
 			main.menus.T("Regional transfer", "سفر بين المحافظات")]:
