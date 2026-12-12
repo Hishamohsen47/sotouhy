@@ -398,6 +398,13 @@ func _test_round92_delivery_contracts(main: Node) -> void:
 		"Round 92 Task 5: actual Downtown entry records a visit but not a delivery")
 	if api_ok:
 		var door: Dictionary = main.room.lv.exits[0]
+		var preview_lang: String = Lang.lang
+		for language in ["en", "ar"]:
+			Lang.lang = language
+			var guided_preview: String = main.door_preview(door)
+			check(not guided_preview.contains("Express") and not guided_preview.contains("إكسبريس") and not guided_preview.contains("+15") and not guided_preview.contains("+١٥"),
+				"Round 92 Task 6: %s guided single-door preview does not promise an unavailable contract or bonus" % language)
+		Lang.lang = preview_lang
 		var flasks_at_entry: int = main.nour.flasks
 		var forged_door: Dictionary = door.duplicate(true)
 		forged_door.to = 3
