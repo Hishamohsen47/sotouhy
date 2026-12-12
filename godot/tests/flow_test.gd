@@ -441,6 +441,10 @@ func _test_round92_delivery_contracts(main: Node) -> void:
 		main.nour.trail = 50.0
 		main.nour.mana = 0.0
 		main._after_deliver()
+		var kiosk_labels: Array[Node] = main.menus._page_scroll.find_children("*", "Label", true, false)
+		var delivery_label: String = main.menus.T("1 delivered this night", "1 توصيلات اتسلّمت الليلة")
+		check(kiosk_labels.any(func(label): return label.text == delivery_label),
+			"Round 92 Task 6: policy kiosk shows the actual delivery count without a predicted total")
 		var kiosk_hp: float = main.nour.hp
 		var kiosk_flasks: int = main.nour.flasks
 		var kiosk_snapshot: Dictionary = Save.meta.suspend
@@ -891,6 +895,37 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	check(main.loop == before_loop + 1 and main.run.route == [0] and main.run.route_policy.preferred_terminal == 3
 		and main.run.route_policy.requested_signal and not main.run.get("policy_terminal_delivered", false),
 		"Round 92 Task 6: a reachable Last Call preference starts a new policy night with the variant frozen")
+	var stats = preload("res://scenes/stats_view.gd")
+	Save.meta.best = 999999
+	Save.meta.daily = {}
+	Save.meta.daily[main._today()] = 777777
+	Save.meta.log = [{score = 900, daily = 0}, {score = 1000, daily = 1}]
+	Save.meta.erase("best_route_v1")
+	main.run.route = [0, 4, 5, 6, 7]
+	main.run.stage = 4
+	main.run.delivered = 8
+	main.run.district_times = [11.0, 22.0, 33.0, 44.0]
+	main.di = 7
+	main.start_district(false)
+	var raw_score: int = main.score()
+	var score_lang: String = Lang.lang
+	Lang.lang = "en"
+	main._show_over(false)
+	var history: Dictionary = Save.meta.log[-1]
+	check(history.get("route_policy_version") == 1 and history.get("night_length") == 5 and history.delivered == 4,
+		"Round 92 Task 6: stage-four death records four deliveries across five reached districts in the campaign log")
+	check(history.score == raw_score and Save.meta.get("best_route_v1") == raw_score
+		and Save.meta.best == 999999 and Save.meta.daily[main._today()] == 777777,
+		"Round 92 Task 6: campaign best preserves the raw score and leaves legacy and Daily records intact")
+	var receipt_labels: Array[Node] = main.menus._page_scroll.find_children("*", "Label", true, false)
+	var expected_receipt := ["11.0 s", "22.0 s", "33.0 s", "44.0 s", "not delivered", "Campaign new best"]
+	for line in expected_receipt:
+		check(receipt_labels.any(func(label): return label.text == line), "Round 92 Task 6: death receipt shows %s" % line)
+	check(stats.score_series(Save.meta.log, stats.ScoreMode.LEGACY).size() == 1
+		and stats.score_series(Save.meta.log, stats.ScoreMode.DAILY).size() == 1
+		and stats.score_series(Save.meta.log, stats.ScoreMode.CAMPAIGN).size() == 1,
+		"Round 92 Task 6: stats charts keep campaign, legacy and Daily scores separate")
+	Lang.lang = score_lang
 	# Restore the harness-owned state and isolated profile.
 	for file_path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH]:
 		if FileAccess.file_exists(file_path):
