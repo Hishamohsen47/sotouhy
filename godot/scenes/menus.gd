@@ -1152,10 +1152,12 @@ func _buy(it: Dictionary) -> void:
 		show_stall()
 
 func show_routes() -> void:
+	if main._policy_active():
+		return
 	var box := _open("routes", show_routes, Callable())
 	_label(box, T("Where to next?", "رايح فين؟"), 44, C_GOLD, true, true)
 	for r in main.ROUTES:
-		if r.d not in main.MIDDLE and (main.loop == 0 or main.run.daily or not main.EgyptRoutes.GATEWAYS.has(r.d)):
+		if not main.can_pick_legacy_route(r.d):
 			continue
 		var D: Dictionary = main.data.districts[r.d]
 		var d: int = r.d
@@ -1320,10 +1322,14 @@ func show_route_journal(back: Callable, plan_next := false) -> void:
 	var redraw := func(): show_route_journal(back, plan_next)
 	var box := _open("route_journal", redraw, back)
 	_label(box, T("Route journal", "خريطة المراسيل"), 44, C_GOLD, true, true)
-	var atlas := preload("res://scenes/route_atlas.gd").new()
-	atlas.main = main
-	box.add_child(atlas)
-	if not plan_next:
+	var policy_planning: bool = plan_next and main._policy_active()
+	if not plan_next or policy_planning:
+		_show_policy_atlas(box, policy_planning)
+	else:
+		var atlas := preload("res://scenes/route_atlas.gd").new()
+		atlas.main = main
+		box.add_child(atlas)
+	if not plan_next and not main._policy_active():
 		_label(box, T("After clearing Cairo, choose a regional destination from the results screen.",
 			"بعد ما تخلّص القاهرة، اختار وجهة السفر من شاشة النتيجة."), 17, C_DIM, false, true)
 	for key in ["11", "12", "13", "3", "signal"]:
@@ -1344,14 +1350,57 @@ func show_route_journal(back: Callable, plan_next := false) -> void:
 		if finished:
 			if not entry.get("shift", "").is_empty():
 				_label(box, main.shift_outcome(entry.shift), 17, C_DIM)
-		if finished or (plan_next and main.EgyptRoutes.TRANSFERS.has(id)):
+		if finished or (plan_next and not policy_planning and main.EgyptRoutes.TRANSFERS.has(id)):
 			var choices := _row(box)
 			if finished:
 				_button(choices, T("Replay ending", "شوف النهاية"), func(): play_story(entry.cards, redraw))
-			if plan_next and main.EgyptRoutes.TRANSFERS.has(id):
+			if plan_next and not policy_planning and main.EgyptRoutes.TRANSFERS.has(id):
 				_button(choices, T("Choose " + title, "اختار " + title), func(): main.next_night(false, false, id))
 	_button(box, T("Back", "رجوع"), back)
 	_focus_first()
+
+func _show_policy_atlas(box: VBoxContainer, plan_next: bool) -> void:
+	var policy = main.RoutePolicy
+	var discovery := Save.route_discovery()
+	var paths: Array = policy.paths([0], policy.freeze(discovery))
+	var reached := {}
+	var links := {}
+	for path in paths:
+		for id in path:
+			reached[id] = true
+		for i in range(path.size() - 1):
+			var edge := [path[i], path[i + 1]]
+			if not links.has(edge[0]):
+				links[edge[0]] = []
+			if edge not in links[edge[0]]:
+				links[edge[0]].append(edge)
+	for id in policy.DISTRICT_COUNT:
+		var district: Dictionary = main.data.districts[id]
+		var title := T(district.name, district.ar)
+		var labels := [T("Available", "متاحة") if reached.has(id) else T("Locked", "مقفولة")]
+		if id in discovery.get("delivered_ids", []):
+			labels.append(T("Delivered", "تم التسليم"))
+		elif id in discovery.get("visited_ids", []):
+			labels.append(T("Visited", "اتزارت"))
+		var required: Array = Save.DISTRICT_STEPS.get(id, [])
+		if not required.is_empty() and Save.district_progress(id).size() >= required.size():
+			labels.append(T("Checklist complete", "الأهداف خلصت"))
+		_label(box, title + " · " + " · ".join(labels), 19, C_TEXT, false, true)
+		for edge in links.get(id, []):
+			var target: Dictionary = main.data.districts[edge[1]]
+			var kind := T("Local road", "طريق محلي")
+			if edge in policy.TRANSFERS:
+				kind = T("Regional transfer", "سفر بين المحافظات")
+			elif edge in policy.SHORTCUTS or [edge[1], id] in policy.SHORTCUTS:
+				kind = T("Highway shortcut", "اختصار على الطريق السريع")
+			_label(box, kind + " → " + T(target.name, target.ar), 15, C_DIM, false, true)
+		if plan_next and main.can_prefer_route(id, false, main.loop + 1):
+			_button(box, T("Choose " + title, "اختار " + title), func(): main.next_night(false, false, id))
+	var signal_available: bool = main.can_prefer_route(3, true, main.loop + 1)
+	var signal_status := T("Available on a later night", "متاحة في ليلة جاية") if signal_available else T("Locked", "مقفولة")
+	_label(box, T("Last Call", "اخر ندا") + " · " + signal_status, 19, C_TEXT, false, true)
+	if plan_next and signal_available:
+		_button(box, T("Choose Last Call", "اختار اخر ندا"), func(): main.next_night(false, true, 3))
 
 func district_state(district: int) -> String:
 	var required: Array = Save.DISTRICT_STEPS.get(district, [])
