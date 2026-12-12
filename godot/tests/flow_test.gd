@@ -556,6 +556,9 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 	main.run.route = [0, 1, 3]
 	main.run.stage = 2
 	main.run.live = true
+	main.run.delivered = 2
+	main.run.district_times = [20.0, 20.0]
+	main.run.time = 40.0
 	main.run.final_signal = true
 	main.run.shift = {kind = "express", outcome = "on_time"}
 	main.di = 3
@@ -596,6 +599,11 @@ func _test_round92_contracts_and_local_terminals(main: Node) -> void:
 		main.run.route_policy = all_policy.duplicate(true)
 		main.run.route = item.route.duplicate()
 		main.run.stage = item.route.size() - 1
+		main.run.delivered = main.run.stage
+		main.run.district_times = []
+		for _time_index in range(main.run.stage):
+			main.run.district_times.append(20.0)
+		main.run.time = float(main.run.stage) * 20.0
 		main.di = item.id
 		main.run.route_doors = main._policy_offers()
 		main.start_district(false)
