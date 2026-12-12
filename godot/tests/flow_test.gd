@@ -159,7 +159,10 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 		discovery_valid = P.valid_discovery(debug_discovery),
 		available = P.available_ids(debug_discovery),
 		paths = P.paths(debug_run.get("route", []), debug_run.get("route_policy", {})),
-		expected_doors = P.offer(debug_run.get("route", []), debug_run.get("route_policy", {}), 42, 0)
+		expected_doors = P.offer(debug_run.get("route", []), debug_run.get("route_policy", {}), 42, 0),
+		float_int_equal = 1.0 == 1, float_int_membership = 1.0 in [0, 1, 3],
+		allowed_membership = debug_run.get("route_policy", {}).get("allowed_ids", []).all(func(id): return id in P.available_ids(debug_discovery)),
+		door_to_equal = debug_run.get("route_doors", [{}])[0].get("to") == P.offer(debug_run.get("route", []), debug_run.get("route_policy", {}), 42, 0)[0].get("to")
 	}))
 	check(main.can_continue() and main._validate_policy_snapshot(guided_snapshot),
 		"Round 92 Task 4: the post-generation active snapshot is safe to Continue")
