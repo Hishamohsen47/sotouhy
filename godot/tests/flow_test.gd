@@ -870,11 +870,20 @@ func _test_round92_finale_gates(main: Node) -> void:
 	main._try_delivery_door()
 	check(main.run.delivered == 3, "Round 92 Task 5: Harbour regional transfer still requires its landmark visit")
 	main.room.lv.landmark.visited = true
+	print("ROUND92_REGIONAL diagnostic ", JSON.stringify({
+		state = main.state, live = main.run.get("live", false), entry_saved = main.run.get("policy_entry_saved", false),
+		accept = main._policy_accept_delivery(regional_door), delivered = main.run.delivered,
+		route = main.run.route, stage = main.run.stage, di = main.di, doors = main.run.route_doors,
+		offers = main._policy_offers(), physical = main.room.lv.exits, landmark = main.room.lv.landmark,
+		landscape = main.room.lv.get("landscape", ""), boss_pending = main.room.lv.boss_pending,
+		mid_pending = main.room.lv.get("mid_pending", false)
+	}))
 	main._try_delivery_door()
 	check(main.run.delivered == 4 and main.can_continue(),
 		"Round 92 Task 5: Harbour regional transfer accepts its terminal after the landmark gate")
 	var regional_wins: int = int(Save.meta.wins)
-	main._after_deliver()
+	if main.run.get("policy_terminal_delivered", false):
+		main._after_deliver()
 	check(main.state in ["cut", "over"] and int(Save.meta.wins) == regional_wins + 1 and Save.meta.leila_rescued,
 		"Round 92 Task 5: regional transfer retains its own ending without repeating the first rescue")
 	var committed_wins: int = int(Save.meta.wins)
