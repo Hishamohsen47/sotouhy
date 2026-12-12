@@ -1353,6 +1353,7 @@ func show_route_journal(back: Callable, plan_next := false) -> void:
 	_label(box, T("Route journal", "خريطة المراسيل"), 44, C_GOLD, true, true)
 	var policy_planning: bool = plan_next and main._policy_active()
 	if not plan_next or policy_planning:
+		_button(box, T("Back", "رجوع"), back)
 		_show_policy_atlas(box, policy_planning)
 	else:
 		var atlas := preload("res://scenes/route_atlas.gd").new()
@@ -1385,7 +1386,8 @@ func show_route_journal(back: Callable, plan_next := false) -> void:
 				_button(choices, T("Replay ending", "شوف النهاية"), func(): play_story(entry.cards, redraw))
 			if plan_next and not policy_planning and main.EgyptRoutes.TRANSFERS.has(id):
 				_button(choices, T("Choose " + title, "اختار " + title), func(): main.next_night(false, false, id))
-	_button(box, T("Back", "رجوع"), back)
+	if plan_next and not policy_planning:
+		_button(box, T("Back", "رجوع"), back)
 	_focus_first()
 
 func _show_policy_atlas(box: VBoxContainer, plan_next: bool) -> void:
