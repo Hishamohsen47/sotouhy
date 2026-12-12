@@ -1,5 +1,9 @@
 # Changelog
 
+## Downtown combat readability (round 88)
+- Floating combat text measures the localized text and stays within the horizontal screen bounds, so Fathy's full introduction fits.
+- The nearby route arrow pauses during Fathy's warning and recovery, without clearing the map route or chosen waypoint.
+
 ## Downtown route clarity (round 87)
 - The Supplies door explains that the courier must collect the cache before receiving its flask and finale assistance.
 - Nearby ticket warnings and delivery prompts take priority over optional tips and notices; paused notices retain their reading time. Critical notices remain visible.

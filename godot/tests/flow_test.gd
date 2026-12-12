@@ -1908,6 +1908,21 @@ func _ready() -> void:
 			"the ticket warning is safe and the smoke partner waits")
 		var intro: String = Lang.t(usher.native.en, usher.native.ar)
 		check(combat.floaters.filter(func(f): return f.txt == intro).size() == 1, "Fathy announces his name on the first warning")
+		var cine88 = main.hud.cine
+		var bars88 = main.hud.bars
+		main.hud.map_full.wp = ticket_cell
+		check(not main.hud.map_full.wp_aim().is_empty(), "a waypoint remains available during the ticket encounter")
+		cine88._process(0.0)
+		check(cine88._arrow.is_empty(), "the route arrow yields during the ticket warning")
+		var lang88: String = Lang.lang
+		for language88 in ["en", "ar"]:
+			Lang.lang = language88
+			var name88: String = Lang.t(usher.native.en, usher.native.ar)
+			for x88 in [18.0, 480.0, 942.0]:
+				var layout88: Dictionary = bars88._floater_layout(Vector2(x88, 220.0), name88, true) if bars88.has_method("_floater_layout") else {x = x88 - 100.0, width = 200.0, font_size = 26}
+				var needed88: float = bars88._font().get_string_size(name88, HORIZONTAL_ALIGNMENT_LEFT, -1, layout88.font_size).x
+				check(layout88.width >= needed88 and layout88.x >= 0 and layout88.x + layout88.width <= 960.0, "full introduction fits on screen in %s at x=%d" % [language88, int(x88)])
+		Lang.lang = lang88
 		main.hud._card_t = main.hud._card_len + 1.0
 		main.hud.say("Tip: unrelated", "اختبار", 4.0)
 		main.hud._process(0.25)
@@ -1918,6 +1933,8 @@ func _ready() -> void:
 			var particles_before: int = combat.parts.size()
 			combat._update_ticket_usher(usher, target, feet - 30.0)
 			check(usher.state == "rewind" and P.hp == 100, "a jump clears the ticket strip and leaves a recovery window")
+			cine88._process(0.0)
+			check(cine88._arrow.is_empty(), "the route arrow stays hidden during the counterattack window")
 			check(combat.parts.size() > particles_before, "a missed ticket snap still scatters paper fragments")
 			usher.t = 0.60
 			usher.anim = usher.last_cast + 0.60
@@ -1929,6 +1946,8 @@ func _ready() -> void:
 			usher.anim = usher.last_cast + 0.90
 			combat._update_ticket_usher(usher, target, feet - 30.0)
 			check(usher.state == "idle" and combat._ticket_partner_can_attack(partners[0]), "the recovery ends before the partner resumes")
+			cine88._process(0.0)
+			check(not cine88._arrow.is_empty() and main.hud.map_full.wp == ticket_cell, "the route arrow returns without losing the selected waypoint")
 		usher.cd = 0.0
 		P.y = feet - P.H
 		P.inv = 0.0

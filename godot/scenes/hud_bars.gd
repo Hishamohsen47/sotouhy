@@ -97,6 +97,19 @@ func _text(p: Vector2, s: String, size: int, col: Color, align := HORIZONTAL_ALI
 	draw_string_outline(f, p, s, align, w, size, 6, Color("1a1222"))
 	draw_string(f, p, s, align, w, size, col)
 
+## Measure the real shaped text instead of clipping every floater to 200 pixels.
+func _floater_layout(p: Vector2, txt: String, big: bool) -> Dictionary:
+	var font_size := 26 if big else 17
+	var available := maxf(1.0, size.x - 24.0)
+	var f := _font()
+	var needed := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	while needed + 8.0 > available and font_size > 1:
+		font_size -= 1
+		needed = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var width := minf(available, maxf(80.0, ceilf(needed) + 8.0))
+	var left := clampf(p.x - width * 0.5, 12.0, maxf(12.0, size.x - width - 12.0))
+	return {x = left, width = width, font_size = font_size}
+
 func _draw() -> void:
 	if main == null or main.map_open:
 		return
@@ -212,8 +225,10 @@ func _draw() -> void:
 		var p: Vector2 = main.hud.cine.scr(f.x, f.y)
 		var col: Color = f.col
 		col.a = clampf(f.t * 2, 0, 1)
-		var sz := 26 if f.big else 17
-		_text(p - Vector2(100, 0), f.txt, sz, col, HORIZONTAL_ALIGNMENT_CENTER, 200)
+		if p.x < -24.0 or p.x > size.x + 24.0 or p.y < -24.0 or p.y > size.y + 24.0:
+			continue
+		var layout := _floater_layout(p, f.txt, f.big)
+		_text(Vector2(layout.x, p.y), f.txt, layout.font_size, col, HORIZONTAL_ALIGNMENT_CENTER, layout.width)
 
 func _draw_wallet(coins: int, has_key: bool) -> void:
 	var value := str(coins)
