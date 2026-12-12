@@ -299,7 +299,7 @@ func _test_round92_policy_lifecycle(main: Node) -> void:
 		main.start_district(false)
 		print("ROUND92_TASK4: terminal generator complete ", item.kind, " ", item.id)
 		var exits: Array = main.room.lv.get("exits", [])
-		var terminal_ok := main._policy_terminal() and exits.size() == 1 and exits[0].get("to") == null
+		var terminal_ok: bool = main._policy_terminal() and exits.size() == 1 and exits[0].get("to") == null
 		if item.kind == "tower":
 			terminal_ok = terminal_ok and main.room.lv.get("relays", []).size() == 3
 		elif item.kind == "regional":
