@@ -1,5 +1,11 @@
 # Changelog
 
+## Quality rebuild and reliability (round 91)
+- Corrected English and Egyptian Arabic instructions for the Helwan steam roofs, El-Shobak canal and irrigation pump, Boiler roof and Haystack lookout trials, and Local knowledge achievement. Steam and hay no longer promise removed launch boosts.
+- Expanded automated regression coverage for the ticket recovery threshold, Express deadline and fast bonus, skipped Supplies cache, non-finite Continue data, and current landmark guidance.
+- Made test-scene teardown explicit, instrumented headless random-play memory and checked that queued nodes are released between scenarios. The gameplay fuzz fixture runs without audio; separate rendered gameplay checks retain audio.
+- Established a controlled Downtown performance baseline and checked the existing encounter and delivery previews in both languages. No new gameplay features, balance changes, save-format changes or graphics restrictions.
+
 ## Adaptive touch controls (round 90)
 - Touch buttons and the left analog stick smoothly fade when Abu Saree overlaps them. Their positions, hit areas and input actions remain unchanged; opacity returns when he moves clear or opens the map.
 
