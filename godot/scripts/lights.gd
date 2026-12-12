@@ -177,7 +177,8 @@ func _collect_glows(view: Rect2) -> void:
 		_g(nour.x + 10, nour.y + 16, 50, "80,160,255", 0.22, view)
 	var b = combat.boss if combat else null
 	if b and not b.dead:
-		_g(b.x + 32, b.y + 30, 140, "255,170,60" if b.phase == 3 else "255,50,70" if b.phase == 2 else "150,80,255", 0.16, view)
+		var phase: int = b.get("phase", 1)  # Last Call's antenna guardian has a single phase.
+		_g(b.x + 32, b.y + 30, 140, "255,170,60" if phase == 3 else "255,50,70" if phase == 2 else "150,80,255", 0.16, view)
 
 func _draw() -> void:
 	for g in _glows:
