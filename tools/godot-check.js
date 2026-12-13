@@ -23,6 +23,7 @@ function run(label, args, success, interactive = false) {
   const start = performance.now();
   const result = spawnSync(executable, ['--path', project, ...args], {
     env, encoding: 'utf8', stdio: interactive ? 'inherit' : 'pipe', maxBuffer: 8 * 1024 * 1024,
+    timeout: 300000,
   });
   const output = (result.stdout || '') + (result.stderr || '');
   if (output) process.stdout.write(output);

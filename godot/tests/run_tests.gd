@@ -41,6 +41,8 @@ func _initialize() -> void:
 	test_backdrop()
 	test_pigeons()
 	test_district_progress()
+	test_route_policy()
+	test_route_discovery_save()
 	print("\n%d passed, %d failed" % [passes, fails])
 	quit(1 if fails else 0)
 
@@ -740,3 +742,315 @@ func test_pigeons() -> void:
 	c.lv.perch = [{x = nour.x + 50, y = nour.y, t = 0.0}]
 	run(nour, 0.5)
 	check(c.lv.perch.is_empty() or c.lv.perch[0].get("st", 0) == 1, "a pigeon on a hut takes off when Abu Saree comes close")
+
+# Route-policy tests use literal expectations and independent edge fixtures.
+func test_route_policy() -> void:
+	var path := "res://scripts/route_policy.gd"
+	check(ResourceLoader.exists(path), "Route policy: pure helper exists")
+	if not ResourceLoader.exists(path):
+		return
+	var P = load(path)
+	if P == null:
+		return
+	var fresh := {v = 1, intro_completed = false, legacy_open = false, visited_ids = [], delivered_ids = []}
+	var intro = P.freeze(fresh)
+	check(P.valid_discovery(fresh) and P.valid_policy(intro) and intro.guided, "Route policy: fresh profile guided")
+	check(P.available_ids(fresh) == [0, 1, 3] and P.paths([0], intro) == [[0, 1, 3]], "Route policy: exact guided graph")
+	var guided_ok := true
+	for prefix in [[0], [0, 1], [0, 1, 3]]:
+		var expected = 1 if prefix.size() == 1 else (3 if prefix.size() == 2 else null)
+		var doors: Array = P.offer(prefix, intro, 42, 0)
+		guided_ok = guided_ok and doors.size() == 1 and doors[0].to == expected and doors[0].contract == "" and not doors[0].final_signal
+	check(guided_ok, "Route policy: guided one door and no contract at every stop")
+	var base := {v = 1, intro_completed = true, legacy_open = false, visited_ids = [0, 1, 3], delivered_ids = [0, 1, 3]}
+	var gates := [
+		[[], [0, 1, 2, 3, 4]],
+		[[2], [0, 1, 2, 3, 4, 10, 11]],
+		[[4], [0, 1, 2, 3, 4, 5, 9, 12, 13]],
+		[[4, 5], [0, 1, 2, 3, 4, 5, 6, 9, 12, 13]],
+		[[4, 5, 6], [0, 1, 2, 3, 4, 5, 6, 7, 9, 12, 13]],
+		[[4, 9], [0, 1, 2, 3, 4, 5, 8, 9, 12, 13]]]
+	for gate in gates:
+		var d := base.duplicate(true)
+		d.delivered_ids.append_array(gate[0])
+		d.visited_ids = d.delivered_ids.duplicate()
+		check(P.available_ids(d) == gate[1], "Route policy: delivery gates %s" % str(gate[0]))
+	var visited := base.duplicate(true)
+	visited.visited_ids.append(4)
+	check(P.available_ids(visited) == [0, 1, 2, 3, 4], "Route policy: visits alone never unlock")
+	var legacy := base.duplicate(true)
+	legacy.legacy_open = true
+	var all_ids := range(14)
+	check(P.available_ids(legacy) == all_ids and P.freeze(legacy).delivered_at_start == [0, 1, 3], "Route policy: legacy access without fabricated delivery")
+	var bad := false
+	for value in [NAN, INF, -INF, 1.5, "4", 14, -1, true, null, 0]:
+		var d := base.duplicate(true)
+		d.delivered_ids.append(value)
+		bad = bad or P.valid_discovery(d) or not P.freeze(d).is_empty()
+	check(not bad, "Route policy: invalid or duplicate discovery IDs rejected")
+	var incomplete := base.duplicate(true)
+	incomplete.erase("visited_ids")
+	check(not P.valid_discovery(incomplete) and P.freeze(incomplete).is_empty(), "Route policy: missing discovery fields fail closed")
+	var mismatch := base.duplicate(true)
+	mismatch.delivered_ids.append(2)
+	check(not P.valid_discovery(mismatch), "Route policy: delivered implies visited")
+	var json_base := base.duplicate(true)
+	json_base.v = 1.0
+	json_base.visited_ids = [0.0, 1.0, 3.0]
+	json_base.delivered_ids = [0.0, 1.0, 3.0]
+	check(P.valid_discovery(json_base) and P.freeze(json_base) == P.freeze(base), "Route policy: integral JSON numeric IDs normalize")
+	var full := base.duplicate(true)
+	full.visited_ids = all_ids.duplicate()
+	full.delivered_ids = all_ids.duplicate()
+	var policy: Dictionary = P.freeze(full)
+	var restored = JSON.parse_string(JSON.stringify(policy))
+	check(P.valid_policy(restored) and P.paths([0.0],restored) == P.paths([0],policy) and P.offer([0.0],restored,42,1) == P.offer([0],policy,42,1), "Route policy: saved JSON snapshot preserves paths and exact offers")
+	var initial_frozen: Dictionary = P.freeze(base)
+	var later := base.duplicate(true)
+	later.delivered_ids.append(4)
+	later.visited_ids.append(4)
+	check(initial_frozen.allowed_ids == [0,1,2,3,4] and 9 in P.freeze(later).allowed_ids, "Route policy: later deliveries do not mutate frozen availability")
+	var unknown_version := policy.duplicate(true)
+	unknown_version.v = 2
+	check(not P.valid_policy(unknown_version) and P.offer([0],unknown_version,42,0).is_empty(), "Route policy: unknown policy version fails closed")
+	var paths: Array = P.paths([0], policy)
+	check(paths.size() == 54, "Route policy: 54 fully unlocked journeys")
+	var core := [[0,1],[0,2],[0,3],[0,4],[1,2],[1,3],[1,4],[2,3],[2,10],[3,10],[3,4],[3,6],[4,5],[4,9],[5,9],[5,6],[6,7],[9,8]]
+	var shortcuts := [[5,10],[9,10],[6,10],[0,9]]
+	var transfers := [[10,11],[9,12],[5,13],[6,13]]
+	var ends := [3,7,8,11,12,13]
+	var seen := {}
+	var edges := {}
+	var valid := true
+	var prefixes := {}
+	for p in paths:
+		valid = valid and p.size() >= 3 and p.size() <= 5 and p[0] == 0 and p[-1] in ends
+		var unique := {}
+		for i in p.size():
+			seen[p[i]] = true
+			valid = valid and not unique.has(p[i]) and (i == p.size() - 1 or p[i] not in ends)
+			unique[p[i]] = true
+			prefixes[str(p.slice(0, i+1))] = p.slice(0, i+1)
+			if i > 0:
+				var e := [p[i-1], p[i]]
+				var rev := [p[i], p[i-1]]
+				valid = valid and (e in core or rev in core or e in shortcuts or rev in shortcuts or e in transfers)
+				e.sort()
+				edges[str(e)] = true
+	check(valid and seen.size() == 14, "Route policy: all paths legal, simple, bounded, all 14 districts represented")
+	check(not edges.has(str([0,3])) and P.paths([0,3], policy).is_empty(), "Route policy: direct two-stop Giza path excluded")
+	var all_short := true
+	for e in shortcuts:
+		e.sort()
+		all_short = all_short and edges.has(str(e))
+		for endpoint in e:
+			var d := full.duplicate(true)
+			d.delivered_ids.erase(endpoint)
+			var partial = P.freeze(d)
+			var partial_paths: Array = P.paths([0], partial)
+			all_short = all_short and P.valid_policy(partial) and not partial_paths.is_empty()
+			for p in partial_paths:
+				for i in range(1,p.size()):
+					all_short = all_short and [p[i-1],p[i]] != e and [p[i],p[i-1]] != e
+	check(all_short, "Route policy: all four shortcuts require both endpoint deliveries")
+	check(P.paths([0,1,3,4], policy).is_empty() and P.paths([0,1,0], policy).is_empty() and P.paths([0,2,10,11,13], policy).is_empty(), "Route policy: no repeats, post-terminal or reverse regional edges")
+	var tampered: Dictionary = P.freeze(base)
+	tampered.allowed_ids.append(13)
+	check(not P.valid_policy(tampered) and P.offer([0],tampered,42,0).is_empty(), "Route policy: tampered availability cannot bypass gates")
+	check(P.freeze(base, 13).preferred_terminal == -1 and not P.freeze(base, 13, true).requested_signal, "Route policy: locked preference cleared")
+	var offers_ok := true
+	var cases := 0
+	for prefix in prefixes.values():
+		for seed in [3,7,11,42,65,99,1234]:
+			for loop in [0,1,2]:
+				cases += 1
+				var offers: Array = P.offer(prefix,policy,seed,loop)
+				offers_ok = offers_ok and offers.size() >= 1 and offers.size() <= 2 and offers == P.offer(prefix,policy,seed,loop)
+				var next_ids := []
+				for door in offers:
+					offers_ok = offers_ok and P.can_select(prefix,policy,seed,loop,door)
+					if door.to == null:
+						offers_ok = offers_ok and prefix[-1] in ends
+					else:
+						var nxt: Array = prefix + [door.to]
+						offers_ok = offers_ok and not P.paths(nxt,policy).is_empty() and (door.to not in next_ids or door.to == 3)
+						offers_ok = offers_ok and (not door.final_signal or (door.to == 3 and loop > 0))
+						offers_ok = offers_ok and (door.regional == ([prefix[-1],door.to] in transfers))
+						next_ids.append(door.to)
+					offers_ok = offers_ok and ((door.contract in ["express","supplies"]) == (prefix.size() == 1 and offers.size() == 2))
+				if offers.size() == 2 and prefix.size() == 1:
+					offers_ok = offers_ok and offers[0].contract == "express" and offers[1].contract == "supplies"
+	check(offers_ok, "Route policy: %d prefix/seed/night offers deterministic and viable" % cases)
+	var variants := {}
+	var actual_paths := {}
+	for seed in range(1,257):
+		for loop in [0,1]:
+			_route_policy_walk(P,policy,seed,loop,[0],false,actual_paths,variants)
+	check(actual_paths.size() == 54 and variants.has("signal") and variants.has("3") and variants.has("7") and variants.has("8") and variants.has("11") and variants.has("12") and variants.has("13"), "Route policy: actual selector reaches all 54 paths and 7 ending variants across seeds 1..256")
+	var preference_ok := true
+	for target in [3,7,8,11,12,13]:
+		var prefer: Dictionary = P.freeze(full,target,target == 3)
+		var found_paths := {}
+		var found_variants := {}
+		_route_policy_walk(P,prefer,42,1,[0],false,found_paths,found_variants)
+		preference_ok = preference_ok and found_variants.has("signal" if target == 3 else str(target))
+	check(preference_ok, "Route policy: requested terminal reserved through actual offers")
+	var progressive := base.duplicate(true)
+	var witnesses := []
+	for night in range(2,14):
+		var frozen: Dictionary = P.freeze(progressive)
+		var actual := {}
+		var ignored := {}
+		for seed in range(1,257):
+			_route_policy_walk(P,frozen,seed,0,[0],false,actual,ignored)
+		var best: Array = []
+		var count := 0
+		for p in actual.values():
+			var new_count: int = p.filter(func(id): return id not in progressive.delivered_ids).size()
+			if new_count > count:
+				count = new_count
+				best = p
+		if best.is_empty():
+			break
+		witnesses.append(best)
+		for id in best:
+			if id not in progressive.delivered_ids:
+				progressive.delivered_ids.append(id)
+				progressive.visited_ids.append(id)
+		if progressive.delivered_ids.size() == 14:
+			break
+	check(progressive.delivered_ids.size() == 14, "Route policy: actual offered paths progressively reach 14/14")
+	print("Route policy coverage: ", cases, " offer cases; ", actual_paths.size(), " journeys; ", variants.size(), " ending variants; progression=", witnesses)
+	var first: Dictionary = P.offer([0],policy,42,0)[0]
+	var wrong := first.duplicate()
+	wrong.contract = "invalid"
+	check(not P.can_select([0],policy,42,0,wrong) and not P.can_select([0],policy,42,0,{to=13,final_signal=false,regional=true,contract="express"}), "Route policy: reject forged or stale descriptor")
+
+func _route_policy_walk(P, policy: Dictionary, seed: int, loop: int, prefix: Array, signal_variant: bool, paths: Dictionary, variants: Dictionary) -> void:
+	for door in P.offer(prefix,policy,seed,loop):
+		if door.to == null:
+			paths[str(prefix)] = prefix
+			variants["signal" if signal_variant else str(prefix[-1])] = true
+		elif prefix.size() < 5:
+			_route_policy_walk(P,policy,seed,loop,prefix + [door.to],door.final_signal,paths,variants)
+
+func test_route_discovery_save() -> void:
+	var save := root.get_node_or_null("Save")
+	var api := save != null and save.has_method("route_discovery") and save.has_method("init_route_discovery") and save.has_method("record_route_discovery")
+	check(api, "Route discovery: profile persistence API exists")
+	if not api:
+		return
+	var P = load("res://scripts/route_policy.gd")
+	var original: Dictionary = save.meta
+	var original_path: String = save.PATH
+	var original_settings_path: String = save.SET_PATH
+	var original_slot: int = save.current_slot
+	var original_revision: int = save.slot_revision
+	var folder := "user://route_discovery_test_%d" % OS.get_process_id()
+	check(DirAccess.make_dir_recursive_absolute(folder) == OK, "Route discovery: isolated fixture directory")
+	save.PATH = folder + "/profile.json"
+	save.SET_PATH = folder + "/settings.cfg"
+	save.current_slot = 0
+	var path: String = save.PATH
+	var clean := {noor=7,noorAll=12,lv={stick=1},district_progress={"0":["discovered"]},route_journal={}}
+	save.meta = clean.duplicate(true)
+	var derived: Dictionary = save.route_discovery()
+	check(P.valid_discovery(derived) and P.freeze(derived).guided and not derived.legacy_open and not save.meta.has("route_discovery") and not FileAccess.file_exists(path), "Route discovery: fresh read is guided and does not write")
+	check(save.init_route_discovery() == OK and FileAccess.file_exists(path) and save.meta.has("route_discovery"), "Route discovery: explicit initialization persists")
+	check(save.record_route_discovery(0,true) == OK and save.record_route_discovery(1,true) == OK, "Route discovery: delivery records visited and delivered")
+	check(save.record_route_discovery(3,true,true) == OK and save.route_discovery().intro_completed, "Route discovery: completed guided Giza unlocks branching")
+	var intro: Dictionary = save.route_discovery()
+	check(intro.visited_ids == [0,1,3] and intro.delivered_ids == [0,1,3] and P.available_ids(intro) == [0,1,2,3,4], "Route discovery: introduction retains exact IDs and initial branch pool")
+	check(save.record_route_discovery(4,false) == OK and 4 in save.route_discovery().visited_ids and not 4 in save.route_discovery().delivered_ids and not 9 in P.available_ids(save.route_discovery()), "Route discovery: visit alone does not unlock Fifth Settlement")
+	var before: Dictionary = save.meta.duplicate(true)
+	var bytes := FileAccess.get_file_as_string(path)
+	var invalid_ok := true
+	for args in [[-1,true,false],[14,true,false],[4,true,true],[3,false,true]]:
+		invalid_ok = invalid_ok and save.record_route_discovery(args[0],args[1],args[2]) != OK
+	check(invalid_ok and save.meta == before and FileAccess.get_file_as_string(path) == bytes, "Route discovery: invalid IDs and completion flags leave save unchanged")
+	check(save.record_route_discovery(4,true) == OK and 9 in P.available_ids(save.route_discovery()) and 5 in P.available_ids(save.route_discovery()), "Route discovery: delivered Maadi opens east and south")
+	var saved: Dictionary = save.route_discovery()
+	save.meta = save._read_slot(0)
+	check(save.route_discovery() == saved and P.valid_discovery(save.route_discovery()), "Route discovery: persisted JSON round-trip retains canonical IDs")
+	var stable := FileAccess.get_file_as_string(path)
+	var record_copy: Dictionary = save.route_discovery()
+	record_copy.visited_ids.clear()
+	check(save.route_discovery() == saved, "Route discovery: read result cannot mutate stored profile")
+	check(int(save.meta.noor) == 7 and int(save.meta.noorAll) == 12 and save.district_progress(0) == ["discovered"] and save.meta.route_journal.is_empty() and int(save.meta.lv.stick) == 1, "Route discovery: no Noor, checklist, journal or workshop change")
+	# A file in place of the directory deterministically forces a real write failure.
+	var blocker := folder + "/not_directory"
+	var f := FileAccess.open(blocker,FileAccess.WRITE)
+	if f:
+		f.store_string("block")
+		f.close()
+		save.PATH = blocker + "/profile.json"
+		before = save.meta.duplicate(true)
+		check(save.init_route_discovery() == OK and save.record_route_discovery(4,true) == OK and save.meta == before, "Route discovery: repeated init and delivery are no-op even with unavailable storage")
+		check(save.record_route_discovery(5,true) != OK and save.meta == before and save.route_discovery() == saved, "Route discovery: failed delivery write rolls back whole profile")
+		save.meta = clean.duplicate(true)
+		before = save.meta.duplicate(true)
+		check(save.init_route_discovery() != OK and save.meta == before and not save.meta.has("route_discovery"), "Route discovery: failed init rolls back")
+		save.PATH = path
+		save.meta = save._read_slot(0)
+		check(FileAccess.get_file_as_string(path) == stable and save.route_discovery() == saved, "Route discovery: failed writes cannot alter last good disk save")
+	else:
+		check(false, "Route discovery: write-failure fixture created")
+	# Real slot switch uses isolated settings and distinct slot files.
+	check(save.select_slot(1) == OK and P.freeze(save.route_discovery()).guided and not save.meta.has("route_discovery"), "Route discovery: second profile starts fresh")
+	check(save.init_route_discovery() == OK and save.record_route_discovery(0,false) == OK, "Route discovery: second profile independently records visit")
+	check(save.select_slot(2) == OK and P.freeze(save.route_discovery()).guided and save.route_discovery().visited_ids.is_empty(), "Route discovery: third profile remains independent")
+	check(save.select_slot(0) == OK and save.route_discovery() == saved, "Route discovery: returning to first profile restores its unlocks")
+	check(save.select_slot(1) == OK and save.route_discovery().visited_ids == [0] and save.route_discovery().delivered_ids.is_empty(), "Route discovery: second slot retains only its own progress")
+	save.current_slot = 0
+	# Legacy evidence is not necessarily completion. A journal with no cards
+	# proves a door was seen, not that the destination was visited.
+	var old_snapshot := {v=1,run={daily=false,route=[0,2,3],stage=1,district_times=[30.0]},di=2,loop=0,seed=42,nour={},combat={},kiosk=false}
+	var cases := [
+		[{wins=1},[],[]],
+		[{seenD=[0.0,2.0,99,"5",2]},[0,2],[]],
+		[{district_progress={"4":["delivered"],"1":["delivered"],"2":["discovered"]}},[1,2],[1]],
+		[{route_journal={"11":{gateway=10,cards=[]}}},[],[]],
+		[{route_journal={"signal":{gateway=2,cards=[["teta","en","ar","radio"]]}}},[3],[3]],
+		[{suspend=old_snapshot},[],[]],
+	]
+	for item in cases:
+		save.meta = {noor=19,lv={}}
+		save.meta.merge(item[0],true)
+		before = save.meta.duplicate(true)
+		var d: Dictionary = save.route_discovery()
+		check(P.valid_discovery(d) and d.legacy_open and P.available_ids(d) == range(14) and d.visited_ids == item[1] and d.delivered_ids == item[2] and save.meta == before, "Route discovery: conservative legacy migration %s" % str(item[0].keys()))
+	var old_profile := {noor=19,noorAll=50,lv={stick=2},wins=3,seenD=[2],route_journal={"12":{gateway=9,cards=[]}},suspend=old_snapshot,log=[{score=1200}]}
+	save.meta = old_profile.duplicate(true)
+	check(save.init_route_discovery() == OK, "Route discovery: established profile migration persists")
+	var untouched: Dictionary = save.meta.duplicate(true)
+	untouched.erase("route_discovery")
+	check(untouched == old_profile and save.route_discovery().legacy_open, "Route discovery: migration preserves legacy suspend, records and economy")
+	save.meta = save._read_slot(0)
+	check(save.route_discovery().legacy_open and save.route_discovery().visited_ids == [2] and save.route_discovery().delivered_ids.is_empty(), "Route discovery: grandfathered access survives reload without false deliveries")
+	var daily := old_snapshot.duplicate(true)
+	daily.run.daily = true
+	var broken := old_snapshot.duplicate(true)
+	broken.run.route = [0,2]
+	var invalid_times := old_snapshot.duplicate(true)
+	invalid_times.run.district_times = [INF]
+	var invalid_policy := old_snapshot.duplicate(true)
+	invalid_policy.run.route_policy = {v=99}
+	for item in [{seenD=[0,99,"2"]},{suspend=daily},{suspend=broken},{suspend=invalid_times},{suspend=invalid_policy},{wins=-1},{route_journal={"11":{gateway=99,cards=[]}}}]:
+		save.meta = {noor=0,lv={}}
+		save.meta.merge(item,true)
+		var d: Dictionary = save.route_discovery()
+		check(P.valid_discovery(d) and not d.legacy_open and P.freeze(d).guided, "Route discovery: insufficient or malformed legacy evidence stays guided %s" % str(item.keys()))
+	for malformed in [null,[],{v=2,intro_completed=true,legacy_open=true,visited_ids=[],delivered_ids=[]},{v=1,intro_completed=true,legacy_open=true,visited_ids=[0],delivered_ids=[2]}]:
+		save.meta = {noor=19,lv={},wins=5,route_discovery=malformed}
+		before = save.meta.duplicate(true)
+		check(save.route_discovery().is_empty() and save.init_route_discovery() != OK and save.record_route_discovery(0,true) != OK and save.meta == before, "Route discovery: malformed explicit metadata never falls back to legacy")
+	var fixture_paths := [save._slot_path(0),save._slot_path(1),save._slot_path(2),save.SET_PATH,blocker]
+	for filename in fixture_paths:
+		if FileAccess.file_exists(filename):
+			DirAccess.remove_absolute(filename)
+	DirAccess.remove_absolute(folder)
+	save.PATH = original_path
+	save.SET_PATH = original_settings_path
+	save.current_slot = original_slot
+	save.slot_revision = original_revision
+	save.meta = original

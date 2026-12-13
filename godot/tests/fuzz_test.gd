@@ -36,6 +36,75 @@ func _log_memory_snapshot(label: String) -> void:
 		int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	])
 
+const RoutePolicy = preload("res://scripts/route_policy.gd")
+
+func _walk_policy_offers(policy: Dictionary, prefix: Array, route_seed: int, night: int,
+		final_signal: bool, coverage: Dictionary) -> void:
+	var id: int = prefix[-1]
+	var offers := RoutePolicy.offer(prefix, policy, route_seed, night)
+	var fixture_key := "%d:%d:%s:%s" % [id, prefix.size(), policy.guided, final_signal]
+	if not coverage.fixtures.has(fixture_key):
+		coverage.fixtures[fixture_key] = {policy = policy, prefix = prefix, seed = route_seed,
+			night = night, final_signal = final_signal, offers = offers}
+	coverage.ids[id] = true
+	check(not offers.is_empty() and offers.size() <= 2, "selector offers one or two doors for %s" % str(prefix))
+	for door in offers:
+		check(RoutePolicy.can_select(prefix, policy, route_seed, night, door),
+			"selector accepts its own door for %s" % str(prefix))
+		if door.to == null:
+			coverage.lengths[prefix.size()] = true
+			coverage.endings["signal" if final_signal else str(id)] = true
+			check(RoutePolicy.is_terminal(id) and prefix.size() in [3, 4, 5],
+				"selector only ends at an eligible terminal after 3–5 districts")
+		else:
+			check(door.to not in prefix and prefix.size() < 5, "selector never backtracks or exceeds five stops")
+			if door.to not in prefix and prefix.size() < 5:
+				_walk_policy_offers(policy, prefix + [door.to], route_seed, night, door.final_signal, coverage)
+
+func _check_policy_fixtures(main: Node) -> void:
+	var guided := {v = 1, intro_completed = false, legacy_open = false, visited_ids = [], delivered_ids = []}
+	var branching := {v = 1, intro_completed = true, legacy_open = true, visited_ids = [], delivered_ids = []}
+	var coverage := {fixtures = {}, ids = {}, lengths = {}, endings = {}}
+	_walk_policy_offers(RoutePolicy.freeze(guided), [0], 42, 0, false, coverage)
+	for route_seed in range(1, 25):
+		_walk_policy_offers(RoutePolicy.freeze(branching), [0], route_seed, route_seed % 3, false, coverage)
+	check(coverage.ids.size() == RoutePolicy.DISTRICT_COUNT, "physical door selector reaches all 14 district IDs")
+	check(coverage.lengths.has_all([3, 4, 5]), "physical door selector permits nights of three, four and five stops")
+	check(coverage.endings.has_all(["3", "7", "8", "11", "12", "13", "signal"]),
+		"physical door selector reaches six terminal IDs and Last Call")
+	for fixture in coverage.fixtures.values():
+		main.new_run(fixture.seed, false)
+		main.loop = fixture.night
+		var id: int = fixture.prefix[-1]
+		main.di = id
+		main.run.stage = fixture.prefix.size() - 1
+		main.run.route = fixture.prefix.duplicate()
+		main.run.route_policy = fixture.policy.duplicate(true)
+		main.run.route_doors = []
+		main.run.final_signal = fixture.final_signal
+		main.run.far_exits = true
+		main.run.varied_rooms = true
+		main.run.crossroads = true
+		main.start_district(false)
+		var exits: Array = main.room.lv.get("exits", [])
+		var expected: Array = fixture.offers
+		var matches: bool = main.run.route_doors == expected and exits.size() == expected.size()
+		if matches:
+			for index in exits.size():
+				matches = matches and main._policy_descriptor_matches(exits[index], expected[index])
+		check(matches, "generated exits match selector at district %d stage %d variant %s" %
+			[id, main.run.stage, fixture.final_signal])
+		for frame in 60:
+			main._physics_process(1.0 / 120)
+		var bounds: Dictionary = main.room.lv.bounds
+		check(main.nour.x > bounds.x0 - 50 and main.nour.x < bounds.x1 + 50 and main.nour.y < bounds.y1 + 200,
+			"policy spawn stays inside generated district %d" % id)
+		await get_tree().process_frame
+		check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) == 0,
+			"policy fixture releases queued nodes")
+	print("POLICY COVERAGE districts=%d lengths=%s endings=%s generated_fixtures=%d" %
+		[coverage.ids.size(), str(coverage.lengths.keys()), str(coverage.endings.keys()), coverage.fixtures.size()])
+
 func _ready() -> void:
 	Save.PATH = "user://test_save.json"
 	Save.SET_PATH = "user://test_settings.cfg"
@@ -114,6 +183,7 @@ func _ready() -> void:
 				await get_tree().process_frame
 				check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) == 0, where + ": queued menu/control nodes are released before the next cycle")
 				_log_memory_snapshot("seed %d district %d event %s" % [sd, d, ev])
+	await _check_policy_fixtures(main)
 	print("Ran into: ", ", ".join(seen.keys()))
 	check(seen.has("watch"), "El-Ghaffir showed up during random play")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))

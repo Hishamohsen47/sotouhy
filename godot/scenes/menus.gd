@@ -286,7 +286,10 @@ func show_title() -> void:
 	var version := "v" + str(ProjectSettings.get_setting("application/config/version", ""))
 	_label(box, T("Deliver across Cairo's rooftops", "وصّل الأوردرات على سطوح القاهرة") + "  ·  " + version, 18, C_DIM, false, true)
 	var best := int(Save.meta.get("best", 0))
-	if best:
+	var campaign_best := int(Save.meta.get("best_route_v1", 0))
+	if campaign_best:
+		_label(box, T("Campaign best · %d" % campaign_best, "أحسن سكور في الحملة · %d" % campaign_best), 18, C_TEXT, false, true)
+	elif best:
 		_label(box, T("Your best score: %d" % best, "أحسن سكور ليك: %d" % best), 18, C_TEXT, false, true)
 	var home := _row(box)
 	home.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -397,8 +400,10 @@ func _select_save_slot(slot: int) -> void:
 		_label(box, T("Could not switch saves. Check that storage is available.",
 			"ملف الحفظ ما اتغيّرش. اتأكّد إن فيه مساحة تخزين."), 16, Color("ff9a7a"), false, true)
 
-func show_run_menu() -> void:
-	var box := _open("run_menu", show_run_menu, show_title)
+func show_run_menu(start_error := "") -> void:
+	var box := _open("run_menu", func(): show_run_menu(start_error), show_title)
+	if not start_error.is_empty():
+		_label(box, start_error, 18, C_TEXT, false, true)
 	_label(box, T("Play Sotouhy", "العب سطوحي"), 56, C_GOLD, true, true)
 	var slot := Save.current_slot + 1
 	_label(box, T("Save slot %d" % slot, "ملف الحفظ %d" % slot), 16, C_DIM, false, true)
@@ -651,6 +656,20 @@ func show_stats() -> void:
 		_label(box, T("Saved to %s. Open it in Excel, Power BI or Tableau." % p, "اتحفظ في %s. افتحه في Excel أو Power BI أو Tableau." % p), 15, C_DIM, false, true))
 	var sv := StatsView.new()
 	sv.rows = Save.meta.get("log", [])
+	if Save.meta.has("best_route_v1") or sv.rows.any(func(entry): return int(entry.get("route_policy_version", 0)) > 0):
+		_label(box, T("Campaign best · %d" % int(Save.meta.get("best_route_v1", 0)),
+			"أحسن سكور في الحملة · %d" % int(Save.meta.get("best_route_v1", 0))), 18, C_TEXT)
+		_label(box, T("Legacy best · %d" % int(Save.meta.get("best", 0)),
+			"أحسن سكور في النظام القديم · %d" % int(Save.meta.get("best", 0))), 18, C_TEXT)
+		var score_filter := OptionButton.new()
+		score_filter.add_item(T("Campaign scores", "سكور الحملة"), StatsView.ScoreMode.CAMPAIGN)
+		score_filter.add_item(T("Legacy scores", "سكور النظام القديم"), StatsView.ScoreMode.LEGACY)
+		score_filter.add_item(T("Daily City scores", "سكور مدينة النهارده"), StatsView.ScoreMode.DAILY)
+		sv.score_mode = StatsView.ScoreMode.CAMPAIGN
+		score_filter.item_selected.connect(func(index: int):
+			sv.score_mode = score_filter.get_item_id(index)
+			sv.queue_redraw())
+		box.add_child(score_filter)
 	sv.causes_ar = main.causes_ar
 	sv.districts = main.data.districts.map(func(d): return [d.name, d.ar])
 	box.add_child(sv)
@@ -734,8 +753,8 @@ const BEAST_SC := {smoke = "a_smoke", lantern = "a_lantern", shisha = "a_shisha"
 const GUIDE := [
 	["Moving", "الحركة", "{jump} jumps (hold for higher). Press {jump} against a wall to climb it, or jump away to cross a gap. {dash} rolls through attacks, and works once in mid-air (twice with Tuk-tuk burst). Hold {move_down} in the air to fall faster.",
 		"{jump} بينط (اضغط كتير عشان تعلى). دوس {jump} وانت لازق في الحيطة عشان تطلع، أو نط بعيد عشان تعدّي فجوة. {dash} بيدحرجك من وسط الضرب، وتقدر تعمله مرة في الهوا (مرتين مع زقّة التوكتوك). اضغط {move_down} في الهوا عشان تنزل أسرع."],
-	["Dropping to a lower room", "النزول للأوضة اللي تحت", "Walk into an open rooftop gap to land in the room below without losing life. Underground cisterns and rebar are hazards.",
-		"امشي من فتحة في السطح وهتنزل للأوضة اللي تحت من غير ما تخسر صحة. الصهاريج تحت الأرض وحديد التسليح بيأذوك."],
+	["Dropping to a lower room", "النزول للأوضة اللي تحت", "Walk into an open rooftop gap to land in the room below without losing life. At a shaft with a thin platform across it, stand on the platform and hold {move_down} to drop through. Underground cisterns and rebar are hazards.",
+		"امشي من فتحة في السطح وهتنزل للأوضة اللي تحت من غير ما تخسر صحة. لو فيه منصة رفيعة فوق فتحة النزول، اقف عليها وخليك دايس على {move_down} عشان تنزل من خلالها. الصهاريج تحت الأرض وحديد التسليح بيأذوك."],
 	["Fighting", "الضرب", "{attack} swings your weapon in a combo; hold it for a heavy hit. Hit an afreet while it winds up (the !) for a counter. Press {attack} during a dash for a dash strike (×1.5). In the air, hold {move_down} and press {attack} to slam. Roll just as a hit lands for a perfect dodge, which fills mana.",
 		"{attack} بيضرب كومبو بسلاحك؛ اضغطه كتير لضربة تقيلة. اضرب العفريت وهو بيجهّز (العلامة !) عشان مرتدّة. دوس {attack} وانت بتزق لزقّة ضاربة (×1.5). في الهوا اضغط {move_down} ودوس {attack} عشان تدبّ. اتدحرج لحظة الضربة لزوغة حلوة بتملا المانا."],
 	["Streaks and combos", "السلسلة والكومبو", "Hits in a row build a combo. Kills within 3 seconds of each other build a streak: ×3 pays coins, ×6 pays noor and mana, ×10 brings a zaghrouta that heals you. A hit that lands breaks both.",
@@ -744,14 +763,14 @@ const GUIDE := [
 		"لما تلاقي سلاح، اختار {attack} أو {weapon_alt}. السلاح اللي بتبدّله بينزل جنبك. كتير من الأسلحة عليها صنعة: الحامية بتولّع، المسنونة بتعمل ضربات قاضية، التقيلة بتزقّ أكتر، المبروكة بتطلّع فلوس أكتر، والعطشانة بترجّع مانا. الجوهرة بتوريك صنعة كل سلاح."],
 	["Throwing weapons and Noor skills", "أسلحة الرمي ومهارات النور", "Equip a throwing weapon on {attack} or {weapon_alt}. Its cooldown belongs to that slot. Assign Noor skills to {skill} and {skill_alt}. Both skills spend mana.",
 		"حطّ سلاح الرمي في {attack} أو {weapon_alt}. كل خانة بتتشحن لوحدها. حطّ مهارات النور على {skill} و{skill_alt}، والاتنين بيصرفوا مانا."],
-	["Delivering", "التوصيل", "Find the key, open the locks, and reach a delivery door. Noor is banked when you deliver and unbanked Noor is lost if the run ends. Stand at a kiosk and press {move_down} to travel. {map} opens the map, where you can set a waypoint.",
-		"لاقي المفتاح، وافتح الأقفال، ووصل لباب التوصيل. النور بيتحوّش لما توصّل، واللي لسه معاك بيضيع لو الجولة خلصت. اقف عند كشك ودوس {move_down} عشان تتنقّل. {map} بيفتح الخريطة، وتقدر تحط عليها علامة."],
+	["Delivering", "التوصيل", "Find the key, open the locks, and reach a delivery door. Noor is banked when you deliver and unbanked Noor is lost if the run ends. Stand at a kiosk and press {move_down} to travel. {map} opens the map, where you can set a waypoint. When Downtown offers two contract doors, choose Express or Supplies. Express pays 15 gineih immediately on your first delivery of the first night, then 25 on time; far-exit routes add +10 if you finish within 70% of the deadline. On-time Express lights the first relay if the finale has relays. With Supplies, collect the cache for a flask, then receive up to 35 HP and another flask at the finale (maximum three flasks held).",
+		"لاقي المفتاح، وافتح الأقفال، ووصل لباب التوصيل. النور بيتحوّش لما توصّل، واللي لسه معاك بيضيع لو الجولة خلصت. اقف عند كشك ودوس {move_down} عشان تتنقّل. {map} بيفتح الخريطة، وتقدر تحط عليها علامة. لما وسط البلد يعرض بابين بعقود، اختار إكسبريس أو تموين. الإكسبريس بيديك 15 جنيه على طول في أول توصيل في أول ليلة، وبعدها 25 لو وصلت في المعاد. في سكك الأبواب البعيدة ليك +10 جنيه لو خلصت في أول 70% من الوقت المحدد. لو سلّمت إكسبريس في المعاد، أول محطة بتتظبط لو النهاية فيها محطات. في التموين لو جمعت المؤن هتاخد قارورة علاج، وفي النهاية ترجع لحد 35 صحة وتاخد قارورة تانية (معاك تلات قوارير بالكتير)."],
 	["Risks worth taking", "مخاطرة تستاهل", "A hexed parcel pays big, but one hit ends your night until you beat 8 afareet. The express chest closes when its shutter comes down. A rooftop arena pays a crafted weapon for 3 waves. Mona's side orders pay a tip. Gas cylinders blow up whatever is near them, you included.",
 		"الطرد المعمول له عمل بيدفع كتير، بس ضربة واحدة تخلّص ليلتك لحد ما تغلب ٨ عفاريت. صندوق الإكسبريس بيتقفل لما الرولّا تنزل. حلبة السطح بتديك سلاح صنعة بعد ٣ موجات. أوردرات منى الجانبية فيها بقشيش. أنابيب البوتاجاز بتفرقع في أي حاجة جنبها، وإنت منهم."],
 	["Little things", "حاجات صغيرة", "Dash through a blank wall to spray graffiti (+6 noor). Pet the roof cats for a bit of life. Boop the roof dogs. Shai heals. Some walls crack: hit them for a secret room.",
 		"زق في الحيطة الفاضية عشان ترسم جرافيتي (+٦ نور). دلّع قطط السطوح عشان شوية صحة. اعمل بوب للكلاب. الشاي بيرجّع صحة. فيه حيطان بتشرخ: اضربها تلاقي أوضة سرية."],
-	["Nights and districts", "الليالي والأحياء", "A night is three stops: Downtown, then one of its two delivery doors, then Giza. The sign over each door says where it goes: Islamic Cairo, Zamalek, Maadi, Helwan or El-Shobak El-Gharbi, a different pair each night. In Maadi, stand in a rooftop pool to heal slowly. In Helwan, watch for steam vents puffing on a timer. In El-Shobak, haystacks make soft landing spots; hit one for coins. Some nights bring an event: a power cut, a wedding, a match, Ramadan or rain. After Giza a new night starts, harder, with more afareet.",
-		"الليلة تلات وقفات: وسط البلد، وبعدين باب من البابين، وبعدين الجيزة. اليافطة اللي فوق كل باب بتقولك رايح فين: القاهرة الإسلامية، أو الزمالك، أو المعادي، أو حلوان، أو الشوبك الغربي، وكل ليلة باب غير التاني. في المعادي اقف في حمام السباحة اللي على السطح وصحتك هترجع شوية بشوية. في حلوان خلي بالك من فتحات البخار اللي بتنفّس كل شوية. في الشوبك كومات القش بتطرّي النزلة؛ اضرب واحدة عشان تطلّع فلوس. فيه ليالي فيها حدث: الكهربا تقطع، أو فرح، أو ماتش، أو رمضان، أو مطر. بعد الجيزة بتبدأ ليلة جديدة أصعب وفيها عفاريت أكتر."],
+	["Nights and districts", "الليالي والأحياء", "Your introduction goes from Downtown through Islamic Cairo to Giza. After that, a night has three to five deliveries. Read the destination on each door. Delivering in certain districts opens more routes for future nights. Use the route journal to see available destinations. Rooftops and regional destinations can also end a night. Daily City keeps its fixed route rules.",
+		"المشوار الأول من وسط البلد للقاهرة الإسلامية وبعدين الجيزة. بعدها، الليلة فيها من تلات لخمس توصيلات. اقرا الوجهة على كل باب. التسليم في مناطق معيّنة بيفتح طرق لليالي الجاية. شوف الوجهات المتاحة في خريطة المراسيل. بعض السطوح ووجهات السفر ممكن تخلّص عندها الليلة. مدينة النهارده ليها قواعد مسار ثابتة."],
 	["Between runs", "بين الجولات", "Noor you bank buys upgrades in the workshop. Teta's challenges make a run harder for a higher score. The daily city is the same for everyone today. Your stats page charts every run.",
 		"النور اللي بتحوّشه بيشتري حاجات من الورشة. تحديات تيتا بتصعّب الجولة وبتكبّر السكور. مدينة النهارده واحدة لكل الناس. صفحة الإحصائيات بترسم كل جولاتك."],
 	["Radio and settings", "الراديو والإعدادات", "Switch Teta's radio from Settings or with {radio}. Auto uses the district's music. Settings also has rebinding, reduced flashing, sound controls and difficulty assists. Photo mode is in Pause.",
@@ -1073,8 +1092,9 @@ func show_kiosk(fresh := false) -> void:
 		radio = []
 		if main.run.stage == 0:
 			radio.append(S.kiosk.pick_random() if Save.meta.get("kioskSeen", 0) else S.kioskFirst)
-			radio.append(S.monaRoute)
-		else:
+			if not main._policy_active():
+				radio.append(S.monaRoute)
+		elif not main._policy_active():
 			radio.append(S.monaGiza)
 			radio.append(S.sayedGiza)
 		if not Save.meta.get("kioskSeen", 0):
@@ -1082,8 +1102,12 @@ func show_kiosk(fresh := false) -> void:
 			Save.save_meta()
 	var box := _open("kiosk", show_kiosk, Callable())
 	var run: Dictionary = main.run
-	_label(box, T("Delivery %d of %d" % [run.stage + 1, run.route.size()],
-		"توصيلة %d من %d" % [run.stage + 1, run.route.size()]), 17, C_DIM, false, true)
+	var delivery_status := T("Delivery %d of %d" % [run.stage + 1, run.route.size()],
+		"توصيلة %d من %d" % [run.stage + 1, run.route.size()])
+	if main._policy_active():
+		var delivered: int = run.district_times.size()
+		delivery_status = T("%d delivered this night" % delivered, "%d توصيلات اتسلّمت الليلة" % delivered)
+	_label(box, delivery_status, 17, C_DIM, false, true)
 	_label(box, T("Choose one ability", "اختار قدرة واحدة"), 46, C_GOLD, true, true)
 	var next_id: int = run.route[run.stage + 1]
 	var destination: String = T("Choose a route", "اختار المشوار") if next_id < 0 		else main.door_destination({to = next_id, final_signal = next_id == 3 and run.get("final_signal", false)})
@@ -1152,10 +1176,12 @@ func _buy(it: Dictionary) -> void:
 		show_stall()
 
 func show_routes() -> void:
+	if main._policy_active():
+		return
 	var box := _open("routes", show_routes, Callable())
 	_label(box, T("Where to next?", "رايح فين؟"), 44, C_GOLD, true, true)
 	for r in main.ROUTES:
-		if r.d not in main.MIDDLE and (main.loop == 0 or main.run.daily or not main.EgyptRoutes.GATEWAYS.has(r.d)):
+		if not main.can_pick_legacy_route(r.d):
 			continue
 		var D: Dictionary = main.data.districts[r.d]
 		var d: int = r.d
@@ -1187,8 +1213,13 @@ func show_over(o: Dictionary) -> void:
 	var g := _grid(box, 5)
 	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var lost := T(" · %d lost" % o.lost, " · %d ضاع" % o.lost) if o.lost else ""
-	for st in [[str(o.score), T("Score", "السكور")], ["%d/%d" % [o.delivered, o.route_len], T("Delivered", "اتوصّل")], [str(o.kills), T("Afareet beaten", "عفاريت اتضربت")],
-			[str(o.banked), T("Noor banked", "نور اتشال") + lost], [str(o.best), (T("Daily ", "النهارده · ") if o.daily else "") + (T("new best", "رقم جديد يا معلّم!") if o.is_best else T("best", "أحسن سكور"))]]:
+	var policy_route: bool = o.get("policy_route", false)
+	var delivered_text := str(o.delivered) if policy_route else "%d/%d" % [o.delivered, o.route_len]
+	var best_context := T("Daily ", "النهارده · ") if o.daily else ""
+	if policy_route:
+		best_context = T("Campaign ", "الحملة · ")
+	for st in [[str(o.score), T("Score", "السكور")], [delivered_text, T("Delivered", "اتوصّل")], [str(o.kills), T("Afareet beaten", "عفاريت اتضربت")],
+			[str(o.banked), T("Noor banked", "نور اتشال") + lost], [str(o.best), best_context + (T("new best", "رقم جديد يا معلّم!") if o.is_best else T("best", "أحسن سكور"))]]:
 		var v := VBoxContainer.new()
 		v.custom_minimum_size.x = 160
 		g.add_child(v)
@@ -1320,10 +1351,15 @@ func show_route_journal(back: Callable, plan_next := false) -> void:
 	var redraw := func(): show_route_journal(back, plan_next)
 	var box := _open("route_journal", redraw, back)
 	_label(box, T("Route journal", "خريطة المراسيل"), 44, C_GOLD, true, true)
-	var atlas := preload("res://scenes/route_atlas.gd").new()
-	atlas.main = main
-	box.add_child(atlas)
-	if not plan_next:
+	var policy_planning: bool = plan_next and main._policy_active()
+	if not plan_next or policy_planning:
+		_button(box, T("Back", "رجوع"), back)
+		_show_policy_atlas(box, policy_planning)
+	else:
+		var atlas := preload("res://scenes/route_atlas.gd").new()
+		atlas.main = main
+		box.add_child(atlas)
+	if not plan_next and not main._policy_active():
 		_label(box, T("After clearing Cairo, choose a regional destination from the results screen.",
 			"بعد ما تخلّص القاهرة، اختار وجهة السفر من شاشة النتيجة."), 17, C_DIM, false, true)
 	for key in ["11", "12", "13", "3", "signal"]:
@@ -1344,14 +1380,58 @@ func show_route_journal(back: Callable, plan_next := false) -> void:
 		if finished:
 			if not entry.get("shift", "").is_empty():
 				_label(box, main.shift_outcome(entry.shift), 17, C_DIM)
-		if finished or (plan_next and main.EgyptRoutes.TRANSFERS.has(id)):
+		if finished or (plan_next and not policy_planning and main.EgyptRoutes.TRANSFERS.has(id)):
 			var choices := _row(box)
 			if finished:
 				_button(choices, T("Replay ending", "شوف النهاية"), func(): play_story(entry.cards, redraw))
-			if plan_next and main.EgyptRoutes.TRANSFERS.has(id):
+			if plan_next and not policy_planning and main.EgyptRoutes.TRANSFERS.has(id):
 				_button(choices, T("Choose " + title, "اختار " + title), func(): main.next_night(false, false, id))
-	_button(box, T("Back", "رجوع"), back)
+	if plan_next and not policy_planning:
+		_button(box, T("Back", "رجوع"), back)
 	_focus_first()
+
+func _show_policy_atlas(box: VBoxContainer, plan_next: bool) -> void:
+	var policy = main.RoutePolicy
+	var discovery := Save.route_discovery()
+	var paths: Array = policy.paths([0], policy.freeze(discovery))
+	var reached := {}
+	var links := {}
+	for path in paths:
+		for id in path:
+			reached[id] = true
+		for i in range(path.size() - 1):
+			var edge := [path[i], path[i + 1]]
+			if not links.has(edge[0]):
+				links[edge[0]] = []
+			if edge not in links[edge[0]]:
+				links[edge[0]].append(edge)
+	for id in policy.DISTRICT_COUNT:
+		var district: Dictionary = main.data.districts[id]
+		var title := T(district.name, district.ar)
+		var labels := [T("Available", "متاحة") if reached.has(id) else T("Locked", "مقفولة")]
+		if id in discovery.get("delivered_ids", []):
+			labels.append(T("Delivered", "تم التسليم"))
+		elif id in discovery.get("visited_ids", []):
+			labels.append(T("Visited", "اتزارت"))
+		var required: Array = Save.DISTRICT_STEPS.get(id, [])
+		if not required.is_empty() and Save.district_progress(id).size() >= required.size():
+			labels.append(T("Checklist complete", "الأهداف خلصت"))
+		_label(box, title + " · " + " · ".join(labels), 19, C_TEXT, false, true)
+		for edge in links.get(id, []):
+			var target: Dictionary = main.data.districts[edge[1]]
+			var kind := T("Local road", "طريق محلي")
+			if edge in policy.TRANSFERS:
+				kind = T("Regional transfer", "سفر بين المحافظات")
+			elif edge in policy.SHORTCUTS or [edge[1], id] in policy.SHORTCUTS:
+				kind = T("Highway shortcut", "اختصار على الطريق السريع")
+			_label(box, kind + " → " + T(target.name, target.ar), 15, C_DIM, false, true)
+		if plan_next and main.can_prefer_route(id, false, main.loop + 1):
+			_button(box, T("Choose " + title, "اختار " + title), func(): main.next_night(false, false, id))
+	var signal_available: bool = main.can_prefer_route(3, true, main.loop + 1)
+	var signal_status := T("Available on a later night", "متاحة في ليلة جاية") if signal_available else T("Locked", "مقفولة")
+	_label(box, T("Last Call", "اخر ندا") + " · " + signal_status, 19, C_TEXT, false, true)
+	if plan_next and signal_available:
+		_button(box, T("Choose Last Call", "اختار اخر ندا"), func(): main.next_night(false, true, 3))
 
 func district_state(district: int) -> String:
 	var required: Array = Save.DISTRICT_STEPS.get(district, [])

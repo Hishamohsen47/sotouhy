@@ -102,6 +102,981 @@ func _test_round91_invalid_suspend_numbers(main: Node) -> void:
 	Save.meta.suspend = valid
 	check(main.can_continue(), "Round 91: valid Continue snapshot is restored")
 
+func _test_round92_policy_lifecycle(main: Node) -> void:
+	var required := ["_begin_policy_night", "_policy_active", "_policy_prefix", "_policy_terminal", "_validate_policy_snapshot", "_policy_offers"]
+	var api_ok := true
+	for method in required:
+		api_ok = api_ok and main.has_method(method)
+	check(api_ok, "Round 92 Task 4: the policy lifecycle API exists")
+	if not api_ok:
+		return
+	var P = preload("res://scripts/route_policy.gd")
+	var old_path: String = Save.PATH
+	var old_settings_path: String = Save.SET_PATH
+	var old_meta: Dictionary = Save.meta.duplicate(true)
+	var old_slot: int = Save.current_slot
+	var old_run: Dictionary = main.run.duplicate(true)
+	var old_di: int = main.di
+	var old_loop: int = main.loop
+	var old_seed: int = main.seed_value
+	var old_state: String = main.state
+	var old_practice: bool = main.practice
+	var folder := "user://round92_policy_test_%d" % OS.get_process_id()
+	var absolute_folder := ProjectSettings.globalize_path(folder)
+	check(DirAccess.make_dir_recursive_absolute(absolute_folder) == OK, "Round 92 Task 4: isolated lifecycle save directory")
+	Save.PATH = folder + "/profile.json"
+	Save.SET_PATH = folder + "/settings.cfg"
+	Save.current_slot = 0
+	Save.meta = {noor = 0, lv = {}}
+	main.practice = false
+	main.new_run(42, false)
+	var begin_error: Error = main._begin_policy_night()
+	check(begin_error == OK and main._policy_active(), "Round 92 Task 4: a fresh normal night explicitly freezes guided policy")
+	check(main._policy_prefix() == [0] and main.run.route == [0] and main.run.stage == 0 and main.di == 0,
+		"Round 92 Task 4: the guided prefix starts at Downtown without legacy placeholders")
+	var guided_offers: Array = main._policy_offers()
+	check(guided_offers.size() == 1 and guided_offers[0].to == 1 and guided_offers[0].contract == "",
+		"Round 92 Task 4: guided Downtown exposes one Islamic Cairo door without a contract")
+	main.run.live = true
+	main.start_district(false)
+	var physical: Array = main.room.lv.exits
+	check(physical.size() == 1 and physical[0].to == 1 and physical[0].contract == "" and main.run.route_doors == guided_offers,
+		"Round 92 Task 4: the generated physical door matches the frozen descriptor")
+	var guided_snapshot: Dictionary = Save.meta.get("suspend", {})
+	check(main.can_continue() and main._validate_policy_snapshot(guided_snapshot),
+		"Round 92 Task 4: the post-generation active snapshot is safe to Continue")
+	var stray_marker: Dictionary = guided_snapshot.duplicate(true)
+	stray_marker.route_doors = []
+	Save.meta.suspend = stray_marker
+	check(not main.can_continue(), "Round 92 Task 4: stray top-level policy markers cannot fall through to legacy Continue")
+	Save.meta.suspend = guided_snapshot
+	var forged_policy: Dictionary = guided_snapshot.run.route_policy.duplicate(true)
+	forged_policy.guided = false
+	forged_policy.delivered_at_start = [2]
+	forged_policy.allowed_ids = [0, 1, 2, 3, 4, 10, 11]
+	var forged_snapshot: Dictionary = guided_snapshot.duplicate(true)
+	forged_snapshot.run.route_policy = forged_policy
+	forged_snapshot.run.route_doors = P.offer([0], forged_policy, 42, 0)
+	check(P.valid_policy(forged_policy) and not main._validate_policy_snapshot(forged_snapshot),
+		"Round 92 Task 4: internally consistent forged unlocks still fail against the saved profile")
+	var frozen: Dictionary = main.run.route_policy.duplicate(true)
+	var frozen_offers: Array = main.run.route_doors.duplicate(true)
+	var duplicate_begin: Error = main._begin_policy_night()
+	check(duplicate_begin == ERR_INVALID_PARAMETER and main.run.route_policy == frozen and main.run.route == [0],
+		"Round 92 Task 4: an active policy cannot be reinitialized to erase its route")
+	check(Save.record_route_discovery(3, true, true) == OK and Save.record_route_discovery(2, true) == OK,
+		"Round 92 Task 4: isolated profile receives later discovery without changing this night's policy")
+	var delivered_profile: Dictionary = Save.route_discovery().duplicate(true)
+	check(Save.record_route_discovery(3, true, true) == OK and Save.record_route_discovery(2, true) == OK and Save.route_discovery() == delivered_profile,
+		"Round 92 Task 4: repeated entry and delivery events are idempotent")
+	check(main.can_continue(), "Round 92 Task 4: a frozen Continue snapshot survives later profile unlocks")
+	main.continue_run()
+	check(main._policy_active() and main.run.route_policy == frozen and main.run.route == [0] and main.run.route_doors == frozen_offers,
+		"Round 92 Task 4: Continue restores the frozen policy, prefix and offers")
+	main.loop = 2
+	main.start_district(false)
+	var replay_policy: Dictionary = main.run.route_policy.duplicate(true)
+	var replay_offers: Array = main.run.route_doors.duplicate(true)
+	main._on_died("afareet")
+	check(main._policy_active() and Save.route_discovery() == delivered_profile and not Save.meta.has("suspend"),
+		"Round 92 Task 4: death clears the suspended run without rolling back persistent discovery")
+	main.replay()
+	check(main.loop == 2 and main.seed_value == 42 and main.run.route_policy == replay_policy and main.run.route == [0] and main.run.route_doors == replay_offers,
+		"Round 92 Task 4: Replay retains this night's frozen policy, seed and loop")
+	main.new_run(42, false)
+	var fresh_error: Error = main._begin_policy_night()
+	check(fresh_error == OK and not main.run.route_policy.guided and 10 in main.run.route_policy.allowed_ids and 11 in main.run.route_policy.allowed_ids,
+		"Round 92 Task 4: a subsequent new night freezes newly earned profile eligibility")
+	main.run.live = true
+	main.start_district(false)
+	var later_snapshot: Dictionary = Save.meta.get("suspend", {})
+	check(main.can_continue() and main._validate_policy_snapshot(later_snapshot),
+		"Round 92 Task 4: a later-night snapshot validates JSON-normalized delivered eligibility")
+	var progressed_discovery: Dictionary = Save.route_discovery().duplicate(true)
+	var all_discovery := {v = 1, intro_completed = false, legacy_open = true, visited_ids = [], delivered_ids = []}
+	Save.meta.route_discovery = all_discovery.duplicate(true)
+	var all_policy: Dictionary = P.freeze(all_discovery)
+	var route := [0, 1, 2, 10, 11]
+	check(P.valid_policy(all_policy) and not P.paths(route, all_policy).is_empty(),
+		"Round 92 Task 4: the five-stop fixture is a valid terminal journey")
+	var stage_zero_active: Dictionary = {}
+	for stage in range(5):
+		var prefix: Array = route.slice(0, stage + 1)
+		var doors: Array = P.offer(prefix, all_policy, 42, 1)
+		var times := []
+		for _i in range(stage):
+			times.append(20.0)
+		var active_run := {daily = false, seed = 42, time = 90.0, delivered = stage, district_times = times,
+			route = prefix, stage = stage, route_policy = all_policy.duplicate(true), route_doors = doors.duplicate(true), final_signal = false}
+		var active := {v = 1, run = active_run, di = prefix[-1], loop = 1, seed = 42, nour = {}, combat = {}, kiosk = false}
+		if stage == 0:
+			stage_zero_active = active.duplicate(true)
+		check(main._validate_policy_snapshot(active), "Round 92 Task 4: active snapshot validates at stage %d" % stage)
+		if stage < 4:
+			var selected: Dictionary = {}
+			for descriptor in doors:
+				if descriptor.get("to") != null:
+					selected = descriptor
+					break
+			if not selected.is_empty():
+				var kiosk_run: Dictionary = active_run.duplicate(true)
+				kiosk_run.route = prefix + [int(selected.to)]
+				kiosk_run.district_times.append(20.0)
+				kiosk_run.delivered = stage + 1
+				kiosk_run.final_signal = selected.final_signal
+				var kiosk_snapshot: Dictionary = active.duplicate(true)
+				kiosk_snapshot.run = kiosk_run
+				kiosk_snapshot.kiosk = true
+				check(main._validate_policy_snapshot(kiosk_snapshot), "Round 92 Task 4: kiosk snapshot validates after stage %d" % stage)
+			else:
+				check(false, "Round 92 Task 4: stage %d has a selectable kiosk destination" % stage)
+		else:
+			check(P.is_terminal(prefix[-1]) and doors.size() == 1 and doors[0].to == null,
+				"Round 92 Task 4: stage four is a terminal with one null destination")
+	var signal_policy: Dictionary = P.freeze(all_discovery, 3, true)
+	var incoming: Array = P.offer([0, 1], signal_policy, 42, 1)
+	var signal_offered := incoming.any(func(descriptor): return descriptor.to == 3 and descriptor.final_signal)
+	var giza_run := {daily = false, seed = 42, time = 60.0, delivered = 2, district_times = [20.0, 20.0],
+		route = [0, 1, 3], stage = 2, route_policy = signal_policy, route_doors = P.offer([0, 1, 3], signal_policy, 42, 1),
+		final_signal = true}
+	var giza_snapshot := {v = 1, run = giza_run, di = 3, loop = 1, seed = 42, nour = {}, combat = {}, kiosk = false}
+	check(signal_offered and main._validate_policy_snapshot(giza_snapshot),
+		"Round 92 Task 4: Last Call validates only when the frozen selector offered its Giza variant")
+	var bad := stage_zero_active.duplicate(true)
+	bad.run.route_policy.v = 99
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: an unknown policy version fails closed")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.route_policy.allowed_ids.append(13)
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: forged unlocks cannot bypass the frozen policy")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.route_doors[0].to = 13
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: mutated or stale door descriptors are rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.time = NAN
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: non-finite run time is rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.seed = INF
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: non-finite snapshot seed is rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.loop = INF
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: non-finite loop is rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.final_signal = true
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: a non-Giza snapshot cannot carry the Last Call flag")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.route = [0, -1]
+	bad.kiosk = true
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: a placeholder or unoffered kiosk route is rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.route_doors = {}
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: malformed door arrays are rejected")
+	bad = stage_zero_active.duplicate(true)
+	bad.run.route = [0, 1, 0]
+	bad.run.stage = 2
+	bad.run.district_times = [20.0, 20.0]
+	bad.run.delivered = 2
+	bad.di = 0
+	bad.run.route_doors = []
+	check(not main._validate_policy_snapshot(bad), "Round 92 Task 4: repeated districts and illegal prefixes are rejected")
+	# Full-scene lifecycle checks load the three existing campaign terminal generators.
+	# Local rooftop terminals 7/8 remain covered by Task 3's explicit MazeGen layout tests.
+	check(P.is_terminal(7) and P.is_terminal(8), "Round 92 Task 4: both local rooftop IDs remain terminal")
+	var terminal_cases := [
+		{route = [0, 1, 3], id = 3, final_signal = false, kind = "giza"},
+		{route = [0, 1, 3], id = 3, final_signal = true, kind = "tower"},
+		{route = [0, 2, 10, 11], id = 11, final_signal = false, kind = "regional"}
+	]
+	for item in terminal_cases:
+		main.new_run(42, false)
+		main.loop = 1 if item.final_signal else 0
+		main.run.route_policy = signal_policy if item.final_signal else all_policy
+		main.run.route = item.route.duplicate()
+		main.run.stage = item.route.size() - 1
+		main.run.delivered = item.route.size() - 1
+		main.run.district_times = []
+		for _time_index in range(item.route.size() - 1):
+			main.run.district_times.append(20.0)
+		main.di = item.id
+		main.run.final_signal = item.final_signal
+		main.run.route_doors = main._policy_offers()
+		main.start_district(false)
+		var exits: Array = main.room.lv.get("exits", [])
+		var terminal_ok: bool = main._policy_terminal() and exits.size() == 1 and exits[0].get("to") == null
+		if item.kind == "tower":
+			terminal_ok = terminal_ok and main.room.lv.get("relays", []).size() == 3
+		elif item.kind == "regional":
+			terminal_ok = terminal_ok and main.room.lv.has("landscape")
+		check(terminal_ok, "Round 92 Task 4: %s district %d uses its actual terminal generator" % [item.kind, item.id])
+	Save.meta.route_discovery = progressed_discovery
+	main.new_run(77, false)
+	main.run.live = true
+	main.start_district(false)
+	var legacy_order: Array = main.room.lv.exits.map(func(door): return door.to)
+	check(main.can_continue() and not main._policy_active(), "Round 92 Task 4: a legacy normal snapshot remains on the legacy validator")
+	check(Save.record_route_discovery(4, true) == OK, "Round 92 Task 4: later profile unlock persists beside a legacy suspend")
+	main.new_run(77, false)
+	main.run.live = true
+	main.start_district(false)
+	var legacy_after_unlock: Array = main.room.lv.exits.map(func(door): return door.to)
+	check(main.can_continue() and legacy_order == legacy_after_unlock,
+		"Round 92 Task 4: legacy Continue and seeded door order survive profile unlock changes")
+	main.new_run(78, true)
+	var daily_begin: Error = main._begin_policy_night()
+	check(daily_begin == ERR_INVALID_PARAMETER and not main._policy_active(),
+		"Round 92 Task 4: Daily City cannot initialize the guided campaign")
+	main.run.live = true
+	main.start_district(false)
+	check(main.can_continue() and main.run.daily and not main._policy_active(),
+		"Round 92 Task 4: Daily City remains isolated on the legacy snapshot path")
+	var before_practice_discovery: Dictionary = Save.route_discovery().duplicate(true)
+	main.practice = true
+	main.new_run(89, false)
+	var practice_begin: Error = main._begin_policy_night()
+	check(practice_begin == ERR_INVALID_PARAMETER and not main._policy_active() and Save.route_discovery() == before_practice_discovery,
+		"Round 92 Task 5: practice runs cannot initialize or unlock the geography policy")
+	main.practice = false
+	var blocker := folder + "/not_directory"
+	var blocker_file := FileAccess.open(blocker, FileAccess.WRITE)
+	if blocker_file:
+		blocker_file.store_string("block")
+		blocker_file.close()
+	Save.PATH = blocker + "/profile.json"
+	Save.meta = {noor = 0, lv = {}}
+	main.new_run(88, false)
+	var route_before: Array = main.run.route.duplicate(true)
+	var failed_begin: Error = main._begin_policy_night()
+	check(failed_begin != OK and not main.run.has("route_policy") and main.run.route == route_before and not Save.meta.has("route_discovery"),
+		"Round 92 Task 4: failed profile initialization blocks activation without mutating the run")
+	for path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH, blocker]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(absolute_folder)
+	Save.PATH = old_path
+	Save.SET_PATH = old_settings_path
+	Save.current_slot = old_slot
+	Save.meta = old_meta
+	main.run = old_run
+	main.di = old_di
+	main.loop = old_loop
+	main.seed_value = old_seed
+	main.state = old_state
+	main.practice = old_practice
+
+func _test_round92_delivery_contracts(main: Node) -> void:
+	var required := ["_policy_accept_delivery", "_policy_record_entry", "_policy_record_delivery"]
+	var api_ok := true
+	for method in required:
+		api_ok = api_ok and main.has_method(method)
+	check(api_ok, "Round 92 Task 5: delivery acceptance and discovery transaction helpers exist")
+	var old_path: String = Save.PATH
+	var old_settings_path: String = Save.SET_PATH
+	var old_meta: Dictionary = Save.meta.duplicate(true)
+	var old_slot: int = Save.current_slot
+	var old_run: Dictionary = main.run.duplicate(true)
+	var old_di: int = main.di
+	var old_loop: int = main.loop
+	var old_seed: int = main.seed_value
+	var old_state: String = main.state
+	var old_practice: bool = main.practice
+	var old_hp: float = main.nour.hp
+	var old_flasks: int = main.nour.flasks
+	var old_coins: int = main.nour.coins
+	var folder := "user://round92_delivery_test_%d" % OS.get_process_id()
+	var absolute_folder := ProjectSettings.globalize_path(folder)
+	check(DirAccess.make_dir_recursive_absolute(absolute_folder) == OK, "Round 92 Task 5: isolated delivery save directory")
+	Save.PATH = folder + "/profile.json"
+	Save.SET_PATH = folder + "/settings.cfg"
+	Save.current_slot = 0
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1}
+	main.practice = false
+	main.new_run(42, false)
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: fresh guided night initializes")
+	main.run.live = true
+	main.start_district(false)
+	var entry: Dictionary = Save.route_discovery()
+	check(entry.visited_ids.has(0) and entry.delivered_ids.is_empty(),
+		"Round 92 Task 5: actual Downtown entry records a visit but not a delivery")
+	if api_ok:
+		var door: Dictionary = main.room.lv.exits[0]
+		var preview_lang: String = Lang.lang
+		for language in ["en", "ar"]:
+			Lang.lang = language
+			var guided_preview: String = main.door_preview(door)
+			check(not guided_preview.contains("Express") and not guided_preview.contains("إكسبريس") and not guided_preview.contains("+15") and not guided_preview.contains("+١٥"),
+				"Round 92 Task 6: %s guided single-door preview does not promise an unavailable contract or bonus" % language)
+		Lang.lang = preview_lang
+		var flasks_at_entry: int = main.nour.flasks
+		var forged_door: Dictionary = door.duplicate(true)
+		forged_door.to = 3
+		main._deliver(forged_door)
+		check(main.run.delivered == 0 and main.run.route == [0] and main.nour.flasks == flasks_at_entry,
+			"Round 92 Task 5: a forged unavailable destination cannot consume the physical door or award a delivery")
+		var frozen_descriptors: Array = main.run.route_doors.duplicate(true)
+		main.run.route_doors[0].to = 3
+		main._deliver(door)
+		check(main.run.delivered == 0 and main.run.route == [0] and main.nour.flasks == flasks_at_entry,
+			"Round 92 Task 5: a stale frozen door descriptor is rejected without changing run state")
+		main.run.route_doors = frozen_descriptors
+		main.run.explore_delivery = false
+		main.room.lv.boss_pending = false
+		main.room.lv.mid_pending = false
+		main.combat.boss = null
+		main.nour.coins = 0
+		main.nour.place(Vector2(door.zone.x + door.zone.w / 2.0 - main.nour.W / 2.0, door.zone.y + door.zone.h - main.nour.H - 1.0))
+		var interacted: bool = main._try_delivery_door()
+		var discovery_after: Dictionary = Save.route_discovery()
+		check(interacted and main.state == "deliver" and main.run.delivered == 1,
+			"Round 92 Task 5: a real generated guided exit accepts its legitimate delivery interaction")
+		check(main.run.route.size() == 2 and main.run.route[0] == 0 and main.run.route[1] == 1,
+			"Round 92 Task 5: guided delivery appends its selected next district to the route prefix")
+		check(not main.run.has("shift") and main.nour.coins == 0,
+			"Round 92 Task 5: the single guided door creates no Express/Supplies contract or first-Express bonus")
+		check(discovery_after.visited_ids.has(0) and discovery_after.delivered_ids.has(0) and not discovery_after.intro_completed,
+			"Round 92 Task 5: Downtown delivery is persisted exactly as delivered without completing the introduction")
+		var delivered_count: int = main.run.delivered
+		main._deliver(door)
+		check(main.run.delivered == delivered_count,
+			"Round 92 Task 5: a stale or duplicate delivery interaction cannot pay twice")
+		main.nour.hp = 50.0
+		main.nour.trail = 50.0
+		main.nour.mana = 0.0
+		main._after_deliver()
+		var kiosk_labels: Array[Node] = main.menus._page_scroll.find_children("*", "Label", true, false)
+		var delivery_label: String = main.menus.T("1 delivered this night", "1 توصيلات اتسلّمت الليلة")
+		check(kiosk_labels.any(func(label): return label.text == delivery_label),
+			"Round 92 Task 6: policy kiosk shows the actual delivery count without a predicted total")
+		var kiosk_hp: float = main.nour.hp
+		var kiosk_flasks: int = main.nour.flasks
+		var kiosk_snapshot: Dictionary = Save.meta.suspend
+		check(kiosk_hp == 75.0 and kiosk_snapshot.kiosk and kiosk_snapshot.nour.hp == kiosk_hp and kiosk_snapshot.run.get("policy_kiosk_settled", false),
+			"Round 92 Task 5: kiosk healing and mana refill are checkpointed after settlement")
+		main.continue_run()
+		check(main.nour.hp == kiosk_hp and main.nour.flasks == kiosk_flasks and main.nour.mana == main.nour.mana_max,
+			"Round 92 Task 5: Continue at a paid kiosk does not heal or refill twice")
+		main._advance()
+		main.start_district(false)
+		var next_entry: Dictionary = Save.route_discovery()
+		check(main.di == 1 and main.run.stage == 1 and main.run.route == [0, 1] and main.run.get("policy_entry_saved", false) and next_entry.visited_ids.has(1),
+			"Round 92 Task 5: kiosk selection advances the prefix and records the next actual district entry")
+		var guided_second_door: Dictionary = main.room.lv.exits[0]
+		main.run.explore_delivery = false
+		main.room.lv.boss_pending = false
+		main.room.lv.mid_pending = false
+		main.combat.boss = null
+		main.nour.place(Vector2(guided_second_door.zone.x + guided_second_door.zone.w / 2.0 - main.nour.W / 2.0,
+			guided_second_door.zone.y + guided_second_door.zone.h - main.nour.H - 1.0))
+		var second_interacted: bool = main._try_delivery_door()
+		var before_guided_terminal: Dictionary = Save.route_discovery()
+		check(second_interacted and main.run.delivered == 2 and main.run.route == [0, 1, 3] and
+			before_guided_terminal.delivered_ids.has(0) and before_guided_terminal.delivered_ids.has(1) and not before_guided_terminal.intro_completed,
+			"Round 92 Task 5: guided Islamic Cairo delivery advances to Giza without completing the introduction early")
+		main._after_deliver()
+		main._advance()
+		main.start_district(false)
+		var guided_terminal: Dictionary = main.room.lv.exits[0]
+		check(main._policy_terminal() and guided_terminal.get("to", null) == null,
+			"Round 92 Task 5: the guided three-stop journey generates a real terminal Giza exit")
+		main._deliver(guided_terminal)
+		var guided_completion: Dictionary = Save.route_discovery()
+		check(main.run.delivered == 3 and guided_completion.intro_completed and guided_completion.delivered_ids.has(3),
+			"Round 92 Task 5: only the guided Giza terminal delivery completes the introduction")
+	# Restore the harness-owned state and isolated profile.
+	for path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(absolute_folder)
+	Save.PATH = old_path
+	Save.SET_PATH = old_settings_path
+	Save.current_slot = old_slot
+	Save.meta = old_meta
+	main.run = old_run
+	main.di = old_di
+	main.loop = old_loop
+	main.seed_value = old_seed
+	main.state = old_state
+	main.practice = old_practice
+	main.nour.hp = old_hp
+	main.nour.flasks = old_flasks
+	main.nour.coins = old_coins
+
+func _round92_make_save_blocker(path: String) -> bool:
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string("not a directory")
+	file.close()
+	return true
+
+func _test_round92_save_retry(main: Node) -> void:
+	var old_path: String = Save.PATH
+	var old_settings_path: String = Save.SET_PATH
+	var old_meta: Dictionary = Save.meta.duplicate(true)
+	var old_slot: int = Save.current_slot
+	var old_run: Dictionary = main.run.duplicate(true)
+	var old_di: int = main.di
+	var old_loop: int = main.loop
+	var old_seed: int = main.seed_value
+	var old_state: String = main.state
+	var old_practice: bool = main.practice
+	var old_hp: float = main.nour.hp
+	var old_trail: float = main.nour.trail
+	var old_mana: float = main.nour.mana
+	var old_flasks: int = main.nour.flasks
+	var old_coins: int = main.nour.coins
+	var folder := "user://round92_retry_test_%d" % OS.get_process_id()
+	var absolute_folder := ProjectSettings.globalize_path(folder)
+	check(DirAccess.make_dir_recursive_absolute(absolute_folder) == OK, "Round 92 Task 5: isolated retry save directory")
+	Save.PATH = folder + "/profile.json"
+	Save.SET_PATH = folder + "/settings.cfg"
+	Save.current_slot = 0
+	var blocker := folder + "/not_directory"
+	check(_round92_make_save_blocker(blocker), "Round 92 Task 5: deterministic save-failure fixture")
+	main.practice = false
+
+	# A failed entry checkpoint must be retryable at the real delivery door.
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1}
+	main.new_run(42, false)
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: entry-retry guided night initializes")
+	main.run.live = true
+	Save.PATH = blocker + "/profile.json"
+	main.start_district(false)
+	check(not main.run.get("policy_entry_saved", false) and Save.route_discovery().visited_ids.is_empty(),
+		"Round 92 Task 5: failed entry persistence does not claim the district visit")
+	var entry_door: Dictionary = main.room.lv.exits[0]
+	main.run.explore_delivery = false
+	main.room.lv.boss_pending = false
+	main.room.lv.mid_pending = false
+	main.combat.boss = null
+	main.nour.place(Vector2(entry_door.zone.x + entry_door.zone.w / 2.0 - main.nour.W / 2.0,
+		entry_door.zone.y + entry_door.zone.h - main.nour.H - 1.0))
+	main._try_delivery_door()
+	check(main.run.delivered == 0 and Save.route_discovery().delivered_ids.is_empty(),
+		"Round 92 Task 5: delivery remains blocked while the entry checkpoint cannot be saved")
+	Save.PATH = folder + "/profile.json"
+	main._try_delivery_door()
+	check(main.run.delivered == 1 and Save.route_discovery().visited_ids.has(0) and Save.route_discovery().delivered_ids.has(0),
+		"Round 92 Task 5: the same door retries entry persistence and then commits the delivery")
+	main._after_deliver()
+	main._advance()
+	main.start_district(false)
+	main._on_died("afareet")
+	check(Save.route_discovery().delivered_ids.has(0) and not Save.meta.has("suspend"),
+		"Round 92 Task 5: death after a real delivery clears Continue but preserves the earned profile discovery")
+
+	# A failed delivery transaction restores route, rewards and discovery before a safe retry.
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1}
+	main.new_run(43, false)
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: delivery-retry guided night initializes")
+	main.run.live = true
+	Save.PATH = folder + "/profile.json"
+	main.start_district(false)
+	main.nour.flasks = 2
+	var delivery_door: Dictionary = main.room.lv.exits[0]
+	var flasks_before: int = main.nour.flasks
+	var coins_before: int = main.nour.coins
+	var route_before: Array = main.run.route.duplicate(true)
+	Save.PATH = blocker + "/profile.json"
+	main._deliver(delivery_door)
+	check(main.run.delivered == 0 and main.run.route == route_before and
+		main.nour.flasks == flasks_before and main.nour.coins == coins_before and
+		Save.route_discovery().delivered_ids.is_empty() and Save.meta.suspend.run.delivered == 0,
+		"Round 92 Task 5: failed delivery persistence rolls back route, rewards, discovery and suspend")
+	Save.PATH = folder + "/profile.json"
+	main._deliver(delivery_door)
+	check(main.run.delivered == 1 and main.run.route.size() == 2 and
+		main.nour.flasks == flasks_before + 1 and Save.route_discovery().delivered_ids.has(0),
+		"Round 92 Task 5: retry commits the delivery and its normal flask exactly once")
+
+	# A failed kiosk checkpoint cannot grant unsaved healing; a retry commits it once.
+	main.nour.hp = 40.0
+	main.nour.trail = 40.0
+	main.nour.mana = 0.0
+	Save.PATH = blocker + "/profile.json"
+	main._after_deliver()
+	check(main.nour.hp == 40.0 and main.nour.mana == 0.0 and not main.run.get("policy_kiosk_settled", false),
+		"Round 92 Task 5: failed kiosk persistence rolls back healing and its settled flag")
+	Save.PATH = folder + "/profile.json"
+	main._show_kiosk()
+	var healed_hp: float = main.nour.hp
+	check(healed_hp == 65.0 and main.nour.mana == main.nour.mana_max and main.run.get("policy_kiosk_settled", false),
+		"Round 92 Task 5: kiosk retry commits the ordinary heal and mana refill")
+	main._show_kiosk()
+	check(main.nour.hp == healed_hp, "Round 92 Task 5: a repeated paid kiosk cannot heal twice")
+
+	# A Supplies pickup must remain available if its policy checkpoint cannot be written.
+	var discovery := {v = 1, intro_completed = true, legacy_open = true, visited_ids = [0], delivered_ids = [0]}
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1, route_discovery = discovery.duplicate(true)}
+	main.new_run(44, false)
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: Supplies persistence night initializes")
+	main.run.live = true
+	main.start_district(false)
+	var supplies_door: Dictionary = main.room.lv.exits.filter(func(door): return door.contract == "supplies")[0]
+	main._deliver(supplies_door)
+	main._after_deliver()
+	main.run.stage = 1
+	main.di = int(main.run.route[1])
+	main.run.policy_kiosk_settled = false
+	main.run.policy_entry_saved = false
+	main.start_district(false)
+	var pickup: Dictionary = main.room.lv.get("shift_pickup", {})
+	check(not pickup.is_empty(), "Round 92 Task 5: Supplies persistence fixture contains a physical cache")
+	if not pickup.is_empty():
+		main.nour.flasks = 0
+		main.nour.place(Vector2(pickup.x + pickup.w / 2.0 - main.nour.W / 2.0,
+			pickup.y + pickup.h / 2.0 - main.nour.H / 2.0))
+		Save.PATH = blocker + "/profile.json"
+		main._update_shift_pickup()
+		check(not main.run.shift.get("picked_up", false) and main.nour.flasks == 0 and main.room.lv.has("shift_pickup"),
+			"Round 92 Task 5: failed cache persistence restores pickup, flag and flask")
+		Save.PATH = folder + "/profile.json"
+		main._update_shift_pickup()
+		check(main.run.shift.get("picked_up", false) and main.nour.flasks == 1 and not main.room.lv.has("shift_pickup"),
+			"Round 92 Task 5: retry commits the Supplies cache and one flask")
+		check(main.can_continue(), "Round 92 Task 5: a saved Supplies pickup has a valid Continue snapshot")
+		main.continue_run()
+		check(main.run.shift.get("picked_up", false) and main.nour.flasks == 1 and not main.room.lv.has("shift_pickup"),
+			"Round 92 Task 5: Continue restores the cache without respawning or paying twice")
+
+	main.new_run(45, false)
+	main.run.shift = {kind = "express", outcome = "on_time", started = 12.0}
+	check(main._begin_policy_night() == OK and not main.run.has("shift"),
+		"Round 92 Task 5: a new night clears stale Express/Supplies contract state")
+	# Restore the harness-owned state and isolated profile.
+	for file_path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH, blocker]:
+		if FileAccess.file_exists(file_path):
+			DirAccess.remove_absolute(file_path)
+	DirAccess.remove_absolute(absolute_folder)
+	Save.PATH = old_path
+	Save.SET_PATH = old_settings_path
+	Save.current_slot = old_slot
+	Save.meta = old_meta
+	main.run = old_run
+	main.di = old_di
+	main.loop = old_loop
+	main.seed_value = old_seed
+	main.state = old_state
+	main.practice = old_practice
+	main.nour.hp = old_hp
+	main.nour.trail = old_trail
+	main.nour.mana = old_mana
+	main.nour.flasks = old_flasks
+	main.nour.coins = old_coins
+
+func _test_round92_contracts_and_local_terminals(main: Node) -> void:
+	var P = preload("res://scripts/route_policy.gd")
+	var old_path: String = Save.PATH
+	var old_settings_path: String = Save.SET_PATH
+	var old_meta: Dictionary = Save.meta.duplicate(true)
+	var old_slot: int = Save.current_slot
+	var old_run: Dictionary = main.run.duplicate(true)
+	var old_di: int = main.di
+	var old_loop: int = main.loop
+	var old_seed: int = main.seed_value
+	var old_state: String = main.state
+	var old_practice: bool = main.practice
+	var old_hp: float = main.nour.hp
+	var old_trail: float = main.nour.trail
+	var old_flasks: int = main.nour.flasks
+	var old_coins: int = main.nour.coins
+	var folder := "user://round92_contract_test_%d" % OS.get_process_id()
+	var absolute_folder := ProjectSettings.globalize_path(folder)
+	check(DirAccess.make_dir_recursive_absolute(absolute_folder) == OK, "Round 92 Task 5: isolated contract and terminal save directory")
+	Save.PATH = folder + "/profile.json"
+	Save.SET_PATH = folder + "/settings.cfg"
+	Save.current_slot = 0
+	var discovery := {v = 1, intro_completed = true, legacy_open = true, visited_ids = [0], delivered_ids = [0]}
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1, wins = 4, story = [], route_discovery = discovery.duplicate(true)}
+	main.practice = false
+	main.new_run(42, false)
+	main.run.far_exits = true
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: an established profile freezes branching eligibility")
+	var offers: Array = main._policy_offers()
+	check(offers.size() == 2 and offers[0].contract == "express" and offers[1].contract == "supplies" and offers[0].to != offers[1].to,
+		"Round 92 Task 5: two distinct Downtown destinations receive explicit Express and Supplies contracts")
+	main.run.live = true
+	main.start_district(false)
+	var express_door: Dictionary = main.room.lv.exits.filter(func(door): return door.contract == "express")[0]
+	var preview_lang: String = Lang.lang
+	for door in main.room.lv.exits:
+		_test_round92_route_preview(main, door, 0 if door.contract == "express" else 1)
+		for language in ["en", "ar"]:
+			Lang.lang = language
+			var district: Dictionary = main.data.districts[door.to]
+			var destination: String = district.name if language == "en" else district.ar
+			check(main.door_preview(door).begins_with(destination + " · "),
+				"Round 92 Task 6: %s branch preview names the offered destination" % language)
+	Lang.lang = preview_lang
+	main.run.explore_delivery = false
+	main.room.lv.boss_pending = false
+	main.room.lv.mid_pending = false
+	main.combat.boss = null
+	main.nour.coins = 0
+	main.nour.place(Vector2(express_door.zone.x + express_door.zone.w / 2.0 - main.nour.W / 2.0, express_door.zone.y + express_door.zone.h - main.nour.H - 1.0))
+	var express_interacted: bool = main._try_delivery_door()
+	check(express_interacted and main.run.shift.kind == "express" and main.nour.coins == 15,
+		"Round 92 Task 5: choosing the Express descriptor starts that contract and awards its loop-zero +15 once")
+	main._after_deliver()
+	main._advance()
+	main.start_district(false)
+	var started: float = main.run.shift.started
+	var deadline: float = main._express_deadline()
+	main.run.time = started + deadline * 0.7
+	main.nour.coins = 15
+	main._settle_shift()
+	main._settle_shift()
+	check(main.run.shift.outcome == "on_time" and main.nour.coins == 50,
+		"Round 92 Task 5: Express settles +25 and the eligible far-exit +10 once at the first post-Downtown delivery")
+	main.new_run(42, false)
+	main.run.far_exits = true
+	check(main._begin_policy_night() == OK, "Round 92 Task 5: a separate Supplies branch initializes")
+	main.run.live = true
+	main.start_district(false)
+	var supplies_door: Dictionary = main.room.lv.exits.filter(func(door): return door.contract == "supplies")[0]
+	main.run.explore_delivery = false
+	main.room.lv.boss_pending = false
+	main.room.lv.mid_pending = false
+	main.combat.boss = null
+	main.nour.coins = 0
+	main.nour.place(Vector2(supplies_door.zone.x + supplies_door.zone.w / 2.0 - main.nour.W / 2.0, supplies_door.zone.y + supplies_door.zone.h - main.nour.H - 1.0))
+	var supplies_interacted: bool = main._try_delivery_door()
+	check(supplies_interacted and main.run.shift.kind == "supplies" and main.nour.coins == 0,
+		"Round 92 Task 5: choosing Supplies starts the cache contract without Express coins")
+	# Aid is based on the actual terminal, not the old fixed third slot.
+	var all_policy: Dictionary = P.freeze(discovery)
+	var route_cases := [
+		{route = [0, 1, 3], stage = 2, id = 3},
+		{route = [0, 4, 5, 13], stage = 3, id = 13},
+		{route = [0, 1, 2, 10, 11], stage = 4, id = 11}
+	]
+	for item in route_cases:
+		main.run = {seed = 42, daily = false, live = false, stage = item.stage, route = item.route.duplicate(),
+			route_policy = all_policy.duplicate(true), route_doors = [], shift = {kind = "supplies", outcome = "stocked", picked_up = true}}
+		main.seed_value = 42
+		main.loop = 1
+		main.di = item.id
+		var terminal_door := {to = null}
+		for language in ["en", "ar"]:
+			Lang.lang = language
+			var marker := "Final delivery" if language == "en" else "آخر تسليم"
+			check(main.door_preview(terminal_door) == main.door_destination(terminal_door) + " · " + marker,
+				"Round 92 Task 6: %s district %d labels its terminal delivery" % [language, item.id])
+		Lang.lang = preview_lang
+		main.nour.hp = 20.0
+		main.nour.trail = 20.0
+		main.nour.flasks = 0
+		main._prepare_shift_entry()
+		check(main.nour.hp == 55.0 and main.nour.flasks == 1 and main.run.shift.aid_delivered,
+			"Round 92 Task 5: Supplies aid is delivered once on the actual terminal at stage %d" % item.stage)
+		main._prepare_shift_entry()
+		check(main.nour.hp == 55.0 and main.nour.flasks == 1,
+			"Round 92 Task 5: terminal re-entry does not repeat Supplies aid at stage %d" % item.stage)
+	# A nonterminal stage two in a five-stop route must not receive the old finale aid.
+	main.run = {seed = 42, daily = false, live = false, stage = 2, route = [0, 1, 2, 10, 11],
+		route_policy = all_policy.duplicate(true), route_doors = [], shift = {kind = "supplies", outcome = "stocked", picked_up = true}}
+	main.seed_value = 42
+	main.loop = 1
+	main.di = 2
+	main.nour.hp = 20.0
+	main.nour.trail = 20.0
+	main.nour.flasks = 0
+	main._prepare_shift_entry()
+	check(main.nour.hp == 20.0 and main.nour.flasks == 0 and not main.run.shift.get("aid_delivered", false),
+		"Round 92 Task 5: a nonterminal middle stop receives no premature Supplies aid")
+	var signal_policy: Dictionary = P.freeze(discovery, 3, true)
+	main.new_run(42, false)
+	main.run.route_policy = signal_policy
+	main.run.route = [0, 1, 3]
+	main.run.stage = 2
+	main.run.live = true
+	main.run.delivered = 2
+	main.run.district_times = [20.0, 20.0]
+	main.run.time = 40.0
+	main.run.final_signal = true
+	main.run.shift = {kind = "express", outcome = "on_time"}
+	main.di = 3
+	main.loop = 1
+	main.run.route_doors = main._policy_offers()
+	main.start_district(false)
+	check(main.room.lv.has("relays") and main.room.lv.relays_lit == 1 and main.room.lv.relays[0].lit,
+		"Round 92 Task 5: only the on-time Last Call terminal pre-lights its first relay")
+	main.room.lv.relays[0].lit = false
+	main.room.lv.relays_lit = 0
+	main.room.lv.tower_guard.dead = false
+	main.run.explore_delivery = false
+	var signal_door: Dictionary = main.room.lv.exits[0]
+	main.nour.place(Vector2(signal_door.zone.x + signal_door.zone.w / 2.0 - main.nour.W / 2.0, signal_door.zone.y + signal_door.zone.h - main.nour.H - 1.0))
+	var guard: Dictionary = main.room.lv.tower_guard
+	main.combat.boss = guard  # Match the rendered encounter after the guardian wakes.
+	var guard_glow := Rect2(guard.x + 32 - 140, guard.y + 30 - 140, 280, 280)
+	main.lights._glows.clear()
+	main.lights._collect_glows(guard_glow)
+	check(main.lights._glows.any(func(glow): return glow[0] == guard_glow),
+		"Round 92 Task 7: the Last Call guardian has a glow without a boss phase")
+	main.hud._card_t = main.hud._card_len
+	main.hud._process(0.0)
+	var terminal_prompt: Label = main.hud.door_action
+	var before_boss_name := terminal_prompt.visible
+	for glyph in terminal_prompt.text.length():
+		var bounds: Rect2 = terminal_prompt.get_character_bounds(glyph)
+		if bounds.has_area():
+			before_boss_name = before_boss_name and terminal_prompt.position.y + bounds.end.y < 430.0
+	check(before_boss_name, "Round 92 Task 7: terminal prompt stays clear of the boss name and health bar")
+	var signal_before: int = main.run.delivered
+	main._try_delivery_door()
+	check(main.run.delivered == signal_before, "Round 92 Task 5: Last Call refuses delivery while relays remain untuned")
+	main.room.lv.relays_lit = main.room.lv.relays.size()
+	main.room.lv.tower_guard.dead = false
+	main._try_delivery_door()
+	check(main.run.delivered == signal_before, "Round 92 Task 5: Last Call still requires the antenna guardian")
+	main.room.lv.tower_guard.dead = true
+	main._try_delivery_door()
+	check(main.run.delivered == signal_before + 1, "Round 92 Task 5: Last Call accepts delivery after its relays and guardian gates")
+	# Local rooftop terminals complete the night without borrowing Giza's story.
+	for item in [
+		{route = [0, 4, 5, 6, 7], id = 7},
+		{route = [0, 4, 9, 8], id = 8}
+	]:
+		main.new_run(42, false)
+		main.run.live = true
+		main.run.route_policy = all_policy.duplicate(true)
+		main.run.route = item.route.duplicate()
+		main.run.stage = item.route.size() - 1
+		main.run.delivered = main.run.stage
+		main.run.district_times = []
+		for _time_index in range(main.run.stage):
+			main.run.district_times.append(20.0)
+		main.run.time = float(main.run.stage) * 20.0
+		main.di = item.id
+		main.run.route_doors = main._policy_offers()
+		main.start_district(false)
+		var local_door: Dictionary = main.room.lv.exits[0]
+		main.run.explore_delivery = false
+		main.room.lv.boss_pending = false
+		main.room.lv.mid_pending = false
+		main.combat.boss = null
+		main.nour.place(Vector2(local_door.zone.x + local_door.zone.w / 2.0 - main.nour.W / 2.0, local_door.zone.y + local_door.zone.h - main.nour.H - 1.0))
+		var local_interacted: bool = main._try_delivery_door()
+		var wins_before: int = int(Save.meta.get("wins", 0))
+		check(local_interacted and main.can_continue(),
+			"Round 92 Task 5: local terminal %d persists a valid delivered result checkpoint" % item.id)
+		main.continue_run()
+		check(main.state == "over" and main.menus.page == "over",
+			"Round 92 Task 5: local rooftop terminal %d opens the existing result screen" % item.id)
+		check(int(Save.meta.get("wins", 0)) == wins_before and not Save.meta.get("leila_rescued", false) and not Save.meta.get("route_journal", {}).has(str(item.id)),
+			"Round 92 Task 5: local rooftop terminal %d grants no Giza rescue, ending win or journal ending" % item.id)
+	var atlas_lang: String = Lang.lang
+	var atlas_discovery: Dictionary = Save.route_discovery()
+	Save.meta.route_discovery = {v = 1, intro_completed = true, legacy_open = false,
+		visited_ids = [0, 2], delivered_ids = [0]}
+	for language in ["en", "ar"]:
+		Lang.lang = language
+		main.menus.show_route_journal(main.menus.show_title, true)
+		var labels: Array[Node] = main.menus._page_scroll.find_children("*", "Label", true, false)
+		var buttons: Array[Node] = main.menus._page_scroll.find_children("*", "Button", true, false)
+		check(not buttons.is_empty() and buttons[0].text == main.menus.T("Back", "رجوع"),
+			"Round 92 Task 7: %s atlas first focus target is at the top" % language)
+		for id in P.DISTRICT_COUNT:
+			var district: Dictionary = main.data.districts[id]
+			var title: String = district.name if language == "en" else district.ar
+			check(labels.any(func(label): return label.text.begins_with(title + " · ")),
+				"Round 92 Task 6: %s atlas shows district %d" % [language, id])
+		var downtown: Dictionary = main.data.districts[0]
+		var zamalek: Dictionary = main.data.districts[2]
+		var delivered_text: String = main.menus.T(downtown.name, downtown.ar) + " · " + main.menus.T("Available", "متاحة") + " · " + main.menus.T("Delivered", "تم التسليم")
+		var visited_text: String = main.menus.T(zamalek.name, zamalek.ar) + " · " + main.menus.T("Available", "متاحة") + " · " + main.menus.T("Visited", "اتزارت")
+		check(labels.any(func(label): return label.text == delivered_text) and labels.any(func(label): return label.text == visited_text),
+			"Round 92 Task 6: %s atlas distinguishes a visit from a delivery" % language)
+		var alex: Dictionary = main.data.districts[11]
+		var locked_title: String = main.menus.T(alex.name, alex.ar)
+		check(labels.any(func(label): return label.text == locked_title + " · " + main.menus.T("Locked", "مقفولة")),
+			"Round 92 Task 6: %s atlas marks Alexandria locked" % language)
+		check(not buttons.any(func(button): return button.text == main.menus.T("Choose " + locked_title, "اختار " + locked_title)),
+			"Round 92 Task 6: %s atlas offers no button for locked Alexandria" % language)
+		check(buttons.any(func(button): return button.text == main.menus.T("Choose Last Call", "اختار اخر ندا")),
+			"Round 92 Task 6: %s atlas offers reachable Last Call separately" % language)
+	Lang.lang = atlas_lang
+	var before_pick: Dictionary = main.run.duplicate(true)
+	var before_loop: int = main.loop
+	main.next_night(false, false, 11)
+	main.pick_route(11)
+	main.menus.show_routes()
+	check(main.run == before_pick and main.loop == before_loop and main.menus.page == "route_journal",
+		"Round 92 Task 6: locked preference and legacy fallback leave a policy run and its journal intact")
+	Save.meta.route_discovery = atlas_discovery
+	main.menus.show_route_journal(main.menus.show_title, true)
+	var full_atlas: Array[Node] = main.menus._page_scroll.find_children("*", "Label", true, false)
+	for kind in [main.menus.T("Local road", "طريق محلي"), main.menus.T("Highway shortcut", "اختصار على الطريق السريع"),
+			main.menus.T("Regional transfer", "سفر بين المحافظات")]:
+		check(full_atlas.any(func(label): return label.text.begins_with(kind + " → ")),
+			"Round 92 Task 6: atlas labels connection type %s" % kind)
+	main.next_night(false, true, 3)
+	check(main.loop == before_loop + 1 and main.run.route == [0] and main.run.route_policy.preferred_terminal == 3
+		and main.run.route_policy.requested_signal and not main.run.get("policy_terminal_delivered", false),
+		"Round 92 Task 6: a reachable Last Call preference starts a new policy night with the variant frozen")
+	var stats = preload("res://scenes/stats_view.gd")
+	Save.meta.best = 999999
+	Save.meta.daily = {}
+	Save.meta.daily[main._today()] = 777777
+	Save.meta.log = [{score = 900, daily = 0}, {score = 1000, daily = 1}]
+	Save.meta.erase("best_route_v1")
+	main.run.route = [0, 4, 5, 6, 7]
+	main.run.stage = 4
+	main.run.delivered = 8
+	main.run.district_times = [11.0, 22.0, 33.0, 44.0]
+	main.di = 7
+	main.start_district(false)
+	var raw_score: int = main.score()
+	var score_lang: String = Lang.lang
+	Lang.lang = "en"
+	main._show_over(false)
+	var history: Dictionary = Save.meta.log[-1]
+	check(history.get("route_policy_version") == 1 and history.get("night_length") == 5 and history.delivered == 4,
+		"Round 92 Task 6: stage-four death records four deliveries across five reached districts in the campaign log")
+	check(history.score == raw_score and Save.meta.get("best_route_v1") == raw_score
+		and Save.meta.best == 999999 and Save.meta.daily[main._today()] == 777777,
+		"Round 92 Task 6: campaign best preserves the raw score and leaves legacy and Daily records intact")
+	var receipt_labels: Array[Node] = main.menus._page_scroll.find_children("*", "Label", true, false)
+	var expected_receipt := ["11.0 s", "22.0 s", "33.0 s", "44.0 s", "not delivered", "Campaign new best"]
+	for line in expected_receipt:
+		check(receipt_labels.any(func(label): return label.text == line), "Round 92 Task 6: death receipt shows %s" % line)
+	check(stats.score_series(Save.meta.log, stats.ScoreMode.LEGACY).size() == 1
+		and stats.score_series(Save.meta.log, stats.ScoreMode.DAILY).size() == 1
+		and stats.score_series(Save.meta.log, stats.ScoreMode.CAMPAIGN).size() == 1,
+		"Round 92 Task 6: stats charts keep campaign, legacy and Daily scores separate")
+	Lang.lang = score_lang
+	# Restore the harness-owned state and isolated profile.
+	for file_path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH]:
+		if FileAccess.file_exists(file_path):
+			DirAccess.remove_absolute(file_path)
+	DirAccess.remove_absolute(absolute_folder)
+	Save.PATH = old_path
+	Save.SET_PATH = old_settings_path
+	Save.current_slot = old_slot
+	Save.meta = old_meta
+	main.run = old_run
+	main.di = old_di
+	main.loop = old_loop
+	main.seed_value = old_seed
+	main.state = old_state
+	main.practice = old_practice
+	main.nour.hp = old_hp
+	main.nour.trail = old_trail
+	main.nour.flasks = old_flasks
+	main.nour.coins = old_coins
+
+func _test_round92_finale_gates(main: Node) -> void:
+	var P = preload("res://scripts/route_policy.gd")
+	var old_path: String = Save.PATH
+	var old_settings_path: String = Save.SET_PATH
+	var old_meta: Dictionary = Save.meta.duplicate(true)
+	var old_slot: int = Save.current_slot
+	var old_run: Dictionary = main.run.duplicate(true)
+	var old_di: int = main.di
+	var old_loop: int = main.loop
+	var old_seed: int = main.seed_value
+	var old_state: String = main.state
+	var old_practice: bool = main.practice
+	var folder := "user://round92_finale_gate_test_%d" % OS.get_process_id()
+	var absolute_folder := ProjectSettings.globalize_path(folder)
+	check(DirAccess.make_dir_recursive_absolute(absolute_folder) == OK, "Round 92 Task 5: isolated finale gate directory")
+	Save.PATH = folder + "/profile.json"
+	Save.SET_PATH = folder + "/settings.cfg"
+	Save.current_slot = 0
+	var discovery := {v = 1, intro_completed = true, legacy_open = true, visited_ids = [0], delivered_ids = [0]}
+	Save.meta = {noor = 0, lv = {}, nickSeen = 1, wins = 0, story = [], route_discovery = discovery.duplicate(true), leila_rescued = false}
+	var all_policy: Dictionary = P.freeze(discovery)
+	main.practice = false
+	# Regular Giza remains gated by its boss and keeps the first rescue.
+	main.new_run(42, false)
+	main.run.route_policy = all_policy.duplicate(true)
+	main.run.route = [0, 1, 3]
+	main.run.stage = 2
+	main.run.delivered = 2
+	main.run.district_times = [20.0, 20.0]
+	main.run.time = 40.0
+	main.run.live = true
+	main.di = 3
+	main.run.route_doors = main._policy_offers()
+	main.start_district(false)
+	var giza_door: Dictionary = main.room.lv.exits[0]
+	main.run.explore_delivery = false
+	main.room.lv.boss_pending = true
+	main.room.lv.mid_pending = false
+	main.combat.boss = null
+	main.nour.place(Vector2(giza_door.zone.x + giza_door.zone.w / 2.0 - main.nour.W / 2.0,
+		giza_door.zone.y + giza_door.zone.h - main.nour.H - 1.0))
+	main._try_delivery_door()
+	check(main.run.delivered == 2, "Round 92 Task 5: regular Giza cannot be delivered while its boss remains pending")
+	main.room.lv.boss_pending = false
+	main._try_delivery_door()
+	check(main.run.delivered == 3 and main.can_continue(), "Round 92 Task 5: regular Giza accepts the saved terminal after its boss gate clears")
+	main._after_deliver()
+	check(main.state in ["cut", "over"] and Save.meta.wins == 1 and Save.meta.leila_rescued,
+		"Round 92 Task 5: Giza retains its existing ending and first Leila rescue semantics")
+	var giza_wins: int = int(Save.meta.wins)
+	if main.can_continue():
+		main.continue_run()
+	check(int(Save.meta.wins) == giza_wins and main.state == "over",
+		"Round 92 Task 5: Continue after a committed Giza story cannot count the same win twice")
+	# Harbour's existing landmark requirement remains in force for a regional terminal.
+	main.new_run(42, false)
+	main.run.route_policy = all_policy.duplicate(true)
+	main.run.route = [0, 2, 10, 11]
+	main.run.stage = 3
+	main.run.delivered = 3
+	main.run.district_times = [20.0, 20.0, 20.0]
+	main.run.time = 60.0
+	main.run.live = true
+	main.di = 11
+	main.run.route_doors = main._policy_offers()
+	main.start_district(false)
+	var harbour_door: Dictionary = main.room.lv.exits[0]
+	main.run.explore_delivery = false
+	main.room.lv.boss_pending = false
+	main.room.lv.mid_pending = false
+	main.combat.boss = null
+	main.room.lv.landmark.visited = false
+	main.nour.place(Vector2(harbour_door.zone.x + harbour_door.zone.w / 2.0 - main.nour.W / 2.0,
+		harbour_door.zone.y + harbour_door.zone.h - main.nour.H - 1.0))
+	main._try_delivery_door()
+	check(main.run.delivered == 3, "Round 92 Task 5: Harbour regional transfer still requires its landmark visit")
+	main.room.lv.landmark.visited = true
+	var harbour_guard: Dictionary = main.room.lv.get("finale_guard", {})
+	check(not harbour_guard.is_empty() and not harbour_guard.dead,
+		"Round 92 Task 5: Harbour retains its existing regional finale guardian")
+	main._try_delivery_door()
+	check(main.run.delivered == 3,
+		"Round 92 Task 5: the Harbour guardian still blocks delivery after the landmark")
+	if not harbour_guard.is_empty():
+		harbour_guard.dead = true
+	main._try_delivery_door()
+	check(main.run.delivered == 4 and main.can_continue(),
+		"Round 92 Task 5: Harbour regional transfer accepts its terminal after landmark and guardian gates")
+	var regional_wins: int = int(Save.meta.wins)
+	if main.run.get("policy_terminal_delivered", false):
+		main._after_deliver()
+	check(main.state in ["cut", "over"] and int(Save.meta.wins) == regional_wins + 1 and Save.meta.leila_rescued,
+		"Round 92 Task 5: regional transfer retains its own ending without repeating the first rescue")
+	var committed_wins: int = int(Save.meta.wins)
+	if main.can_continue():
+		main.continue_run()
+	check(int(Save.meta.wins) == committed_wins and main.state == "over",
+		"Round 92 Task 5: Continue after a committed regional story cannot count the same win twice")
+	for file_path in [folder + "/profile.json", Save._slot_path(0), Save._slot_path(1), Save._slot_path(2), Save.SET_PATH]:
+		if FileAccess.file_exists(file_path):
+			DirAccess.remove_absolute(file_path)
+	DirAccess.remove_absolute(absolute_folder)
+	Save.PATH = old_path
+	Save.SET_PATH = old_settings_path
+	Save.current_slot = old_slot
+	Save.meta = old_meta
+	main.run = old_run
+	main.di = old_di
+	main.loop = old_loop
+	main.seed_value = old_seed
+	main.state = old_state
+	main.practice = old_practice
+
 func _test_round91_prop_guidance() -> void:
 	var sections := preload("res://scripts/campaign_sections.gd")
 	var trials := preload("res://scripts/district_trials.gd")
@@ -117,6 +1092,81 @@ func _test_round91_prop_guidance() -> void:
 	check(hay_trial.task[0].contains("Land on the haystack") and hay_trial.task[1].contains("انزل على كومة القش"), "Round 91: Haystack lookout teaches the actual landing objective (EN/AR)")
 	var achievement: Dictionary = Save.ACH.filter(func(item): return item.id == "local")[0]
 	check(achievement.d[0].contains("heal") and achievement.d[0].contains("land on") and achievement.d[1].contains("رجّع صحتك") and achievement.d[1].contains("انزل على"), "Round 91: Local knowledge teaches healing and landing instead of removed boosts (EN/AR)")
+
+func _test_round92_route_preview(main: Node, door: Dictionary, route: int) -> void:
+	var old_run: Dictionary = main.run
+	var old_loop: int = main.loop
+	var old_lang: String = Lang.lang
+	main.run = old_run.duplicate(true)
+	for language in ["en", "ar"]:
+		Lang.lang = language
+		main.loop = 0
+		main.run.delivered = 0
+		main.run.daily = false
+		main.run.far_exits = true
+		var preview: String = main.door_preview(door)
+		if route == 0:
+			check("25" in preview and ("on time" in preview if language == "en" else "المعاد" in preview), "Round 92: %s Express explains the base timed reward" % language)
+			check("+10" in preview and "70%" in preview, "Round 92: %s far-exit Express explains the extra 10 by 70%% of deadline" % language)
+			check("15" in preview and ("now" in preview if language == "en" else "دلوقتي" in preview), "Round 92: %s first-night Express separates immediate 15" % language)
+			main.run.far_exits = false
+			preview = main.door_preview(door)
+			check("25" in preview and not "+10" in preview and not "70%" in preview, "Round 92: %s non-far Express does not promise an unavailable bonus" % language)
+			main.run.far_exits = true
+			main.loop = 1
+			preview = main.door_preview(door)
+			check("25" in preview and not "15" in preview, "Round 92: %s later night omits first-night reward" % language)
+			main.loop = 0
+			main.run.delivered = 1
+			preview = main.door_preview(door)
+			check("25" in preview and not "15" in preview, "Round 92: %s repeat delivery omits first-night reward" % language)
+		else:
+			check(not "25" in preview and not "+10" in preview and not "15" in preview, "Round 92: %s Supplies does not advertise Express coins" % language)
+			check(("collect" in preview.to_lower() and "flask" in preview) if language == "en" else ("لو" in preview and "جمع" in preview and "قارورة" in preview), "Round 92: %s Supplies makes flask conditional on cache collection" % language)
+		main.run.daily = true
+		check(main.door_preview(door) == main.door_destination(door), "Round 92: %s daily route %d omits contract preview" % [language, route])
+	main.run = old_run
+	main.loop = old_loop
+	Lang.lang = old_lang
+
+func _test_round92_door_layout(main: Node, route: int) -> void:
+	var old_lang: String = Lang.lang
+	var old_touch: bool = main.hud.pad.force
+	var had_far: bool = main.run.has("far_exits")
+	var old_far: bool = main.run.get("far_exits", false)
+	main.run.far_exits = true
+	for language in ["en", "ar"]:
+		Lang.lang = language
+		main.hud._refresh()
+		for touch in [false, true]:
+			main.hud.pad.force = touch
+			main.hud.pad._process(0.0)
+			main.hud.say("Explore more rooms before delivering (1/3).", "اكتشف أوض أكتر قبل التسليم (1/3).", 4.0)
+			main.hud._process(0.0)
+			var label: Label = main.hud.door_action
+			var safe := label.visible and label.get_line_count() == label.get_visible_line_count()
+			for i in label.text.length():
+				var r: Rect2 = label.get_character_bounds(i)
+				if r.size.x <= 0 or r.size.y <= 0:
+					continue
+				r.position += label.position
+				safe = safe and not r.intersects(main.hud.msg.get_rect())
+				if main.hud.hint.visible:
+					safe = safe and not r.intersects(main.hud.hint.get_rect())
+				if touch:
+					for button in main.hud.pad._buttons:
+						if button.visible and button.texture_normal != null:
+							safe = safe and not r.intersects(Rect2(button.position, Vector2(button.texture_normal.get_size())))
+			check(safe, "Round 92: %s route %d prompt fits without notice, hint or touch overlap (touch=%s)" % [language, route, str(touch)])
+	if had_far:
+		main.run.far_exits = old_far
+	else:
+		main.run.erase("far_exits")
+	Lang.lang = old_lang
+	main.hud.pad.force = old_touch
+	main.hud._refresh()
+	main.hud.pad._process(0.0)
+	main.hud._process(0.0)
 
 func steps(main: Node, secs: float) -> void:
 	for i in int(secs * 120):
@@ -180,6 +1230,7 @@ func _ready() -> void:
 	add_child(main)
 	var main_ref: WeakRef = weakref(main)
 	await get_tree().process_frame
+	_test_explicit_maze_exits(main)
 	check(main.state == "title" and main.menus.page == "title", "the game opens on the title screen")
 	main.menus.show_run_menu()
 	check(main.state == "title" and main.menus.page == "run_menu", "Play opens a separate menu before a run starts")
@@ -196,6 +1247,11 @@ func _ready() -> void:
 	var slip: Dictionary = main.META_DEF.filter(func(m): return m.id == "slipper")[0]
 	check(Save.buy(soles) and Save.buy(slip) and Save.meta.noor == 40 and Save.ml("soles") == 1, "the workshop spends banked noor (40 + 20)")
 	check(not Save.buy(main.META_DEF.filter(func(m): return m.id == "network")[0]), "you can't buy what you can't afford")
+	Save.meta.route_discovery = {v = -1}
+	main.start_run(false)
+	check(main.state == "title" and main.menus.page == "run_menu" and not main.run.get("live", false),
+		"Round 92 Task 6: invalid discovery blocks a normal start and leaves a usable menu")
+	Save.meta.erase("route_discovery")
 	# a run: the very first one starts with the prologue cards
 	main.start_run(false)
 	check(main.menus.page == "story" and main.state == "cut", "the first run starts with the story")
@@ -220,6 +1276,9 @@ func _ready() -> void:
 	check(Save.meta.get("dispatch_intro", false) and not main.practice, "Mona starts the run after the rescue briefing")
 	check(Save.meta.story.has("city"), "and unlocks the first notebook page")
 	check(main.state == "play" and main.menus.page == "" and P.max_hp == 125 and P.weapon_alt == "slipper", "a run starts with workshop health and shibshib in the second weapon slot")
+	check(main.run.route == [0] and main.run.route_policy.guided and main.can_continue()
+		and main.room.lv.exits.size() == 1 and main.room.lv.exits[0].to == 1,
+		"Round 92 Task 6: the New run entry starts and saves a guided Downtown night")
 	var delivery_map = main.hud.map_full
 	var delivery_door: Dictionary = main.first_delivery_door()
 	check(not delivery_door.is_empty() and delivery_map.wp_aim().get("delivery", false), "the first courier has a route to the delivery door")
@@ -383,21 +1442,39 @@ func _ready() -> void:
 	check(main.score() >= 500 + (68 + 12) * 10, "the score counts the delivery and the money")
 	# finishing the night: the ending cards, then the receipt with "Next night"
 	main.start_run(false)
-	main.run.stage = 2; main.run.route = [0, 1, 3]; main.di = 3
-	main.start_district()
-	main._deliver(main.room.lv.exits[0])
-	steps(main, 2.6)
+	for district in [0, 1, 3]:
+		check(main.di == district and main.room.lv.exits.size() == 1,
+			"Round 92 Task 6: the guided campaign physically reaches district %d" % district)
+		main._deliver(main.room.lv.exits[0])
+		steps(main, 2.6)
+		if district != 3:
+			main._advance()
+			if main.menus.page == "story":
+				main.menus._story_end()
 	check(main.menus.page == "story" and main.menus._story.cards.size() == main.STORY.ending.size() + 2 and Save.meta.leila_rescued, "the first finished night includes the rescue resolution")
 	main.menus._story_end()
 	check(main.state == "over" and int(Save.meta.wins) == 1, "then the receipt, and the win is saved")
-	main.next_night()
-	check(main.loop == 1 and main.di == 0 and main.state == "play" and Save.meta.story.has("repeat"), "Next night starts night 2 in Downtown")
 	main.next_night(true)
-	check(main.run.get("late_shift", false) and main.di == 0, "a winning courier can opt into a blackout shift")
-	main.run.stage = 1
-	main.di = 2
-	main.start_district()
+	check(main.loop == 1 and main.di == 0 and main.state == "play" and Save.meta.story.has("repeat"),
+		"Next night starts night 2 in Downtown")
+	check(main.run.get("late_shift", false) and not main.run.route_policy.guided
+		and main.room.lv.exits.size() == 2 and main.run.route == [0] and main.run.district_times.is_empty(),
+		"Round 92 Task 6: the first guided win opens branching routes for the blackout next night")
+	main._deliver(main.room.lv.exits[0])
+	steps(main, 2.6)
+	main._advance()
+	if main.menus.page == "story":
+		main.menus._story_end()
 	check(main.room.lv.event == "power", "the blackout shift changes the middle district")
+	var blackout_seed: int = main.seed_value
+	var blackout_policy: Dictionary = main.run.route_policy.duplicate(true)
+	main.replay()
+	check(main.seed_value == blackout_seed and main.loop == 1 and main.run.route_policy == blackout_policy
+		and main.run.route == [0] and main.run.late_shift,
+		"Round 92 Task 6: Replay keeps the same seed, night, frozen route rules and blackout")
+	main.start_run(true)
+	check(main.run.daily and not main.run.has("route_policy") and main.run.route.size() == 3,
+		"Round 92 Task 6: Daily City still starts through its fixed rules")
 	# charm
 	main.start_run(false)
 	P.perks.charm = true; P.inv = 0; P.hp = 3
@@ -456,6 +1533,10 @@ func _ready() -> void:
 			for e in lvx.enemies:
 				types[e.type] = true
 	check(types.has("spark") and types.has("wraith") and types.has("smoke") and types.has("lantern"), "spark afareet and laundry wraiths join the old afareet")
+	# The encounter tests below jump between districts. Use an explicit legacy fixture.
+	main.new_run(42, false)
+	main.run.live = true
+	main.run.route = [0, 2, 3]
 	main.di = 2   # Zamalek: El-Ghaffir waits in the middle stop of either route
 	main.run.stage = 1
 	main.start_district()
@@ -1205,6 +2286,11 @@ func _ready() -> void:
 	check(bi28, "every sketchbook person, guide section and afreet has both languages and a sketch")
 	main.menus.show_sketchbook("guide", main.menus.show_title)
 	check(main.menus.page == "sketchbook", "the sketchbook opens on the guide tab")
+	var delivery_guide: Array = main.menus.GUIDE.filter(func(entry): return entry[0] == "Delivering")[0]
+	check("25" in delivery_guide[2] and "+10" in delivery_guide[2] and "70%" in delivery_guide[2] and "far-exit" in delivery_guide[2], "Round 92: English guide explains the conditional Express bonus")
+	check("25" in delivery_guide[3] and "+10" in delivery_guide[3] and "70%" in delivery_guide[3] and "البعيدة" in delivery_guide[3], "Round 92: Masri guide explains the conditional Express bonus")
+	check("if the finale has relays" in delivery_guide[2] and "لو النهاية فيها محطات" in delivery_guide[3], "Round 92: guide makes the relay assistance conditional in both languages")
+	check("up to 35 HP" in delivery_guide[2] and "لحد 35 صحة" in delivery_guide[3] and "collect the cache" in delivery_guide[2] and "لو جمعت المؤن" in delivery_guide[3] and "flask" in delivery_guide[2] and "قارورة" in delivery_guide[3], "Round 92: guide explains collected-cache finale healing and flask in both languages")
 	main.menus.show_sketchbook("afareet", main.menus.show_title)
 	check(main.menus.page == "sketchbook", "and on the afareet tab")
 	var sketches: Array[Node] = main.menus.root.find_children("EnemySketch*", "Control", true, false)
@@ -2150,9 +3236,11 @@ func _ready() -> void:
 		Lang.lang = "ar"
 		var preview_ar: String = main.door_preview(door65)
 		check(preview_ar != preview_en and ("25" in preview_ar if route65 == 0 else "لو" in preview_ar or "جمع" in preview_ar), "the route condition is also explained in Masri")
+		_test_round92_route_preview(main, door65, route65)
 		Lang.lang = "en"
 		main.hud._card_t = main.hud._card_len + 1.0
 		P.place(Vector2(door65.zone.x + 2.0, door65.zone.y + 2.0))
+		_test_round92_door_layout(main, route65)
 		main.hud.say("Tip: unrelated", "اختبار", 4.0)
 		main.hud._process(0.25)
 		check(main.hud.door_action.visible and not main.hud.msg.visible and is_equal_approx(main.hud._msg_t, 4.0), "door prompts suspend optional notices without losing their reading time")
@@ -2387,6 +3475,11 @@ func _ready() -> void:
 	check(retired78.noor == 47 and not retired78.lv.has("tanaya") and retired78.beasts == {salawa = 3} and retired78.met == {jathoom = 1},
 		"old unlocks are refunded once and previous bestiary discoveries follow the folklore replacements")
 	main.to_title()
+	_test_round92_policy_lifecycle(main)
+	_test_round92_delivery_contracts(main)
+	_test_round92_contracts_and_local_terminals(main)
+	_test_round92_finale_gates(main)
+	_test_round92_save_retry(main)
 	_test_save_slots(main)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.json"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
@@ -2547,3 +3640,109 @@ func _check_wildlife_abilities(main: Node) -> void:
 		combat._upd_proj(1.0 / 120)
 		var expected := maxf(0.0, 28.0 - combat.SECONDS[item].dmg * combat.mul())
 		check(is_equal_approx(dog.hp, expected), "LB %s deals its listed impact damage to the dog" % item)
+
+# Task 3: exercise real district data and all existing maze planners.
+func _test_explicit_maze_exits(main: Node) -> void:
+	var cases := [
+		[0,[1]], [0,[2,4]], [1,[2,4]], [2,[3,10]], [4,[5,9]],
+		[5,[6,9]], [6,[7,13]], [9,[8,12]], [10,[3,11]],
+		[7,[null]], [8,[null]], [3,[null]], [1,[3,3]]
+	]
+	# Each planner's old output is fingerprinted before the new argument exists.
+	var modes := [
+		[false,false,false,false], # original random maze
+		[true,false,false,false], # lantern forks
+		[true,true,false,false], # far route
+		[true,true,true,false], # hall route
+		[true,true,true,true] # district crossroads
+	]
+	var seeds := [3,42,65]
+	var fingerprints := []
+	for item in cases:
+		for mode in modes:
+			for seed in seeds:
+				var district: int = item[0]
+				var regional: int = {5:13,6:13,9:12,10:11}.get(district,-1)
+				var lv: Dictionary = main.MazeGen.new().generate(district,1,seed,main.data,true,true,regional,false,mode[0],mode[0],-1,mode[1],mode[2],mode[3])
+				fingerprints.append(JSON.stringify([lv.maze.adj,lv.maze.cells,lv.maze.tiles,lv.maze.exits,lv.exits,lv.maze.kiosk_cells,lv.maze.vault,lv.maze.key_cell,lv.spawn]).sha256_text())
+	var fingerprint := JSON.stringify(fingerprints).sha256_text()
+	print("Explicit maze legacy fingerprint: ",fingerprint," cases=",fingerprints.size())
+	check(fingerprint == "c229fa1bd333c702a8a47741ceb4ae5e304a9f7daf9884623b37b67b0f05b7bf", "Explicit maze: 195 legacy layouts preserve exact topology and door fingerprints")
+	# Baseline hash is captured from the RED run and fixed as a literal before implementation.
+	var gen = main.MazeGen.new()
+	var argument_count := 0
+	for method in gen.get_method_list():
+		if method.name == "generate":
+			argument_count = method.args.size()
+	check(argument_count == 15, "Explicit maze: generator accepts exit specifications")
+	if argument_count != 15:
+		return
+	var passed_cases := 0
+	var total := 0
+	for item in cases:
+		for mode in modes:
+			for seed in seeds:
+				var district: int = item[0]
+				var specs: Array = []
+				for destination in item[1]:
+					specs.append({to=destination,final_signal=destination == 3 and specs.size() > 0 and item[1][0] == 3,regional=[district,destination] in [[5,13],[6,13],[9,12],[10,11]],contract="express" if district == 0 and item[1].size() == 2 and specs.is_empty() else ("supplies" if district == 0 and item[1].size() == 2 else "")})
+				# Deliberately pass old split/region hints to ensure explicit policy wins.
+				var lv: Dictionary = gen.callv("generate",[district,1,seed,main.data,true,true,13,false,mode[0],mode[0],-1,mode[1],mode[2],mode[3],specs])
+				total += 1
+				var ok := _check_explicit_level(lv,specs)
+				if not ok:
+					print("Explicit maze failed case: district=",district," seed=",seed," mode=",mode," specs=",specs)
+				else:
+					passed_cases += 1
+	check(passed_cases == total, "Explicit maze: %d/%d generated layouts have exact reachable physical/metadata exits and non-conflicting vaults/kiosks" % [passed_cases,total])
+	var giza_variants := [{to=3,final_signal=false,regional=false,contract=""},{to=3,final_signal=true,regional=false,contract=""}]
+	var giza_variant_level: Dictionary = gen.callv("generate",[0,1,42,main.data,true,true,13,false,true,true,-1,true,true,true,giza_variants])
+	check(_check_explicit_level(giza_variant_level,giza_variants),"Explicit maze: two Giza variant doors do not receive Downtown Express/Supplies contracts")
+	var invalid_ok := true
+	for specs in [[{to=1}], [{to=1,final_signal=false,regional=false,contract=""},{to=1,final_signal=false,regional=false,contract=""}], [{to=99,final_signal=false,regional=false,contract=""}], [{to=null,final_signal=false,regional=false,contract=""}], [{to=1,final_signal=false,regional=true,contract=""}], [{to=1,final_signal=false,regional=false,contract=""},{to=2,final_signal=false,regional=false,contract=""},{to=4,final_signal=false,regional=false,contract=""}]]:
+		var lv: Dictionary = gen.callv("generate",[0,0,42,main.data,true,false,-1,false,true,true,-1,true,true,true,specs])
+		invalid_ok = invalid_ok and lv.is_empty()
+	check(invalid_ok,"Explicit maze: invalid or conflicting descriptors rejected")
+	var giza_terminal_specs := [{to=null,final_signal=false,regional=false,contract=""}]
+	var giza_terminal: Dictionary = gen.callv("generate",[3,0,42,main.data,true,false,-1,false,true,true,-1,false,false,false,giza_terminal_specs])
+	check(not giza_terminal.is_empty() and giza_terminal.boss_pending == main.data.districts[3].get("storm",false) and giza_terminal.maze.exits.size() == 1 and giza_terminal.door.to == null,"Explicit maze: Giza terminal preserves its original boss flag and single landscape-facing exit")
+	var regional_ok := true
+	for district in [11,12,13]:
+		var lv: Dictionary = main.MazeGen.new().landscape_finale(main.data.districts[district],district,1,42)
+		regional_ok = regional_ok and lv.exits.size() == 1 and lv.door.to == null and lv.has("landscape")
+	var tower: Dictionary = main.MazeGen.new().broadcast_tower(main.data.districts[3])
+	check(regional_ok and tower.exits.size() == 1 and tower.door.to == null and tower.relays.size() == 3,"Explicit maze: existing regional landscape and relay tower remain terminal")
+
+func _check_explicit_level(lv: Dictionary,specs: Array) -> bool:
+	if lv.is_empty() or lv.exits.size() != specs.size() or lv.maze.exits.size() != specs.size() or lv.door != lv.exits[0]:
+		return false
+	var maze: Dictionary = lv.maze
+	var ids := []
+	for i in specs.size():
+		var door: Dictionary = lv.exits[i]
+		var cell: int = door.cell
+		var meta: Dictionary = maze.exits[i]
+		if cell <= 0 or cell >= maze.cells.size() or maze.dist[cell] < 0 or maze.cells[cell].kind == "closed" or cell in ids or meta.cell != cell or cell in maze.kiosk_cells or cell == maze.vault or cell == maze.key_cell:
+			return false
+		for field in ["to","regional","final_signal","contract"]:
+			if not door.has(field) or not meta.has(field) or door[field] != specs[i][field] or meta[field] != specs[i][field]:
+				return false
+		if door.w <= 0 or door.h <= 0 or door.zone.w <= 0 or door.zone.h <= 0:
+			return false
+		if floori((door.x + door.w/2.0)/960.0) != maze.cells[cell].c or floori((door.y + door.h - 1.0)/540.0) != maze.cells[cell].r:
+			return false
+		ids.append(cell)
+	# Every map marker and its physical kiosk share one reachable, non-exit cell.
+	for cell in maze.kiosk_cells:
+		if cell < 0 or cell >= maze.cells.size() or maze.dist[cell] < 0 or cell in ids or not lv.kiosks.any(func(kiosk): return kiosk.cell == cell):
+			return false
+	for kiosk in lv.kiosks:
+		if kiosk.cell not in maze.kiosk_cells or kiosk.cell in ids or maze.dist[kiosk.cell] < 0:
+			return false
+	# Vault, key, lock and map data must agree, and remain outside exit cells.
+	if maze.vault >= 0:
+		if maze.vault >= maze.cells.size() or maze.dist[maze.vault] < 0 or maze.vault in ids or maze.key_cell < 0 or maze.key_cell >= maze.cells.size() or maze.key_cell == maze.vault or maze.key_cell in ids or maze.dist[maze.key_cell] < 0 or lv.key == null or lv.key.cell != maze.key_cell or not lv.locks.any(func(lock): return lock.cell == maze.vault):
+			return false
+	elif maze.key_cell != -1 or not lv.locks.is_empty() or lv.key != null:
+		return false
+	return true
