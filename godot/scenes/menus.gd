@@ -753,8 +753,8 @@ const BEAST_SC := {smoke = "a_smoke", lantern = "a_lantern", shisha = "a_shisha"
 const GUIDE := [
 	["Moving", "الحركة", "{jump} jumps (hold for higher). Press {jump} against a wall to climb it, or jump away to cross a gap. {dash} rolls through attacks, and works once in mid-air (twice with Tuk-tuk burst). Hold {move_down} in the air to fall faster.",
 		"{jump} بينط (اضغط كتير عشان تعلى). دوس {jump} وانت لازق في الحيطة عشان تطلع، أو نط بعيد عشان تعدّي فجوة. {dash} بيدحرجك من وسط الضرب، وتقدر تعمله مرة في الهوا (مرتين مع زقّة التوكتوك). اضغط {move_down} في الهوا عشان تنزل أسرع."],
-	["Dropping to a lower room", "النزول للأوضة اللي تحت", "Walk into an open rooftop gap to land in the room below without losing life. Underground cisterns and rebar are hazards.",
-		"امشي من فتحة في السطح وهتنزل للأوضة اللي تحت من غير ما تخسر صحة. الصهاريج تحت الأرض وحديد التسليح بيأذوك."],
+	["Dropping to a lower room", "النزول للأوضة اللي تحت", "Walk into an open rooftop gap to land in the room below without losing life. At a shaft with a thin platform across it, stand on the platform and hold {move_down} to drop through. Underground cisterns and rebar are hazards.",
+		"امشي من فتحة في السطح وهتنزل للأوضة اللي تحت من غير ما تخسر صحة. لو فيه منصة رفيعة فوق فتحة النزول، اقف عليها وخليك دايس على {move_down} عشان تنزل من خلالها. الصهاريج تحت الأرض وحديد التسليح بيأذوك."],
 	["Fighting", "الضرب", "{attack} swings your weapon in a combo; hold it for a heavy hit. Hit an afreet while it winds up (the !) for a counter. Press {attack} during a dash for a dash strike (×1.5). In the air, hold {move_down} and press {attack} to slam. Roll just as a hit lands for a perfect dodge, which fills mana.",
 		"{attack} بيضرب كومبو بسلاحك؛ اضغطه كتير لضربة تقيلة. اضرب العفريت وهو بيجهّز (العلامة !) عشان مرتدّة. دوس {attack} وانت بتزق لزقّة ضاربة (×1.5). في الهوا اضغط {move_down} ودوس {attack} عشان تدبّ. اتدحرج لحظة الضربة لزوغة حلوة بتملا المانا."],
 	["Streaks and combos", "السلسلة والكومبو", "Hits in a row build a combo. Kills within 3 seconds of each other build a streak: ×3 pays coins, ×6 pays noor and mana, ×10 brings a zaghrouta that heals you. A hit that lands breaks both.",
